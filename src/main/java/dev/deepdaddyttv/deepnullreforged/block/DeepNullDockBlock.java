@@ -138,10 +138,13 @@ public class DeepNullDockBlock extends BaseEntityBlock {
         }
 
         if (dock.hasStoredDeepNull()) {
-            ItemStack updatedContainer = transferFluidContainerWithDockedDampNull(dock, stack, level.isClientSide());
-            if (updatedContainer != null) {
+            FluidContainerTransfer transfer = transferFluidContainerWithDockedDampNull(dock, stack, level.isClientSide());
+            if (transfer != null) {
                 if (!level.isClientSide()) {
-                    player.setItemInHand(hand, updatedContainer);
+                    player.setItemInHand(hand, transfer.heldStack());
+                    if (!transfer.returnedContainer().isEmpty() && !player.addItem(transfer.returnedContainer())) {
+                        player.drop(transfer.returnedContainer(), false);
+                    }
                 }
                 return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
             }
@@ -194,7 +197,11 @@ public class DeepNullDockBlock extends BaseEntityBlock {
         return createTickerHelper(blockEntityType, dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities.DEEP_NULL_DOCK.get(), DeepNullDockBlockEntity::serverTick);
     }
 
-    public static @Nullable ItemStack transferFluidContainerWithDockedDampNull(DeepNullDockBlockEntity dock, ItemStack heldStack, boolean simulate) {
+    public static @Nullable FluidContainerTransfer transferFluidContainerWithDockedDampNull(
+            DeepNullDockBlockEntity dock,
+            ItemStack heldStack,
+            boolean simulate
+    ) {
         DeepNullInventory inventory = dock.createInventory();
         if (inventory == null || !inventory.supportsFluidStorage() || heldStack.isEmpty()) {
             return null;
@@ -233,9 +240,9 @@ public class DeepNullDockBlock extends BaseEntityBlock {
                 inventory.setSelectedSlot(targetSlot);
             }
             if (rawBucket) {
-                return heldStack.getCount() == 1 ? new ItemStack(Items.BUCKET) : heldStack;
+                return finishFluidContainerTransfer(heldStack, new ItemStack(Items.BUCKET));
             }
-            return heldStack.getCount() == 1 ? itemHandler.getContainer() : heldStack;
+            return finishFluidContainerTransfer(heldStack, itemHandler.getContainer());
         }
 
         if (itemHandler == null) {
@@ -257,7 +264,14 @@ public class DeepNullDockBlock extends BaseEntityBlock {
         if (!simulate && inventory.getSelectedSlot() != sourceSlot) {
             inventory.setSelectedSlot(sourceSlot);
         }
-        return heldStack.getCount() == 1 ? itemHandler.getContainer() : heldStack;
+        return finishFluidContainerTransfer(heldStack, itemHandler.getContainer());
+    }
+
+    private static FluidContainerTransfer finishFluidContainerTransfer(ItemStack heldStack, ItemStack transformedContainer) {
+        if (heldStack.getCount() == 1) {
+            return new FluidContainerTransfer(transformedContainer.copy(), ItemStack.EMPTY);
+        }
+        return new FluidContainerTransfer(heldStack.copyWithCount(heldStack.getCount() - 1), transformedContainer.copy());
     }
 
     private static int resolveDockedFluidSourceSlot(DeepNullInventory inventory) {
@@ -281,5 +295,8 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             }
         }
         return FluidStack.EMPTY;
+    }
+
+    public record FluidContainerTransfer(ItemStack heldStack, ItemStack returnedContainer) {
     }
 }
