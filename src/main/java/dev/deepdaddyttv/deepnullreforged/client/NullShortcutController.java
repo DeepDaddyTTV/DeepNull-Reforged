@@ -19,6 +19,16 @@ final class NullShortcutController {
     static final int CHIP_HEIGHT = 15;
     static final int CHIP_GAP = 3;
     static final int EDGE_GAP = 11;
+    private static final int ARROW_SIZE = 7;
+    private static final int[][] LEFT_ARROW_PIXELS = {
+            {2, 0},
+            {1, 1}, {2, 1},
+            {0, 2}, {1, 2}, {2, 2}, {3, 2}, {4, 2}, {5, 2}, {6, 2},
+            {0, 3}, {1, 3}, {2, 3}, {3, 3}, {4, 3}, {5, 3}, {6, 3},
+            {0, 4}, {1, 4}, {2, 4}, {3, 4}, {4, 4}, {5, 4}, {6, 4},
+            {1, 5}, {2, 5},
+            {2, 6}
+    };
 
     private final Map<Action, NullShortcutLegendState> states = new EnumMap<>(Action.class);
     private final Map<Action, Bounds> bounds = new EnumMap<>(Action.class);
@@ -172,7 +182,7 @@ final class NullShortcutController {
         if (anchorBound != null) {
             graphics.fill(anchorBound.x(), anchorBound.y(), anchorBound.x() + anchorBound.width(), anchorBound.y() + anchorBound.height(), 0xCC10161D);
             graphics.outline(anchorBound.x(), anchorBound.y(), anchorBound.width(), anchorBound.height(), 0xFF607080);
-            drawCentered(graphics, font, anchor.shortLabel(), anchorBound, 0xFFDCE6F2);
+            drawAnchorArrow(graphics, anchorBound, anchor);
         }
     }
 
@@ -228,6 +238,28 @@ final class NullShortcutController {
         graphics.text(font, text, bound.x() + (bound.width() - font.width(text)) / 2, bound.y() + 3, color, false);
     }
 
+    private static void drawAnchorArrow(GuiGraphicsExtractor graphics, Bounds bound, Anchor anchor) {
+        int originX = bound.x() + (bound.width() - ARROW_SIZE) / 2;
+        int originY = bound.y() + (bound.height() - ARROW_SIZE) / 2;
+        for (int[] pixel : LEFT_ARROW_PIXELS) {
+            int x = pixel[0];
+            int y = pixel[1];
+            int rotatedX = switch (anchor) {
+                case LEFT -> x;
+                case TOP -> ARROW_SIZE - 1 - y;
+                case RIGHT -> ARROW_SIZE - 1 - x;
+                case GAP -> y;
+            };
+            int rotatedY = switch (anchor) {
+                case LEFT -> y;
+                case TOP -> x;
+                case RIGHT -> ARROW_SIZE - 1 - y;
+                case GAP -> ARROW_SIZE - 1 - x;
+            };
+            graphics.fill(originX + rotatedX, originY + rotatedY, originX + rotatedX + 1, originY + rotatedY + 1, 0xFFFFFFFF);
+        }
+    }
+
     private static int blend(int from, int to, float progress) {
         float t = Mth.clamp(progress, 0.0F, 1.0F);
         int a = Math.round(((from >>> 24) & 0xFF) + ((((to >>> 24) & 0xFF) - ((from >>> 24) & 0xFF)) * t));
@@ -267,12 +299,8 @@ final class NullShortcutController {
     }
 
     enum Anchor {
-        LEFT("L"), TOP("T"), RIGHT("R"), GAP("G");
+        LEFT, TOP, RIGHT, GAP;
 
-        private final String shortLabel;
-
-        Anchor(String shortLabel) { this.shortLabel = shortLabel; }
-        String shortLabel() { return shortLabel; }
         Anchor next() { return values()[(ordinal() + 1) % values().length]; }
     }
 
