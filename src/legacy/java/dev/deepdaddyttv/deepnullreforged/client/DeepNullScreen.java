@@ -107,6 +107,8 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
     private boolean extractionEditReady;
     private boolean extractionSliderDragging;
     private boolean suppressExtractionResponder;
+    /** The box text last set or sent; 1.16's text field also reports cursor moves as value changes. */
+    private String lastExtractionBoxValue = "";
 
     public DeepNullScreen(DeepNullMenu menu, PlayerInventory inventory, ITextComponent title) {
         super(menu, inventory, title);
@@ -1005,8 +1007,10 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
                 sendExtractionSetting(carryMode, pendingCarryAmount);
             }
             customExtractionBox.active = true;
+            suppressExtractionResponder = true;
             customExtractionBox.moveCursorToStart();
             customExtractionBox.setHighlightPos(customExtractionBox.getValue().length());
+            suppressExtractionResponder = false;
         } else if (payload.operation == ExtractionEditPacket.UNDO) {
             customExtractionMode = customExtractionInitialMode;
             setCustomExtractionBoxValue(customExtractionInitialValue);
@@ -1134,6 +1138,10 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
 
     private void onCustomExtractionAmountChanged(String value) {
         if (suppressExtractionResponder || !extractionEditReady || value.isEmpty() || !validStorageSlot(customExtractionSlot)) return;
+        // On 1.16 every cursor move fires the responder with unchanged text. Re-sending it would turn a Keep All
+        // slot (shown as its capacity) into a typed Custom amount, so only real edits count.
+        if (value.equals(lastExtractionBoxValue)) return;
+        lastExtractionBoxValue = value;
         long parsed;
         try {
             parsed = Long.parseLong(value);
@@ -1170,6 +1178,7 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
     private void setCustomExtractionBoxValue(int amount) {
         if (customExtractionBox == null) return;
         String value = Integer.toString(Math.max(0, amount));
+        lastExtractionBoxValue = value;
         if (value.equals(customExtractionBox.getValue())) return;
         suppressExtractionResponder = true;
         customExtractionBox.setValue(value);
