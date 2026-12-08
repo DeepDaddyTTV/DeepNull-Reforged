@@ -21,6 +21,12 @@
       "dev.deepdaddyttv.deepnullreforged.gametest.NullWorkbenchRegressionGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.CraftingTransferRegressionGameTests"
     ],
+    "emi": [
+      "dev.deepdaddyttv.deepnullreforged.integration.emi.DeepNullEmiPlugin"
+    ],
+    "rei_client": [
+      "dev.deepdaddyttv.deepnullreforged.integration.rei.DeepNullReiPlugin"
+    ],
     "jei_mod_plugin": [
       "dev.deepdaddyttv.deepnullreforged.integration.jei.DeepNullJeiPlugin"
     ]
@@ -38,6 +44,8 @@
     "ae2": "*",
     "refinedstorage": "*",
     "trinkets": "*",
+    "emi": "*",
+    "roughlyenoughitems": "*",
     "jei": "*"
   }
 }
