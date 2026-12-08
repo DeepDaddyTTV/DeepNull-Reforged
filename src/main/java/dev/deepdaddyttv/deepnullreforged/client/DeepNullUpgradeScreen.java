@@ -10,6 +10,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Optional;
 
 public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu> {
+    private static final int TOOLTIP_WRAP_WIDTH = 200;
     private static final ResourceLocation BACKGROUND_TEXTURE = DeepNullReforged.id("textures/gui/deepnull_upgrade.png");
     private static final ResourceLocation ENERGY_BACKGROUND_TEXTURE = DeepNullReforged.id("textures/gui/deepnull_upgrade_energy.png");
     private static final ResourceLocation ENERGY_FILL_TEXTURE = DeepNullReforged.id("textures/gui/deepnull_upgrade_energy_fill.png");
@@ -285,7 +287,13 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         if (!menu.supportsUpgrade(type)) {
             tooltip.add(Component.translatable("dn.upgrade_unavailable.desc").withStyle(ChatFormatting.RED));
         }
-        guiGraphics.renderTooltip(font, tooltip, Optional.empty(), mouseX, mouseY);
+        // Wrap long descriptions so the hint stays on screen at large GUI scales.
+        int maxWidth = Math.max(100, Math.min(TOOLTIP_WRAP_WIDTH, Math.max(mouseX, width - mouseX) - 24));
+        List<FormattedCharSequence> lines = new ArrayList<>();
+        for (Component line : tooltip) {
+            lines.addAll(font.split(line, maxWidth));
+        }
+        guiGraphics.renderTooltip(font, lines, mouseX, mouseY);
     }
 
     private void renderEnergyFill(GuiGraphics guiGraphics) {
