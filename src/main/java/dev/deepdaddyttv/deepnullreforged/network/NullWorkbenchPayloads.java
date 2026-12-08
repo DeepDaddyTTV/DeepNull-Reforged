@@ -42,9 +42,9 @@ public final class NullWorkbenchPayloads {
             return;
         }
         if (payload.reset()) {
-            menu.resetStyleColors();
+            menu.resetStyleColors(player);
         } else {
-            menu.applyStyleColors(payload.frameColor(), payload.glassColor());
+            menu.applyStyleColors(payload.frameColor(), payload.glassColor(), player);
         }
         menu.broadcastChanges();
     }
