@@ -80,8 +80,8 @@ public abstract class CompatContainerScreen<T extends AbstractContainerMenu> ext
     }
 
     protected void renderSlotContents(GuiGraphics graphics, ItemStack stack, Slot slot, @Nullable String countString) {
-        setBlitOffset(100);
-        itemRenderer.blitOffset = 100.0F;
+        setBlitOffset(GuiDepth.SLOT_ITEM_OFFSET);
+        itemRenderer.blitOffset = GuiDepth.SLOT_ITEM_OFFSET;
         RenderSystem.enableDepthTest();
         graphics.renderItem(stack, slot.x, slot.y);
         graphics.renderItemDecorations(font, stack, slot.x, slot.y, countString);
