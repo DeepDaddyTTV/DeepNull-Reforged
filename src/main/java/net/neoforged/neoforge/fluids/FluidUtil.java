@@ -1,9 +1,9 @@
 package net.neoforged.neoforge.fluids;
 
+import net.minecraft.core.Registry;
 import dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BucketItem;
@@ -101,7 +101,7 @@ public final class FluidUtil {
         BlockState state = level.getBlockState(pos);
         boolean mayReplace = state.canBeReplaced(fluid);
         boolean canPlaceLiquid = state.getBlock() instanceof LiquidBlockContainer container
-                && container.canPlaceLiquid(player, level, pos, state, fluid);
+                && container.canPlaceLiquid(level, pos, state, fluid);
         if (!state.isAir() && !mayReplace && !canPlaceLiquid) {
             return false;
         }
@@ -130,7 +130,7 @@ public final class FluidUtil {
             return FluidActionResult.fail();
         }
 
-        ItemStack pickedUp = bucketPickup.pickupBlock(player, level, pos, state);
+        ItemStack pickedUp = bucketPickup.pickupBlock(level, pos, state);
         if (pickedUp.isEmpty()) {
             return FluidActionResult.fail();
         }
@@ -215,7 +215,7 @@ public final class FluidUtil {
             if (!(stack.getItem() instanceof BucketItem bucketItem)) {
                 return FluidStack.EMPTY;
             }
-            for (Fluid fluid : BuiltInRegistries.FLUID) {
+            for (Fluid fluid : net.minecraft.core.registries.BuiltInRegistries.FLUID) {
                 if (fluid != Fluids.EMPTY && fluid.getBucket() == bucketItem) {
                     if (fluid instanceof FlowingFluid flowing) {
                         fluid = flowing.getSource(false).getType();

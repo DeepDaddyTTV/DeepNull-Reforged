@@ -48,9 +48,9 @@ public final class DeepNullHudState {
 
             return new HudKey(
                     held.inventorySlot(),
-                    ItemStack.hashItemAndComponents(held.stack()),
+                    hashItemAndTag(held.stack()),
                     preview.selectedSlot(),
-                    ItemStack.hashItemAndComponents(preview.itemStack()),
+                    hashItemAndTag(preview.itemStack()),
                     selectedFluid.isEmpty() ? 0 : selectedFluid.hashCode(),
                     selectedChemical.isEmpty() ? 0 : 31 * selectedChemical.chemicalId().hashCode() + Long.hashCode(selectedChemical.amount()),
                     preview.contentMode()
@@ -63,5 +63,9 @@ public final class DeepNullHudState {
                     && ((mode == DeepNullContentMode.FLUIDS && (selectedFluidHash != 0 || selectedChemicalHash != 0))
                     || (mode != DeepNullContentMode.FLUIDS && selectedHash != 0));
         }
+    }
+
+    private static int hashItemAndTag(ItemStack stack) {
+        return stack.isEmpty() ? 0 : 31 * stack.getItem().hashCode() + java.util.Objects.hashCode(stack.getTag());
     }
 }

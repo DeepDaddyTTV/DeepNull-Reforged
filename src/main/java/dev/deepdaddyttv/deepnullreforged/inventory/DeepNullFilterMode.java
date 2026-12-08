@@ -1,6 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.inventory;
 
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.Registry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -91,13 +91,13 @@ public enum DeepNullFilterMode {
     }
 
     private static boolean isNetworkEngineerItem(ItemStack stack) {
-        ResourceLocation key = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        ResourceLocation key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
         String namespace = key.getNamespace();
         return "ae2".equals(namespace) || "refinedstorage".equals(namespace);
     }
 
     private static boolean isConnectionsItem(ItemStack stack) {
-        return matchesConnectionsIdentifier(BuiltInRegistries.ITEM.getKey(stack.getItem()))
+        return matchesConnectionsIdentifier(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()))
                 || hasAnyTagWord(stack, "pipe", "connector", "wire", "cable", "conduit", "duct", "tube", "transporter", "conductor", "plug", "point", "tunnel", "bus");
     }
 
@@ -135,7 +135,7 @@ public enum DeepNullFilterMode {
     }
 
     private static boolean pathContains(ItemStack stack, String... tokens) {
-        ResourceLocation key = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        ResourceLocation key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
         return containsAny(key.getPath().toLowerCase(Locale.ROOT), tokens);
     }
 

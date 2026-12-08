@@ -13,12 +13,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import dev.deepdaddyttv.deepnullreforged.compat.RecipeHolder;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.Optional;
 
-public final class DeepNullCraftingTransferHandler implements IRecipeTransferHandler<AbstractContainerMenu, RecipeHolder<CraftingRecipe>> {
+public final class DeepNullCraftingTransferHandler implements IRecipeTransferHandler<AbstractContainerMenu, CraftingRecipe> {
     private final IRecipeTransferHandlerHelper transferHelper;
     private final Class<? extends AbstractContainerMenu> containerClass;
     private final Optional<? extends MenuType<?>> menuType;
@@ -45,19 +45,20 @@ public final class DeepNullCraftingTransferHandler implements IRecipeTransferHan
     }
 
     @Override
-    public RecipeType<RecipeHolder<CraftingRecipe>> getRecipeType() {
+    public RecipeType<CraftingRecipe> getRecipeType() {
         return RecipeTypes.CRAFTING;
     }
 
     @Override
     public IRecipeTransferError transferRecipe(
             AbstractContainerMenu container,
-            RecipeHolder<CraftingRecipe> recipe,
+            CraftingRecipe craftingRecipe,
             IRecipeSlotsView recipeSlots,
             Player player,
             boolean maxTransfer,
             boolean doTransfer
     ) {
+        RecipeHolder<CraftingRecipe> recipe = RecipeHolder.of(craftingRecipe);
         DeepNullCraftingTransferSupport.CraftingContext context = DeepNullCraftingTransferSupport.resolveContext(container);
         if (context == null) {
             return null;

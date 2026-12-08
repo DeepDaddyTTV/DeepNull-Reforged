@@ -24,7 +24,7 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import dev.deepdaddyttv.deepnullreforged.compat.RecipeHolder;
 import net.minecraft.world.level.Level;
 
 import java.lang.reflect.Method;
@@ -33,7 +33,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
@@ -512,12 +511,11 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         helper.succeed();
     }
 
-    @SuppressWarnings("unchecked")
     private static RecipeHolder<CraftingRecipe> recipe(Level level, String id) {
         return level.getRecipeManager()
-                .byKey(ResourceLocation.parse(id))
-                .filter(holder -> holder.value() instanceof CraftingRecipe)
-                .map(holder -> (RecipeHolder<CraftingRecipe>) holder)
+                .byKey(new ResourceLocation(id))
+                .filter(recipe -> recipe instanceof CraftingRecipe)
+                .map(recipe -> RecipeHolder.of((CraftingRecipe) recipe))
                 .orElseThrow(() -> new AssertionError("Missing crafting recipe " + id));
     }
 
@@ -529,6 +527,10 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         @Override
         public IJeiHelpers getJeiHelpers() {
             return jeiHelpers;
+        }
+
+        @Override
+        public <C extends net.minecraft.world.inventory.AbstractContainerMenu> void addUniversalRecipeTransferHandler(mezz.jei.api.recipe.transfer.IUniversalRecipeTransferHandler<C> handler) {
         }
 
         @Override
@@ -553,9 +555,6 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         public <C extends AbstractContainerMenu, R> void addUniversalRecipeTransferHandler(IRecipeTransferHandler<C, R> recipeTransferHandler) {
         }
 
-        @Override
-        public <C extends AbstractContainerMenu> void addUniversalRecipeTransferHandler(mezz.jei.api.recipe.transfer.IUniversalRecipeTransferHandler<C> recipeTransferHandler) {
-        }
 
         @SuppressWarnings("unchecked")
         private static <T> T proxy(Class<T> type) {
