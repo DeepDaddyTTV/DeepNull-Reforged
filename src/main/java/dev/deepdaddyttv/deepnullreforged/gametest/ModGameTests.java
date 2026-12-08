@@ -31,6 +31,7 @@ public final class ModGameTests {
         registerSuite("deepnull", DeepNullRegressionGameTests.class);
         registerSuite("ender_channel", EnderChannelGameTests.class);
         registerSuite("dock_energy", DockEnergyGameTests.class);
+        registerSuite("automation_transfer", AutomationTransferGameTests.class);
         registerSuite("workbench", NullWorkbenchRegressionGameTests.class);
         registerSuite("crafting_transfer", CraftingTransferRegressionGameTests.class);
         registerSuite("ae2", Ae2RegressionGameTests.class);
