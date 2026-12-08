@@ -19,6 +19,7 @@ final class NullShortcutController {
     static final int CHIP_HEIGHT = 15;
     static final int CHIP_GAP = 3;
     static final int EDGE_GAP = 11;
+    static final int HEADER_TITLE_GAP = 4;
     private static final int ARROW_SIZE = 7;
     private static final int[][] LEFT_ARROW_PIXELS = {
             {2, 0},
@@ -219,14 +220,15 @@ final class NullShortcutController {
     }
 
     private static Bounds chipBounds(Anchor anchor, int left, int top, int screenWidth, int screenHeight, int count, int index, int rightTabClearance) {
-        boolean header = anchor == Anchor.TOP && top < CHIP_HEIGHT + 4;
-        int titleWidth = header ? screenWidth * 2 / 5 : 0;
-        int chipWidth = anchor == Anchor.TOP ? Math.min(CHIP_WIDTH, (screenWidth - titleWidth - 18) / count - CHIP_GAP) : CHIP_WIDTH;
+        boolean header = anchor == Anchor.TOP && usesHeaderRail(top);
+        int titleWidth = header ? headerTitleWidth(screenWidth) + HEADER_TITLE_GAP : 0;
+        int available = screenWidth - titleWidth;
+        int chipWidth = anchor == Anchor.TOP ? Math.min(CHIP_WIDTH, (available - 18) / count - CHIP_GAP) : CHIP_WIDTH;
         int totalWidth = count * (chipWidth + CHIP_GAP) + 18;
         int totalHeight = count * CHIP_HEIGHT + (count - 1) * CHIP_GAP;
         int x = switch (anchor) {
             case LEFT -> left - CHIP_WIDTH - EDGE_GAP;
-            case TOP -> Math.max(0, left + titleWidth + (screenWidth - titleWidth - totalWidth) / 2);
+            case TOP -> Math.max(0, left + titleWidth + Math.max(0, (available - totalWidth) / 2));
             case RIGHT, GAP -> left + screenWidth + EDGE_GAP + rightTabClearance;
         };
         int y = switch (anchor) {
@@ -236,6 +238,23 @@ final class NullShortcutController {
         };
         return new Bounds(anchor == Anchor.TOP ? x + index * (chipWidth + CHIP_GAP) : x,
                 anchor == Anchor.TOP ? y : y + index * (CHIP_HEIGHT + CHIP_GAP), chipWidth, CHIP_HEIGHT);
+    }
+
+    /** True when the screen sits so high that a Top rail has to share the title bar. */
+    static boolean usesHeaderRail(int top) {
+        return top < CHIP_HEIGHT + 4;
+    }
+
+    /** Width reserved for the title when the Top rail shares the title bar. */
+    static int headerTitleWidth(int screenWidth) {
+        return screenWidth * 2 / 5;
+    }
+
+    /** Widest the title may draw from {@code titleX} so it keeps clear of a Top rail in the title bar. */
+    static int titleFitWidth(int top, int screenWidth, int titleX) {
+        return usesHeaderRail(top)
+                ? headerTitleWidth(screenWidth) - titleX - HEADER_TITLE_GAP
+                : screenWidth - titleX;
     }
 
     private Anchor visibleAnchor(Anchor anchor, int left, int top, int width, int height, List<Action> actions, @Nullable Rect2i panel) {

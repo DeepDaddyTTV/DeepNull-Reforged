@@ -21,6 +21,37 @@ class NullControlsTest {
     }
 
     @Test
+    void headerRailLeavesAGapAfterTheTitleForBothNullFamilies() {
+        int titleX = 7;
+        for (int count : new int[]{4, 5}) {
+            for (int width : new int[]{176, 202}) {
+                int left = 69;
+                int top = 5;
+                var rail = NullShortcutController.railArea(NullShortcutController.Anchor.TOP, left, top, width, 246, count, 0);
+                int titleEnd = left + titleX + NullShortcutController.titleFitWidth(top, width, titleX);
+                assertTrue(rail.getX() - titleEnd >= 2 * NullShortcutController.HEADER_TITLE_GAP,
+                        "rail at " + rail.getX() + " touches title ending at " + titleEnd);
+                assertTrue(rail.getX() + rail.getWidth() <= left + width);
+            }
+        }
+        assertEquals(195, NullShortcutController.titleFitWidth(80, 202, 7));
+    }
+
+    @Test
+    void narrowInfoPanelShrinksBodyTextInsteadOfSplittingWords() {
+        assertEquals(1F, InfoPanelScroll.textScale(146, 3));
+        assertEquals(1F, InfoPanelScroll.textScale(60, 1));
+        assertEquals(2F / 3F, InfoPanelScroll.textScale(60, 3));
+        assertEquals(0.75F, InfoPanelScroll.textScale(60, 4));
+        assertEquals(0.5F, InfoPanelScroll.textScale(60, 2));
+        assertEquals(122, InfoPanelScroll.textWidth(146));
+        assertEquals(44, InfoPanelScroll.textWidth(60));
+        assertEquals(8, InfoPanelScroll.textInset(60));
+        assertEquals(66, InfoPanelScroll.wrapWidth(44, 2F / 3F));
+        assertEquals(20, InfoPanelScroll.lineAdvance(3, 10, 2F / 3F));
+    }
+
+    @Test
     void railStartsAtTopAndPanelScrollStopsAtItsContents() {
         assertEquals(NullShortcutController.Anchor.TOP, NullShortcutController.DEFAULT_ANCHOR);
         var scroll = new InfoPanelScroll();
