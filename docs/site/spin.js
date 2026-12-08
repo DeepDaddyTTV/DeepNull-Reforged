@@ -100,7 +100,7 @@ async function start() {
   box.addEventListener("click", () => setTier(tier + 1));
 
   const frameLoop = now => {
-    const dt = Math.min((now - last) / 1000, 0.1);
+    const dt = Math.max(0, Math.min((now - last) / 1000, 0.1));
     last = now;
     if (visible && !still.matches) {
       const before = Math.floor((angle - Math.PI / 4) / (Math.PI * 2));
