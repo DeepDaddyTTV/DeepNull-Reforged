@@ -97,6 +97,19 @@ public final class DockTransferStorages {
 
         @Override
         public long insert(ItemVariant resource, long maxAmount, TransactionContext transaction) {
+            if (resource.isBlank() || maxAmount <= 0) {
+                return 0;
+            }
+            if (handler() instanceof DeepNullDockBlockEntity.DockAutomationHandler preferred) {
+                // Hoppers and pipes: fill the slot that already holds the item before starting an empty one.
+                ItemStack offered = resource.toStack(clampInt(maxAmount));
+                int accepted = offered.getCount() - preferred.insertPreferred(offered.copy(), true).getCount();
+                if (accepted <= 0) {
+                    return 0;
+                }
+                snapshot(transaction);
+                return accepted - preferred.insertPreferred(offered.copyWithCount(accepted), false).getCount();
+            }
             long inserted = 0;
             for (int slot = 0; slot < getSlotCount() && inserted < maxAmount; slot++) {
                 inserted += new ItemSlot(slot).insert(resource, maxAmount - inserted, transaction);
@@ -203,11 +216,20 @@ public final class DockTransferStorages {
 
         @Override
         public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
-            long inserted = 0;
-            for (int slot = 0; slot < getSlotCount() && inserted < maxAmount; slot++) {
-                inserted += new FluidSlot(slot).insert(resource, maxAmount - inserted, transaction);
+            DeepNullInventory inventory = dock.createInventory();
+            int millibuckets = clampInt(maxAmount / FluidSlot.DROPLETS_PER_MB);
+            if (inventory == null || !inventory.supportsFluidStorage() || millibuckets <= 0 || !FluidSlot.representable(resource)) {
+                return 0;
             }
-            return inserted;
+            // Pipes and pumps: fill the tank that already holds the fluid before starting an empty one.
+            FluidStack offered = new FluidStack(resource.getFluid(), millibuckets);
+            int accepted = inventory.fillFluid(offered, true);
+            if (accepted <= 0) {
+                return 0;
+            }
+            snapshot(transaction);
+            DeepNullInventory live = dock.createInventory();
+            return live == null ? 0 : (long) live.fillFluid(offered.copyWithAmount(accepted), false) * FluidSlot.DROPLETS_PER_MB;
         }
 
         @Override
@@ -230,7 +252,7 @@ public final class DockTransferStorages {
     }
 
     private final class FluidSlot implements SingleSlotStorage<FluidVariant> {
-        private static final long DROPLETS_PER_MB = FluidConstants.BUCKET / FluidType.BUCKET_VOLUME;
+        static final long DROPLETS_PER_MB = FluidConstants.BUCKET / FluidType.BUCKET_VOLUME;
         private final int slot;
 
         private FluidSlot(int slot) {
@@ -245,7 +267,7 @@ public final class DockTransferStorages {
             return inventory;
         }
 
-        private static boolean representable(FluidVariant resource) {
+        static boolean representable(FluidVariant resource) {
             // Tanks store plain fluids in whole millibuckets; refuse variants we cannot keep faithfully.
             return !resource.isBlank() && resource.equals(FluidVariant.of(resource.getFluid()));
         }
@@ -258,6 +280,10 @@ public final class DockTransferStorages {
                 return 0;
             }
             FluidStack offered = new FluidStack(resource.getFluid(), millibuckets);
+            // Keep a fluid in the tank that already holds it: an empty tank only takes it once those are full.
+            if (inventory.getFluidInSlot(slot).isEmpty() && inventory.hasMatchingFluidSlotWithRoom(offered)) {
+                return 0;
+            }
             int accepted = inventory.fillFluid(slot, offered, true);
             if (accepted <= 0) {
                 return 0;
