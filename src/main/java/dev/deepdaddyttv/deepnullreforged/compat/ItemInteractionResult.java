@@ -15,6 +15,10 @@ public enum ItemInteractionResult {
         return clientSide ? SUCCESS : CONSUME;
     }
 
+    public boolean consumesAction() {
+        return result().consumesAction();
+    }
+
     public InteractionResult result() {
         return switch (this) {
             case SUCCESS -> InteractionResult.SUCCESS;
