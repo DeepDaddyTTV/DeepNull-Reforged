@@ -631,8 +631,15 @@ public final class DeepNullPayloads {
         if (player.containerMenu.containerId == payload.containerId()) {
             returnedFromGrid = DeepNullCraftingTransferSupport.returnCurrentCraftingContents(player.containerMenu, player);
         }
+        boolean returnedFromSnapshot = false;
         if (!returnedFromGrid && !payload.craftContents().isEmpty()) {
-            DeepNullCraftingTransferSupport.returnCraftingSnapshotContents(player, payload.containerId(), payload.craftContents());
+            returnedFromSnapshot = DeepNullCraftingTransferSupport.returnCraftingSnapshotContents(player, payload.containerId(), payload.craftContents());
+        }
+        if (returnedFromGrid || returnedFromSnapshot) {
+            // Closing the grid put the items in the player's inventory before this payload took them back. The menu
+            // that is open now may never have sent those items to the client, so its slot tracking cannot see the
+            // change; send the whole menu so the client does not keep showing them.
+            player.containerMenu.sendAllDataToRemote();
         }
         ServerDeepNullJeiSession.clear(player);
     }
