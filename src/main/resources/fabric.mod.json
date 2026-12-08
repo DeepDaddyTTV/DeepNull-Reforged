@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": ["${mod_authors}"],
+  "contact": {
+    "homepage": "https://github.com/DeepDaddyTTV/DeepNull-Reforged",
+    "issues": "https://github.com/DeepDaddyTTV/DeepNull-Reforged/issues",
+    "sources": "https://github.com/DeepDaddyTTV/DeepNull-Reforged"
+  },
+  "license": "${mod_license}",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.deepdaddyttv.deepnullreforged.DeepNullReforged"
+    ],
+    "client": [
+      "dev.deepdaddyttv.deepnullreforged.client.DeepNullReforgedClient"
+    ]
+  },
+  "mixins": [
+    "deepnullreforged.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${min_loader_version}",
+    "minecraft": "1.16.x",
+    "java": ">=8",
+    "fabric": "*"
+  }
+}

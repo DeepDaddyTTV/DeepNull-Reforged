@@ -1,50 +1,29 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
-import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
-import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.world.level.Level;
 
+import javax.annotation.Nullable;
 import java.util.List;
 
 public class DeepNullUpgradeItem extends Item {
-    private final DeepNullUpgradeType type;
+    private final String upgradeId;
 
-    public DeepNullUpgradeItem(DeepNullUpgradeType type, Properties properties) {
-        super(properties.stacksTo(1));
-        this.type = type;
+    public DeepNullUpgradeItem(String upgradeId, Properties properties) {
+        super(properties);
+        this.upgradeId = upgradeId;
     }
 
-    public DeepNullUpgradeType type() {
-        return type;
+    public String getUpgradeId() {
+        return upgradeId;
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        tooltipComponents.add(Component.translatable("upgrade." + type.itemId() + ".desc").withStyle(ChatFormatting.GRAY));
-        tooltipComponents.add(upgradeKindLabel(stack).withStyle(ChatFormatting.GRAY));
-        tooltipComponents.add(Component.translatable("upgrade." + type.itemId() + ".tiers", supportedTierLabel()).withStyle(ChatFormatting.DARK_GRAY));
-    }
-
-    protected MutableComponent upgradeKindLabel(ItemStack stack) {
-        return switch (type) {
-            case STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS -> Component.translatable("upgrade.kind.dampnull");
-            case ENDER -> Component.translatable("upgrade.kind.anynull");
-            default -> Component.translatable("upgrade.kind.deepnull");
-        };
-    }
-
-    protected Component supportedTierLabel() {
-        return switch (type) {
-            case FILTER -> Component.translatable("upgrade.tiers.iron_plus");
-            case FLUID -> Component.translatable("upgrade.tiers.every_tier");
-            case ENERGY -> Component.translatable("upgrade.tiers.diamond_plus");
-            case DEEP_ENERGY -> Component.translatable("upgrade.tiers.emerald_only");
-            case AUTO_FEEDING, AUTO_SMELTING, BASIC_COMPRESSION, ADVANCED_COMPRESSION, STONEWORKS, STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS, ENDER -> Component.translatable("upgrade.tiers.every_tier");
-        };
+    public void appendHoverText(ItemStack stack, @Nullable Level world, List<Component> tooltip, TooltipFlag flag) {
+        tooltip.add(new TranslatableComponent("upgrade." + upgradeId + ".desc"));
     }
 }

@@ -2,371 +2,139 @@ package dev.deepdaddyttv.deepnullreforged.client;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
-import dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock;
-import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullHudState;
-import dev.deepdaddyttv.deepnullreforged.inventory.StoneGeneratorVariant;
-import dev.deepdaddyttv.deepnullreforged.inventory.TransferDirectionMode;
-import dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode;
-import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData;
+import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
+import dev.deepdaddyttv.deepnullreforged.network.DeepNullNetwork;
+import dev.deepdaddyttv.deepnullreforged.network.HeldNullActionPacket;
+import dev.deepdaddyttv.deepnullreforged.network.HeldNullActionPacket.Action;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
-import net.neoforged.neoforge.client.event.ScreenEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.event.client.player.ClientPickBlockApplyCallback;
 
-@EventBusSubscriber(modid = DeepNullReforged.MODID, value = Dist.CLIENT)
+/** Client hotkeys, Shift+scroll and pick-block selection, and the selection HUD. */
+@Environment(EnvType.CLIENT)
 public final class ClientGameEvents {
     private ClientGameEvents() {
     }
 
-    @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
-        Minecraft minecraft = Minecraft.getInstance();
+    public static void register() {
+        ClientTickEvents.END_CLIENT_TICK.register(ClientGameEvents::onClientTick);
+        HudRenderCallback.EVENT.register((poseStack, partialTicks) -> {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.player == null) return;
+            DeepNullHud.render(poseStack, minecraft, ClientHeldNull.find(minecraft.player));
+        });
+        ClientPickBlockApplyCallback.EVENT.register((player, result, stack) ->
+                onPickBlock(result) ? ItemStack.EMPTY : stack);
+    }
+
+    private static void onClientTick(Minecraft minecraft) {
         Player player = minecraft.player;
         if (player == null) {
-            DeepNullHudState.clear();
+            DeepNullHud.clear();
             return;
         }
+        DeepNullHud.tick(ClientHeldNull.find(player));
 
-        DeepNullUpdateChecker.tick(minecraft);
-        DeepNullHudState.tick(player);
-
-        if (ClientModEvents.TOGGLE_HUD.consumeClick()) {
-            player.displayClientMessage(hudMessage(DeepNullConfig.toggleHudEnabled()), true);
+        if (ClientKeys.TOGGLE_HUD.consumeClick()) {
+            boolean enabled = DeepNullConfig.toggleHudEnabled();
+            player.displayClientMessage(new TranslatableComponent(enabled ? "dn.hud_enabled.desc" : "dn.hud_disabled.desc"), false);
         }
 
-        if (ClientModEvents.OPEN_DEEP_NULL.consumeClick()) {
-            if (isDeepNullScreen(minecraft.screen)) {
-                player.closeContainer();
+        if (ClientKeys.OPEN_DEEP_NULL.consumeClick()) {
+            if (minecraft.screen instanceof DeepNullScreen) {
+                minecraft.player.closeContainer();
             } else if (minecraft.screen == null) {
-                int inventorySlot = ClientDeepNullAccess.findHotbarDeepNullSlot(player.getInventory());
-                if (inventorySlot >= 0) {
-                    PacketDistributor.sendToServer(new DeepNullPayloads.OpenItemMenuPayload(inventorySlot));
-                }
+                int slot = ClientHeldNull.findHotbarSlot(player.inventory);
+                if (slot >= 0) send(slot, Action.OPEN, 0);
             }
         }
 
-        if (ClientModEvents.TOGGLE_TRANSFER_LOCK.consumeClick()) {
-            if (handleTransferLockHotkey(minecraft, player)) {
-                return;
-            }
-        }
+        if (minecraft.screen != null) return;
 
-        if (ClientModEvents.TOGGLE_TRANSFER_DIRECTION.consumeClick()) {
-            if (handleTransferDirectionHotkey(minecraft, player)) {
-                return;
-            }
-        }
+        if (ClientKeys.TOGGLE_GLOBAL_AUTO_PICKUP.consumeClick()) send(0, Action.GLOBAL_AUTO_PICKUP, 0);
 
-        if (ClientModEvents.TOGGLE_SPONGE.consumeClick()) {
-            if (handleSpongeHotkey(minecraft, player)) {
-                return;
-            }
-        }
+        // consumeClick() resets each key's click count, so every binding is polled every tick.
+        boolean autoPickup = ClientKeys.TOGGLE_AUTO_PICKUP.consumeClick();
+        boolean autoFeeding = ClientKeys.TOGGLE_AUTO_FEEDING.consumeClick();
+        boolean autoSmelting = ClientKeys.TOGGLE_AUTO_SMELTING.consumeClick();
+        boolean next = ClientKeys.NEXT_ITEM.consumeClick();
+        boolean previous = ClientKeys.PREVIOUS_ITEM.consumeClick();
+        if (!autoPickup && !autoFeeding && !autoSmelting && !next && !previous) return;
 
-        if (minecraft.screen instanceof AbstractContainerScreen<?> containerScreen) {
-            ClientDeepNullJeiSession.captureCraftContents(containerScreen.getMenu());
+        ClientHeldNull held = ClientHeldNull.find(player);
+        if (held == null) return;
+        if (autoPickup) {
+            boolean enabled = !DeepNullData.isAutoPickupEnabled(held.stack);
+            toggle(player, held, Action.AUTO_PICKUP, DeepNullData.AUTO_PICKUP, enabled,
+                    enabled ? "dn.auto_pickup_enabled.desc" : "dn.auto_pickup_disabled.desc");
         }
-
-        if (minecraft.screen != null) {
-            return;
+        if (autoFeeding && DeepNullData.hasUpgrade(held.stack, "auto_feeding_upgrade")) {
+            boolean enabled = !DeepNullData.isAutoFeedingEnabled(held.stack);
+            toggle(player, held, Action.AUTO_FEEDING, DeepNullData.AUTO_FEEDING, enabled,
+                    enabled ? "dn.auto_feeding_enabled.desc" : "dn.auto_feeding_disabled.desc");
         }
-
-        if (ClientModEvents.TOGGLE_GLOBAL_AUTO_PICKUP.consumeClick()) {
-            PacketDistributor.sendToServer(DeepNullPayloads.ToggleGlobalAutoPickupPayload.INSTANCE);
+        if (autoSmelting && DeepNullData.hasUpgrade(held.stack, "auto_smelting_upgrade")) {
+            boolean enabled = !DeepNullData.isAutoSmeltingEnabled(held.stack);
+            toggle(player, held, Action.AUTO_SMELTING, DeepNullData.AUTO_SMELTING, enabled,
+                    enabled ? "dn.auto_smelting_enabled.desc" : "dn.auto_smelting_disabled.desc");
         }
-
-        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldDeepNull(player);
-        if (held == null) {
-            return;
-        }
-
-        if (ClientModEvents.TOGGLE_AUTO_PICKUP.consumeClick()) {
-            handleAutoPickupHotkey(player, held);
-        }
-
-        if (ClientModEvents.TOGGLE_AUTO_FEEDING.consumeClick()) {
-            handleAutoFeedingHotkey(player, held);
-        }
-
-        if (ClientModEvents.TOGGLE_AUTO_SMELTING.consumeClick()) {
-            handleAutoSmeltingHotkey(player, held);
-        }
-
-        if (ClientModEvents.CYCLE_STONE_GENERATOR.consumeClick()) {
-            handleStoneGeneratorHotkey(player, held);
-        }
-
-        if (ClientModEvents.NEXT_ITEM.consumeClick()) {
-            held.inventory().cycleSelected(true);
-            PacketDistributor.sendToServer(new DeepNullPayloads.SetSelectedSlotPayload(held.inventorySlot(), held.inventory().getSelectedSlot()));
-        }
-
-        if (ClientModEvents.PREVIOUS_ITEM.consumeClick()) {
-            held.inventory().cycleSelected(false);
-            PacketDistributor.sendToServer(new DeepNullPayloads.SetSelectedSlotPayload(held.inventorySlot(), held.inventory().getSelectedSlot()));
-        }
+        if (next) select(held, held.handler.findNextOccupiedSlot(held.selectedSlot(), true));
+        if (previous) select(held, held.handler.findNextOccupiedSlot(held.selectedSlot(), false));
     }
 
-    @SubscribeEvent
-    public static void onMouseScroll(InputEvent.MouseScrollingEvent event) {
+    /** Shift+scroll moves the held Null's selection. Returns true when vanilla scrolling must not run. */
+    public static boolean onMouseScroll(double scrollDelta) {
         Minecraft minecraft = Minecraft.getInstance();
-        Player player = minecraft.player;
-        if (player == null
-                || minecraft.screen != null
-                || !DeepNullConfig.isShiftScrollSelectionEnabled()
-                || !player.isShiftKeyDown()
-                || event.getScrollDeltaY() == 0.0D) {
-            return;
-        }
-
-        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldDeepNull(player);
-        if (held == null) {
-            return;
-        }
-
-        int selectedSlot = ClientInteractionLogic.cycleSelected(held.inventory(), event.getScrollDeltaY() < 0.0D);
-        PacketDistributor.sendToServer(new DeepNullPayloads.SetSelectedSlotPayload(held.inventorySlot(), selectedSlot));
-        event.setCanceled(true);
+        if (minecraft.player == null || minecraft.screen != null || !Screen.hasShiftDown()
+                || !DeepNullConfig.isShiftScrollSelectionEnabled() || scrollDelta == 0.0D) return false;
+        ClientHeldNull held = ClientHeldNull.find(minecraft.player);
+        if (held == null) return false;
+        select(held, held.handler.findNextOccupiedSlot(held.selectedSlot(), scrollDelta < 0.0D));
+        return true;
     }
 
-    @SubscribeEvent
-    public static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
+    /** Middle-click on a block selects the matching stored item. Returns true when vanilla pick must not run. */
+    private static boolean onPickBlock(HitResult result) {
         Minecraft minecraft = Minecraft.getInstance();
-        Player player = minecraft.player;
-        if (event.isUseItem() && handleInvertedDampNullUse(event, minecraft, player)) {
-            return;
-        }
-
-        if (!event.isPickBlock()) {
-            return;
-        }
-
-        if (player == null || minecraft.level == null || minecraft.hitResult == null || minecraft.hitResult.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
-            return;
-        }
-
-        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldDeepNull(player);
-        if (held == null) {
-            return;
-        }
-
-        if (held.inventory().isFluidMode()) {
-            return;
-        }
-
-        net.minecraft.world.phys.BlockHitResult hitResult = (net.minecraft.world.phys.BlockHitResult) minecraft.hitResult;
-        net.minecraft.core.BlockPos pos = hitResult.getBlockPos();
-        net.minecraft.world.level.block.state.BlockState state = minecraft.level.getBlockState(pos);
-        ItemStack targetStack = state.getCloneItemStack(minecraft.hitResult, minecraft.level, pos, player);
-        int slot = ClientInteractionLogic.pickBlockSlot(held.inventory(), targetStack);
-        if (slot >= 0) {
-            held.inventory().setSelectedSlot(slot);
-            PacketDistributor.sendToServer(new DeepNullPayloads.SetSelectedSlotPayload(held.inventorySlot(), slot));
-            event.setSwingHand(false);
-            event.setCanceled(true);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onRenderGui(RenderGuiEvent.Post event) {
-        DeepNullHudRenderer.render(event.getGuiGraphics(), event.getPartialTick());
-    }
-
-    @SubscribeEvent
-    public static void onScreenClosing(ScreenEvent.Closing event) {
-        if (!(event.getScreen() instanceof AbstractContainerScreen<?> containerScreen)) {
-            return;
-        }
-
-        if (!ClientDeepNullJeiSession.shouldReturn(containerScreen.getMenu())) {
-            return;
-        }
-
-        PacketDistributor.sendToServer(new DeepNullPayloads.CraftingReturnPayload(
-                containerScreen.getMenu().containerId,
-                ClientDeepNullJeiSession.craftingReturnContents(containerScreen.getMenu())
-        ));
-        ClientDeepNullJeiSession.clear();
-    }
-
-    @SubscribeEvent
-    public static void onDeepNullMiddleClick(ScreenEvent.MouseButtonPressed.Pre event) {
-        if (event.getButton() != 2 || !(event.getScreen() instanceof DeepNullScreen screen)) {
-            return;
-        }
-        if (screen.handleBlockedMiddleClick(event.getMouseX(), event.getMouseY())) {
-            event.setCanceled(true);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onDeepNullMiddleRelease(ScreenEvent.MouseButtonReleased.Pre event) {
-        if (event.getButton() != 2 || !(event.getScreen() instanceof DeepNullScreen screen)) {
-            return;
-        }
-        if (screen.handleBlockedMiddleRelease(event.getMouseX(), event.getMouseY())) {
-            event.setCanceled(true);
-        }
-    }
-
-    private static boolean handleTransferLockHotkey(Minecraft minecraft, Player player) {
-        if (minecraft.screen instanceof DeepNullScreen screen) {
-            TransferOutputMode next = screen.toggleTransferOutputMode();
-            player.displayClientMessage(ClientUiText.transferOutputModeMessage(false, next), true);
-            return true;
-        }
-        if (minecraft.screen instanceof DeepNullFluidScreen screen) {
-            TransferOutputMode next = screen.toggleTransferOutputMode();
-            player.displayClientMessage(ClientUiText.transferOutputModeMessage(true, next), true);
-            return true;
-        }
-        if (minecraft.screen != null) {
-            return false;
-        }
-
-        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldDeepNull(player);
-        if (held == null) {
-            return false;
-        }
-
-        TransferOutputMode next = held.inventory().cycleTransferOutputMode();
-        PacketDistributor.sendToServer(new DeepNullPayloads.HeldTransferModePayload(held.inventorySlot(), next.ordinal()));
-        player.displayClientMessage(ClientUiText.transferOutputModeMessage(held.inventory().isFluidOnly(), next), true);
+        if (minecraft.player == null || minecraft.level == null || result == null
+                || result.getType() != HitResult.Type.BLOCK) return false;
+        ClientHeldNull held = ClientHeldNull.find(minecraft.player);
+        if (held == null) return false;
+        BlockHitResult hit = (BlockHitResult) result;
+        BlockPos pos = hit.getBlockPos();
+        BlockState state = minecraft.level.getBlockState(pos);
+        ItemStack target = state.getBlock().getCloneItemStack(minecraft.level, pos, state);
+        int slot = held.handler.findMatchingSlot(target);
+        if (slot < 0) return false;
+        select(held, slot);
         return true;
     }
 
-    private static boolean handleTransferDirectionHotkey(Minecraft minecraft, Player player) {
-        if (minecraft.screen instanceof DeepNullScreen screen) {
-            TransferDirectionMode next = screen.toggleTransferDirectionMode();
-            player.displayClientMessage(ClientUiText.transferDirectionModeMessage(false, next), true);
-            return true;
-        }
-        if (minecraft.screen instanceof DeepNullFluidScreen screen) {
-            TransferDirectionMode next = screen.toggleTransferDirectionMode();
-            player.displayClientMessage(ClientUiText.transferDirectionModeMessage(true, next), true);
-            return true;
-        }
-        if (minecraft.screen != null) {
-            return false;
-        }
-
-        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldDeepNull(player);
-        if (held == null) {
-            return false;
-        }
-
-        TransferDirectionMode next = held.inventory().cycleTransferDirectionMode();
-        PacketDistributor.sendToServer(new DeepNullPayloads.HeldTransferDirectionPayload(held.inventorySlot(), next.ordinal()));
-        player.displayClientMessage(ClientUiText.transferDirectionModeMessage(held.inventory().isFluidOnly(), next), true);
-        return true;
+    private static void select(ClientHeldNull held, int slot) {
+        if (slot < 0) return;
+        held.stack.getOrCreateTag().putInt(DeepNullItem.SELECTED_SLOT_TAG, slot);
+        send(held.inventorySlot, Action.SELECT_SLOT, slot);
     }
 
-    private static boolean handleSpongeHotkey(Minecraft minecraft, Player player) {
-        if (minecraft.screen != null && !(minecraft.screen instanceof DeepNullFluidScreen)) {
-            return false;
-        }
-
-        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldDeepNull(player);
-        if (held == null || !held.inventory().isFluidOnly() || !held.inventory().hasSpongeUpgrade()) {
-            return false;
-        }
-
-        boolean next = !held.inventory().isSpongeEnabled();
-        held.inventory().setSpongeEnabled(next);
-        PacketDistributor.sendToServer(new DeepNullPayloads.HeldSpongeTogglePayload(held.inventorySlot(), next));
-        player.displayClientMessage(Component.translatable(next ? "dn.sponge_enabled.desc" : "dn.sponge_disabled.desc"), true);
-        return true;
+    private static void toggle(Player player, ClientHeldNull held, Action action, String key, boolean enabled, String message) {
+        DeepNullData.setFlag(held.stack, key, enabled);
+        send(held.inventorySlot, action, enabled ? 1 : 0);
+        player.displayClientMessage(new TranslatableComponent(message), false);
     }
 
-    private static void handleAutoPickupHotkey(Player player, ClientDeepNullAccess.HeldDeepNull held) {
-        if (held.inventory().isFluidOnly()) {
-            return;
-        }
-        boolean next = !held.inventory().isAutoPickupEnabled();
-        held.inventory().setAutoPickupEnabled(next);
-        PacketDistributor.sendToServer(new DeepNullPayloads.HeldAutoPickupPayload(held.inventorySlot(), next));
-        player.displayClientMessage(Component.translatable(next ? "dn.auto_pickup_enabled.desc" : "dn.auto_pickup_disabled.desc"), true);
-    }
-
-    private static void handleAutoFeedingHotkey(Player player, ClientDeepNullAccess.HeldDeepNull held) {
-        if (!held.inventory().hasAutoFeedingUpgrade()) {
-            return;
-        }
-        boolean next = !held.inventory().isAutoFeedingEnabled();
-        held.inventory().setAutoFeedingEnabled(next);
-        PacketDistributor.sendToServer(new DeepNullPayloads.HeldAutoFeedingPayload(held.inventorySlot(), next));
-        player.displayClientMessage(Component.translatable(next ? "dn.auto_feeding_enabled.desc" : "dn.auto_feeding_disabled.desc"), true);
-    }
-
-    private static void handleAutoSmeltingHotkey(Player player, ClientDeepNullAccess.HeldDeepNull held) {
-        if (!held.inventory().hasAutoSmeltingUpgrade()) {
-            return;
-        }
-        boolean next = !held.inventory().isAutoSmeltingEnabled();
-        held.inventory().setAutoSmeltingEnabled(next);
-        PacketDistributor.sendToServer(new DeepNullPayloads.HeldAutoSmeltingPayload(held.inventorySlot(), next));
-        player.displayClientMessage(Component.translatable(next ? "dn.auto_smelting_enabled.desc" : "dn.auto_smelting_disabled.desc"), true);
-    }
-
-    private static void handleStoneGeneratorHotkey(Player player, ClientDeepNullAccess.HeldDeepNull held) {
-        if (!held.inventory().isFluidOnly() || !held.inventory().hasStoneGeneratorUpgrade()) {
-            return;
-        }
-        StoneGeneratorVariant next = held.inventory().getStoneGeneratorVariant().cycle(true);
-        held.inventory().setStoneGeneratorVariant(next);
-        PacketDistributor.sendToServer(new DeepNullPayloads.HeldStoneVariantPayload(held.inventorySlot(), next.ordinal()));
-        player.displayClientMessage(Component.translatable("dn.stone_type.desc").append(": ").append(next.displayName()), true);
-    }
-
-    private static boolean handleInvertedDampNullUse(InputEvent.InteractionKeyMappingTriggered event, Minecraft minecraft, Player player) {
-        if (!DeepNullConfig.isDampNullInteractionInverted() || player == null || minecraft.screen != null) {
-            return false;
-        }
-
-        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldDeepNull(player);
-        if (held == null || !held.inventory().isFluidOnly()) {
-            return false;
-        }
-
-        boolean targetingBlock = minecraft.hitResult != null && minecraft.hitResult.getType() == HitResult.Type.BLOCK;
-        if (targetingBlock && minecraft.level != null && minecraft.hitResult instanceof BlockHitResult blockHitResult
-                && minecraft.level.getBlockState(blockHitResult.getBlockPos()).getBlock() instanceof DeepNullDockBlock) {
-            return false;
-        }
-        if (!player.isShiftKeyDown()) {
-            event.setCanceled(true);
-            event.setSwingHand(false);
-            PacketDistributor.sendToServer(new DeepNullPayloads.OpenItemMenuPayload(held.inventorySlot()));
-            return true;
-        }
-
-        if (!targetingBlock) {
-            event.setCanceled(true);
-            event.setSwingHand(false);
-            return true;
-        }
-        return false;
-    }
-
-    private static boolean isDeepNullScreen(net.minecraft.client.gui.screens.Screen screen) {
-        return screen instanceof DeepNullScreen
-                || screen instanceof DeepNullFluidScreen
-                || screen instanceof DeepNullUpgradeScreen
-                || screen instanceof DeepNullFilterScreen;
-    }
-
-    private static Component hudMessage(boolean enabled) {
-        return Component.translatable(enabled ? "dn.hud_enabled.desc" : "dn.hud_disabled.desc");
+    private static void send(int inventorySlot, Action action, int value) {
+        DeepNullNetwork.CHANNEL.sendToServer(new HeldNullActionPacket(inventorySlot, action, value));
     }
 }

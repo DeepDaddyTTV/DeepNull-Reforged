@@ -3,7 +3,7 @@ name: Build
 on: [push, pull_request]
 
 jobs:
-  base:
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -12,85 +12,27 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Setup JDK 8
+      - name: Setup JDK 21
         uses: actions/setup-java@v4
         with:
-          java-version: '8'
+          java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build and run unit tests
-        run: ./gradlew build --stacktrace -PincludeJeiRuntime=false -PincludeMekanismRuntime=false -PincludeAe2Runtime=false
+        run: ./gradlew build --stacktrace
 
-      - name: Run Forge recipe and gameplay regressions
-        run: ./gradlew runData --stacktrace -PincludeJeiRuntime=false -PincludeMekanismRuntime=false -PincludeAe2Runtime=false
-
-      - name: Upload port jar
-        uses: actions/upload-artifact@v4
-        with:
-          name: deepnull-reforged-1.16.5
-          path: build/libs/*.jar
+      - name: Run Fabric recipe and gameplay regressions
+        run: ./gradlew runRegression --stacktrace
 
       - name: Upload test logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: deepnull-base-logs
+          name: deepnull-fabric-1.16.5-logs
           path: |
-            run/logs/**
-            run-data/logs/**
-            logs/**
-            crash-reports/**
-            build/reports/**
-            build/test-results/**
-
-  optional-integrations:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: jei
-            gradle_args: "-PincludeJeiRuntime=true -PincludeMekanismRuntime=false -PincludeAe2Runtime=false"
-          - name: mekanism
-            gradle_args: "-PincludeJeiRuntime=false -PincludeMekanismRuntime=true -PincludeAe2Runtime=false"
-          - name: ae2-mekanism
-            gradle_args: "-PincludeJeiRuntime=false -PincludeMekanismRuntime=true -PincludeAe2Runtime=true"
-          - name: all-integrations
-            gradle_args: "-PincludeJeiRuntime=true -PincludeMekanismRuntime=true -PincludeAe2Runtime=true"
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-
-      - name: Setup JDK 8
-        uses: actions/setup-java@v4
-        with:
-          java-version: '8'
-          distribution: 'temurin'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Build and run unit tests
-        run: ./gradlew build --stacktrace ${{ matrix.gradle_args }}
-
-      - name: Run Forge recipe and gameplay regressions
-        run: ./gradlew runData --stacktrace ${{ matrix.gradle_args }}
-
-      - name: Upload test logs
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: deepnull-${{ matrix.name }}-logs
-          path: |
-            run/logs/**
-            run-data/logs/**
-            logs/**
-            crash-reports/**
+            run-regression/logs/**
             build/reports/**
             build/test-results/**
