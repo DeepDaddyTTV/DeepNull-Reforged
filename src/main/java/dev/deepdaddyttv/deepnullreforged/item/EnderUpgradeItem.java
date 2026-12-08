@@ -172,15 +172,15 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
     }
 
     /**
-     * The anvil result for copying a card: a linked card on the left and a blank Ender Upgrade on the right
-     * give a second card on the same channel. Returns empty when the inputs are not a copy.
+     * The Null Workbench copy of a card: a card on a channel plus a blank Ender Upgrade give a second card on the
+     * same channel. The blank card is used up and the original is kept. Returns empty when the inputs are not a copy.
      */
-    public static ItemStack anvilCopy(ItemStack left, ItemStack right) {
-        if (left.getCount() != 1 || getChannel(left) == null
-                || right.isEmpty() || !(right.getItem() instanceof EnderUpgradeItem) || isLinked(right)) {
+    public static ItemStack channelCopy(ItemStack linked, ItemStack blank) {
+        if (linked.isEmpty() || getChannel(linked) == null
+                || blank.isEmpty() || !(blank.getItem() instanceof EnderUpgradeItem) || isLinked(blank)) {
             return ItemStack.EMPTY;
         }
-        return left.copyWithCount(1);
+        return linked.copyWithCount(1);
     }
 
     /** True when the two cards point at the same channel. */

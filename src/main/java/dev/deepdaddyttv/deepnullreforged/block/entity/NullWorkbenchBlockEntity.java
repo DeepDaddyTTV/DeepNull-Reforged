@@ -6,6 +6,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
+import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
@@ -285,7 +286,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             return;
         }
 
-        NullWorkbenchRecipes.CraftRecipe recipe = findCraftRecipe();
+        WorkbenchCraft recipe = findCraft();
         if (recipe == null || !canOutput(recipe.result())) {
             if (craftProgress != 0) {
                 craftProgress = 0;
@@ -302,7 +303,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         }
 
         craftProgress = 0;
-        consumeIngredients(recipe);
+        recipe.consume().run();
         ItemStack output = items.getStackInSlot(OUTPUT_SLOT);
         if (output.isEmpty()) {
             items.setStackInSlot(OUTPUT_SLOT, recipe.result().copy());
@@ -441,6 +442,57 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
                 }
             }
         }
+    }
+
+    /** What the Craft tab will make, and how it takes its inputs. */
+    private record WorkbenchCraft(ItemStack result, Runnable consume) {
+    }
+
+    private @Nullable WorkbenchCraft findCraft() {
+        WorkbenchCraft enderCopy = findEnderCopy();
+        if (enderCopy != null) {
+            return enderCopy;
+        }
+        NullWorkbenchRecipes.CraftRecipe recipe = findCraftRecipe();
+        return recipe == null ? null : new WorkbenchCraft(recipe.result(), () -> consumeIngredients(recipe));
+    }
+
+    /**
+     * A card on an Ender channel plus a blank Ender Upgrade, and nothing else, copy the card: the output is a
+     * second card on the same channel, the blank card is used up, and the original stays in its slot.
+     */
+    private @Nullable WorkbenchCraft findEnderCopy() {
+        int linkedSlot = -1;
+        int blankSlot = -1;
+        for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
+            ItemStack stack = items.getStackInSlot(slot);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            if (!(stack.getItem() instanceof EnderUpgradeItem)) {
+                return null;
+            }
+            if (EnderUpgradeItem.getChannel(stack) != null && linkedSlot < 0) {
+                linkedSlot = slot;
+            } else if (!EnderUpgradeItem.isLinked(stack) && blankSlot < 0) {
+                blankSlot = slot;
+            } else {
+                return null;
+            }
+        }
+        if (linkedSlot < 0 || blankSlot < 0) {
+            return null;
+        }
+        ItemStack copy = EnderUpgradeItem.channelCopy(items.getStackInSlot(linkedSlot), items.getStackInSlot(blankSlot));
+        if (copy.isEmpty()) {
+            return null;
+        }
+        int consumedSlot = blankSlot;
+        return new WorkbenchCraft(copy, () -> {
+            ItemStack blank = items.getStackInSlot(consumedSlot).copy();
+            blank.shrink(1);
+            items.setStackInSlot(consumedSlot, blank.isEmpty() ? ItemStack.EMPTY : blank);
+        });
     }
 
     private @Nullable NullWorkbenchRecipes.CraftRecipe findCraftRecipe() {
