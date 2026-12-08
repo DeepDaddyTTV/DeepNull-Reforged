@@ -217,6 +217,9 @@ public final class FluidUtil {
             }
             for (Fluid fluid : BuiltInRegistries.FLUID) {
                 if (fluid != Fluids.EMPTY && fluid.getBucket() == bucketItem) {
+                    if (fluid instanceof FlowingFluid flowing) {
+                        fluid = flowing.getSource(false).getType();
+                    }
                     return new FluidStack(fluid, FluidType.BUCKET_VOLUME);
                 }
             }

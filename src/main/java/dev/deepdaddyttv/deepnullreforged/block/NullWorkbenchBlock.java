@@ -189,6 +189,13 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
 
     @Override
     protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+        if (state.getValue(PART) == NullWorkbenchPart.MAIN) {
+            return true;
+        }
+        return hasCounterpart(state, level, pos);
+    }
+
+    private boolean hasCounterpart(BlockState state, LevelReader level, BlockPos pos) {
         BlockPos counterpartPos = counterpartPos(state, pos);
         BlockState counterpartState = level.getBlockState(counterpartPos);
         return counterpartState.is(this)
@@ -207,7 +214,7 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
             BlockState neighborState,
             RandomSource random
     ) {
-        if (!canSurvive(state, level, pos)) {
+        if (neighborPos.equals(counterpartPos(state, pos)) && !hasCounterpart(state, level, pos)) {
             return Blocks.AIR.defaultBlockState();
         }
         return super.updateShape(state, level, scheduledTickAccess, pos, direction, neighborPos, neighborState, random);

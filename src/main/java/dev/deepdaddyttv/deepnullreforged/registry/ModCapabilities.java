@@ -43,6 +43,66 @@ public final class ModCapabilities {
     }
 
     public static void register() {
+        EnergyStorage.ITEM.registerFallback((stack, context) -> {
+            DeepNullInventory inventory = createInventory(stack);
+            return inventory != null && inventory.hasEnergyUpgrade() ? new NullItemEnergyStorage(context) : null;
+        });
+        EnergyStorage.SIDED.registerForBlockEntity((dock, side) -> new NullDockEnergyStorage(dock), ModBlockEntities.DEEP_NULL_DOCK.get());
+    }
+
+    private static final class NullItemEnergyStorage implements EnergyStorage {
+        private final ContainerItemContext context;
+
+        private NullItemEnergyStorage(ContainerItemContext context) {
+            this.context = context;
+        }
+
+        private DeepNullInventory inventory() {
+            return createInventory(context.getItemVariant().toStack());
+        }
+
+        private long transfer(long amount, boolean insert, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) {
+            if (amount < 0) throw new IllegalArgumentException("Negative energy transfer");
+            DeepNullInventory inventory = inventory();
+            if (inventory == null || context.getAmount() != 1) return 0;
+            int moved = insert ? inventory.receiveEnergy(toInt(amount), false) : inventory.extractEnergy(toInt(amount), false);
+            if (moved == 0) return 0;
+            try (Transaction nested = transaction.openNested()) {
+                if (context.exchange(ItemVariant.of(inventory.backingStack()), 1, nested) != 1) return 0;
+                nested.commit();
+                return moved;
+            }
+        }
+
+        @Override public long insert(long amount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) { return transfer(amount, true, transaction); }
+        @Override public long extract(long amount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) { return transfer(amount, false, transaction); }
+        @Override public long getAmount() { DeepNullInventory inventory = inventory(); return inventory == null ? 0 : inventory.getEnergyStored(); }
+        @Override public long getCapacity() { DeepNullInventory inventory = inventory(); return inventory == null ? 0 : inventory.getEnergyCapacity(); }
+    }
+
+    private static final class NullDockEnergyStorage extends net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant<ItemStack> implements EnergyStorage {
+        private final DeepNullDockBlockEntity dock;
+
+        private NullDockEnergyStorage(DeepNullDockBlockEntity dock) { this.dock = dock; }
+        @Override protected ItemStack createSnapshot() { return dock.getStoredDeepNull().copy(); }
+        @Override protected void readSnapshot(ItemStack snapshot) {
+            dock.getStoredDeepNull().set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                    snapshot.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY));
+            dock.markStoredDeepNullChanged();
+        }
+
+        private long transfer(long amount, boolean insert, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) {
+            if (amount < 0) throw new IllegalArgumentException("Negative energy transfer");
+            DeepNullInventory inventory = dock.createInventory();
+            if (inventory == null) return 0;
+            updateSnapshots(transaction);
+            return insert ? inventory.receiveEnergy(toInt(amount), false) : inventory.extractEnergy(toInt(amount), false);
+        }
+
+        @Override public long insert(long amount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) { return transfer(amount, true, transaction); }
+        @Override public long extract(long amount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) { return transfer(amount, false, transaction); }
+        @Override public long getAmount() { DeepNullInventory inventory = dock.createInventory(); return inventory == null ? 0 : inventory.getEnergyStored(); }
+        @Override public long getCapacity() { DeepNullInventory inventory = dock.createInventory(); return inventory == null ? 0 : inventory.getEnergyCapacity(); }
     }
 
     public static @Nullable IItemHandler getItemHandler(ItemStack stack) {
@@ -58,13 +118,13 @@ public final class ModCapabilities {
         return new DeepNullFluidHandler(inventory, stack, true);
     }
 
-    public static @Nullable IEnergyStorage getEnergyStorage(ItemStack stack) {
+    public static @Nullable IEnergyStorage getEnergyStorage(ItemStack stack, ContainerItemContext context) {
         DeepNullInventory inventory = createInventory(stack);
         if (inventory != null && inventory.hasEnergyUpgrade()) {
             return new DeepNullEnergyStorage(inventory);
         }
 
-        EnergyStorage fabricStorage = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
+        EnergyStorage fabricStorage = context.find(EnergyStorage.ITEM);
         return fabricStorage == null ? null : new FabricEnergyStorage(fabricStorage);
     }
 
@@ -210,7 +270,7 @@ public final class ModCapabilities {
     }
 
     private static int fromFabricAmount(long amount) {
-        return (int) Math.min(Integer.MAX_VALUE, amount * FluidType.BUCKET_VOLUME / FluidConstants.BUCKET);
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(0, amount) / (FluidConstants.BUCKET / FluidType.BUCKET_VOLUME));
     }
 
     private static long toFabricAmount(int amount) {
@@ -223,7 +283,8 @@ public final class ModCapabilities {
 
     private static @Nullable StorageView<FluidVariant> firstFluidView(Storage<FluidVariant> storage) {
         for (StorageView<FluidVariant> view : storage.nonEmptyViews()) {
-            if (!view.isResourceBlank() && view.getAmount() > 0) {
+            if (!view.isResourceBlank() && view.getAmount() >= FluidConstants.BUCKET / FluidType.BUCKET_VOLUME
+                    && view.getResource().equals(FluidVariant.of(view.getResource().getFluid()))) {
                 return view;
             }
         }
@@ -399,6 +460,7 @@ public final class ModCapabilities {
 
             try (Transaction transaction = Transaction.openOuter()) {
                 long inserted = storage.insert(FluidVariant.of(resource.getFluid()), toFabricAmount(resource.getAmount()), transaction);
+                if (inserted % (FluidConstants.BUCKET / FluidType.BUCKET_VOLUME) != 0) return 0;
                 if (!action.simulate()) {
                     transaction.commit();
                 }
@@ -415,6 +477,7 @@ public final class ModCapabilities {
 
             try (Transaction transaction = Transaction.openOuter()) {
                 long extracted = storage.extract(FluidVariant.of(resource.getFluid()), toFabricAmount(resource.getAmount()), transaction);
+                if (extracted % (FluidConstants.BUCKET / FluidType.BUCKET_VOLUME) != 0) return FluidStack.EMPTY;
                 if (!action.simulate()) {
                     transaction.commit();
                 }
@@ -439,6 +502,7 @@ public final class ModCapabilities {
             FluidVariant resource = view.getResource();
             try (Transaction transaction = Transaction.openOuter()) {
                 long extracted = storage.extract(resource, toFabricAmount(maxDrain), transaction);
+                if (extracted % (FluidConstants.BUCKET / FluidType.BUCKET_VOLUME) != 0) return FluidStack.EMPTY;
                 if (!action.simulate()) {
                     transaction.commit();
                 }
