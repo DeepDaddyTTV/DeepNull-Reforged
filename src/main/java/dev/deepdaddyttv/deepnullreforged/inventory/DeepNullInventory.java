@@ -2210,6 +2210,14 @@ public class DeepNullInventory extends ItemStackHandler {
         return insertIntoExistingSlotsOnly(stack, simulate);
     }
 
+    /** True when a slot already holding this item (or tag-matching it) still has room for at least one more. */
+    public boolean hasMatchingSlotWithRoom(ItemStack stack) {
+        if (fluidOnly || stack.isEmpty()) {
+            return false;
+        }
+        return insertIntoExistingSlotsOnly(stack.copyWithCount(1), true).isEmpty();
+    }
+
     public ItemStack insertIntoExistingSlotsOnly(ItemStack stack, boolean simulate) {
         ItemStack remaining = insertIntoMatchingSlotsPrepared(stack, simulate, true);
         return insertIntoMatchingSlotsPrepared(remaining, simulate, false);

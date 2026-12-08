@@ -1678,4 +1678,45 @@ public final class DeepNullRegressionGameTests {
         Vec3 pos = helper.absoluteVec(new Vec3(x, y, z));
         return new ItemEntity(helper.getLevel(), pos.x, pos.y, pos.z, stack);
     }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void held_dampnull_fluid_capability_changes_the_dampnull_itself(GameTestHelper helper) {
+        ItemStack damp = DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON);
+        new DeepNullInventory(DeepNullTier.IRON, damp, helper.getLevel().registryAccess(), null)
+                .fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+        var handler = damp.getCapability(Capabilities.FluidHandler.ITEM);
+        helper.assertTrue(handler != null, "A DampNull exposes a fluid handler");
+        helper.assertValueEqual(handler.drain(400, IFluidHandler.FluidAction.EXECUTE).getAmount(), 400, "Draining takes 400 mB");
+        helper.assertValueEqual(new DeepNullInventory(DeepNullTier.IRON, damp, helper.getLevel().registryAccess(), null).getFluidInSlot(0).getAmount(), 600,
+                "The drain comes out of the DampNull itself, not a copy");
+        helper.assertValueEqual(handler.fill(new FluidStack(Fluids.WATER, 250), IFluidHandler.FluidAction.EXECUTE), 250, "Filling adds 250 mB");
+        helper.assertValueEqual(new DeepNullInventory(DeepNullTier.IRON, damp, helper.getLevel().registryAccess(), null).getFluidInSlot(0).getAmount(), 850,
+                "The fill goes into the DampNull itself");
+        helper.assertTrue(handler.getContainer() == damp, "The handler's container is the DampNull stack");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dock_automation_fills_the_matching_slot_before_an_empty_one(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 1, 1);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        dock.createInventory().setStackInSlot(3, new ItemStack(Items.COBBLESTONE, 10));
+        var handler = dock.getAutomationHandler(Direction.UP);
+        ItemStack remaining = new ItemStack(Items.COBBLESTONE, 5);
+        // A hopper or pipe offers the stack to each slot in turn.
+        for (int slot = 0; slot < handler.getSlots() && !remaining.isEmpty(); slot++) {
+            remaining = handler.insertItem(slot, remaining, false);
+        }
+        helper.assertTrue(remaining.isEmpty(), "All five cobblestone go in");
+        DeepNullInventory after = dock.createInventory();
+        helper.assertValueEqual(after.getStackInSlot(3).getCount(), 15, "They join the slot that already holds cobblestone");
+        helper.assertTrue(after.getStackInSlot(0).isEmpty(), "The first empty slot stays empty");
+
+        ItemStack dirt = handler.insertItem(0, new ItemStack(Items.DIRT, 4), false);
+        helper.assertTrue(dirt.isEmpty(), "A new item still goes into an empty slot");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 4, "Dirt takes the empty slot");
+        helper.succeed();
+    }
 }

@@ -420,4 +420,26 @@ public final class EnderChannelGameTests {
         helper.assertValueEqual(linkedCards, 2, "The player ends with the original and the copy");
         helper.succeed();
     }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void simulated_fluid_transfers_leave_a_linked_docked_dampnull_unchanged(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON));
+        dock.createInventory().fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+        linkedCard(helper, dock);
+        helper.assertTrue(dock.createInventory().isOnEnderChannel(), "The docked DampNull is on a channel");
+        dock.setAutoExportEnabled(true);
+        var handler = helper.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK,
+                helper.absolutePos(DOCK), net.minecraft.core.Direction.UP);
+        helper.assertTrue(handler != null, "The dock exposes a fluid handler");
+        var simulate = net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE;
+        helper.assertValueEqual(handler.fill(new FluidStack(Fluids.WATER, 500), simulate), 500, "A simulated fill reports 500 mB");
+        helper.assertValueEqual(handler.drain(300, simulate).getAmount(), 300, "A simulated drain reports 300 mB");
+        helper.assertValueEqual(handler.drain(new FluidStack(Fluids.WATER, 200), simulate).getAmount(), 200, "A simulated drain by fluid reports 200 mB");
+        helper.assertValueEqual(dock.createInventory().getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME,
+                "Simulated transfers create or delete no fluid on the channel");
+        helper.assertValueEqual(handler.drain(300, net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE).getAmount(), 300,
+                "A real drain takes 300 mB");
+        helper.assertValueEqual(dock.createInventory().getFluidInSlot(0).getAmount(), 700, "The real drain comes off the channel");
+        helper.succeed();
+    }
 }
