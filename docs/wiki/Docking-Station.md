@@ -15,6 +15,7 @@ The Docking Station holds one DeepNull or DampNull and exposes it to automation.
 - Shift-right-click with any item in hand to retrieve the docked DeepNull or DampNull
 - Mining the Docking Station drops its stored Null and generator buffer as well as the dock itself
 - Docked generator DampNulls use the dock buffer for generated item output
+- A docked DampNull holding water lets touching docked DeepNulls make clay with Stoneworks
 - Shift-right-click a docked Null with an Ender Upgrade to start an Ender channel; see [Ender Upgrade](Ender-Upgrade)
 
 ## Crafting

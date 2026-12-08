@@ -162,6 +162,27 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         setChangedAndSync(false);
     }
 
+    /**
+     * True when a Docking Station touching this one (sides, edges or corners) holds a DampNull with at least one
+     * bucket of water. That water lets a docked DeepNull's Stoneworks make clay, like carrying a DampNull does.
+     * The water is not used up.
+     */
+    public static boolean hasNearbyWaterDampNull(Level level, BlockPos pos) {
+        for (BlockPos neighbor : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) {
+            if (neighbor.equals(pos) || !level.isLoaded(neighbor)) {
+                continue;
+            }
+            if (level.getBlockEntity(neighbor) instanceof DeepNullDockBlockEntity other
+                    && other.getStoredDeepNull().getItem() instanceof DampNullItem) {
+                DeepNullInventory dampInventory = other.createInventory();
+                if (dampInventory != null && dampInventory.containsFluidAmountAtLeast(net.minecraft.world.level.material.Fluids.WATER, dev.deepdaddyttv.deepnullreforged.compat.fluids.FluidType.BUCKET_VOLUME)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public static void serverTick(Level level, BlockPos pos, BlockState state, DeepNullDockBlockEntity dock) {
         if (!dock.hasStoredDeepNull()) {
             return;
@@ -180,7 +201,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
             DeepNullInventory inventory = dock.createInventory();
             if (inventory != null && inventory.hasStoneworksUpgrade()) {
-                inventory.runStoneworksCycle(false);
+                inventory.runStoneworksCycle(hasNearbyWaterDampNull(level, pos));
             }
             return;
         }
