@@ -7,7 +7,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
@@ -38,12 +37,10 @@ public final class DeepNullChannel {
             return;
         }
         channel = NetworkRegistry.newSimpleChannel(name, () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
-        channel.messageBuilder(Envelope.class, 0, NetworkDirection.PLAY_TO_SERVER)
-                .encoder(DeepNullChannel::encode)
-                .decoder(DeepNullChannel::decode)
-                .consumer(DeepNullChannel::handleOnMainThread)
-                .add();
-        channel.messageBuilder(Envelope.class, 1, NetworkDirection.PLAY_TO_CLIENT)
+        // One registration with no direction: Forge keys the encoder by message class, so a second registration of
+        // Envelope would take over the encoder for both directions and the server would reject every client packet.
+        // handle() checks each payload's direction instead.
+        channel.messageBuilder(Envelope.class, 0)
                 .encoder(DeepNullChannel::encode)
                 .decoder(DeepNullChannel::decode)
                 .consumer(DeepNullChannel::handleOnMainThread)
