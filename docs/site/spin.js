@@ -117,4 +117,4 @@ async function start() {
   requestAnimationFrame(frameLoop);
 }
 
-start().catch(() => box.classList.add("fallback"));
+start().catch(() => box.remove());
