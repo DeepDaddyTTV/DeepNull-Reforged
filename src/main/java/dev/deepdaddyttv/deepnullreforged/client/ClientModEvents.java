@@ -35,9 +35,6 @@ public final class ClientModEvents {
     public static final KeyMapping TOGGLE_AUTO_SMELTING = new KeyMapping("key.toggle_auto_smelting.desc", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), "key.categories." + DeepNullReforged.MODID);
     public static final KeyMapping CYCLE_STONE_GENERATOR = new KeyMapping("key.cycle_stone_generator.desc", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), "key.categories." + DeepNullReforged.MODID);
     private static boolean initialized;
-    public static final KeyMapping GUI_PRIMARY_ACTION = new KeyMapping("key.gui_primary_action.desc", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT, "key.categories." + DeepNullReforged.MODID);
-    public static final KeyMapping GUI_SECONDARY_ACTION = new KeyMapping("key.gui_secondary_action.desc", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_RIGHT, "key.categories." + DeepNullReforged.MODID);
-    public static final KeyMapping GUI_TERTIARY_ACTION = new KeyMapping("key.gui_tertiary_action.desc", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, "key.categories." + DeepNullReforged.MODID);
     public static final KeyMapping NULL_SHORTCUT_SWAP = new KeyMapping("key.null_shortcut_swap.desc", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_TAB, "key.categories." + DeepNullReforged.MODID);
     public static final KeyMapping NULL_SHORTCUT_MERGE = new KeyMapping("key.null_shortcut_merge.desc", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_GRAVE_ACCENT, "key.categories." + DeepNullReforged.MODID);
     public static final KeyMapping NULL_SHORTCUT_CLEAR = new KeyMapping("key.null_shortcut_clear.desc", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_DELETE, "key.categories." + DeepNullReforged.MODID);
@@ -70,9 +67,6 @@ public final class ClientModEvents {
         KeyBindingHelper.registerKeyBinding(TOGGLE_AUTO_FEEDING);
         KeyBindingHelper.registerKeyBinding(TOGGLE_AUTO_SMELTING);
         KeyBindingHelper.registerKeyBinding(CYCLE_STONE_GENERATOR);
-        KeyBindingHelper.registerKeyBinding(GUI_PRIMARY_ACTION);
-        KeyBindingHelper.registerKeyBinding(GUI_SECONDARY_ACTION);
-        KeyBindingHelper.registerKeyBinding(GUI_TERTIARY_ACTION);
         KeyBindingHelper.registerKeyBinding(NULL_SHORTCUT_SWAP);
         KeyBindingHelper.registerKeyBinding(NULL_SHORTCUT_MERGE);
         KeyBindingHelper.registerKeyBinding(NULL_SHORTCUT_CLEAR);
@@ -124,14 +118,14 @@ public final class ClientModEvents {
     }
 
     public static boolean isPrimaryGuiButton(int button) {
-        return GUI_PRIMARY_ACTION.matchesMouse(button);
+        return button == GLFW.GLFW_MOUSE_BUTTON_LEFT;
     }
 
     public static boolean isSecondaryGuiButton(int button) {
-        return GUI_SECONDARY_ACTION.matchesMouse(button);
+        return button == GLFW.GLFW_MOUSE_BUTTON_RIGHT;
     }
 
     public static boolean isTertiaryGuiButton(int button) {
-        return GUI_TERTIARY_ACTION.matchesMouse(button);
+        return button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE;
     }
 }

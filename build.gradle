@@ -31,9 +31,14 @@ repositories {
         forRepository { maven { url = 'https://maven.ladysnake.org/releases' } }
         filter { includeGroup 'dev.onyxstudios.cardinal-components-api' }
     }
+    exclusiveContent {
+        forRepository { maven { url = 'https://modmaven.dev/' } }
+        filter { includeGroup 'appeng' }
+    }
     mavenCentral()
 }
 
+def includeAe2Runtime = providers.gradleProperty("includeAe2Runtime").map(Boolean.&parseBoolean).orElse(false)
 def includeEmiRuntime = providers.gradleProperty("includeEmiRuntime").map(Boolean.&parseBoolean).orElse(false)
 def includeTrinketsRuntime = providers.gradleProperty("includeTrinketsRuntime").map(Boolean.&parseBoolean).orElse(false)
 
@@ -45,8 +50,25 @@ def gameTestConfigFiles = fileTree(gameTestConfigDir) {
     include "deepnullreforged-server*.toml"
 }.files
 
+// Forge Config API Port nests night-config as generated mods, but Fabric Loader does not
+// load nested jars from classpath mods in a dev run. Hand them to the loader directly.
+def devNestedMods = layout.buildDirectory.dir("dev-nested-mods")
+tasks.register("extractDevNestedMods", Copy) {
+    from({
+        configurations.modImplementation.resolvedConfiguration.resolvedArtifacts
+            .findAll { it.moduleVersion.id.name == "forge-config-api-port" }
+            .collect { zipTree(it.file).matching { include "META-INF/jars/*.jar" } }
+    })
+    eachFile { it.path = it.name }
+    includeEmptyDirs = false
+    into devNestedMods
+}
+
 loom {
     runs {
+        configureEach {
+            property "fabric.addMods", devNestedMods.get().asFile.absolutePath
+        }
         gameTestServer {
             inherit server
             configName = "DeepNull Fabric GameTest Server"
@@ -60,6 +82,8 @@ loom {
 
 def cleanDeepNullGameTestConfig = tasks.register("cleanDeepNullGameTestConfig", Delete) {
     delete gameTestConfigFiles
+    // The 1.19.2 GameTest server saves its world, and saved Ender channels would leak into the next run.
+    delete file("run/gametest/world")
 }
 
 tasks.named("runGameTestServer").configure {
@@ -76,8 +100,8 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
     modImplementation(include("maven.modrinth:forge-config-api-port:${forge_config_api_port_version}"))
-    implementation(include("com.electronwill.night-config:core:${night_config_version}"))
-    implementation(include("com.electronwill.night-config:toml:${night_config_version}"))
+    compileOnly "com.electronwill.night-config:core:${night_config_version}"
+    compileOnly "com.electronwill.night-config:toml:${night_config_version}"
     modImplementation(include("teamreborn:energy:${team_reborn_energy_version}"))
 
     compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
@@ -86,6 +110,7 @@ dependencies {
     testImplementation "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
     testImplementation "mezz.jei:jei-${minecraft_version}-fabric-api:${jei_version}"
 
+    modCompileOnly("appeng:appliedenergistics2-fabric:${ae2_version}") { transitive = false }
     modCompileOnly "maven.modrinth:emi:${emi_version}"
     modCompileOnly("me.shedaniel:RoughlyEnoughItems-api-fabric:${rei_version}") { transitive = false }
     modCompileOnly("me.shedaniel:RoughlyEnoughItems-default-plugin-fabric:${rei_version}") { transitive = false }
@@ -93,6 +118,9 @@ dependencies {
     // Trinkets bundles Cardinal Components; its API types are needed to compile against TrinketComponent.
     modCompileOnly("dev.onyxstudios.cardinal-components-api:cardinal-components-base:${cardinal_components_version}") { transitive = false }
     modCompileOnly("dev.onyxstudios.cardinal-components-api:cardinal-components-entity:${cardinal_components_version}") { transitive = false }
+    if (includeAe2Runtime.get()) {
+        modLocalRuntime("appeng:appliedenergistics2-fabric:${ae2_version}") { transitive = false }
+    }
     if (includeEmiRuntime.get()) {
         modLocalRuntime "maven.modrinth:emi:${emi_version}"
     }
@@ -155,4 +183,8 @@ tasks.named('jar', Jar).configure {
 
 tasks.named('test', Test).configure {
     useJUnitPlatform()
+}
+
+tasks.matching { it.name.startsWith("run") || it.name == "configureLaunch" }.configureEach {
+    dependsOn "extractDevNestedMods"
 }

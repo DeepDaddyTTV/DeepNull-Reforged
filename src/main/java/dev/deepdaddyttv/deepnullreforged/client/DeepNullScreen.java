@@ -445,11 +445,6 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             cancelAllPendingActions();
             return true;
         }
-        if (ClientModEvents.GUI_TERTIARY_ACTION.matches(event.key(), event.scancode())
-                && handleStorageTertiary(ClientGameEvents.scaledMouseX(minecraft),
-                        ClientGameEvents.scaledMouseY(minecraft))) {
-            return true;
-        }
         NullShortcutController.Action pressedAction = shortcutController.handleKeyPressed(event, SHORTCUT_ACTIONS);
         if (shortcutController.isActive(NullShortcutController.Action.SWAP)) {
             int sourceSlot = getReorderSourceSlot();

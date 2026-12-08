@@ -57,8 +57,8 @@ class DeepNullReforgedCompatTest {
     void inventoryEssentialsIgnoresOnlyOurStorageSlots() throws Exception {
         try (var reader = new InputStreamReader(Objects.requireNonNull(getClass().getResourceAsStream(
                 "/inventoryessentials/extensions/deepnullreforged.json")), StandardCharsets.UTF_8)) {
-            var rules = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("ignores").asList();
-            assertEquals(DeepNullReforged.inventorySorterSlotBlacklists(), rules.stream().map(entry -> {
+            var rules = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("ignores");
+            assertEquals(DeepNullReforged.inventorySorterSlotBlacklists(), java.util.stream.StreamSupport.stream(rules.spliterator(), false).map(entry -> {
                 var rule = entry.getAsJsonObject();
                 assertEquals("deepnullreforged:deep_null", rule.get("menuType").getAsString());
                 return rule.get("slotClass").getAsString();

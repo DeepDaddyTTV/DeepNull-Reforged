@@ -5,7 +5,6 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandler;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper;
 import mezz.jei.api.recipe.transfer.IRecipeTransferInfo;
-import mezz.jei.api.recipe.transfer.IUniversalRecipeTransferHandler;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import dev.deepdaddyttv.deepnullreforged.testutil.MinecraftBootstrap;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -60,7 +59,7 @@ class DeepNullJeiPluginRegistrationTest {
         assertTrue(craftingHandler != null && craftingHandler.getMenuType().equals(Optional.of(MenuType.CRAFTING)), "CraftingMenu JEI handler should require MenuType.CRAFTING");
 
         assertEquals(3, registration.specificHandlers.size(), "The two carried DeepNull handlers plus the Null Workbench handler should be registered");
-        assertInstanceOf(NullWorkbenchRecipeTransferHandler.class, registration.specificHandlers.getLast().handler());
+        assertInstanceOf(NullWorkbenchRecipeTransferHandler.class, registration.specificHandlers.get(registration.specificHandlers.size() - 1).handler());
     }
 
     @Test
@@ -107,10 +106,6 @@ class DeepNullJeiPluginRegistrationTest {
         @Override
         public <C extends AbstractContainerMenu, R> void addRecipeTransferHandler(IRecipeTransferHandler<C, R> recipeTransferHandler, RecipeType<R> recipeType) {
             specificHandlers.add(new SpecificRegistration(recipeTransferHandler, recipeType));
-        }
-
-        @Override
-        public <C extends AbstractContainerMenu> void addUniversalRecipeTransferHandler(IUniversalRecipeTransferHandler<C> recipeTransferHandler) {
         }
 
         @Override
