@@ -2,7 +2,7 @@
   <img src="./deepnull_media_logo_just_text.png" alt="DeepNull Reforged" width="960">
 </p>
 
-A modern NeoForge port and expansion of `/dank/null` by p455w0rd, rebuilt for Minecraft `1.21.1`.
+A modern NeoForge port and expansion of `/dank/null` by p455w0rd, rebuilt for Minecraft `26.1`.
 
 DeepNull Reforged keeps the original fast-access storage concept, then pushes it further with modern automation support, fluid handling, JEI integration, upgrades, configuration, in-game documentation, and a full companion fluid variant called the DampNull.
 
@@ -52,8 +52,8 @@ Stable builds are published on:
 
 ## Installation
 
-1. Install Minecraft `1.21.1`.
-2. Install NeoForge `21.1.219` or newer within the supported `1.21.1` range.
+1. Install Minecraft `26.1`.
+2. Install NeoForge `26.1.0.8-beta` or newer within the supported `26.1` range.
 3. Place the downloaded `deepnull-reforged-*.jar` file in your `minecraft/mods/` folder.
 
 ## What It Does
@@ -174,9 +174,9 @@ The full user-facing documentation is available on the GitHub wiki:
 
 This project targets:
 
-- Minecraft `1.21.1`
-- NeoForge `21.1.219`
-- Java `21`
+- Minecraft `26.1`
+- NeoForge `26.1.0.8-beta`
+- Java `25`
 
 Build with:
 
