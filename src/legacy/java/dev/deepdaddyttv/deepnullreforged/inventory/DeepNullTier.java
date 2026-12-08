@@ -37,6 +37,11 @@ public enum DeepNullTier {
     public String dampNullId() { return "damp_null_" + id; }
     public String panelId() { return "deep_null_panel_" + id; }
 
+    // Which upgrades each tier accepts (main line).
+    public boolean supportsFilterUpgrade() { return this == IRON || this == GOLD || this == DIAMOND || this == EMERALD || this == CREATIVE; }
+    public boolean supportsEnergyUpgrade() { return this == DIAMOND || this == EMERALD || this == CREATIVE; }
+    public boolean supportsDeepEnergyUpgrade() { return this == EMERALD; }
+
     public DeepNullTier next() {
         if (this == REDSTONE) return LAPIS;
         if (this == LAPIS) return IRON;

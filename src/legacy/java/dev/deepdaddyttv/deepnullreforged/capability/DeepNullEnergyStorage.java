@@ -32,7 +32,7 @@ public class DeepNullEnergyStorage implements IEnergyStorage {
 
     @Override
     public int receiveEnergy(int maxReceive, boolean simulate) {
-        if (!DeepNullData.hasUpgrade(owner, "energy_upgrade")) return 0;
+        if (!dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.hasEnergy(owner)) return 0;
         if (tier.creative()) return maxReceive;
         int received = Math.min(transfer(), Math.min(maxReceive, capacity() - getEnergyStored()));
         if (!simulate && received > 0) owner.getOrCreateTag().putInt(ENERGY, getEnergyStored() + received);
@@ -41,7 +41,7 @@ public class DeepNullEnergyStorage implements IEnergyStorage {
 
     @Override
     public int extractEnergy(int maxExtract, boolean simulate) {
-        if (!DeepNullData.hasUpgrade(owner, "energy_upgrade")) return 0;
+        if (!dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.hasEnergy(owner)) return 0;
         if (tier.creative()) return maxExtract;
         int extracted = Math.min(transfer(), Math.min(maxExtract, getEnergyStored()));
         if (!simulate && extracted > 0) owner.getOrCreateTag().putInt(ENERGY, getEnergyStored() - extracted);
@@ -50,13 +50,13 @@ public class DeepNullEnergyStorage implements IEnergyStorage {
 
     @Override
     public int getEnergyStored() {
-        if (tier.creative() && DeepNullData.hasUpgrade(owner, "energy_upgrade")) return Integer.MAX_VALUE;
+        if (tier.creative() && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.hasEnergy(owner)) return Integer.MAX_VALUE;
         return Math.min(owner.getOrCreateTag().getInt(ENERGY), capacity());
     }
 
     @Override
     public int getMaxEnergyStored() {
-        return DeepNullData.hasUpgrade(owner, "energy_upgrade") ? capacity() : 0;
+        return dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.hasEnergy(owner) ? capacity() : 0;
     }
 
     @Override

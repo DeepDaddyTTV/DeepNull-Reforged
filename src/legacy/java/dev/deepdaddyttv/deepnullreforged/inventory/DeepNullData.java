@@ -31,6 +31,20 @@ public final class DeepNullData {
         return true;
     }
 
+    public static boolean removeUpgrade(ItemStack stack, String id) {
+        CompoundNBT tag = stack.getTag();
+        if (tag == null) return false;
+        ListNBT upgrades = tag.getList(UPGRADES, Constants.NBT.TAG_STRING);
+        for (int i = 0; i < upgrades.size(); i++) {
+            if (id.equals(upgrades.getString(i))) {
+                upgrades.remove(i);
+                if (upgrades.isEmpty()) tag.remove(UPGRADES); else tag.put(UPGRADES, upgrades);
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static final String AUTO_PICKUP = "AutoPickup";
     public static final String AUTO_FEEDING = "AutoFeeding";
     public static final String AUTO_SMELTING = "AutoSmelting";

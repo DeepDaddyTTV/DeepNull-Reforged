@@ -160,7 +160,7 @@ public class DeepNullItem extends Item {
         String capacity = tier.creative() ? new TranslationTextComponent("dn.infinite.desc").getString() : Integer.toString(tier.itemCapacity());
         tooltip.add(new StringTextComponent(capacity + " ").append(new TranslationTextComponent("dn.items_per_slot.desc")).withStyle(TextFormatting.GRAY));
         appendInstalledUpgrades(stack, tooltip);
-        if (DeepNullData.hasUpgrade(stack, "energy_upgrade")) {
+        if (dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.hasEnergy(stack)) {
             net.minecraftforge.energy.IEnergyStorage energy = new DeepNullEnergyStorage(stack, tier);
             tooltip.add(new TranslationTextComponent("dn.energy.desc").append(": ")
                     .append(new StringTextComponent(energy.getEnergyStored() + " / " + energy.getMaxEnergyStored() + " FE"))
