@@ -32,6 +32,10 @@ import dev.deepdaddyttv.deepnullreforged.compat.items.IItemHandler;
 import dev.deepdaddyttv.deepnullreforged.compat.items.IItemHandlerModifiable;
 import dev.deepdaddyttv.deepnullreforged.compat.items.ItemHandlerHelper;
 import org.jetbrains.annotations.Nullable;
+import team.reborn.energy.api.EnergyStorage;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class DeepNullDockBlockEntity extends BlockEntity {
     private static final String STORED_DANK_TAG = "StoredDeepNull";
@@ -190,6 +194,10 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
         ItemStack storedDeepNull = dock.getStoredDeepNull();
         boolean fluidOnly = storedDeepNull.getItem() instanceof DampNullItem;
+
+        if (dock.autoExportEnabled && DeepNullInventory.peekHasAnyUpgrade(storedDeepNull, DeepNullUpgradeType.ENERGY, DeepNullUpgradeType.DEEP_ENERGY)) {
+            dock.pushEnergy(level, pos);
+        }
 
         if (!fluidOnly) {
             if (!dock.generatorBuffer.isEmpty()) {
@@ -389,6 +397,63 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             setChangedAndSync(false);
         }
         return remainder(stack, inserted);
+    }
+
+    /**
+     * With Auto-Export on, sends the docked Null's energy into neighbouring blocks that accept it, up to the Null's
+     * transfer rate per neighbour each tick. Other Docking Stations are skipped so two docks never trade energy back
+     * and forth.
+     *
+     * @return the energy sent this tick
+     */
+    public int pushEnergy(Level level, BlockPos pos) {
+        List<EnergyStorage> targets = new ArrayList<>(6);
+        for (Direction direction : Direction.values()) {
+            BlockPos neighbor = pos.relative(direction);
+            if (!level.isLoaded(neighbor) || level.getBlockEntity(neighbor) instanceof DeepNullDockBlockEntity) {
+                continue;
+            }
+            EnergyStorage target = EnergyStorage.SIDED.find(level, neighbor, direction.getOpposite());
+            if (target != null && target.supportsInsertion()) {
+                targets.add(target);
+            }
+        }
+        if (targets.isEmpty()) {
+            return 0;
+        }
+        return pushEnergyInto(createInventory(), targets);
+    }
+
+    /** Sends energy from {@code inventory} into each target in turn, up to the transfer rate per target. */
+    public static int pushEnergyInto(@Nullable DeepNullInventory inventory, List<EnergyStorage> targets) {
+        if (inventory == null || !inventory.hasEnergyUpgrade()) {
+            return 0;
+        }
+        int sent = 0;
+        for (EnergyStorage target : targets) {
+            int offer = inventory.extractEnergy(inventory.getEnergyTransferRate(), true);
+            if (offer <= 0) {
+                break;
+            }
+            long accepted;
+            try (Transaction simulation = Transaction.openOuter()) {
+                accepted = target.insert(offer, simulation);
+            }
+            if (accepted <= 0) {
+                continue;
+            }
+            int extracted = inventory.extractEnergy((int) Math.min(offer, accepted), false);
+            long received;
+            try (Transaction transfer = Transaction.openOuter()) {
+                received = target.insert(extracted, transfer);
+                transfer.commit();
+            }
+            if (received < extracted) {
+                inventory.receiveEnergy((int) (extracted - received), false);
+            }
+            sent += (int) received;
+        }
+        return sent;
     }
 
     private void pushGeneratorBuffer(Level level, BlockPos pos) {
