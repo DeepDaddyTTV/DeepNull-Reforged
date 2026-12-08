@@ -145,6 +145,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private ItemExtractionMode customExtractionInitialMode = ItemExtractionMode.KEEP_NONE;
     private ItemExtractionMode customExtractionMode = ItemExtractionMode.KEEP_NONE;
     private boolean customExtractionApplyAll;
+    private float infoTextScale = 1F;
     private long nextExtractionEditId = 1L;
     private long activeExtractionEditId = Long.MIN_VALUE;
     private boolean extractionEditReady;
@@ -231,7 +232,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     @Override
     protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
         InfoPanelScroll.fittedText(guiGraphics, font, title, titleLabelX, titleLabelY,
-                topPos < NullShortcutController.CHIP_HEIGHT + 4 ? baseImageWidth * 2 / 5 - titleLabelX - 2 : baseImageWidth - titleLabelX, 0xFFFFFFFF);
+                NullShortcutController.titleFitWidth(topPos, baseImageWidth, titleLabelX), 0xFFFFFFFF);
         guiGraphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFFFFFFFF, false);
         if (lockButton != null) {
             lockButton.setMessage(lockLabel());
@@ -682,16 +683,21 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         guiGraphics.pose().translate(0.0F, 0.0F, 200.0F);
         guiGraphics.blit(INFO_TAB_TEXTURE, panelX, panelY, panelWidth, INFO_TAB_HEIGHT, (float) INFO_TAB_U, (float) INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
         InfoPanelScroll.fittedText(guiGraphics, font, infoPanelTitle(), panelX + 14, panelY + 12, panelWidth - 22, 0xFFFFFFFF);
-        infoScroll.draw(guiGraphics, slot == null || !slot.hasItem() ? -1 : slot.index,
-                panelX + INFO_PANEL_PADDING, panelY + 30, panelX + panelWidth - INFO_PANEL_PADDING,
-                panelY + INFO_TAB_HEIGHT - INFO_PANEL_PADDING, y -> renderInfoBody(guiGraphics, slot, panelX, y, panelWidth));
+        infoTextScale = InfoPanelScroll.textScale(panelWidth, (int) minecraft.getWindow().getGuiScale());
+        try {
+            infoScroll.draw(guiGraphics, slot == null || !slot.hasItem() ? -1 : slot.index,
+                    panelX + INFO_PANEL_PADDING, panelY + 30, panelX + panelWidth - INFO_PANEL_PADDING,
+                    panelY + INFO_TAB_HEIGHT - INFO_PANEL_PADDING, y -> renderInfoBody(guiGraphics, slot, panelX, y, panelWidth));
+        } finally {
+            infoTextScale = 1F;
+        }
         guiGraphics.pose().popPose();
     }
 
     private int renderInfoBody(GuiGraphics guiGraphics, Slot slot, int panelX, int startY, int panelWidth) {
-        int textX = panelX + 14;
+        int textX = panelX + InfoPanelScroll.textInset(panelWidth);
         int lineY = startY;
-        int textWidth = Math.max(1, panelWidth - 24);
+        int textWidth = InfoPanelScroll.textWidth(panelWidth);
 
         if (isFluidView()) {
             return renderFluidInfoPanel(guiGraphics, slot, panelX, startY, panelWidth);
@@ -712,11 +718,13 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int storageSlot = slot.index;
         ItemStack stack = slot.getItem();
         int itemX = textX;
-        textX = panelX + 34;
+        int itemY = lineY;
+        textX += 20;
+        int besideIconWidth = Math.max(1, textWidth - 16);
         guiGraphics.renderItem(stack.copyWithCount(1), itemX, lineY);
-        lineY = drawWrapped(guiGraphics, Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(storageSlot + 1)), textX, lineY, Math.max(1, panelWidth - 40), 0xFFE8EDF5);
-        lineY = drawWrapped(guiGraphics, stack.getHoverName(), textX, lineY, Math.max(1, panelWidth - 40), 0xFFFFFFFF);
-        lineY += 4;
+        lineY = drawWrapped(guiGraphics, Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(storageSlot + 1)), textX, lineY, besideIconWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(guiGraphics, stack.getHoverName(), textX, lineY, besideIconWidth, 0xFFFFFFFF);
+        lineY = Math.max(lineY, itemY + 16) + 4;
         lineY = drawWrapped(guiGraphics, label("dn.count.desc", countText(stack)), textX - 20, lineY, textWidth, 0xFFE8EDF5);
         lineY = drawWrapped(guiGraphics, label("dn.extract.desc", menu.getDankInventory().getExtractionTooltip(storageSlot)), textX - 20, lineY, textWidth, 0xFFE8EDF5);
         lineY = drawWrapped(guiGraphics, label("dn.place.desc", menu.getDankInventory().getPlacementMode(storageSlot).tooltip()), textX - 20, lineY, textWidth, 0xFFE8EDF5);
@@ -852,64 +860,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         return next;
     }
 
-    private int measurePanelHeight(Slot slot) {
-        if (isFluidView()) {
-            return measureFluidPanelHeight(slot);
-        }
-
-        int contentLines = 0;
-        if (slot == null || !slot.hasItem() || !(slot instanceof SlotItemHandler)) {
-            contentLines += wrappedLineCount(Component.translatable("dn.hover_for_details.desc"), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-            contentLines += wrappedLineCount(Component.translatable("dn.alt_click_set.desc"), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-            contentLines += wrappedLineCount(Component.translatable("dn.alt_arrow_move.desc"), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-            contentLines += wrappedLineCount(Component.translatable("dn.middle_click_custom_extract.desc"), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-            contentLines += wrappedLineCount(Component.translatable("dn.ctrl_click_change.desc"), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-            contentLines += wrappedLineCount(Component.translatable("dn.p_click_toggle.desc"), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-            contentLines += wrappedLineCount(Component.translatable("dn.upgrades_hint.desc"), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-            return 22 + (contentLines * INFO_PANEL_LINE_HEIGHT) + 10;
-        }
-
-        int storageSlot = slot.index;
-        ItemStack stack = slot.getItem();
-        contentLines += wrappedLineCount(Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(storageSlot + 1)), INFO_PANEL_WIDTH - 34);
-        contentLines += wrappedLineCount(stack.getHoverName(), INFO_PANEL_WIDTH - 34);
-        contentLines += wrappedLineCount(label("dn.count.desc", countText(stack)), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-        contentLines += wrappedLineCount(label("dn.extract.desc", menu.getDankInventory().getExtractionTooltip(storageSlot)), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-        contentLines += wrappedLineCount(label("dn.place.desc", menu.getDankInventory().getPlacementMode(storageSlot).tooltip()), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-        contentLines += wrappedLineCount(label("dn.tag_matching.desc", tagText(storageSlot)), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-        contentLines += upgradeSummaryLineCount();
-        return 22 + (contentLines * INFO_PANEL_LINE_HEIGHT) + 16;
-    }
-
-    private int measureFluidPanelHeight(Slot slot) {
-        int width = INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2);
-        int contentLines = wrappedLineCount(Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(Math.max(1, (slot == null ? menu.getDankInventory().getSelectedSlot() : slot.index) + 1))), width);
-        int slotIndex = slot == null ? menu.getDankInventory().getSelectedSlot() : slot.index;
-        FluidStack fluidStack = slotIndex >= 0 && slotIndex < menu.getStorageSlotCount()
-                ? menu.getDankInventory().getFluidInSlot(slotIndex)
-                : FluidStack.EMPTY;
-        if (fluidStack.isEmpty()) {
-            contentLines += wrappedLineCount(Component.translatable("dn.empty.desc"), width);
-            contentLines += wrappedLineCount(Component.translatable("dn.fluid_empty_hint.desc"), width);
-        } else {
-            contentLines += wrappedLineCount(fluidStack.getHoverName(), width);
-            contentLines += wrappedLineCount(label("dn.amount.desc", Component.literal(fluidStack.getAmount() + " mB")), width);
-            contentLines += wrappedLineCount(label("dn.capacity.desc", Component.literal(fluidCapacityText())), width);
-            contentLines += upgradeSummaryLineCount();
-        }
-        return 22 + (contentLines * INFO_PANEL_LINE_HEIGHT) + 16;
-    }
-
     private int drawWrapped(GuiGraphics guiGraphics, Component component, int x, int y, int maxWidth, int color) {
-        for (FormattedCharSequence line : font.split(component, maxWidth)) {
-            guiGraphics.drawString(font, line, x, y, color, false);
-            y += INFO_PANEL_LINE_HEIGHT;
-        }
-        return y;
-    }
-
-    private int wrappedLineCount(Component component, int maxWidth) {
-        return Math.max(1, font.split(component, maxWidth).size());
+        return InfoPanelScroll.drawWrapped(guiGraphics, font, component, x, y, maxWidth, color, INFO_PANEL_LINE_HEIGHT, infoTextScale);
     }
 
     private void renderStorageTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
@@ -986,16 +938,6 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             guiGraphics.renderItem(upgradeIcon(installed.get(index)), x, y);
         }
         return startY + height;
-    }
-
-    private int upgradeSummaryLineCount() {
-        int count = 0;
-        for (DeepNullUpgradeType type : DeepNullUpgradeType.values()) {
-            if (menu.hasUpgrade(type)) {
-                count += wrappedLineCount(Component.translatable("upgrade." + type.itemId() + ".installed"), INFO_TAB_WIDTH - 24);
-            }
-        }
-        return count;
     }
 
     private ItemStack upgradeIcon(DeepNullUpgradeType type) {
@@ -1342,7 +1284,17 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         Rect2i dialog = customExtractionDialogBounds();
         guiGraphics.fill(popup.getX(), popup.getY(), popup.getX() + popup.getWidth(), popup.getY() + popup.getHeight(), 0xF0121820);
         guiGraphics.renderOutline(popup.getX(), popup.getY(), popup.getWidth(), popup.getHeight(), selectedPaletteColor(0xFF));
-        guiGraphics.drawString(font, Component.translatable("dn.custom_extract_limit.desc"), popup.getX() + 8, popup.getY() + 6, 0xFFFFFFFF, false);
+        Component heading = Component.translatable("dn.custom_extract_limit.desc");
+        guiGraphics.drawString(font, heading, popup.getX() + 8, popup.getY() + 6, 0xFFFFFFFF, false);
+        if (customExtractionApplyAll) {
+            // Sits on the heading row, right-aligned, so it never collides with the number field below.
+            Component applyAll = Component.translatable("dn.apply_all.desc");
+            int labelX = popup.getX() + 8 + font.width(heading) + 6;
+            int labelWidth = popup.getX() + popup.getWidth() - 8 - labelX;
+            int drawnWidth = Math.min(labelWidth, font.width(applyAll));
+            InfoPanelScroll.fittedText(guiGraphics, font, applyAll, popup.getX() + popup.getWidth() - 8 - drawnWidth,
+                    popup.getY() + 6, labelWidth, 0xFF9EC7FF);
+        }
         Component modeLabel = customExtractionMode.tooltip(parseCustomExtractionAmount());
         InfoPanelScroll.fittedText(guiGraphics, font, modeLabel, popup.getX() + 8, popup.getY() + 17, popup.getWidth() - 32, 0xFFBAC6D4);
 
@@ -1363,9 +1315,6 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 extractionEditReady && customExtractionBox.isFocused() ? selectedPaletteColor(0xFF) : EXTRACT_TRACK_COLOR);
         drawEditorButton(guiGraphics, customExtractionUndoButtonBounds(), Component.translatable("dn.undo.desc"), extractionEditReady);
         drawEditorButton(guiGraphics, customExtractionApplyButtonBounds(), Component.translatable("dn.apply.desc"), extractionEditReady);
-        if (customExtractionApplyAll) {
-            guiGraphics.drawString(font, Component.translatable("dn.apply_all.desc"), popup.getX() + 8, popup.getY() + 43, 0xFF9EC7FF, false);
-        }
         customExtractionBox.render(guiGraphics, mouseX, mouseY, partialTick);
         guiGraphics.pose().popPose();
     }
