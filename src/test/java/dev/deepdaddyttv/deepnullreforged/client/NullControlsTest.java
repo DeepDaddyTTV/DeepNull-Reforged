@@ -38,6 +38,20 @@ class NullControlsTest {
     }
 
     @Test
+    void titleStaysClearOfTheTopRailWhereverItSits() {
+        var controller = new NullShortcutController(8);
+        var actions = java.util.List.of(NullShortcutController.Action.values());
+        for (int top = 0; top <= 40; top++) {
+            var rail = controller.railArea(69, top, 202, 246, actions, null);
+            int fit = controller.titleWidthClearOfRail(69, top, 202, 246, actions, null, 7, 6, 9);
+            boolean sharesRow = rail.getY() < top + 6 + 9 && top + 6 < rail.getY() + rail.getHeight();
+            if (sharesRow) {
+                assertTrue(69 + 7 + fit <= rail.getX(), "title runs under the rail at top " + top);
+            }
+        }
+    }
+
+    @Test
     void narrowInfoPanelShrinksBodyTextInsteadOfSplittingWords() {
         assertEquals(1F, InfoPanelScroll.textScale(146, 3));
         assertEquals(1F, InfoPanelScroll.textScale(60, 1));
