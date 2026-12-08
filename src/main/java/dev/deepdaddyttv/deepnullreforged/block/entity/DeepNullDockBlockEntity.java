@@ -83,6 +83,11 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
     };
     private final IItemHandlerModifiable automationItems = new DockAutomationHandler();
     private final Storage<ItemVariant> itemStorage = new ItemHandlerStorage(() -> automationItems, state);
+
+    /** The slot view hoppers and pipes use through the dock's item storage. */
+    public IItemHandlerModifiable getAutomationItems() {
+        return automationItems;
+    }
     private final Storage<FluidVariant> fluidStorage = new FluidHandlerStorage(DockFluidHandler::new, state);
 
     /** Automation registration for the dock: hoppers, pipes and other mods' fluid transfer. */
@@ -243,7 +248,19 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
                 return holder.insertItem(0, stack, simulate);
             }
             DeepNullItemHandler handler = createNullHandler();
-            return handler == null ? stack : handler.insertItem(slot, stack, simulate);
+            if (handler == null) return stack;
+            // Keep an item in the slot that already holds it: an empty slot only takes it once those slots are full.
+            if (slot >= 0 && slot < handler.getSlots() && handler.getStackInSlot(slot).isEmpty()
+                    && hasMatchingSlotWithRoom(handler, stack)) return stack;
+            return handler.insertItem(slot, stack, simulate);
+        }
+
+        private boolean hasMatchingSlotWithRoom(DeepNullItemHandler handler, ItemStack stack) {
+            for (int other = 0; other < handler.getSlots(); other++) {
+                if (handler.getStackInSlot(other).isEmpty()) continue;
+                if (handler.insertItem(other, stack, true).getCount() < stack.getCount()) return true;
+            }
+            return false;
         }
 
         @Override
