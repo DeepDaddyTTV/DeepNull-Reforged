@@ -85,7 +85,7 @@ public final class DockEnergyGameTests {
 
         Receiver small = new Receiver(rate / 4);
         Receiver large = new Receiver(Integer.MAX_VALUE);
-        int sent = DeepNullDockBlockEntity.pushEnergyInto(dock.createInventory(), List.of(small, large));
+        int sent = dock.pushEnergyTo(List.of(small, large));
         helper.assertValueEqual(small.stored, rate / 4, "A small receiver takes only what fits");
         helper.assertTrue(large.stored <= rate, "Each receiver gets at most the transfer rate per tick");
         helper.assertValueEqual(sent, small.stored + large.stored, "Reported energy matches what arrived");
@@ -93,7 +93,7 @@ public final class DockEnergyGameTests {
 
         Receiver full = new Receiver(0);
         int before = dock.createInventory().getEnergyStored();
-        helper.assertValueEqual(DeepNullDockBlockEntity.pushEnergyInto(dock.createInventory(), List.of(full)), 0, "A full receiver takes nothing");
+        helper.assertValueEqual(dock.pushEnergyTo(List.of(full)), 0, "A full receiver takes nothing");
         helper.assertValueEqual(dock.createInventory().getEnergyStored(), before, "Nothing is lost when no one accepts");
         helper.succeed();
     }
@@ -109,5 +109,48 @@ public final class DockEnergyGameTests {
         helper.assertValueEqual(source.createInventory().getEnergyStored(), before, "The source keeps its energy");
         helper.assertValueEqual(neighbor.createInventory().getEnergyStored(), 0, "The neighbouring dock gets nothing");
         helper.succeed();
+    }
+
+    /**
+     * Cost check for the per-tick energy push on a full Emerald DeepNull whose every slot holds a named stack.
+     * One tick is 50 ms; the push must stay far below that. The measured cost is logged for comparison runs.
+     */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void docked_energy_push_stays_cheap_per_tick(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        DeepNullInventory inventory = dock.createInventory();
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.DEEP_ENERGY.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.DEEP_ENERGY));
+        fillWithNamedStacks(dock.createInventory());
+        Receiver sink = new Receiver(Integer.MAX_VALUE);
+        int rate = DeepNullInventory.peekEnergyTransferRate(dock.getStoredDeepNull());
+        int iterations = Math.min(2_000, Integer.MAX_VALUE / Math.max(rate, 1));
+        long total = 0;
+        DeepNullInventory.writeStoredEnergy(dock.getStoredDeepNull(), rate * iterations);
+        for (int i = 0; i < iterations; i++) {
+            long start = System.nanoTime();
+            dock.pushEnergyTo(List.of(sink));
+            total += System.nanoTime() - start;
+        }
+        helper.assertValueEqual(dock.createInventory().getEnergyStored(), 0, "The Null's saved energy matches what left it");
+        double micros = total / 1000.0 / iterations;
+        dev.deepdaddyttv.deepnullreforged.DeepNullReforged.LOGGER.info("Dock energy push: {} us per tick on a full Emerald DeepNull", String.format(java.util.Locale.ROOT, "%.1f", micros));
+        helper.assertValueEqual((long) sink.stored, (long) rate * iterations, "Every push delivered the full rate");
+        helper.assertTrue(micros < 1_000, "Energy push must cost well under a millisecond per tick, was " + micros + " us");
+        helper.succeed();
+    }
+
+    private static void fillWithNamedStacks(DeepNullInventory inventory) {
+        var items = net.minecraft.core.registries.BuiltInRegistries.ITEM.stream()
+                .filter(item -> item != net.minecraft.world.item.Items.AIR && !(item instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem))
+                .limit(inventory.getSlots())
+                .toList();
+        for (int slot = 0; slot < inventory.getSlots() && slot < items.size(); slot++) {
+            net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(items.get(slot), 1_000);
+            stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Benchmark stack " + slot));
+            inventory.setStackInSlot(slot, stack);
+        }
     }
 }
