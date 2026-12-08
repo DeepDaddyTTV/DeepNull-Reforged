@@ -773,6 +773,36 @@ public final class DeepNullRegressionGameTests {
         helper.succeed();
     }
 
+    // The hopper needs about 8 ticks per item, and the check waits 120 ticks, past the 100-tick default.
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void hopper_under_an_auto_export_dock_respects_extraction_settings(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 2, 1);
+        BlockPos hopperPos = new BlockPos(1, 1, 1);
+        helper.setBlock(hopperPos, Blocks.HOPPER);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        DeepNullInventory docked = dock.createInventory();
+        docked.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 4));
+        docked.setStackInSlot(1, new ItemStack(Items.DIRT, 3));
+        docked.setStackInSlot(2, new ItemStack(Items.SAND, 2));
+        docked.setExtractionMode(2, ItemExtractionMode.KEEP_ALL);
+        dock.setAutoExportEnabled(true);
+
+        helper.runAfterDelay(120, () -> {
+            DeepNullInventory after = dock.createInventory();
+            GameTestAsserts.assertValueEqual(helper, after.getStackInSlot(0).getCount(), 1, "Keep 1 leaves one cobblestone in the docked Null");
+            GameTestAsserts.assertValueEqual(helper, after.getStackInSlot(1).getCount(), 1, "Keep 1 leaves one dirt in the docked Null");
+            GameTestAsserts.assertValueEqual(helper, after.getStackInSlot(2).getCount(), 2, "Keep All gives the hopper nothing");
+            // 1.20.1's assertContainerContains only passes when the container holds exactly one of the item.
+            var hopper = (net.minecraft.world.level.block.entity.HopperBlockEntity) helper.getBlockEntity(hopperPos);
+            GameTestAsserts.assertValueEqual(helper, hopper.countItem(Items.COBBLESTONE), 3, "The hopper takes all but one cobblestone");
+            GameTestAsserts.assertValueEqual(helper, hopper.countItem(Items.DIRT), 2, "The hopper takes all but one dirt");
+            GameTestAsserts.assertValueEqual(helper, hopper.countItem(Items.SAND), 0, "The hopper takes no sand from a Keep All slot");
+            helper.succeed();
+        });
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void dock_fluid_capability_side_queries_share_live_state(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
@@ -1076,9 +1106,10 @@ public final class DeepNullRegressionGameTests {
         GameTestAsserts.assertTrue(helper, dockHandler.extractItem(0, 64, false).isEmpty(), "Dock automation should not export while Auto-Export is off by default");
         GameTestAsserts.assertValueEqual(helper, dock.createInventory().getStackInSlot(0).getCount(), 20, "Disabled Auto-Export should leave stored items untouched");
         dock.setAutoExportEnabled(true);
-        ItemStack fullyExtracted = dockHandler.extractItem(0, 64, false);
-        GameTestAsserts.assertValueEqual(helper, fullyExtracted.getCount(), 20, "Dock automation should fully extract a default Keep 1 slot");
-        GameTestAsserts.assertTrue(helper, dock.createInventory().getStackInSlot(0).isEmpty(), "Dock automation should leave the slot empty after full extraction from a default Keep 1 slot");
+        ItemStack keepOneExtracted = dockHandler.extractItem(0, 64, false);
+        GameTestAsserts.assertValueEqual(helper, keepOneExtracted.getCount(), 19, "Dock automation respects a default Keep 1 slot");
+        GameTestAsserts.assertValueEqual(helper, dock.createInventory().getStackInSlot(0).getCount(), 1, "Keep 1 leaves one item behind");
+        GameTestAsserts.assertTrue(helper, dockHandler.extractItem(0, 64, false).isEmpty(), "Nothing more comes out of a Keep 1 slot holding one");
 
         DeepNullInventory limitedInventory = dock.createInventory();
         if (limitedInventory == null) {
