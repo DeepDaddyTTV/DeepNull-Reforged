@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
@@ -58,12 +60,12 @@ public final class DeepNullHudRenderer {
             return;
         }
 
-        appendWrapped(detailLines, font, Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(selectedSlot + 1)), PANEL_WIDTH - 34);
+        appendWrapped(detailLines, font, new TranslatableComponent("dn.slot.desc").append(" ").append(Integer.toString(selectedSlot + 1)), PANEL_WIDTH - 34);
         if (fluidMode) {
             Component contentName = !selectedFluid.isEmpty() ? selectedFluid.getDisplayName() : selectedChemical.getHoverName();
             nameLines = font.split(contentName, PANEL_WIDTH - 34);
-            appendWrapped(detailLines, font, label("dn.amount.desc", Component.literal(fluidAmountText(inventory, selectedFluid, selectedChemical))), PANEL_WIDTH - 34);
-            appendWrapped(detailLines, font, label("dn.capacity.desc", Component.literal(fluidCapacityText(inventory))), PANEL_WIDTH - 34);
+            appendWrapped(detailLines, font, label("dn.amount.desc", new TextComponent(fluidAmountText(inventory, selectedFluid, selectedChemical))), PANEL_WIDTH - 34);
+            appendWrapped(detailLines, font, label("dn.capacity.desc", new TextComponent(fluidCapacityText(inventory))), PANEL_WIDTH - 34);
         } else {
             nameLines = font.split(selectedStack.getHoverName(), PANEL_WIDTH - 34);
             appendWrapped(detailLines, font, label("dn.count.desc", countText(inventory, selectedStack)), PANEL_WIDTH - 34);
@@ -108,37 +110,37 @@ public final class DeepNullHudRenderer {
 
     private static Component label(String key, Object value) {
         if (value instanceof Component component) {
-            return Component.translatable(key).append(": ").append(component);
+            return new TranslatableComponent(key).append(": ").append(component);
         }
-        return Component.translatable(key).append(": ").append(value.toString());
+        return new TranslatableComponent(key).append(": ").append(value.toString());
     }
 
     private static Component countText(DeepNullInventory inventory, ItemStack selectedStack) {
         if (inventory.supportsLocking() && inventory.isLocked()) {
-            return Component.translatable("dn.infinite.desc").withStyle(ChatFormatting.LIGHT_PURPLE);
+            return new TranslatableComponent("dn.infinite.desc").withStyle(ChatFormatting.LIGHT_PURPLE);
         }
-        return Component.literal(Integer.toString(selectedStack.getCount()));
+        return new TextComponent(Integer.toString(selectedStack.getCount()));
     }
 
     private static Component tagText(DeepNullInventory inventory, int selectedSlot) {
         if (!DeepNullConfig.isTagMatchingEnabled()) {
-            return Component.translatable("dn.disabled_by_config.desc").withStyle(ChatFormatting.GRAY);
+            return new TranslatableComponent("dn.disabled_by_config.desc").withStyle(ChatFormatting.GRAY);
         }
         if (!inventory.supportsTagMatching(selectedSlot)) {
-            return Component.translatable("dn.not_oredicted.desc").withStyle(ChatFormatting.GRAY);
+            return new TranslatableComponent("dn.not_oredicted.desc").withStyle(ChatFormatting.GRAY);
         }
-        return Component.translatable(inventory.isTagMatchingEnabled(selectedSlot) ? "dn.enabled.desc" : "dn.disabled.desc");
+        return new TranslatableComponent(inventory.isTagMatchingEnabled(selectedSlot) ? "dn.enabled.desc" : "dn.disabled.desc");
     }
 
     private static String fluidCapacityText(DeepNullInventory inventory) {
         return inventory.getFluidCapacity() == Integer.MAX_VALUE
-                ? Component.translatable("dn.infinite.desc").getString()
+                ? new TranslatableComponent("dn.infinite.desc").getString()
                 : inventory.getFluidCapacity() + " mB";
     }
 
     private static String fluidAmountText(DeepNullInventory inventory, FluidStack selectedFluid, StoredChemical selectedChemical) {
         return inventory.tier().creative()
-                ? Component.translatable("dn.infinite.desc").getString()
+                ? new TranslatableComponent("dn.infinite.desc").getString()
                 : (!selectedFluid.isEmpty() ? selectedFluid.getAmount() : selectedChemical.amount()) + " mB";
     }
 

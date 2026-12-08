@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import net.minecraft.network.chat.TextComponent;
 import dev.deepdaddyttv.deepnullreforged.compat.GameTestAsserts;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
@@ -11,7 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.fluids.FluidAttributes;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -92,26 +93,26 @@ public final class Ae2RegressionGameTests {
         Method aeFluidKeyOf = aeFluidKeyClass.getMethod("of", FluidStack.class);
 
         DeepNullInventory pushInventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
-        pushInventory.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME * 2), false);
-        pushInventory.fillFluid(new FluidStack(Fluids.LAVA, FluidType.BUCKET_VOLUME), false);
+        pushInventory.fillFluid(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME * 2), false);
+        pushInventory.fillFluid(new FluidStack(Fluids.LAVA, FluidAttributes.BUCKET_VOLUME), false);
 
         ReflectiveMeStorage pushStorage = new ReflectiveMeStorage(meStorageClass, actionableClass, actionSourceClass);
         Method moveFluidsTo = ae2TransferClass.getMethod("moveFluidsToStorage", DeepNullInventory.class, meStorageClass, actionSourceClass);
         GameTestAsserts.assertTrue(helper, (Boolean) moveFluidsTo.invoke(null, pushInventory, pushStorage.proxy(), actionSource), "AE2 fluid push should move stored fluids into ME storage");
-        GameTestAsserts.assertValueEqual(helper, pushStorage.amount(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME))), (long) FluidType.BUCKET_VOLUME * 2, "AE2 storage should receive water");
-        GameTestAsserts.assertValueEqual(helper, pushStorage.amount(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.LAVA, FluidType.BUCKET_VOLUME))), (long) FluidType.BUCKET_VOLUME, "AE2 storage should receive lava");
+        GameTestAsserts.assertValueEqual(helper, pushStorage.amount(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME))), (long) FluidAttributes.BUCKET_VOLUME * 2, "AE2 storage should receive water");
+        GameTestAsserts.assertValueEqual(helper, pushStorage.amount(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.LAVA, FluidAttributes.BUCKET_VOLUME))), (long) FluidAttributes.BUCKET_VOLUME, "AE2 storage should receive lava");
 
         DeepNullInventory refillInventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
-        refillInventory.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+        refillInventory.fillFluid(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME), false);
 
         ReflectiveMeStorage refillStorage = new ReflectiveMeStorage(meStorageClass, actionableClass, actionSourceClass);
-        refillStorage.put(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME)), FluidType.BUCKET_VOLUME * 3L);
-        refillStorage.put(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.LAVA, FluidType.BUCKET_VOLUME)), FluidType.BUCKET_VOLUME * 4L);
+        refillStorage.put(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME)), FluidAttributes.BUCKET_VOLUME * 3L);
+        refillStorage.put(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.LAVA, FluidAttributes.BUCKET_VOLUME)), FluidAttributes.BUCKET_VOLUME * 4L);
 
         Method moveFluidsFrom = ae2TransferClass.getMethod("moveFluidsFromStorage", DeepNullInventory.class, meStorageClass, actionSourceClass);
         GameTestAsserts.assertTrue(helper, (Boolean) moveFluidsFrom.invoke(null, refillInventory, refillStorage.proxy(), actionSource), "AE2 refill should pull matching stored fluids");
-        GameTestAsserts.assertValueEqual(helper, refillInventory.getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME * 4, "Matching stored fluids should be refilled from AE2");
-        GameTestAsserts.assertValueEqual(helper, refillStorage.amount(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.LAVA, FluidType.BUCKET_VOLUME))), FluidType.BUCKET_VOLUME * 4L, "Non-matching AE2 fluids should remain in storage");
+        GameTestAsserts.assertValueEqual(helper, refillInventory.getFluidInSlot(0).getAmount(), FluidAttributes.BUCKET_VOLUME * 4, "Matching stored fluids should be refilled from AE2");
+        GameTestAsserts.assertValueEqual(helper, refillStorage.amount(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.LAVA, FluidAttributes.BUCKET_VOLUME))), FluidAttributes.BUCKET_VOLUME * 4L, "Non-matching AE2 fluids should remain in storage");
         helper.succeed();
     }
 
@@ -151,7 +152,7 @@ public final class Ae2RegressionGameTests {
             return switch (method.getName()) {
                 case "insert" -> insert(args[0], ((Number) args[1]).longValue(), args[2]);
                 case "extract" -> extract(args[0], ((Number) args[1]).longValue(), args[2]);
-                case "getDescription" -> Component.literal("Fake ME Storage");
+                case "getDescription" -> new TextComponent("Fake ME Storage");
                 default -> throw new UnsupportedOperationException("Unsupported reflective AE2 storage method: " + method.getName());
             };
         }

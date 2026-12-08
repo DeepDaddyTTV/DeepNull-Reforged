@@ -6,7 +6,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.items.CapabilityItemHandler;
+import net.minecraftforge.fluids.capability.CapabilityFluidHandler;
+import net.minecraftforge.energy.CapabilityEnergy;
 import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.fluids.capability.IFluidHandlerItem;
@@ -19,24 +21,24 @@ public final class Capabilities {
     }
 
     public static final class ItemHandler {
-        public static final Capability<IItemHandler> BLOCK = ForgeCapabilities.ITEM_HANDLER;
-        public static final Capability<IItemHandler> ITEM = ForgeCapabilities.ITEM_HANDLER;
+        public static final Capability<IItemHandler> BLOCK = CapabilityItemHandler.ITEM_HANDLER_CAPABILITY;
+        public static final Capability<IItemHandler> ITEM = CapabilityItemHandler.ITEM_HANDLER_CAPABILITY;
 
         private ItemHandler() {
         }
     }
 
     public static final class FluidHandler {
-        public static final Capability<IFluidHandler> BLOCK = ForgeCapabilities.FLUID_HANDLER;
-        public static final Capability<IFluidHandlerItem> ITEM = ForgeCapabilities.FLUID_HANDLER_ITEM;
+        public static final Capability<IFluidHandler> BLOCK = CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY;
+        public static final Capability<IFluidHandlerItem> ITEM = CapabilityFluidHandler.FLUID_HANDLER_ITEM_CAPABILITY;
 
         private FluidHandler() {
         }
     }
 
     public static final class EnergyStorage {
-        public static final Capability<IEnergyStorage> BLOCK = ForgeCapabilities.ENERGY;
-        public static final Capability<IEnergyStorage> ITEM = ForgeCapabilities.ENERGY;
+        public static final Capability<IEnergyStorage> BLOCK = CapabilityEnergy.ENERGY;
+        public static final Capability<IEnergyStorage> ITEM = CapabilityEnergy.ENERGY;
 
         private EnergyStorage() {
         }
@@ -49,7 +51,7 @@ public final class Capabilities {
         }
         BlockEntity blockEntity = level.getBlockEntity(pos);
         if (blockEntity == null) {
-            if (capability == ForgeCapabilities.ITEM_HANDLER
+            if (capability == CapabilityItemHandler.ITEM_HANDLER_CAPABILITY
                     && level.getBlockState(pos).is(dev.deepdaddyttv.deepnullreforged.registry.ModBlocks.NULL_WORKBENCH.get())) {
                 @SuppressWarnings("unchecked")
                 T handler = (T) dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities.blockItemHandler(level, pos, level.getBlockState(pos), side);

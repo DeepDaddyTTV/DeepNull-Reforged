@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import net.minecraft.network.chat.TextComponent;
 import dev.deepdaddyttv.deepnullreforged.compat.GameTestAsserts;
 
 import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
@@ -60,7 +61,7 @@ import dev.deepdaddyttv.deepnullreforged.compat.Capabilities;
 import net.minecraftforge.event.entity.item.ItemTossEvent;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.fluids.FluidAttributes;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -473,13 +474,13 @@ public final class DeepNullRegressionGameTests {
         GameTestAsserts.assertTrue(helper, inventory.supportsFluidStorage(), "DampNull should support fluid storage");
         GameTestAsserts.assertValueEqual(helper, inventory.getFluidSlotCount(), DeepNullTier.IRON.dampNullTankCount(), "DampNull tank count");
 
-        int filled = inventory.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME * 2), false);
-        GameTestAsserts.assertValueEqual(helper, filled, FluidType.BUCKET_VOLUME * 2, "Filled water amount");
-        GameTestAsserts.assertValueEqual(helper, inventory.getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME * 2, "Stored water amount");
+        int filled = inventory.fillFluid(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME * 2), false);
+        GameTestAsserts.assertValueEqual(helper, filled, FluidAttributes.BUCKET_VOLUME * 2, "Filled water amount");
+        GameTestAsserts.assertValueEqual(helper, inventory.getFluidInSlot(0).getAmount(), FluidAttributes.BUCKET_VOLUME * 2, "Stored water amount");
 
-        FluidStack drained = inventory.drainFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
-        GameTestAsserts.assertValueEqual(helper, drained.getAmount(), FluidType.BUCKET_VOLUME, "Drained water amount");
-        GameTestAsserts.assertValueEqual(helper, inventory.getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME, "Remaining water amount");
+        FluidStack drained = inventory.drainFluid(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME), false);
+        GameTestAsserts.assertValueEqual(helper, drained.getAmount(), FluidAttributes.BUCKET_VOLUME, "Drained water amount");
+        GameTestAsserts.assertValueEqual(helper, inventory.getFluidInSlot(0).getAmount(), FluidAttributes.BUCKET_VOLUME, "Remaining water amount");
 
         GameTestAsserts.assertValueEqual(helper, inventory.getChemicalInSlot(0), StoredChemical.EMPTY, "Filling fluid should not populate chemical storage");
         helper.succeed();
@@ -492,12 +493,12 @@ public final class DeepNullRegressionGameTests {
         inventory.setSelectedSlot(2);
 
         DeepNullFluidHandler handler = new DeepNullFluidHandler(inventory, dampNull, true);
-        int filled = handler.fill(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME * 3), net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+        int filled = handler.fill(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME * 3), net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
 
-        GameTestAsserts.assertValueEqual(helper, filled, FluidType.BUCKET_VOLUME * 3, "Held DampNull capability should accept the fluid");
+        GameTestAsserts.assertValueEqual(helper, filled, FluidAttributes.BUCKET_VOLUME * 3, "Held DampNull capability should accept the fluid");
         GameTestAsserts.assertTrue(helper, inventory.getFluidInSlot(0).isEmpty(), "Held DampNull capability should not spread the fill into tank 0");
         GameTestAsserts.assertTrue(helper, inventory.getFluidInSlot(1).isEmpty(), "Held DampNull capability should not spread the fill into tank 1");
-        GameTestAsserts.assertValueEqual(helper, inventory.getFluidInSlot(2).getAmount(), FluidType.BUCKET_VOLUME * 3, "Held DampNull capability should fill only the selected tank");
+        GameTestAsserts.assertValueEqual(helper, inventory.getFluidInSlot(2).getAmount(), FluidAttributes.BUCKET_VOLUME * 3, "Held DampNull capability should fill only the selected tank");
         helper.succeed();
     }
 
@@ -531,11 +532,11 @@ public final class DeepNullRegressionGameTests {
             helper.fail("Docked DampNull inventory was not created");
             return;
         }
-        dockInventory.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+        dockInventory.fillFluid(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME), false);
 
         ItemStack heldDampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
         DeepNullInventory heldInventory = new DeepNullInventory(DeepNullTier.REDSTONE, heldDampNull, helper.getLevel().registryAccess(), null);
-        heldInventory.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+        heldInventory.fillFluid(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME), false);
         ItemStack enderUpgrade = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
         EnderUpgradeItem.setLink(enderUpgrade, helper.getLevel().dimension(), absoluteDockPos, true, DeepNullTier.REDSTONE);
         heldInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), enderUpgrade);
@@ -546,12 +547,12 @@ public final class DeepNullRegressionGameTests {
             return;
         }
         changedDockInventory.clearFluidSlot(0);
-        changedDockInventory.fillFluid(new FluidStack(Fluids.LAVA, FluidType.BUCKET_VOLUME), false);
+        changedDockInventory.fillFluid(new FluidStack(Fluids.LAVA, FluidAttributes.BUCKET_VOLUME), false);
 
         new DeepNullInventory(DeepNullTier.REDSTONE, heldDampNull, helper.getLevel().registryAccess(), null);
         DeepNullInventory.SelectedRenderPreview preview = DeepNullInventory.peekSelectedForRender(heldDampNull, true, helper.getLevel().registryAccess());
         GameTestAsserts.assertTrue(helper, preview.fluidStack().getFluid() == Fluids.LAVA, "Linked DampNull preview should use the dock's mirrored fluid");
-        GameTestAsserts.assertValueEqual(helper, preview.fluidStack().getAmount(), FluidType.BUCKET_VOLUME, "Linked DampNull preview should preserve the mirrored fluid amount");
+        GameTestAsserts.assertValueEqual(helper, preview.fluidStack().getAmount(), FluidAttributes.BUCKET_VOLUME, "Linked DampNull preview should preserve the mirrored fluid amount");
         helper.succeed();
     }
 
@@ -723,11 +724,11 @@ public final class DeepNullRegressionGameTests {
         inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.GAS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.GAS));
 
         GameTestAsserts.assertFalse(helper, inventory.acceptsNormalFluids(), "Gas-upgraded DampNulls should reject normal fluid insertion");
-        GameTestAsserts.assertValueEqual(helper, inventory.findFluidInsertSlot(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME)), -1, "Gas-upgraded DampNulls should not expose a fluid insert slot");
-        GameTestAsserts.assertValueEqual(helper, inventory.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false), 0, "Gas-upgraded DampNulls should not accept water fills");
+        GameTestAsserts.assertValueEqual(helper, inventory.findFluidInsertSlot(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME)), -1, "Gas-upgraded DampNulls should not expose a fluid insert slot");
+        GameTestAsserts.assertValueEqual(helper, inventory.fillFluid(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME), false), 0, "Gas-upgraded DampNulls should not accept water fills");
 
         DeepNullFluidHandler handler = new DeepNullFluidHandler(inventory, inventory.backingStack(), true);
-        GameTestAsserts.assertFalse(helper, handler.isFluidValid(0, new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME)), "Held DampNull fluid capability should reject normal fluid insertion when Gas Upgrade is installed");
+        GameTestAsserts.assertFalse(helper, handler.isFluidValid(0, new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME)), "Held DampNull fluid capability should reject normal fluid insertion when Gas Upgrade is installed");
         helper.succeed();
     }
 
@@ -758,7 +759,7 @@ public final class DeepNullRegressionGameTests {
         GameTestAsserts.assertTrue(helper, emptiedBucket.returnedContainer().isEmpty(), "A single transferred bucket should stay in the hand");
 
         DeepNullInventory filledInventory = dock.createInventory();
-        GameTestAsserts.assertValueEqual(helper, filledInventory.getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME, "Docked DampNull should receive bucket fluid into the selected tank");
+        GameTestAsserts.assertValueEqual(helper, filledInventory.getFluidInSlot(0).getAmount(), FluidAttributes.BUCKET_VOLUME, "Docked DampNull should receive bucket fluid into the selected tank");
 
         DeepNullDockBlock.FluidContainerTransfer refilledBucket = DeepNullDockBlock.transferFluidContainerWithDockedDampNull(
                 dock,
@@ -789,7 +790,7 @@ public final class DeepNullRegressionGameTests {
             helper.fail("Docked DampNull inventory was not created");
             return;
         }
-        inventory.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+        inventory.fillFluid(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME), false);
         dock.setAutoExportEnabled(true);
 
         IFluidHandler northHandler = Capabilities.block(helper.getLevel(), Capabilities.FluidHandler.BLOCK, absoluteDockPos, Direction.NORTH);
@@ -797,10 +798,10 @@ public final class DeepNullRegressionGameTests {
         GameTestAsserts.assertTrue(helper, northHandler != null, "Dock should expose a fluid capability for the stored DampNull");
         GameTestAsserts.assertTrue(helper, southHandler != null, "Dock should expose a fluid capability on multiple sides");
 
-        FluidStack extracted = northHandler.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE);
-        GameTestAsserts.assertValueEqual(helper, extracted.getAmount(), FluidType.BUCKET_VOLUME, "Dock fluid capability should allow extracting the stored fluid");
+        FluidStack extracted = northHandler.drain(FluidAttributes.BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE);
+        GameTestAsserts.assertValueEqual(helper, extracted.getAmount(), FluidAttributes.BUCKET_VOLUME, "Dock fluid capability should allow extracting the stored fluid");
         GameTestAsserts.assertTrue(helper, southHandler.getFluidInTank(0).isEmpty(), "Fluid capability queried from another side should reflect the committed drain");
-        GameTestAsserts.assertTrue(helper, southHandler.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE).isEmpty(), "A stale side handler must not duplicate already-drained fluid");
+        GameTestAsserts.assertTrue(helper, southHandler.drain(FluidAttributes.BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE).isEmpty(), "A stale side handler must not duplicate already-drained fluid");
         GameTestAsserts.assertTrue(helper, dock.createInventory().getFluidInSlot(0).isEmpty(), "Docked DampNull state should persist the drained fluid amount");
         helper.succeed();
     }
@@ -821,15 +822,15 @@ public final class DeepNullRegressionGameTests {
             helper.fail("Docked DampNull inventory was not created");
             return;
         }
-        inventory.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+        inventory.fillFluid(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME), false);
 
         IFluidHandler handler = Capabilities.block(helper.getLevel(), Capabilities.FluidHandler.BLOCK, absoluteDockPos, Direction.NORTH);
         GameTestAsserts.assertTrue(helper, handler != null, "Dock should expose a fluid capability for the stored DampNull");
         GameTestAsserts.assertFalse(helper, dock.isAutoExportEnabled(), "Auto-Export must start off");
-        GameTestAsserts.assertTrue(helper, handler.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE).isEmpty(), "Dock must not export fluid while Auto-Export is off");
-        GameTestAsserts.assertValueEqual(helper, handler.fill(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), IFluidHandler.FluidAction.SIMULATE), FluidType.BUCKET_VOLUME, "Dock should still accept fluid while Auto-Export is off");
+        GameTestAsserts.assertTrue(helper, handler.drain(FluidAttributes.BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE).isEmpty(), "Dock must not export fluid while Auto-Export is off");
+        GameTestAsserts.assertValueEqual(helper, handler.fill(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME), IFluidHandler.FluidAction.SIMULATE), FluidAttributes.BUCKET_VOLUME, "Dock should still accept fluid while Auto-Export is off");
         dock.setAutoExportEnabled(true);
-        GameTestAsserts.assertValueEqual(helper, handler.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE).getAmount(), FluidType.BUCKET_VOLUME, "Dock should export fluid once Auto-Export is on");
+        GameTestAsserts.assertValueEqual(helper, handler.drain(FluidAttributes.BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE).getAmount(), FluidAttributes.BUCKET_VOLUME, "Dock should export fluid once Auto-Export is on");
         helper.succeed();
     }
 
@@ -910,18 +911,18 @@ public final class DeepNullRegressionGameTests {
         deep.setStoneworksMonitoring(StoneworksMaterial.CLAY, true);
 
         farDock.setStoredDeepNull(DeepNullGameTestSupport.dampNullStack(DeepNullTier.EMERALD));
-        farDock.createInventory().fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+        farDock.createInventory().fillFluid(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME), false);
         BlockPos absoluteDeep = helper.absolutePos(deepPos);
         GameTestAsserts.assertFalse(helper, DeepNullDockBlockEntity.hasNearbyWaterDampNull(helper.getLevel(), absoluteDeep), "A DampNull two blocks away does not count");
 
         dampDock.setStoredDeepNull(DeepNullGameTestSupport.dampNullStack(DeepNullTier.EMERALD));
         GameTestAsserts.assertFalse(helper, DeepNullDockBlockEntity.hasNearbyWaterDampNull(helper.getLevel(), absoluteDeep), "An empty DampNull does not count");
-        dampDock.createInventory().fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+        dampDock.createInventory().fillFluid(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME), false);
         GameTestAsserts.assertTrue(helper, DeepNullDockBlockEntity.hasNearbyWaterDampNull(helper.getLevel(), absoluteDeep), "A touching dock with water counts, corners included");
 
         GameTestAsserts.assertTrue(helper, deepDock.createInventory().runStoneworksCycle(true), "Water support lets Stoneworks make clay");
         GameTestAsserts.assertTrue(helper, DeepNullGameTestSupport.storedItemCount(deepDock.createInventory(), Items.CLAY) > 0, "Clay is produced");
-        GameTestAsserts.assertValueEqual(helper, dampDock.createInventory().getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME, "The water is not used up");
+        GameTestAsserts.assertValueEqual(helper, dampDock.createInventory().getFluidInSlot(0).getAmount(), FluidAttributes.BUCKET_VOLUME, "The water is not used up");
         helper.succeed();
     }
 
@@ -1176,7 +1177,7 @@ public final class DeepNullRegressionGameTests {
         DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.REDSTONE);
         int capacity = inventory.getSlotLimit(0);
         ItemStack namedCobble = new ItemStack(Items.COBBLESTONE, 20);
-        namedCobble.setHoverName(Component.literal("Stable source"));
+        namedCobble.setHoverName(new TextComponent("Stable source"));
         ItemStack matchingCobble = Stacks.copyWithCount(namedCobble, capacity - 5);
         inventory.setStackInSlot(2, namedCobble);
         inventory.setStackInSlot(5, matchingCobble);
@@ -1189,7 +1190,7 @@ public final class DeepNullRegressionGameTests {
         GameTestAsserts.assertValueEqual(helper, inventory.getSelectedSlot(), 5, "Source selection should follow a merge to its destination");
 
         ItemStack mismatched = new ItemStack(Items.COBBLESTONE, 1);
-        mismatched.setHoverName(Component.literal("Different components"));
+        mismatched.setHoverName(new TextComponent("Different components"));
         inventory.setStackInSlot(8, mismatched);
         GameTestAsserts.assertFalse(helper, inventory.mergeSlot(8, 5), "Different components must not merge");
 
@@ -1319,7 +1320,7 @@ public final class DeepNullRegressionGameTests {
         GameTestAsserts.assertValueEqual(helper, emptied.heldStack().getCount(), 1, "Exactly one filled container should remain in hand");
         GameTestAsserts.assertTrue(helper, emptied.returnedContainer().is(Items.BUCKET), "The transformed empty container should be returned separately");
         GameTestAsserts.assertValueEqual(helper, emptied.returnedContainer().getCount(), 1, "Exactly one empty container should be returned");
-        GameTestAsserts.assertValueEqual(helper, dock.createInventory().getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME, "The DampNull should gain exactly one bucket of fluid");
+        GameTestAsserts.assertValueEqual(helper, dock.createInventory().getFluidInSlot(0).getAmount(), FluidAttributes.BUCKET_VOLUME, "The DampNull should gain exactly one bucket of fluid");
 
         DeepNullDockBlock.FluidContainerTransfer filled = DeepNullDockBlock.transferFluidContainerWithDockedDampNull(
                 dock,
@@ -1348,7 +1349,7 @@ public final class DeepNullRegressionGameTests {
         ItemStack storedNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
         DeepNullInventory storedInventory = new DeepNullInventory(DeepNullTier.EMERALD, storedNull, helper.getLevel().registryAccess(), null);
         ItemStack namedDiamonds = new ItemStack(Items.DIAMOND, 1_307);
-        namedDiamonds.setHoverName(Component.literal("Dock-preserved diamonds"));
+        namedDiamonds.setHoverName(new TextComponent("Dock-preserved diamonds"));
         storedInventory.setStackInSlot(0, namedDiamonds);
         storedInventory.setSelectedSlot(0);
 
@@ -1371,7 +1372,7 @@ public final class DeepNullRegressionGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
         GameTestAsserts.assertTrue(helper, helper.getLevel().destroyBlock(absoluteDockPos, true, player, 512), "Survival mining should remove the filled dock");
 
-        List<ItemEntity> drops = helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D);
+        List<ItemEntity> drops = GameTestAsserts.getEntities(helper, EntityType.ITEM, relativeDockPos, 3.0D);
         List<ItemEntity> nullDrops = drops.stream().filter(entity -> entity.getItem().getItem() instanceof DeepNullItem).toList();
         GameTestAsserts.assertValueEqual(helper, nullDrops.size(), 1, "A mined filled dock must drop exactly one stored Null");
         GameTestAsserts.assertTrue(helper, Stacks.isSameItemSameComponents(nullDrops.get(0).getItem(), expectedNull), "The dropped Null must preserve all stored data and components");
@@ -1428,18 +1429,18 @@ public final class DeepNullRegressionGameTests {
         inventory.setExtractionMode(0, ItemExtractionMode.KEEP_ALL);
         menu.clicked(0, 1, ClickType.THROW, player);
         GameTestAsserts.assertValueEqual(helper, inventory.getStackInSlot(0).getCount(), 500_000, "KEEP_ALL must prevent Ctrl+Q extraction");
-        GameTestAsserts.assertValueEqual(helper, droppedItemCount(helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D), Items.CLAY), 0, "KEEP_ALL must not create dropped items");
+        GameTestAsserts.assertValueEqual(helper, droppedItemCount(GameTestAsserts.getEntities(helper, EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D), Items.CLAY), 0, "KEEP_ALL must not create dropped items");
 
         inventory.setExtractionMode(0, ItemExtractionMode.KEEP_1);
         menu.clicked(0, 1, ClickType.THROW, player);
-        List<ItemEntity> drops = helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D);
+        List<ItemEntity> drops = GameTestAsserts.getEntities(helper, EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D);
         GameTestAsserts.assertValueEqual(helper, inventory.getStackInSlot(0).getCount(), 499_936, "Ctrl+Q must remove at most one normal stack");
         GameTestAsserts.assertValueEqual(helper, droppedItemCount(drops, Items.CLAY), 64, "Ctrl+Q must drop exactly one normal stack");
         GameTestAsserts.assertValueEqual(helper, drops.stream().filter(entity -> entity.getItem().is(Items.CLAY)).count(), 1L, "Ctrl+Q must create at most one clay item entity");
 
         menu.clicked(0, 0, ClickType.THROW, player);
         GameTestAsserts.assertValueEqual(helper, inventory.getStackInSlot(0).getCount(), 499_935, "Q must remove exactly one stored item");
-        GameTestAsserts.assertValueEqual(helper, droppedItemCount(helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D), Items.CLAY), 65, "Q must add exactly one dropped item");
+        GameTestAsserts.assertValueEqual(helper, droppedItemCount(GameTestAsserts.getEntities(helper, EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D), Items.CLAY), 65, "Q must add exactly one dropped item");
         helper.succeed();
     }
 
@@ -1466,8 +1467,8 @@ public final class DeepNullRegressionGameTests {
         DeepNullMenu dockMenu = DeepNullMenu.forDock(1, player.getInventory(), dock);
         dockMenu.clicked(0, 1, ClickType.THROW, player);
         GameTestAsserts.assertValueEqual(helper, dock.createInventory().getStackInSlot(0).getCount(), 499_936, "Docked Ctrl+Q must be bounded while retaining dock extraction semantics");
-        GameTestAsserts.assertValueEqual(helper, droppedItemCount(helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Docked Ctrl+Q must drop one normal stack");
-        helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D).forEach(ItemEntity::discard);
+        GameTestAsserts.assertValueEqual(helper, droppedItemCount(GameTestAsserts.getEntities(helper, EntityType.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Docked Ctrl+Q must drop one normal stack");
+        GameTestAsserts.getEntities(helper, EntityType.ITEM, relativeDockPos, 3.0D).forEach(ItemEntity::discard);
 
         ItemStack heldNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
         player.getInventory().setItem(0, heldNull);
@@ -1479,7 +1480,7 @@ public final class DeepNullRegressionGameTests {
         DeepNullMenu linkedMenu = DeepNullMenu.forItem(2, player.getInventory(), 0, DeepNullTier.EMERALD);
         linkedMenu.clicked(0, 1, ClickType.THROW, player);
         GameTestAsserts.assertValueEqual(helper, dock.createInventory().getStackInSlot(0).getCount(), 499_872, "Ender-linked Ctrl+Q must remove only one normal stack from the dock");
-        GameTestAsserts.assertValueEqual(helper, droppedItemCount(helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Ender-linked Ctrl+Q must create one bounded drop");
+        GameTestAsserts.assertValueEqual(helper, droppedItemCount(GameTestAsserts.getEntities(helper, EntityType.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Ender-linked Ctrl+Q must create one bounded drop");
         helper.succeed();
     }
 

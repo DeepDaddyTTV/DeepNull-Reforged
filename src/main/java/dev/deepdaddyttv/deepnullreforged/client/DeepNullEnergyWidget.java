@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import net.minecraft.client.gui.Font;
@@ -53,9 +55,9 @@ public final class DeepNullEnergyWidget {
         }
 
         List<Component> tooltip = List.of(
-                Component.translatable("dn.energy.desc"),
-                Component.literal(menu.getDisplayedEnergyStored() + " / " + menu.getDisplayedEnergyCapacity() + " FE"),
-                Component.translatable("dn.charging.desc").append(": ").append(Component.translatable(menu.isChargingEnabledDisplayed() ? "dn.enabled.desc" : "dn.disabled.desc"))
+                new TranslatableComponent("dn.energy.desc"),
+                new TextComponent(menu.getDisplayedEnergyStored() + " / " + menu.getDisplayedEnergyCapacity() + " FE"),
+                new TranslatableComponent("dn.charging.desc").append(": ").append(new TranslatableComponent(menu.isChargingEnabledDisplayed() ? "dn.enabled.desc" : "dn.disabled.desc"))
         );
         guiGraphics.renderTooltip(font, tooltip, Optional.empty(), mouseX, mouseY);
     }

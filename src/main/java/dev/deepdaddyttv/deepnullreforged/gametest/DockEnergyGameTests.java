@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import net.minecraft.network.chat.TextComponent;
 import dev.deepdaddyttv.deepnullreforged.compat.GameTestAsserts;
 
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
@@ -181,7 +182,7 @@ public final class DockEnergyGameTests {
                 .toList();
         for (int slot = 0; slot < inventory.getSlots() && slot < items.size(); slot++) {
             net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(items.get(slot), 1_000);
-            stack.setHoverName(net.minecraft.network.chat.Component.literal("Benchmark stack " + slot));
+            stack.setHoverName(new TextComponent("Benchmark stack " + slot));
             inventory.setStackInSlot(slot, stack);
         }
     }

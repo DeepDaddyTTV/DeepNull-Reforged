@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import net.minecraft.network.chat.TranslatableComponent;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock;
@@ -22,7 +23,8 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.event.TickEvent;
 import dev.deepdaddyttv.deepnullreforged.compat.GuiGraphics;
 import net.minecraftforge.client.event.InputEvent;
-import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraftforge.client.event.ScreenOpenEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import dev.deepdaddyttv.deepnullreforged.compat.PacketDistributor;
 
@@ -139,7 +141,7 @@ public final class ClientGameEvents {
     }
 
     @SubscribeEvent
-    public static void onMouseScroll(InputEvent.MouseScrollingEvent event) {
+    public static void onMouseScroll(InputEvent.MouseScrollEvent event) {
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
         if (player == null
@@ -161,7 +163,7 @@ public final class ClientGameEvents {
     }
 
     @SubscribeEvent
-    public static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
+    public static void onInteraction(InputEvent.ClickInputEvent event) {
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
         if (event.isUseItem() && handleInvertedDampNullUse(event, minecraft, player)) {
@@ -199,13 +201,18 @@ public final class ClientGameEvents {
     }
 
     @SubscribeEvent
-    public static void onRenderGui(RenderGuiEvent.Post event) {
-        DeepNullHudRenderer.render(GuiGraphics.of(event.getPoseStack()), event.getPartialTick());
+    public static void onRenderGui(RenderGameOverlayEvent.Post event) {
+        if (event.getType() != RenderGameOverlayEvent.ElementType.ALL) {
+            return;
+        }
+        DeepNullHudRenderer.render(GuiGraphics.of(event.getMatrixStack()), event.getPartialTicks());
     }
 
     @SubscribeEvent
-    public static void onScreenClosing(ScreenEvent.Closing event) {
-        if (!(event.getScreen() instanceof AbstractContainerScreen<?> containerScreen)) {
+    public static void onScreenClosing(ScreenOpenEvent event) {
+        // 1.18.2 has no screen-closing event: the outgoing screen is still current while the next one opens.
+        net.minecraft.client.gui.screens.Screen closing = Minecraft.getInstance().screen;
+        if (closing == event.getScreen() || !(closing instanceof AbstractContainerScreen<?> containerScreen)) {
             return;
         }
 
@@ -222,7 +229,7 @@ public final class ClientGameEvents {
 
     // Inventory sorters can consume the raw press before NeoForge dispatches screen events.
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void onStorageMouseButton(InputEvent.MouseButton.Pre event) {
+    public static void onStorageMouseButton(InputEvent.RawMouseEvent event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.getOverlay() != null || !(mc.screen instanceof DeepNullScreen screen)
                 || !ClientModEvents.isTertiaryGuiButton(event.getButton())) return;
@@ -299,7 +306,7 @@ public final class ClientGameEvents {
         boolean next = !held.inventory().isSpongeEnabled();
         held.inventory().setSpongeEnabled(next);
         PacketDistributor.sendToServer(new DeepNullPayloads.HeldSpongeTogglePayload(held.inventorySlot(), next));
-        player.displayClientMessage(Component.translatable(next ? "dn.sponge_enabled.desc" : "dn.sponge_disabled.desc"), true);
+        player.displayClientMessage(new TranslatableComponent(next ? "dn.sponge_enabled.desc" : "dn.sponge_disabled.desc"), true);
         return true;
     }
 
@@ -310,7 +317,7 @@ public final class ClientGameEvents {
         boolean next = !held.inventory().isAutoPickupEnabled();
         held.inventory().setAutoPickupEnabled(next);
         PacketDistributor.sendToServer(new DeepNullPayloads.HeldAutoPickupPayload(held.inventorySlot(), next));
-        player.displayClientMessage(Component.translatable(next ? "dn.auto_pickup_enabled.desc" : "dn.auto_pickup_disabled.desc"), true);
+        player.displayClientMessage(new TranslatableComponent(next ? "dn.auto_pickup_enabled.desc" : "dn.auto_pickup_disabled.desc"), true);
     }
 
     private static void handleAutoFeedingHotkey(Player player, ClientDeepNullAccess.HeldDeepNull held) {
@@ -320,7 +327,7 @@ public final class ClientGameEvents {
         boolean next = !held.inventory().isAutoFeedingEnabled();
         held.inventory().setAutoFeedingEnabled(next);
         PacketDistributor.sendToServer(new DeepNullPayloads.HeldAutoFeedingPayload(held.inventorySlot(), next));
-        player.displayClientMessage(Component.translatable(next ? "dn.auto_feeding_enabled.desc" : "dn.auto_feeding_disabled.desc"), true);
+        player.displayClientMessage(new TranslatableComponent(next ? "dn.auto_feeding_enabled.desc" : "dn.auto_feeding_disabled.desc"), true);
     }
 
     private static void handleAutoSmeltingHotkey(Player player, ClientDeepNullAccess.HeldDeepNull held) {
@@ -330,7 +337,7 @@ public final class ClientGameEvents {
         boolean next = !held.inventory().isAutoSmeltingEnabled();
         held.inventory().setAutoSmeltingEnabled(next);
         PacketDistributor.sendToServer(new DeepNullPayloads.HeldAutoSmeltingPayload(held.inventorySlot(), next));
-        player.displayClientMessage(Component.translatable(next ? "dn.auto_smelting_enabled.desc" : "dn.auto_smelting_disabled.desc"), true);
+        player.displayClientMessage(new TranslatableComponent(next ? "dn.auto_smelting_enabled.desc" : "dn.auto_smelting_disabled.desc"), true);
     }
 
     private static void handleStoneGeneratorHotkey(Player player, ClientDeepNullAccess.HeldDeepNull held) {
@@ -340,10 +347,10 @@ public final class ClientGameEvents {
         StoneGeneratorVariant next = held.inventory().getStoneGeneratorVariant().cycle(true);
         held.inventory().setStoneGeneratorVariant(next);
         PacketDistributor.sendToServer(new DeepNullPayloads.HeldStoneVariantPayload(held.inventorySlot(), next.ordinal()));
-        player.displayClientMessage(Component.translatable("dn.stone_type.desc").append(": ").append(next.displayName()), true);
+        player.displayClientMessage(new TranslatableComponent("dn.stone_type.desc").append(": ").append(next.displayName()), true);
     }
 
-    private static boolean handleInvertedDampNullUse(InputEvent.InteractionKeyMappingTriggered event, Minecraft minecraft, Player player) {
+    private static boolean handleInvertedDampNullUse(InputEvent.ClickInputEvent event, Minecraft minecraft, Player player) {
         if (!DeepNullConfig.isDampNullInteractionInverted() || player == null || minecraft.screen != null) {
             return false;
         }
@@ -381,6 +388,6 @@ public final class ClientGameEvents {
     }
 
     private static Component hudMessage(boolean enabled) {
-        return Component.translatable(enabled ? "dn.hud_enabled.desc" : "dn.hud_disabled.desc");
+        return new TranslatableComponent(enabled ? "dn.hud_enabled.desc" : "dn.hud_disabled.desc");
     }
 }

@@ -27,7 +27,7 @@ class DeepNullReforgedCompatTest {
 
     @Test
     void wikiMatchesFiniteDampNullDefaults() throws Exception {
-        // 1.19.2 has no GuideME, so the wiki page is the documentation that must match the defaults.
+        // 1.18.2 has no GuideME, so the wiki page is the documentation that must match the defaults.
         try (var input = java.nio.file.Files.newInputStream(java.nio.file.Path.of("docs/wiki/DampNulls.md"))) {
             var rows = new String(input.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
             for (var tier : dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.values()) {

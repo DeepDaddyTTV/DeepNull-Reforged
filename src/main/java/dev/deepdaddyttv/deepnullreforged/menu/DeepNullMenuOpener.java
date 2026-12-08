@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.menu;
 
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraftforge.network.NetworkHooks;
 
 import dev.deepdaddyttv.deepnullreforged.compat.ByteBufCodecs;
@@ -45,7 +46,7 @@ public final class DeepNullMenuOpener {
         DeepNullTier tier = deepNullItem.tier();
         DeepNullInventory deepNullInventory = new DeepNullInventory(tier, stack, player.level.registryAccess(), null);
         DeepNullMenu.ViewMode normalizedView = normalizeView(viewMode, deepNullInventory);
-        NetworkHooks.openScreen(player, new SimpleMenuProvider(
+        NetworkHooks.openGui(player, new SimpleMenuProvider(
                 (containerId, playerInventory, livingPlayer) -> DeepNullMenu.forItem(containerId, playerInventory, inventorySlot, tier, normalizedView),
                 stack.getHoverName()
         ), buffer -> {
@@ -74,9 +75,9 @@ public final class DeepNullMenuOpener {
         DeepNullTier tier = dock.getTier();
         DeepNullInventory inventory = dock.createInventory();
         DeepNullMenu.ViewMode normalizedView = normalizeView(viewMode, inventory);
-        NetworkHooks.openScreen(player, new SimpleMenuProvider(
+        NetworkHooks.openGui(player, new SimpleMenuProvider(
                 (containerId, playerInventory, livingPlayer) -> DeepNullMenu.forDock(containerId, playerInventory, dock, normalizedView),
-                Component.translatable("block." + DeepNullReforged.MODID + ".deepnull_dock")
+                new TranslatableComponent("block." + DeepNullReforged.MODID + ".deepnull_dock")
         ), buffer -> {
             buffer.writeVarInt(DeepNullMenu.SourceType.DOCK.ordinal());
             buffer.writeVarInt(normalizedView.ordinal());

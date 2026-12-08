@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.integration.jei;
 
+import net.minecraft.network.chat.TranslatableComponent;
 import dev.deepdaddyttv.deepnullreforged.client.ClientDeepNullJeiSession;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 import mezz.jei.api.constants.RecipeTypes;
@@ -33,19 +34,14 @@ public final class DeepNullCraftingTransferHandler implements IRecipeTransferHan
     }
 
     @Override
-    public Class<? extends AbstractContainerMenu> getContainerClass() {
-        return containerClass;
-    }
-
-    @Override
     @SuppressWarnings("unchecked")
-    public Optional<MenuType<AbstractContainerMenu>> getMenuType() {
-        return (Optional<MenuType<AbstractContainerMenu>>) (Optional<?>) menuType;
+    public Class<AbstractContainerMenu> getContainerClass() {
+        return (Class<AbstractContainerMenu>) (Class<?>) containerClass;
     }
 
     @Override
-    public RecipeType<CraftingRecipe> getRecipeType() {
-        return RecipeTypes.CRAFTING;
+    public Class<CraftingRecipe> getRecipeClass() {
+        return CraftingRecipe.class;
     }
 
     @Override
@@ -64,7 +60,7 @@ public final class DeepNullCraftingTransferHandler implements IRecipeTransferHan
 
         if (!doTransfer) {
             return DeepNullCraftingTransferSupport.planTransfer(container, player, recipe, maxTransfer) == null
-                    ? transferHelper.createUserErrorWithTooltip(Component.translatable("jei.deepnullreforged.transfer.missing"))
+                    ? transferHelper.createUserErrorWithTooltip(new TranslatableComponent("jei.deepnullreforged.transfer.missing"))
                     : null;
         }
 

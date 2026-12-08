@@ -24,7 +24,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.fluids.FluidAttributes;
 
 import java.util.UUID;
 
@@ -241,11 +241,11 @@ public final class EnderChannelGameTests {
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void unlink_is_refused_when_the_target_tanks_are_taken(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON));
-        dock.createInventory().fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+        dock.createInventory().fillFluid(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME), false);
         ItemStack card = linkedCard(helper, dock);
         dock.removeStoredDeepNull();
         ItemStack held = DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON);
-        open(helper, held, DeepNullTier.IRON).fillFluid(new FluidStack(Fluids.LAVA, FluidType.BUCKET_VOLUME), false);
+        open(helper, held, DeepNullTier.IRON).fillFluid(new FluidStack(Fluids.LAVA, FluidAttributes.BUCKET_VOLUME), false);
         install(open(helper, held, DeepNullTier.IRON), card);
         UUID id = EnderUpgradeItem.getChannel(card);
 

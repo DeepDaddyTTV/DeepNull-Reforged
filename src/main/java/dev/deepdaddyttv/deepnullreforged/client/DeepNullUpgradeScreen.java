@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import dev.deepdaddyttv.deepnullreforged.compat.ButtonBuilder;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
@@ -58,18 +60,18 @@ public class DeepNullUpgradeScreen extends CompatContainerScreen<DeepNullMenu> {
     protected void init() {
         super.init();
 
-        addRenderableWidget(ButtonBuilder.builder(Component.translatable("dn.back.desc"), button ->
+        addRenderableWidget(ButtonBuilder.builder(new TranslatableComponent("dn.back.desc"), button ->
                         PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.MAIN.ordinal())))
                 .bounds(leftPos, topPos - 20, 50, 18)
                 .build());
 
-        filterButton = ButtonBuilder.builder(Component.translatable("dn.configure_filter.desc"), button ->
+        filterButton = ButtonBuilder.builder(new TranslatableComponent("dn.configure_filter.desc"), button ->
                         PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.FILTER.ordinal())))
                 .bounds(leftPos + 55, topPos - 20, 146, 18)
                 .build();
         addRenderableWidget(filterButton);
 
-        autoSmeltButton = ButtonBuilder.builder(Component.translatable("dn.configure_auto_smelt.desc"), button ->
+        autoSmeltButton = ButtonBuilder.builder(new TranslatableComponent("dn.configure_auto_smelt.desc"), button ->
                         PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.AUTO_SMELT_FILTER.ordinal())))
                 .bounds(leftPos + 55, topPos - 20, 146, 18)
                 .build();
@@ -131,10 +133,10 @@ public class DeepNullUpgradeScreen extends CompatContainerScreen<DeepNullMenu> {
         boolean hovered = isWithin(mouseX, mouseY, x, y, UNLINK_WIDTH, UNLINK_HEIGHT);
         graphics.fill(x, y, x + UNLINK_WIDTH, y + UNLINK_HEIGHT, hovered ? 0xF0503040 : 0xF0201820);
         graphics.renderOutline(x, y, UNLINK_WIDTH, UNLINK_HEIGHT, 0xFFB070FF);
-        Component label = Component.translatable("upgrade.ender_upgrade.unlink");
+        Component label = new TranslatableComponent("upgrade.ender_upgrade.unlink");
         graphics.drawString(font, label, x + (UNLINK_WIDTH - font.width(label)) / 2, y + 3, 0xFFFFFFFF, false);
         if (hovered) {
-            graphics.renderTooltip(font, Component.translatable("upgrade.ender_upgrade.unlink.tooltip"), mouseX, mouseY);
+            graphics.renderTooltip(font, new TranslatableComponent("upgrade.ender_upgrade.unlink.tooltip"), mouseX, mouseY);
         }
         graphics.pose().popPose();
     }
@@ -208,7 +210,7 @@ public class DeepNullUpgradeScreen extends CompatContainerScreen<DeepNullMenu> {
             case ENDER -> "ender_upgrade_placeholder";
         };
         ResourceLocation widgetTexture = DeepNullReforged.id("textures/gui/widgets/" + placeholderName + ".png");
-        if (Minecraft.getInstance().getResourceManager().getResource(widgetTexture).isPresent()) {
+        if (Minecraft.getInstance().getResourceManager().hasResource(widgetTexture)) {
             return widgetTexture;
         }
         String itemIconName = switch (type) {
@@ -273,12 +275,12 @@ public class DeepNullUpgradeScreen extends CompatContainerScreen<DeepNullMenu> {
 
         DeepNullUpgradeType type = ((DeepNullMenu.UpgradeSlot) hovered).getUpgradeType();
         List<Component> tooltip = new ArrayList<>();
-        tooltip.add(Component.translatable("item." + DeepNullReforged.MODID + "." + type.itemId()));
-        tooltip.add(Component.translatable("upgrade." + type.itemId() + ".desc").withStyle(ChatFormatting.GRAY));
+        tooltip.add(new TranslatableComponent("item." + DeepNullReforged.MODID + "." + type.itemId()));
+        tooltip.add(new TranslatableComponent("upgrade." + type.itemId() + ".desc").withStyle(ChatFormatting.GRAY));
         tooltip.add(ClientUiText.upgradeKindText(menu.getDankInventory().isFluidOnly(), type).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("upgrade." + type.itemId() + ".tiers", ClientUiText.supportedTierText(type)).withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(new TranslatableComponent("upgrade." + type.itemId() + ".tiers", ClientUiText.supportedTierText(type)).withStyle(ChatFormatting.DARK_GRAY));
         if (!menu.supportsUpgrade(type)) {
-            tooltip.add(Component.translatable("dn.upgrade_unavailable.desc").withStyle(ChatFormatting.RED));
+            tooltip.add(new TranslatableComponent("dn.upgrade_unavailable.desc").withStyle(ChatFormatting.RED));
         }
         guiGraphics.renderTooltip(font, tooltip, Optional.empty(), mouseX, mouseY);
     }
@@ -305,8 +307,8 @@ public class DeepNullUpgradeScreen extends CompatContainerScreen<DeepNullMenu> {
         guiGraphics.renderTooltip(
                 font,
                 List.of(
-                        Component.translatable("dn.energy.desc"),
-                        Component.literal(menu.getDisplayedEnergyStored() + " / " + menu.getDisplayedEnergyCapacity() + " FE")
+                        new TranslatableComponent("dn.energy.desc"),
+                        new TextComponent(menu.getDisplayedEnergyStored() + " / " + menu.getDisplayedEnergyCapacity() + " FE")
                 ),
                 Optional.empty(),
                 mouseX,

@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.block.entity;
 
+import net.minecraftforge.fluids.FluidAttributes;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.common.capabilities.Capability;
 import dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities;
@@ -194,7 +195,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (level.getBlockEntity(neighbor) instanceof DeepNullDockBlockEntity other
                     && other.getStoredDeepNull().getItem() instanceof DampNullItem) {
                 DeepNullInventory dampInventory = other.createInventory();
-                if (dampInventory != null && dampInventory.containsFluidAmountAtLeast(net.minecraft.world.level.material.Fluids.WATER, net.minecraftforge.fluids.FluidType.BUCKET_VOLUME)) {
+                if (dampInventory != null && dampInventory.containsFluidAmountAtLeast(net.minecraft.world.level.material.Fluids.WATER, net.minecraftforge.fluids.FluidAttributes.BUCKET_VOLUME)) {
                     return true;
                 }
             }

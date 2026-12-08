@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import org.jetbrains.annotations.Nullable;
 
 import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
@@ -51,7 +53,7 @@ import dev.deepdaddyttv.deepnullreforged.compat.Capabilities;
 import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.fluids.FluidActionResult;
 import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.fluids.FluidAttributes;
 import net.minecraftforge.fluids.FluidUtil;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.IItemHandler;
@@ -75,7 +77,7 @@ public class DeepNullItem extends Item {
     }
 
     @Override
-    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.IItemRenderProperties> consumer) {
         consumer.accept(dev.deepdaddyttv.deepnullreforged.client.render.DeepNullItemRendering.extensions());
     }
 
@@ -270,33 +272,33 @@ public class DeepNullItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable net.minecraft.world.level.Level level, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         DeepNullInventory inventory = new DeepNullInventory(tier, stack, (level == null ? null : level.registryAccess()), null);
-        tooltipComponents.add(Component.translatable("dn.number_of_slots.desc")
-                .append(Component.literal(": " + tier.slotCount()).withStyle(ChatFormatting.GRAY)));
-        String capacity = tier.creative() ? Component.translatable("dn.infinite.desc").getString() : Integer.toString(tier.perSlotCapacity());
-        tooltipComponents.add(Component.literal(capacity + " ").append(Component.translatable("dn.items_per_slot.desc")).withStyle(ChatFormatting.GRAY));
+        tooltipComponents.add(new TranslatableComponent("dn.number_of_slots.desc")
+                .append(new TextComponent(": " + tier.slotCount()).withStyle(ChatFormatting.GRAY)));
+        String capacity = tier.creative() ? new TranslatableComponent("dn.infinite.desc").getString() : Integer.toString(tier.perSlotCapacity());
+        tooltipComponents.add(new TextComponent(capacity + " ").append(new TranslatableComponent("dn.items_per_slot.desc")).withStyle(ChatFormatting.GRAY));
         for (DeepNullUpgradeType type : DeepNullUpgradeType.values()) {
             if (inventory.hasUpgrade(type)) {
-                tooltipComponents.add(Component.translatable("upgrade." + type.itemId() + ".installed").withStyle(ChatFormatting.AQUA));
+                tooltipComponents.add(new TranslatableComponent("upgrade." + type.itemId() + ".installed").withStyle(ChatFormatting.AQUA));
             }
         }
         if (inventory.supportsFiltering()) {
-            tooltipComponents.add(Component.translatable("dn.filter_mode_label.desc")
+            tooltipComponents.add(new TranslatableComponent("dn.filter_mode_label.desc")
                     .append(": ")
                     .append(inventory.getFilterMode().displayName())
                     .withStyle(ChatFormatting.GRAY));
         }
         if (inventory.hasEnergyUpgrade()) {
-            tooltipComponents.add(Component.translatable("dn.energy.desc")
+            tooltipComponents.add(new TranslatableComponent("dn.energy.desc")
                     .append(": ")
-                    .append(Component.literal(inventory.getEnergyStored() + " / " + inventory.getEnergyCapacity() + " FE"))
+                    .append(new TextComponent(inventory.getEnergyStored() + " / " + inventory.getEnergyCapacity() + " FE"))
                     .withStyle(ChatFormatting.GRAY));
-            tooltipComponents.add(Component.translatable("dn.charging.desc")
+            tooltipComponents.add(new TranslatableComponent("dn.charging.desc")
                     .append(": ")
-                    .append(Component.translatable(inventory.isChargingEnabled() ? "dn.enabled.desc" : "dn.disabled.desc"))
+                    .append(new TranslatableComponent(inventory.isChargingEnabled() ? "dn.enabled.desc" : "dn.disabled.desc"))
                     .withStyle(ChatFormatting.GRAY));
         }
         if (DeepNullConfig.isGuideMeHintEnabled() && ModList.get().isLoaded("guideme")) {
-            tooltipComponents.add(Component.translatable("dn.guideme_hint.desc").withStyle(ChatFormatting.DARK_GRAY));
+            tooltipComponents.add(new TranslatableComponent("dn.guideme_hint.desc").withStyle(ChatFormatting.DARK_GRAY));
         }
     }
 
@@ -424,7 +426,7 @@ public class DeepNullItem extends Item {
                 continue;
             }
             DeepNullInventory dampInventory = new DeepNullInventory(dampNullItem.tier(), candidate, player.level.registryAccess(), null);
-            if (dampInventory.containsFluidAmountAtLeast(Fluids.WATER, FluidType.BUCKET_VOLUME)) {
+            if (dampInventory.containsFluidAmountAtLeast(Fluids.WATER, FluidAttributes.BUCKET_VOLUME)) {
                 return true;
             }
         }
@@ -433,7 +435,7 @@ public class DeepNullItem extends Item {
                 continue;
             }
             DeepNullInventory dampInventory = new DeepNullInventory(dampNullItem.tier(), candidate, player.level.registryAccess(), null);
-            if (dampInventory.containsFluidAmountAtLeast(Fluids.WATER, FluidType.BUCKET_VOLUME)) {
+            if (dampInventory.containsFluidAmountAtLeast(Fluids.WATER, FluidAttributes.BUCKET_VOLUME)) {
                 return true;
             }
         }
@@ -874,7 +876,7 @@ public class DeepNullItem extends Item {
         }
 
         DeepNullFluidHandler sourceHandler = new DeepNullFluidHandler(inventory, context.getItemInHand(), selectedSlot);
-        FluidStack placeAmount = Stacks.copyWithAmount(selectedFluid, Math.min(selectedFluid.getAmount(), FluidType.BUCKET_VOLUME));
+        FluidStack placeAmount = Stacks.copyWithAmount(selectedFluid, Math.min(selectedFluid.getAmount(), FluidAttributes.BUCKET_VOLUME));
         if (FluidUtil.tryPlaceFluid(player, level, context.getHand(), clickedPos, sourceHandler, placeAmount)) {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
@@ -1014,7 +1016,7 @@ public class DeepNullItem extends Item {
             return null;
         }
 
-        FluidStack available = targetHandler.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.SIMULATE);
+        FluidStack available = targetHandler.drain(FluidAttributes.BUCKET_VOLUME, IFluidHandler.FluidAction.SIMULATE);
         if (available.isEmpty()) {
             available = firstFluid(targetHandler);
         }
@@ -1022,7 +1024,7 @@ public class DeepNullItem extends Item {
             return null;
         }
 
-        int transferAmount = Math.min(FluidType.BUCKET_VOLUME, available.getAmount());
+        int transferAmount = Math.min(FluidAttributes.BUCKET_VOLUME, available.getAmount());
         int targetSlot = inventory.findFluidInsertSlot(available);
         if (targetSlot < 0) {
             return null;

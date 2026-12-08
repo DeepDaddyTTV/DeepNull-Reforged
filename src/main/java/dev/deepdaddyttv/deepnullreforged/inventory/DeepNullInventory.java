@@ -38,7 +38,7 @@ import net.minecraftforge.items.IItemHandlerModifiable;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.fluids.FluidAttributes;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
@@ -845,7 +845,7 @@ public class DeepNullInventory extends ItemStackHandler {
 
         if (tier.creative()) {
             if (!simulate && existing.isEmpty()) {
-                fluidStacks.set(slot, Stacks.copyWithAmount(resource, FluidType.BUCKET_VOLUME));
+                fluidStacks.set(slot, Stacks.copyWithAmount(resource, FluidAttributes.BUCKET_VOLUME));
                 save();
             }
             return resource.getAmount();
@@ -1558,25 +1558,25 @@ public class DeepNullInventory extends ItemStackHandler {
         return hasStoneGeneratorUpgrade()
                 && DeepNullConfig.isStoneGeneratorEnabled()
                 && supportsFluidStorage()
-                && containsFluidAmountAtLeast(Fluids.WATER, FluidType.BUCKET_VOLUME)
-                && containsFluidAmountAtLeast(Fluids.LAVA, FluidType.BUCKET_VOLUME);
+                && containsFluidAmountAtLeast(Fluids.WATER, FluidAttributes.BUCKET_VOLUME)
+                && containsFluidAmountAtLeast(Fluids.LAVA, FluidAttributes.BUCKET_VOLUME);
     }
 
     public boolean hasObsidianGenerationRequirements() {
         return hasObsidianGeneratorUpgrade()
                 && DeepNullConfig.isObsidianGeneratorEnabled()
                 && supportsFluidStorage()
-                && containsFluidAmountAtLeast(Fluids.WATER, FluidType.BUCKET_VOLUME)
-                && containsFluidAmountAtLeast(Fluids.LAVA, FluidType.BUCKET_VOLUME);
+                && containsFluidAmountAtLeast(Fluids.WATER, FluidAttributes.BUCKET_VOLUME)
+                && containsFluidAmountAtLeast(Fluids.LAVA, FluidAttributes.BUCKET_VOLUME);
     }
 
     public boolean consumeObsidianGeneratorInputs() {
         if (!hasObsidianGenerationRequirements()) {
             return false;
         }
-        FluidStack drainedWater = drainFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
-        FluidStack drainedLava = drainFluid(new FluidStack(Fluids.LAVA, FluidType.BUCKET_VOLUME), false);
-        return drainedWater.getAmount() >= FluidType.BUCKET_VOLUME && drainedLava.getAmount() >= FluidType.BUCKET_VOLUME;
+        FluidStack drainedWater = drainFluid(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME), false);
+        FluidStack drainedLava = drainFluid(new FluidStack(Fluids.LAVA, FluidAttributes.BUCKET_VOLUME), false);
+        return drainedWater.getAmount() >= FluidAttributes.BUCKET_VOLUME && drainedLava.getAmount() >= FluidAttributes.BUCKET_VOLUME;
     }
 
     public boolean allowsAutomationOutput(ItemStack stack) {

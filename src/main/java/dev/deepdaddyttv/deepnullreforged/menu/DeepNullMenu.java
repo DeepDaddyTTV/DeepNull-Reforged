@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.menu;
 
+import net.minecraft.network.chat.TranslatableComponent;
 import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
 
 import dev.deepdaddyttv.deepnullreforged.compat.ByteBufCodecs;
@@ -37,7 +38,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.fml.ModList;
 import dev.deepdaddyttv.deepnullreforged.compat.Capabilities;
 import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.fluids.FluidAttributes;
 import net.minecraftforge.fluids.FluidUtil;
 import net.minecraftforge.fluids.capability.IFluidHandlerItem;
 import net.minecraftforge.items.SlotItemHandler;
@@ -587,7 +588,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
             case TANKS_IN_THE_WAY -> "upgrade.ender_upgrade.unlink_tanks_full";
             case NOT_LINKED -> "upgrade.ender_upgrade.unlink_not_linked";
         };
-        player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(key));
+        player.sendMessage(new TranslatableComponent(key), net.minecraft.Util.NIL_UUID);
         return result == DeepNullInventory.UnlinkResult.UNLINKED_TO_ORIGINAL || result == DeepNullInventory.UnlinkResult.UNLINKED_HERE;
     }
 
@@ -1136,7 +1137,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 : FluidUtil.getFluidContained(working).orElseGet(() -> firstFluidIn(itemHandler));
         boolean rawBucket = false;
         if (contained.isEmpty() && working.getItem() instanceof BucketItem bucketItem && bucketItem.getFluid() != Fluids.EMPTY) {
-            contained = new FluidStack(bucketItem.getFluid(), FluidType.BUCKET_VOLUME);
+            contained = new FluidStack(bucketItem.getFluid(), FluidAttributes.BUCKET_VOLUME);
             rawBucket = true;
         }
         if (contained.isEmpty()) {

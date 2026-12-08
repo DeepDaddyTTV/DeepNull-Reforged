@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.block;
 
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraftforge.network.NetworkHooks;
 
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
@@ -151,7 +152,7 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
         MenuProvider provider = new MenuProvider() {
             @Override
             public Component getDisplayName() {
-                return Component.translatable("container.deepnullreforged.null_workbench");
+                return new TranslatableComponent("container.deepnullreforged.null_workbench");
             }
 
             @Override
@@ -159,7 +160,7 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
                 return new NullWorkbenchMenu(containerId, inventory, workbench);
             }
         };
-        NetworkHooks.openScreen(serverPlayer, provider, buf -> buf.writeBlockPos(mainPos));
+        NetworkHooks.openGui(serverPlayer, provider, buf -> buf.writeBlockPos(mainPos));
         return InteractionResult.CONSUME;
     }
 

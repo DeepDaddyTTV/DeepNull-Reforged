@@ -41,12 +41,12 @@ public final class DeepNullChannel {
         channel.messageBuilder(Envelope.class, 0, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(DeepNullChannel::encode)
                 .decoder(DeepNullChannel::decode)
-                .consumerMainThread(DeepNullChannel::handle)
+                .consumer(DeepNullChannel::handleOnMainThread)
                 .add();
         channel.messageBuilder(Envelope.class, 1, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(DeepNullChannel::encode)
                 .decoder(DeepNullChannel::decode)
-                .consumerMainThread(DeepNullChannel::handle)
+                .consumer(DeepNullChannel::handleOnMainThread)
                 .add();
     }
 
@@ -96,6 +96,12 @@ public final class DeepNullChannel {
         }
         Player player = fromClient ? context.getSender() : clientPlayer();
         entry.handler.accept(envelope.payload, new PayloadContext(player));
+    }
+
+    private static void handleOnMainThread(Envelope envelope, Supplier<NetworkEvent.Context> contextSupplier) {
+        NetworkEvent.Context context = contextSupplier.get();
+        context.enqueueWork(() -> handle(envelope, contextSupplier));
+        context.setPacketHandled(true);
     }
 
     private static Player clientPlayer() {

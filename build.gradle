@@ -13,7 +13,7 @@ base {
     archivesName = artifact_name
 }
 
-// Minecraft 1.19.2 ships Java 17.
+// Minecraft 1.18.2 ships Java 17.
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 def includeJeiRuntime = providers.gradleProperty('includeJeiRuntime').map(Boolean.&parseBoolean).orElse(false)
@@ -75,14 +75,13 @@ configurations {
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
-    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
-    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}")
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}:${jei_version}:api")
     compileOnly fg.deobf("appeng:appliedenergistics2-forge:${ae2_version}:api")
     compileOnly fg.deobf("mekanism:Mekanism:${mekanism_version}")
     compileOnly 'org.jetbrains:annotations:24.1.0'
 
     if (includeJeiRuntime.get()) {
-        localRuntime fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
+        localRuntime fg.deobf("mezz.jei:jei-${minecraft_version}:${jei_version}")
     }
     if (includeAe2Runtime.get()) {
         localRuntime fg.deobf("appeng:appliedenergistics2-forge:${ae2_version}")
@@ -95,8 +94,7 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation 'org.mockito:mockito-core:5.11.0'
-    testImplementation fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
-    testImplementation fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}")
+    testImplementation fg.deobf("mezz.jei:jei-${minecraft_version}:${jei_version}:api")
 }
 
 tasks.named('processResources', ProcessResources).configure {
@@ -126,7 +124,7 @@ def cleanDeepNullGameTestConfig = tasks.register('cleanDeepNullGameTestConfig', 
         include 'deepnullreforged-common*.toml'
         include 'deepnullreforged-server*.toml'
     }
-    // The 1.19 GameTest server reuses its world, so start every run from a fresh one.
+    // The GameTest server reuses its world, so start every run from a fresh one.
     delete file('run-gametest/world')
 }
 

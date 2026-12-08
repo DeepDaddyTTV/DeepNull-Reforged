@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.inventory;
 
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -72,10 +74,10 @@ public final class StoredChemical {
 
     public Component getHoverName() {
         if (!translationKey.isBlank()) {
-            return Component.translatable(translationKey);
+            return new TranslatableComponent(translationKey);
         }
         ResourceLocation id = chemicalLocation();
-        return id == null ? Component.literal(chemicalId) : Component.literal(id.getPath());
+        return id == null ? new TextComponent(chemicalId) : new TextComponent(id.getPath());
     }
 
     public ResourceLocation chemicalLocation() {

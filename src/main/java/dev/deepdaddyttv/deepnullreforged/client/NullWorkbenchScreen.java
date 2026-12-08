@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import net.minecraft.network.chat.TranslatableComponent;
 import dev.deepdaddyttv.deepnullreforged.compat.ButtonBuilder;
 
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -125,7 +126,7 @@ public class NullWorkbenchScreen extends CompatContainerScreen<NullWorkbenchMenu
         titleLabelX = 16;
         titleLabelY = 6;
 
-        frameColorBox = new EditBox(font, leftPos + STYLE_FRAME_BOX_X + 1, topPos + STYLE_FRAME_BOX_Y + 1, STYLE_BOX_WIDTH, STYLE_BOX_HEIGHT, Component.translatable("container.deepnullreforged.null_workbench.frame_color"));
+        frameColorBox = new EditBox(font, leftPos + STYLE_FRAME_BOX_X + 1, topPos + STYLE_FRAME_BOX_Y + 1, STYLE_BOX_WIDTH, STYLE_BOX_HEIGHT, new TranslatableComponent("container.deepnullreforged.null_workbench.frame_color"));
         frameColorBox.setMaxLength(7);
         frameColorBox.setFilter(value -> value.isEmpty() || value.matches("#?[0-9a-fA-F]{0,6}"));
         frameColorBox.setBordered(false);
@@ -133,7 +134,7 @@ public class NullWorkbenchScreen extends CompatContainerScreen<NullWorkbenchMenu
         frameColorBox.setTextColorUneditable(0xFFFFFFFF);
         addRenderableWidget(frameColorBox);
 
-        glassColorBox = new EditBox(font, leftPos + STYLE_GLASS_BOX_X + 1, topPos + STYLE_GLASS_BOX_Y + 1, STYLE_BOX_WIDTH, STYLE_BOX_HEIGHT, Component.translatable("container.deepnullreforged.null_workbench.glass_color"));
+        glassColorBox = new EditBox(font, leftPos + STYLE_GLASS_BOX_X + 1, topPos + STYLE_GLASS_BOX_Y + 1, STYLE_BOX_WIDTH, STYLE_BOX_HEIGHT, new TranslatableComponent("container.deepnullreforged.null_workbench.glass_color"));
         glassColorBox.setMaxLength(7);
         glassColorBox.setFilter(value -> value.isEmpty() || value.matches("#?[0-9a-fA-F]{0,6}"));
         glassColorBox.setBordered(false);
@@ -141,13 +142,13 @@ public class NullWorkbenchScreen extends CompatContainerScreen<NullWorkbenchMenu
         glassColorBox.setTextColorUneditable(0xFFFFFFFF);
         addRenderableWidget(glassColorBox);
 
-        backupButton = addRenderableWidget(ButtonBuilder.builder(Component.translatable("container.deepnullreforged.null_workbench.backup"), button -> {
+        backupButton = addRenderableWidget(ButtonBuilder.builder(new TranslatableComponent("container.deepnullreforged.null_workbench.backup"), button -> {
             if (minecraft != null && minecraft.gameMode != null) {
                 minecraft.gameMode.handleInventoryButtonClick(menu.containerId, NullWorkbenchMenu.BUTTON_BACKUP);
             }
         }).bounds(leftPos + SYNC_BACKUP_BUTTON_X, topPos + SYNC_BACKUP_BUTTON_Y, SYNC_BACKUP_BUTTON_WIDTH, SYNC_BACKUP_BUTTON_HEIGHT).build());
 
-        restoreButton = addRenderableWidget(ButtonBuilder.builder(Component.translatable("container.deepnullreforged.null_workbench.restore"), button -> {
+        restoreButton = addRenderableWidget(ButtonBuilder.builder(new TranslatableComponent("container.deepnullreforged.null_workbench.restore"), button -> {
             if (minecraft != null && minecraft.gameMode != null) {
                 minecraft.gameMode.handleInventoryButtonClick(menu.containerId, NullWorkbenchMenu.BUTTON_RESTORE);
             }
