@@ -146,29 +146,33 @@ public class DeepNullItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable World world, List<ITextComponent> tooltip, ITooltipFlag flag) {
-        tooltip.add(new StringTextComponent(tier.slots() + " ").append(new TranslationTextComponent("dn.number_of_slots.desc")).withStyle(TextFormatting.GRAY));
-        tooltip.add(new StringTextComponent(tier.creative() ? "Infinite" : Integer.toString(tier.itemCapacity()))
-                .append(" ").append(new TranslationTextComponent("dn.items_per_slot.desc")).withStyle(TextFormatting.DARK_GRAY));
-        if (!Screen.hasShiftDown()) {
-            tooltip.add(new StringTextComponent("Hold Shift for contents").withStyle(TextFormatting.YELLOW));
-            return;
+        // Main-line tooltip: slot count, per-slot capacity, installed upgrades and stored energy.
+        tooltip.add(new TranslationTextComponent("dn.number_of_slots.desc")
+                .append(new StringTextComponent(": " + tier.slots()).withStyle(TextFormatting.GRAY)));
+        String capacity = tier.creative() ? new TranslationTextComponent("dn.infinite.desc").getString() : Integer.toString(tier.itemCapacity());
+        tooltip.add(new StringTextComponent(capacity + " ").append(new TranslationTextComponent("dn.items_per_slot.desc")).withStyle(TextFormatting.GRAY));
+        appendInstalledUpgrades(stack, tooltip);
+        if (DeepNullData.hasUpgrade(stack, "energy_upgrade")) {
+            net.minecraftforge.energy.IEnergyStorage energy = new DeepNullEnergyStorage(stack, tier);
+            tooltip.add(new TranslationTextComponent("dn.energy.desc").append(": ")
+                    .append(new StringTextComponent(energy.getEnergyStored() + " / " + energy.getMaxEnergyStored() + " FE"))
+                    .withStyle(TextFormatting.GRAY));
         }
-        DeepNullItemHandler handler = createHandler(stack);
-        int shown = 0;
-        for (int i = 0; i < handler.getSlots() && shown < 8; i++) {
-            ItemStack stored = handler.getStackInSlot(i);
-            if (!stored.isEmpty()) {
-                tooltip.add(new StringTextComponent(stored.getCount() + " x ").append(stored.getHoverName()).withStyle(TextFormatting.AQUA));
-                shown++;
-            }
-        }
-        if (shown == 0) tooltip.add(new TranslationTextComponent("dn.empty.desc").withStyle(TextFormatting.ITALIC));
-        net.minecraft.nbt.ListNBT upgrades = DeepNullData.upgrades(stack);
-        if (!upgrades.isEmpty()) {
-            tooltip.add(new StringTextComponent("Upgrades:").withStyle(TextFormatting.GOLD));
-            for (int i = 0; i < upgrades.size(); i++) {
-                tooltip.add(new StringTextComponent("  " + upgrades.getString(i)).withStyle(TextFormatting.GRAY));
+    }
+
+    /** One "installed" line per upgrade, in main-line upgrade order. */
+    public static void appendInstalledUpgrades(ItemStack stack, List<ITextComponent> tooltip) {
+        for (String id : UPGRADE_ORDER) {
+            if (DeepNullData.hasUpgrade(stack, id)) {
+                tooltip.add(new TranslationTextComponent("upgrade." + id + ".installed").withStyle(TextFormatting.AQUA));
             }
         }
     }
+
+    private static final String[] UPGRADE_ORDER = {
+            "filter_upgrade", "fluid_upgrade", "energy_upgrade", "deep_energy_upgrade", "auto_feeding_upgrade",
+            "auto_smelting_upgrade", "basic_compression_upgrade", "advanced_compression_upgrade",
+            "stone_generator_upgrade", "obsidian_generator_upgrade", "sponge_upgrade", "gas_upgrade",
+            "stoneworks_upgrade", "ender_upgrade"
+    };
 }

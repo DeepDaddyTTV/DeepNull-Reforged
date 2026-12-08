@@ -79,6 +79,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "hotkeys/selection cycles occupied slots and picks matching blocks", this::hotkeySelection);
         check(failures, "hotkeys/held Null actions validate slot, upgrade and value", this::hotkeyActions);
         check(failures, "hotkeys/global and per-Null toggles gate pickup", this::hotkeyPickupToggles);
+        check(failures, "storage/saved Count byte never overflows", this::savedCountByte);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
         java.nio.file.Files.createDirectories(report.getParent());
@@ -354,6 +355,21 @@ public final class OpenIssueRegressions implements IDataProvider {
         PlayerEntity clone = player();
         dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState.copyForClone(original, clone);
         require(!dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState.isGlobalAutoPickupEnabled(clone), "global toggle lost on respawn");
+    }
+    private void savedCountByte() {
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[5].get());
+        DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        handler.insertItem(0, new ItemStack(Items.CLAY, 128), false);
+        handler.insertItem(1, new ItemStack(Items.DIRT, 40), false);
+        net.minecraft.nbt.ListNBT items = handler.serializeNBT().getList("Items", 10);
+        for (int i = 0; i < items.size(); i++) {
+            CompoundNBT entry = items.getCompound(i);
+            int extended = entry.getInt("ExtendedCount");
+            require(entry.getByte("Count") == Math.min(extended, 127), "Count byte " + entry.getByte("Count") + " for " + extended);
+        }
+        ItemStack reloaded = ItemStack.of(bag.save(new CompoundNBT()));
+        DeepNullItemHandler after = ((DeepNullItem) reloaded.getItem()).createHandler(reloaded);
+        require(after.getStackInSlot(0).getCount() == 128 && after.getStackInSlot(1).getCount() == 40, "counts changed on reload");
     }
     private void fluidCoherence() {
         ItemStack bag = new ItemStack(ModContent.DAMP_NULLS[0].get());

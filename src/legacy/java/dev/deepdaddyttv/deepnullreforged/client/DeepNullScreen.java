@@ -24,6 +24,8 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
         this.imageHeight = DeepNullLayout.height(menu.getTier().rows());
         this.inventoryLabelX = 7;
         this.inventoryLabelY = this.imageHeight - 103;
+        this.titleLabelX = 7;
+        this.titleLabelY = 6;
     }
 
     @Override
@@ -38,6 +40,13 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
         RenderSystem.color4f(1.0F, 1.0F, 1.0F, 1.0F);
         minecraft.getTextureManager().bind(texture);
         blit(matrix, leftPos, topPos, 0, 0, imageWidth, imageHeight);
+    }
+
+    @Override
+    protected void renderLabels(MatrixStack matrix, int mouseX, int mouseY) {
+        // Main-line screens draw both labels in white over the dark GUI texture.
+        font.draw(matrix, title, titleLabelX, titleLabelY, 0xFFFFFF);
+        font.draw(matrix, inventory.getDisplayName(), inventoryLabelX, inventoryLabelY, 0xFFFFFF);
     }
 
     @Override

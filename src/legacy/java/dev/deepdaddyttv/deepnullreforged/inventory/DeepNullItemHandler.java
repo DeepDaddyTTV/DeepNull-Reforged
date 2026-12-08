@@ -214,6 +214,8 @@ public class DeepNullItemHandler extends ItemStackHandler {
             CompoundNBT entry = new CompoundNBT();
             entry.putInt("Slot", slot);
             stack.save(entry);
+            // The vanilla byte Count overflows above 127; ExtendedCount is authoritative.
+            entry.putByte("Count", (byte) Math.min(stack.getCount(), 127));
             entry.putInt("ExtendedCount", stack.getCount());
             list.add(entry);
         }

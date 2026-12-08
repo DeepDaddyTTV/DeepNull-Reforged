@@ -145,27 +145,22 @@ public class DampNullItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable World world, List<ITextComponent> tooltip, ITooltipFlag flag) {
+        // Main-line tooltip: tank count, per-tank capacity, current fluid and generator/sponge upgrades.
+        tooltip.add(new TranslationTextComponent("dn.number_of_tanks.desc")
+                .append(new StringTextComponent(": " + tier.tanks()).withStyle(TextFormatting.GRAY)));
+        String capacity = tier.creative() ? new TranslationTextComponent("dn.infinite.desc").getString() : Integer.toString(tier.fluidCapacity() / 1000);
+        tooltip.add(new StringTextComponent(capacity + " ").append(new TranslationTextComponent("dn.buckets_per_tank.desc")).withStyle(TextFormatting.GRAY));
         DampNullFluidHandler handler = createHandler(stack);
-        tooltip.add(new StringTextComponent(handler.getTanks() + " ").append(new TranslationTextComponent("dn.number_of_tanks.desc")).withStyle(TextFormatting.GRAY));
-        tooltip.add(new StringTextComponent(tier.creative() ? "Infinite" : (tier.fluidCapacity() / 1000) + " buckets per tank").withStyle(TextFormatting.DARK_GRAY));
-        if (!Screen.hasShiftDown()) {
-            tooltip.add(new StringTextComponent("Hold Shift for fluids").withStyle(TextFormatting.YELLOW));
-            return;
-        }
-        int shown = 0;
-        for (int i = 0; i < handler.getTanks() && shown < 8; i++) {
-            FluidStack fluid = handler.getFluidInTank(i);
+        for (int tank = 0; tank < handler.getTanks(); tank++) {
+            FluidStack fluid = handler.getFluidInTank(tank);
             if (!fluid.isEmpty()) {
-                tooltip.add(new StringTextComponent(fluid.getAmount() + " mB ").append(fluid.getDisplayName()).withStyle(TextFormatting.AQUA));
-                shown++;
+                tooltip.add(new TranslationTextComponent("dn.fluid.desc").append(": ").append(fluid.getDisplayName()).withStyle(TextFormatting.GRAY));
+                break;
             }
         }
-        if (shown == 0) tooltip.add(new TranslationTextComponent("dn.empty.desc").withStyle(TextFormatting.ITALIC));
-        net.minecraft.nbt.ListNBT upgrades = DeepNullData.upgrades(stack);
-        if (!upgrades.isEmpty()) {
-            tooltip.add(new StringTextComponent("Upgrades:").withStyle(TextFormatting.GOLD));
-            for (int i = 0; i < upgrades.size(); i++) {
-                tooltip.add(new StringTextComponent("  " + upgrades.getString(i)).withStyle(TextFormatting.GRAY));
+        for (String id : new String[]{"stone_generator_upgrade", "obsidian_generator_upgrade", "sponge_upgrade", "gas_upgrade"}) {
+            if (DeepNullData.hasUpgrade(stack, id)) {
+                tooltip.add(new TranslationTextComponent("item.deepnullreforged." + id).withStyle(TextFormatting.GRAY));
             }
         }
     }
