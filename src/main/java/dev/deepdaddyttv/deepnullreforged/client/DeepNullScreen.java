@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.compat.GuiDepth;
+
 import dev.deepdaddyttv.deepnullreforged.compat.ButtonBuilder;
 
 import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
@@ -704,7 +706,8 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
         int panelWidth = area.getWidth();
         int panelY = infoPanelY();
         guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(0.0F, 0.0F, 200.0F);
+        // Above slot items and their counts (1.19 draws slot items near z 200 and counts at z 300).
+        guiGraphics.pose().translate(0.0F, 0.0F, GuiDepth.ABOVE_SLOT_ITEMS);
         guiGraphics.blit(INFO_TAB_TEXTURE, panelX, panelY, panelWidth, INFO_TAB_HEIGHT, (float) INFO_TAB_U, (float) INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
         InfoPanelScroll.fittedText(guiGraphics, font, infoPanelTitle(), panelX + 14, panelY + 12, panelWidth - 22, 0xFFFFFFFF);
         infoTextScale = InfoPanelScroll.textScale(panelWidth, (int) minecraft.getWindow().getGuiScale());
@@ -847,7 +850,8 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
         int drawX = slot.x + 16 - Math.round(textWidth * scale) - 1;
         int drawY = slot.y + 16 - Math.round(font.lineHeight * scale);
         guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(0.0F, 0.0F, 200.0F);
+        // Same depth as vanilla 1.19 slot counts, so the count draws over the item model.
+        guiGraphics.pose().translate(0.0F, 0.0F, GuiDepth.SLOT_ITEM_COUNT);
         guiGraphics.pose().translate(drawX, drawY, 0.0F);
         guiGraphics.pose().scale(scale, scale, 1.0F);
         guiGraphics.drawString(font, overlay, 0, 0, 0xFFFFFFFF, true);
@@ -1336,7 +1340,8 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
             return;
         }
         guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(0.0F, 0.0F, 300.0F);
+        // Above slot items and their counts (1.19 draws slot items near z 200 and counts at z 300).
+        guiGraphics.pose().translate(0.0F, 0.0F, GuiDepth.ABOVE_SLOT_ITEMS);
         Rect2i popup = customExtractionPopupBounds();
         Rect2i dialog = customExtractionDialogBounds();
         guiGraphics.fill(popup.getX(), popup.getY(), popup.getX() + popup.getWidth(), popup.getY() + popup.getHeight(), 0xF0121820);
