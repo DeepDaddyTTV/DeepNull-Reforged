@@ -13,6 +13,7 @@ The Docking Station holds one DeepNull or DampNull and exposes it to automation.
 
 - Auto-Export is off by default. Shift-right-click the Docking Station with an empty hand to toggle it
 - Docked generator DampNulls use the dock buffer for generated item output
+- A docked DampNull holding water lets touching docked DeepNulls make clay with Stoneworks
 - Shift-right-click a docked Null with an Ender Upgrade to start an Ender channel; see [Ender Upgrade](Ender-Upgrade)
 
 ## Crafting

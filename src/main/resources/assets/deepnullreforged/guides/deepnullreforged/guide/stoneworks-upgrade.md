@@ -27,7 +27,7 @@ Stoneworks keeps processed stone materials stocked by converting stored cobblest
 - Gravel
 - Sand
 - Dust, if a matching recipe exists in the pack
-- Clay, when a carried DampNull has water
+- Clay, when a carried DampNull has at least one bucket of water, or, for a docked DeepNull, when a touching Docking Station (corners included) holds a DampNull with at least one bucket of water. The water is not used up.
 - Glass, when Auto-Smelting is also installed
 
 ## Notes
