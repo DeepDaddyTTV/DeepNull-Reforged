@@ -6,7 +6,17 @@ import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock;
+import dev.deepdaddyttv.deepnullreforged.compat.ItemInteractionResult;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 
 public final class CommonEvents {
     private static final int THROWN_ITEM_PICKUP_DELAY_TICKS = 20 * 5;
@@ -15,6 +25,29 @@ public final class CommonEvents {
     }
 
     public static void register() {
+        UseBlockCallback.EVENT.register(CommonEvents::onUseBlock);
+    }
+
+    /**
+     * Minecraft skips a block's use when the player sneaks with an item in hand, so a crouching
+     * right-click on a filled dock would place or use the held item instead of taking the Null back.
+     * Let the dock handle it; an empty dock keeps the normal behaviour.
+     */
+    private static InteractionResult onUseBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (player.isSpectator() || !player.isSecondaryUseActive() || stack.isEmpty()) {
+            return InteractionResult.PASS;
+        }
+        BlockPos pos = hit.getBlockPos();
+        if (!(level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock) || !dock.hasStoredDeepNull()) {
+            return InteractionResult.PASS;
+        }
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof DeepNullDockBlock dockBlock)) {
+            return InteractionResult.PASS;
+        }
+        InteractionResult result = dockBlock.useItemOn(stack, state, level, pos, player, hand, hit).result();
+        return result.consumesAction() ? result : InteractionResult.PASS;
     }
 
     public static void markPlayerTossedItem(Player player, ItemEntity itemEntity) {
