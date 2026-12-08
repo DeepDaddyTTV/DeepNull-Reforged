@@ -89,7 +89,7 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
         UUID channel = getChannel(stack);
         LinkData legacy = getLink(stack);
         if (channel == null && legacy == null) {
-            tooltipComponents.add(Component.translatable("upgrade.ender_upgrade.unlinked").withStyle(ChatFormatting.DARK_GRAY));
+            acceptWrapped(tooltipComponents::add, Component.translatable("upgrade.ender_upgrade.unlinked"), ChatFormatting.DARK_GRAY);
             return;
         }
         if (channel == null) {
