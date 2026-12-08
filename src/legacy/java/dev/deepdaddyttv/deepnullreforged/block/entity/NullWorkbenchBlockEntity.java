@@ -6,6 +6,13 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullConfiguration;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullStyle;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
 import dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades;
+import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
+import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.IItemHandlerModifiable;
 import net.minecraftforge.items.ItemStackHandler;
@@ -309,7 +316,8 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
 
     private void tickCrafting() {
         NullWorkbenchRecipes.CraftRecipe recipe = findCraftRecipe();
-        if (recipe == null || !canOutput(recipe.result())) {
+        ItemStack result = recipe == null ? null : craftResult(recipe);
+        if (result == null || !canOutput(result)) {
             if (craftProgress != 0) {
                 craftProgress = 0;
                 setChangedAndSync();
@@ -325,10 +333,10 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
         consumeIngredients(recipe);
         ItemStack output = items.getStackInSlot(OUTPUT_SLOT);
         if (output.isEmpty()) {
-            items.setStackInSlot(OUTPUT_SLOT, recipe.result().copy());
+            items.setStackInSlot(OUTPUT_SLOT, result);
         } else {
             ItemStack grown = output.copy();
-            grown.grow(recipe.result().getCount());
+            grown.grow(result.getCount());
             items.setStackInSlot(OUTPUT_SLOT, grown);
         }
         craftProgress = 0;
@@ -434,6 +442,42 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
                 }
             }
         }
+    }
+
+    /** The stack a recipe makes now, or null while the craft must wait. */
+    @Nullable
+    private ItemStack craftResult(NullWorkbenchRecipes.CraftRecipe recipe) {
+        if (recipe.result().getItem() instanceof DampNullItem) return dampNullResult(recipe);
+        return recipe.result().copy();
+    }
+
+    /**
+     * Null + Fluid Upgrade makes a DampNull (main line). A DampNull holds no items, so a Null that still holds any
+     * is refused instead of having them wiped. Its installed upgrades move over to the
+     * DampNull; if one of them can't go on a DampNull of that tier, the craft waits until it is taken out.
+     */
+    @Nullable
+    private ItemStack dampNullResult(NullWorkbenchRecipes.CraftRecipe recipe) {
+        ItemStack source = ItemStack.EMPTY;
+        for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
+            ItemStack stack = items.getStackInSlot(slot);
+            if (stack.getItem() instanceof DeepNullItem) {
+                source = stack;
+                break;
+            }
+        }
+        if (source.isEmpty()) return null;
+        DeepNullItemHandler contents = ((DeepNullItem) source.getItem()).createHandler(source.copy());
+        for (int slot = 0; slot < contents.getSlots(); slot++) {
+            if (!contents.getStackInSlot(slot).isEmpty()) return null;
+        }
+        ItemStack result = recipe.result().copy();
+        DeepNullTier tier = ((DampNullItem) result.getItem()).getTier();
+        for (DeepNullUpgradeType type : DeepNullUpgradeType.values()) {
+            if (!DeepNullUpgrades.has(source, type)) continue;
+            if (!DeepNullUpgrades.supports(tier, true, type) || !DeepNullData.addUpgrade(result, type.itemId())) return null;
+        }
+        return result;
     }
 
     @Nullable

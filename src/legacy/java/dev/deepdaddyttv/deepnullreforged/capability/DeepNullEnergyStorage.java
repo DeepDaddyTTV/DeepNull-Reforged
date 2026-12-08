@@ -7,7 +7,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraftforge.energy.IEnergyStorage;
 
 public class DeepNullEnergyStorage implements IEnergyStorage {
-    private static final String ENERGY = "DeepNullEnergy";
+    public static final String ENERGY_TAG = "DeepNullEnergy";
+    private static final String ENERGY = ENERGY_TAG;
     private final ItemStack owner;
     private final DeepNullTier tier;
 
