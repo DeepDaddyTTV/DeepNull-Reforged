@@ -53,9 +53,16 @@ public final class DeepNullConfig {
     public static final ForgeConfigSpec COMMON_SPEC;
     public static final ForgeConfigSpec SERVER_SPEC;
 
+    private static final ForgeConfigSpec.BooleanValue CLIENT_SHOW_HUD;
+    private static final ForgeConfigSpec.IntValue CLIENT_HUD_OFFSET_X;
+    private static final ForgeConfigSpec.IntValue CLIENT_HUD_OFFSET_Y;
+    private static final ForgeConfigSpec.DoubleValue CLIENT_HUD_BACKGROUND_OPACITY;
+    private static final ForgeConfigSpec.IntValue CLIENT_HUD_DISPLAY_MS;
     private static final ForgeConfigSpec.BooleanValue CLIENT_ENABLE_SHIFT_SCROLL_SELECTION;
 
     private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_PICKUP_ENABLED;
+    private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_FEEDING_ENABLED;
+    private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_SMELTING_ENABLED;
 
     private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_AUTO_PICKUP;
     private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_AUTO_FEEDING;
@@ -76,9 +83,16 @@ public final class DeepNullConfig {
     private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_STONE_GENERATION_RATE_BY_TIER;
     private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_SPONGE_ABSORB_LIMIT_BY_TIER;
 
+    private static volatile boolean clientShowHud = true;
+    private static volatile int clientHudOffsetX;
+    private static volatile int clientHudOffsetY;
+    private static volatile float clientHudBackgroundOpacity = 0.82F;
+    private static volatile int clientHudDisplayMs = 5_000;
     private static volatile boolean clientEnableShiftScrollSelection = true;
 
     private static volatile boolean defaultAutoPickupEnabled = true;
+    private static volatile boolean defaultAutoFeedingEnabled = true;
+    private static volatile boolean defaultAutoSmeltingEnabled = true;
 
     private static volatile boolean serverEnableAutoPickup = true;
     private static volatile boolean serverEnableAutoFeeding = true;
@@ -101,6 +115,19 @@ public final class DeepNullConfig {
 
     static {
         ForgeConfigSpec.Builder client = new ForgeConfigSpec.Builder();
+        client.push("hud");
+        CLIENT_SHOW_HUD = client.comment("Show the DeepNull HUD panel when selection changes.")
+                .define("showHud", true);
+        CLIENT_HUD_OFFSET_X = client.comment("Horizontal HUD offset in pixels.")
+                .defineInRange("hudOffsetX", 0, -4000, 4000);
+        CLIENT_HUD_OFFSET_Y = client.comment("Vertical HUD offset in pixels.")
+                .defineInRange("hudOffsetY", 0, -4000, 4000);
+        CLIENT_HUD_BACKGROUND_OPACITY = client.comment("HUD background opacity from 0.0 to 1.0.")
+                .defineInRange("hudBackgroundOpacity", 0.82D, 0.0D, 1.0D);
+        CLIENT_HUD_DISPLAY_MS = client.comment("How long the HUD stays visible after a selection change.")
+                .defineInRange("hudDisplayMs", 5_000, 250, 60_000);
+        client.pop();
+
         client.push("controls");
         CLIENT_ENABLE_SHIFT_SCROLL_SELECTION = client.comment("Allow Shift + Scroll Wheel to cycle the selected slot.")
                 .define("enableShiftScrollSelection", true);
@@ -111,6 +138,10 @@ public final class DeepNullConfig {
         common.push("defaults");
         COMMON_DEFAULT_AUTO_PICKUP_ENABLED = common.comment("Default auto-pickup state for newly created DeepNulls.")
                 .define("defaultAutoPickupEnabled", true);
+        COMMON_DEFAULT_AUTO_FEEDING_ENABLED = common.comment("Default auto-feeding state when the upgrade is installed.")
+                .define("defaultAutoFeedingEnabled", true);
+        COMMON_DEFAULT_AUTO_SMELTING_ENABLED = common.comment("Default auto-smelting state when the upgrade is installed.")
+                .define("defaultAutoSmeltingEnabled", true);
         common.pop();
         COMMON_SPEC = common.build();
 
@@ -177,9 +208,24 @@ public final class DeepNullConfig {
         bakeFor(event.getConfig());
     }
 
+    public static boolean isHudEnabled() { return clientShowHud; }
+
+    public static boolean toggleHudEnabled() {
+        boolean next = !clientShowHud;
+        CLIENT_SHOW_HUD.set(next);
+        clientShowHud = next;
+        return next;
+    }
+
+    public static int getHudOffsetX() { return clientHudOffsetX; }
+    public static int getHudOffsetY() { return clientHudOffsetY; }
+    public static float getHudBackgroundOpacity() { return clientHudBackgroundOpacity; }
+    public static int getHudDisplayMs() { return clientHudDisplayMs; }
     public static boolean isShiftScrollSelectionEnabled() { return clientEnableShiftScrollSelection; }
 
     public static boolean defaultAutoPickupEnabled() { return defaultAutoPickupEnabled; }
+    public static boolean defaultAutoFeedingEnabled() { return defaultAutoFeedingEnabled; }
+    public static boolean defaultAutoSmeltingEnabled() { return defaultAutoSmeltingEnabled; }
 
     public static boolean isAutoPickupEnabled() { return serverEnableAutoPickup; }
     public static boolean isAutoFeedingEnabled() { return serverEnableAutoFeeding; }
@@ -210,11 +256,18 @@ public final class DeepNullConfig {
     }
 
     private static void bakeClient() {
+        clientShowHud = CLIENT_SHOW_HUD.get();
+        clientHudOffsetX = CLIENT_HUD_OFFSET_X.get();
+        clientHudOffsetY = CLIENT_HUD_OFFSET_Y.get();
+        clientHudBackgroundOpacity = CLIENT_HUD_BACKGROUND_OPACITY.get().floatValue();
+        clientHudDisplayMs = CLIENT_HUD_DISPLAY_MS.get();
         clientEnableShiftScrollSelection = CLIENT_ENABLE_SHIFT_SCROLL_SELECTION.get();
     }
 
     private static void bakeCommon() {
         defaultAutoPickupEnabled = COMMON_DEFAULT_AUTO_PICKUP_ENABLED.get();
+        defaultAutoFeedingEnabled = COMMON_DEFAULT_AUTO_FEEDING_ENABLED.get();
+        defaultAutoSmeltingEnabled = COMMON_DEFAULT_AUTO_SMELTING_ENABLED.get();
     }
 
     private static void bakeServer() {

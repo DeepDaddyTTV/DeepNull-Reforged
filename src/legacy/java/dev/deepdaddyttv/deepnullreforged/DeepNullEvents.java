@@ -5,6 +5,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullUpgradeItem;
+import dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState;
 import net.minecraft.entity.item.ItemEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
@@ -33,7 +34,8 @@ public class DeepNullEvents {
     @SubscribeEvent
     public void onPickup(EntityItemPickupEvent event) {
         PlayerEntity player = event.getPlayer();
-        if (player.level.isClientSide || !DeepNullConfig.isAutoPickupEnabled()) return;
+        if (player.level.isClientSide || !DeepNullConfig.isAutoPickupEnabled()
+                || !DeepNullPlayerState.isGlobalAutoPickupEnabled(player)) return;
         ItemEntity entity = event.getItem();
         ItemStack incoming = entity.getItem();
         if (incoming.isEmpty()) return;
@@ -42,11 +44,7 @@ public class DeepNullEvents {
         for (int slot = 0; slot < player.inventory.getContainerSize() && !remainder.isEmpty(); slot++) {
             ItemStack carried = player.inventory.getItem(slot);
             if (!(carried.getItem() instanceof DeepNullItem)) continue;
-            if (!carried.getOrCreateTag().getBoolean("AutoPickupInitialized")) {
-                carried.getOrCreateTag().putBoolean("AutoPickupInitialized", true);
-                carried.getOrCreateTag().putBoolean("AutoPickup", DeepNullConfig.defaultAutoPickupEnabled());
-            }
-            if (!carried.getOrCreateTag().getBoolean("AutoPickup")) continue;
+            if (!DeepNullData.isAutoPickupEnabled(carried)) continue;
             DeepNullItemHandler handler = ((DeepNullItem) carried.getItem()).createHandler(carried);
             remainder = applyAutoSmelting(player, carried, handler, remainder);
             remainder = applyCompression(player, carried, handler, remainder, 3, "advanced_compression_upgrade");
@@ -68,7 +66,8 @@ public class DeepNullEvents {
 
     private ItemStack applyAutoSmelting(PlayerEntity player, ItemStack carried, DeepNullItemHandler handler, ItemStack incoming) {
         if (incoming.isEmpty() || !DeepNullConfig.isAutoSmeltingEnabled()
-                || !DeepNullData.hasUpgrade(carried, "auto_smelting_upgrade")) return incoming;
+                || !DeepNullData.hasUpgrade(carried, "auto_smelting_upgrade")
+                || !DeepNullData.isAutoSmeltingEnabled(carried)) return incoming;
         Inventory input = new Inventory(incoming.copy());
         java.util.Optional<FurnaceRecipe> recipe = player.level.getRecipeManager().getRecipeFor(IRecipeType.SMELTING, input, player.level);
         if (!recipe.isPresent()) return incoming;
@@ -112,6 +111,11 @@ public class DeepNullEvents {
         ItemStack result = incoming.copy();
         result.shrink(completedGroups * ingredients);
         return result;
+    }
+
+    @SubscribeEvent
+    public void onPlayerClone(net.minecraftforge.event.entity.player.PlayerEvent.Clone event) {
+        DeepNullPlayerState.copyForClone(event.getOriginal(), event.getPlayer());
     }
 
     @SubscribeEvent
@@ -171,7 +175,8 @@ public class DeepNullEvents {
 
         for (int slot = 0; slot < player.inventory.getContainerSize(); slot++) {
             ItemStack carried = player.inventory.getItem(slot);
-            if (!(carried.getItem() instanceof DeepNullItem) || !DeepNullData.hasUpgrade(carried, "auto_feeding_upgrade")) continue;
+            if (!(carried.getItem() instanceof DeepNullItem) || !DeepNullData.hasUpgrade(carried, "auto_feeding_upgrade")
+                    || !DeepNullData.isAutoFeedingEnabled(carried)) continue;
             DeepNullItemHandler handler = ((DeepNullItem) carried.getItem()).createHandler(carried);
             for (int storedSlot = 0; storedSlot < handler.getSlots(); storedSlot++) {
                 ItemStack food = handler.getStackInSlot(storedSlot);

@@ -76,6 +76,9 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "config/feature toggles gate pickup and void overflow", this::configPickup);
         check(failures, "config/lowered item capacity keeps stored counts", this::configItemCapacity);
         check(failures, "config/lowered tank count keeps saved tanks", this::configTankCount);
+        check(failures, "hotkeys/selection cycles occupied slots and picks matching blocks", this::hotkeySelection);
+        check(failures, "hotkeys/held Null actions validate slot, upgrade and value", this::hotkeyActions);
+        check(failures, "hotkeys/global and per-Null toggles gate pickup", this::hotkeyPickupToggles);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
         java.nio.file.Files.createDirectories(report.getParent());
@@ -98,6 +101,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         field(player, PlayerEntity.class, "inventory", new PlayerInventory(player));
         field(player, PlayerEntity.class, "abilities", new PlayerAbilities());
         field(player, Entity.class, "position", net.minecraft.util.math.vector.Vector3d.ZERO);
+        when(player.getPersistentData()).thenReturn(new CompoundNBT());
         return player;
     }
     private void drops() {
@@ -273,6 +277,83 @@ public final class OpenIssueRegressions implements IDataProvider {
         } finally {
             setConfig("dampNullTankCountByTier", saved);
         }
+    }
+    private static net.minecraft.entity.player.ServerPlayerEntity serverPlayer() {
+        net.minecraft.entity.player.ServerPlayerEntity player = mock(net.minecraft.entity.player.ServerPlayerEntity.class);
+        field(player, PlayerEntity.class, "inventory", new PlayerInventory(player));
+        when(player.getPersistentData()).thenReturn(new CompoundNBT());
+        return player;
+    }
+    private void hotkeySelection() {
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[1].get());
+        DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        handler.insertItem(2, new ItemStack(Items.DIRT, 5), false);
+        handler.insertItem(7, new ItemStack(Items.STONE, 5), false);
+        handler.insertItem(12, new ItemStack(Items.CLAY, 5), false);
+        require(handler.findNextOccupiedSlot(2, true) == 7, "forward skip");
+        require(handler.findNextOccupiedSlot(12, true) == 2, "forward wrap");
+        require(handler.findNextOccupiedSlot(2, false) == 12, "backward wrap");
+        require(handler.findNextOccupiedSlot(-1, true) == 2, "unset selection");
+        ItemStack named = new ItemStack(Items.STONE);
+        named.setHoverName(new net.minecraft.util.text.StringTextComponent("named"));
+        handler.insertItem(15, named, false);
+        require(handler.findMatchingSlot(named) == 15, "exact tag match preferred");
+        require(handler.findMatchingSlot(new ItemStack(Items.STONE)) == 7, "plain match");
+        require(handler.findMatchingSlot(new ItemStack(Items.SAND)) == -1, "no match");
+        ItemStack empty = new ItemStack(ModContent.DEEP_NULLS[0].get());
+        require(((DeepNullItem) empty.getItem()).createHandler(empty).findNextOccupiedSlot(3, true) == 3, "empty Null keeps selection");
+    }
+    private void hotkeyActions() {
+        net.minecraft.entity.player.ServerPlayerEntity player = serverPlayer();
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[1].get());
+        player.inventory.setItem(4, bag);
+        dev.deepdaddyttv.deepnullreforged.network.HeldNullActionPacket.Action select =
+                dev.deepdaddyttv.deepnullreforged.network.HeldNullActionPacket.Action.SELECT_SLOT;
+        dev.deepdaddyttv.deepnullreforged.network.HeldNullActionPacket.apply(player, 4, select, 500);
+        require(bag.getTag().getInt(DeepNullItem.SELECTED_SLOT_TAG) == 17, "selection not clamped to Lapis slots");
+        dev.deepdaddyttv.deepnullreforged.network.HeldNullActionPacket.apply(player, 5, select, 3);
+        require(bag.getTag().getInt(DeepNullItem.SELECTED_SLOT_TAG) == 17, "action applied to empty slot");
+        dev.deepdaddyttv.deepnullreforged.network.HeldNullActionPacket.apply(player, 4,
+                dev.deepdaddyttv.deepnullreforged.network.HeldNullActionPacket.Action.AUTO_SMELTING, 0);
+        require(DeepNullData.isAutoSmeltingEnabled(bag), "smelting toggled without upgrade");
+        DeepNullData.addUpgrade(bag, "auto_smelting_upgrade");
+        dev.deepdaddyttv.deepnullreforged.network.HeldNullActionPacket.apply(player, 4,
+                dev.deepdaddyttv.deepnullreforged.network.HeldNullActionPacket.Action.AUTO_SMELTING, 0);
+        require(!DeepNullData.isAutoSmeltingEnabled(bag), "smelting toggle ignored");
+        player.inventory.offhand.set(0, new ItemStack(ModContent.DEEP_NULLS[0].get()));
+        dev.deepdaddyttv.deepnullreforged.network.HeldNullActionPacket.apply(player, 40,
+                dev.deepdaddyttv.deepnullreforged.network.HeldNullActionPacket.Action.AUTO_PICKUP, 0);
+        require(!DeepNullData.isAutoPickupEnabled(player.inventory.offhand.get(0)), "offhand toggle ignored");
+        require(DeepNullData.isAutoPickupEnabled(bag), "offhand toggle hit main inventory");
+    }
+    private void hotkeyPickupToggles() {
+        for (int mode = 0; mode < 3; mode++) {
+            PlayerEntity player = player();
+            World world = mock(World.class);
+            player.level = world;
+            net.minecraft.item.crafting.RecipeManager recipes = mock(net.minecraft.item.crafting.RecipeManager.class);
+            when(world.getRecipeManager()).thenReturn(recipes);
+            when(recipes.getRecipeFor(any(), any(), eq(world))).thenReturn(java.util.Optional.empty());
+            ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[2].get());
+            player.inventory.setItem(0, bag);
+            DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+            handler.insertItem(0, new ItemStack(Items.CLAY, 10), false);
+            if (mode == 1) dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState.setGlobalAutoPickupEnabled(player, false);
+            if (mode == 2) DeepNullData.setFlag(bag, DeepNullData.AUTO_PICKUP, false);
+            ItemEntity entity = mock(ItemEntity.class);
+            when(entity.getItem()).thenReturn(new ItemStack(Items.CLAY, 6));
+            net.minecraftforge.event.entity.player.EntityItemPickupEvent event =
+                    new net.minecraftforge.event.entity.player.EntityItemPickupEvent(player, entity);
+            new dev.deepdaddyttv.deepnullreforged.DeepNullEvents().onPickup(event);
+            int stored = handler.getStackInSlot(0).getCount();
+            if (mode == 0) require(event.isCanceled() && stored == 16, "default pickup failed");
+            else require(!event.isCanceled() && stored == 10, "disabled pickup still collected, mode " + mode);
+        }
+        PlayerEntity original = player();
+        dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState.setGlobalAutoPickupEnabled(original, false);
+        PlayerEntity clone = player();
+        dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState.copyForClone(original, clone);
+        require(!dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState.isGlobalAutoPickupEnabled(clone), "global toggle lost on respawn");
     }
     private void fluidCoherence() {
         ItemStack bag = new ItemStack(ModContent.DAMP_NULLS[0].get());
