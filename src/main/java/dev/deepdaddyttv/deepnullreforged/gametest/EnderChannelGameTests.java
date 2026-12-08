@@ -7,6 +7,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels;
 import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
+import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
@@ -346,6 +347,77 @@ public final class EnderChannelGameTests {
         DeepNullInventory.linkDockedNull(dock, card);
         helper.assertTrue(EnderChannels.get().channel(full) != null, "A channel that holds items is kept on relink");
         helper.assertValueEqual(cobble(otherDock.createInventory()), 5, "Its original Null still reaches the items");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void client_view_keeps_the_first_channel_slot_when_synced(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        DeepNullInventory docked = dock.createInventory();
+        docked.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 100));
+        docked.setStackInSlot(1, new ItemStack(Items.DIRT, 1));
+        linkedCard(helper, dock);
+        DeepNullInventory server = dock.createInventory();
+        ItemStack[] synced = new ItemStack[server.getSlots()];
+        for (int slot = 0; slot < synced.length; slot++) {
+            synced[slot] = server.getStackInSlot(slot).copy();
+        }
+
+        // The client has no channel data: it reads the mirror and receives every slot from the server in order.
+        ItemStack clientStack = dock.getStoredDeepNull().copy();
+        int[] seen = new int[2];
+        Thread client = new Thread(() -> {
+            DeepNullInventory view = open(helper, clientStack, DeepNullTier.IRON);
+            for (int slot = 0; slot < synced.length; slot++) {
+                view.setStackInSlot(slot, synced[slot].copy());
+            }
+            DeepNullInventory reopened = open(helper, clientStack, DeepNullTier.IRON);
+            seen[0] = reopened.getStackInSlot(0).is(Items.COBBLESTONE) ? reopened.getStackInSlot(0).getCount() : 0;
+            seen[1] = reopened.getStackInSlot(1).is(Items.DIRT) ? reopened.getStackInSlot(1).getCount() : 0;
+        }, "deepnull-client-view-test");
+        client.start();
+        try {
+            client.join();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            helper.fail("Interrupted");
+        }
+        helper.assertValueEqual(seen[0], 100, "The client view keeps slot 0 after the initial sync");
+        helper.assertValueEqual(seen[1], 1, "The client view keeps the other slots");
+        helper.assertValueEqual(cobble(dock.createInventory()), 100, "The channel itself is untouched by the client view");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void workbench_copy_shift_click_keeps_the_original_card(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        ItemStack card = linkedCard(helper, dock);
+        BlockPos benchPos = new BlockPos(4, 1, 1);
+        NullWorkbenchBlockEntity bench = DeepNullGameTestSupport.placeWorkbench(helper, benchPos);
+        var benchItems = bench.getItemHandler();
+        benchItems.setStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START, card.copy());
+        benchItems.setStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 1, DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER));
+        DeepNullGameTestSupport.tickWorkbench(helper, benchPos, bench.getCraftDuration() + 1);
+
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        NullWorkbenchMenu menu = new NullWorkbenchMenu(0, player.getInventory(), bench);
+        menu.quickMoveStack(player, NullWorkbenchBlockEntity.OUTPUT_SLOT);
+        helper.assertTrue(benchItems.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "Shift-click takes the copy");
+        helper.assertTrue(EnderUpgradeItem.sameChannel(card, benchItems.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START)),
+                "The original card stays in the grid after shift-clicking the copy");
+        DeepNullGameTestSupport.tickWorkbench(helper, benchPos, bench.getCraftDuration() + 1);
+        helper.assertTrue(benchItems.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "Without a blank card nothing more is made");
+        menu.quickMoveStack(player, NullWorkbenchBlockEntity.INPUT_SLOT_START);
+
+        int linkedCards = 0;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (EnderUpgradeItem.sameChannel(card, stack)) {
+                linkedCards += stack.getCount();
+            }
+        }
+        helper.assertValueEqual(linkedCards, 2, "The player ends with the original and the copy");
         helper.succeed();
     }
 }

@@ -38,6 +38,16 @@ class NullControlsTest {
     }
 
     @Test
+    void aWordWiderThanThePanelShrinksTheTextInsteadOfBreaking() {
+        assertEquals(1F, InfoPanelScroll.fitScale(40, 44, 1F));
+        assertEquals(2F / 3F, InfoPanelScroll.fitScale(60, 44, 2F / 3F));
+        float fitted = InfoPanelScroll.fitScale(64, 44, 1F);
+        assertTrue(fitted < 1F);
+        assertTrue(64 * fitted <= 44);
+        assertTrue(InfoPanelScroll.wrapWidth(44, fitted) >= 64);
+    }
+
+    @Test
     void narrowInfoPanelShrinksBodyTextInsteadOfSplittingWords() {
         assertEquals(1F, InfoPanelScroll.textScale(146, 3));
         assertEquals(1F, InfoPanelScroll.textScale(60, 1));
