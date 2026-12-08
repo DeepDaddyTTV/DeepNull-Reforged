@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import net.minecraft.network.chat.TextComponent;
 import dev.deepdaddyttv.deepnullreforged.compat.GameTestAsserts;
 
 import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
@@ -207,10 +208,13 @@ public final class NullWorkbenchRegressionGameTests {
         GameTestAsserts.assertTrue(helper, workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "No DampNull while a Fluid Upgrade is installed");
 
         // An empty Null with no upgrades makes a DampNull.
-        workbench.getItemHandler().setStackInSlot(nullSlot, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        ItemStack named = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        named.setHoverName(new TextComponent("Tank"));
+        workbench.getItemHandler().setStackInSlot(nullSlot, named);
         DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 80);
         ItemStack damp = workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT);
         GameTestAsserts.assertTrue(helper, damp.is(ModItems.IRON_DAMP_NULL.get()), "An empty Null becomes a DampNull");
+        GameTestAsserts.assertValueEqual(helper, damp.getHoverName().getString(), "Tank", "The DampNull keeps the Null's name");
         GameTestAsserts.assertTrue(helper, workbench.getStackInSlot(nullSlot).isEmpty(), "The Null is used up");
         GameTestAsserts.assertTrue(helper, workbench.getStackInSlot(upgradeSlot).isEmpty(), "The Fluid Upgrade is used up");
         helper.succeed();
