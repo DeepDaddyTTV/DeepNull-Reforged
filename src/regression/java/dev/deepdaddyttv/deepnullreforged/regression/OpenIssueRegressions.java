@@ -1107,6 +1107,13 @@ public final class OpenIssueRegressions implements ModInitializer {
                 && edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.simple(id, 3, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.INVALIDATE)).success
                 && !edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.set(id, 3, ItemExtractionMode.KEEP_64, 0)).success,
                 "an invalidated edit still applied");
+        require(edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.begin(id, 4, 0, true)).success
+                && edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.set(id, 4, ItemExtractionMode.KEEP_ALL, handler.getSlotLimit(0))).success,
+                "Do not extract was refused");
+        require(handler.getExtractionMode(0) == ItemExtractionMode.KEEP_ALL, "Do not extract was stored as " + handler.getExtractionMode(0));
+        dev.deepdaddyttv.deepnullreforged.network.ExtractionEditResultPacket reopened = edit(menu,
+                dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.begin(id, 5, 0, false));
+        require(reopened.modeId == ItemExtractionMode.KEEP_ALL.protocolId(), "the editor reopened Do not extract as mode " + reopened.modeId);
     }
 
 }
