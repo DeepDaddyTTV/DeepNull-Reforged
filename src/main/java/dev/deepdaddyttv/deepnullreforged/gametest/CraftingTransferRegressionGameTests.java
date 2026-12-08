@@ -100,6 +100,36 @@ public final class CraftingTransferRegressionGameTests implements CustomTestMeth
     }
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public void recipe_viewer_layout_check_counts_carried_deepnull_stock(GameTestHelper helper) {
+        var player = craftingPlayer(helper);
+        ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
+        player.getInventory().setItem(0, deepNullStack);
+
+        var inventory = new dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory(
+                dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE,
+                deepNullStack,
+                helper.getLevel().registryAccess(),
+                null
+        );
+        inventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 4));
+        inventory.setCustomExtractionMinimum(0, 0);
+
+        InventoryMenu menu = player.inventoryMenu;
+        java.util.function.Predicate<ItemStack> plank = stack -> stack.is(OAK_PLANKS);
+        java.util.function.Predicate<ItemStack> diamond = stack -> stack.is(net.minecraft.world.item.Items.DIAMOND);
+
+        helper.assertTrue(DeepNullCraftingTransferSupport.canFillLayout(menu, player, List.of(plank, plank, plank, plank)),
+                "A recipe viewer layout of four planks should be fillable from the carried DeepNull");
+        helper.assertFalse(DeepNullCraftingTransferSupport.canFillLayout(menu, player, java.util.Arrays.asList(plank, null, diamond, null)),
+                "A layout needing an item nobody carries should not be fillable");
+        helper.assertFalse(DeepNullCraftingTransferSupport.canFillLayout(menu, player, java.util.Arrays.asList(plank, plank, plank, plank, plank)),
+                "A layout larger than the 2x2 grid should be rejected");
+        helper.assertFalse(DeepNullCraftingTransferSupport.canFillLayout(menu, player, java.util.Arrays.asList(null, null, null, null)),
+                "An empty layout should not claim the transfer");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public void jei_plugin_registers_exact_menu_handlers_for_carried_deepnulls(GameTestHelper helper) {
         RecordingTransferRegistration registration = new RecordingTransferRegistration();
         new DeepNullJeiPlugin().registerRecipeTransferHandlers(registration);

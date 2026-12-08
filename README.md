@@ -66,7 +66,7 @@ Stable builds are published on:
 - Stored blocks can be selected through the GUI or with `Shift + Scroll Wheel` and placed directly from the item with a live preview.
 - Pick Block support can select matching stored materials from the DeepNull.
 - DeepNulls automatically absorb matching items if that item already exists inside.
-- JEI crafting transfer can pull ingredients from carried DeepNulls.
+- JEI and REI crafting transfer can pull ingredients from carried DeepNulls.
 - Per-slot behavior includes:
   - extraction rules
   - placement rules
@@ -142,6 +142,7 @@ These upgrades allow features like:
 ### JEI / QoL / Automation
 
 - JEI recipe transfer support for `2x2` and `3x3` crafting
+- REI recipe transfer support for `2x2` and `3x3` crafting, using the same config toggle as JEI
 - JEI workbench recipe transfer support for the Null Workbench
 - Recipe transfer can use ingredients from carried DeepNulls
 - `Shift + Right Click` transfer can push to and pull from compatible inventories and tanks
