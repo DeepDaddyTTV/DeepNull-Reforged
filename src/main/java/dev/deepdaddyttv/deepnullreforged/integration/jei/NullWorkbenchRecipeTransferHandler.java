@@ -1,5 +1,8 @@
 package dev.deepdaddyttv.deepnullreforged.integration.jei;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Components;
+
+import net.minecraft.core.Registry;
 import dev.deepdaddyttv.deepnullreforged.network.NullWorkbenchPayloads;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
@@ -7,7 +10,6 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.transfer.IRecipeTransferError;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandler;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
@@ -23,18 +25,21 @@ public final class NullWorkbenchRecipeTransferHandler implements IRecipeTransfer
     }
 
     @Override
-    public Class<? extends dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu> getContainerClass() {
+    public Class<dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu> getContainerClass() {
         return dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu.class;
     }
 
-    @Override
     public Optional<MenuType<dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu>> getMenuType() {
         return Optional.of(dev.deepdaddyttv.deepnullreforged.registry.ModMenus.NULL_WORKBENCH_MENU.get());
     }
 
-    @Override
     public RecipeType<NullWorkbenchRecipes.CraftRecipe> getRecipeType() {
         return NullWorkbenchRecipeCategory.RECIPE_TYPE;
+    }
+
+    @Override
+    public Class<NullWorkbenchRecipes.CraftRecipe> getRecipeClass() {
+        return NullWorkbenchRecipes.CraftRecipe.class;
     }
 
     @Override
@@ -47,13 +52,13 @@ public final class NullWorkbenchRecipeTransferHandler implements IRecipeTransfer
             boolean doTransfer
     ) {
         if (!NullWorkbenchTransferSupport.canTransfer(container, player, recipe)) {
-            return transferHelper.createUserErrorWithTooltip(Component.translatable("jei.deepnullreforged.transfer.missing"));
+            return transferHelper.createUserErrorWithTooltip(Components.translatable("jei.deepnullreforged.transfer.missing"));
         }
 
         if (doTransfer) {
             PacketDistributor.sendToServer(new NullWorkbenchPayloads.TransferRecipePayload(
                     container.getBlockPos(),
-                    BuiltInRegistries.ITEM.getKey(recipe.result().getItem()),
+                    Registry.ITEM.getKey(recipe.result().getItem()),
                     maxTransfer
             ));
         }

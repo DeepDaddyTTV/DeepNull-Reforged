@@ -5,7 +5,6 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandler;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper;
 import mezz.jei.api.recipe.transfer.IRecipeTransferInfo;
-import mezz.jei.api.recipe.transfer.IUniversalRecipeTransferHandler;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import dev.deepdaddyttv.deepnullreforged.testutil.MinecraftBootstrap;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -46,21 +45,21 @@ class DeepNullJeiPluginRegistrationTest {
         assertEquals(2, handlers.size(), "JEI should register exactly two carried DeepNull crafting handlers");
 
         DeepNullCraftingTransferHandler inventoryHandler = handlers.stream()
-                .filter(handler -> handler.getContainerClass() == InventoryMenu.class)
+                .filter(handler -> (Class<?>) handler.getContainerClass() == InventoryMenu.class)
                 .findFirst()
                 .orElse(null);
         assertTrue(inventoryHandler != null, "JEI should register a carried DeepNull handler for the player 2x2 inventory menu");
         assertTrue(inventoryHandler != null && inventoryHandler.getMenuType().isEmpty(), "InventoryMenu JEI handler should not require a menu type");
 
         DeepNullCraftingTransferHandler craftingHandler = handlers.stream()
-                .filter(handler -> handler.getContainerClass() == CraftingMenu.class)
+                .filter(handler -> (Class<?>) handler.getContainerClass() == CraftingMenu.class)
                 .findFirst()
                 .orElse(null);
         assertTrue(craftingHandler != null, "JEI should register a carried DeepNull handler for the crafting table menu");
         assertTrue(craftingHandler != null && craftingHandler.getMenuType().equals(Optional.of(MenuType.CRAFTING)), "CraftingMenu JEI handler should require MenuType.CRAFTING");
 
         assertEquals(3, registration.specificHandlers.size(), "The two carried DeepNull handlers plus the Null Workbench handler should be registered");
-        assertInstanceOf(NullWorkbenchRecipeTransferHandler.class, registration.specificHandlers.getLast().handler());
+        assertInstanceOf(NullWorkbenchRecipeTransferHandler.class, registration.specificHandlers.get(registration.specificHandlers.size() - 1).handler());
     }
 
     @Test
@@ -72,8 +71,8 @@ class DeepNullJeiPluginRegistrationTest {
         List<DeepNullCraftingTransferHandler> handlers = (List<DeepNullCraftingTransferHandler>) method.invoke(null, proxy(IRecipeTransferHandlerHelper.class));
 
         assertEquals(2, handlers.size());
-        assertTrue(handlers.stream().anyMatch(handler -> handler.getContainerClass() == InventoryMenu.class && handler.getMenuType().isEmpty()));
-        assertTrue(handlers.stream().anyMatch(handler -> handler.getContainerClass() == CraftingMenu.class && handler.getMenuType().equals(Optional.of(MenuType.CRAFTING))));
+        assertTrue(handlers.stream().anyMatch(handler -> (Class<?>) handler.getContainerClass() == InventoryMenu.class && handler.getMenuType().isEmpty()));
+        assertTrue(handlers.stream().anyMatch(handler -> (Class<?>) handler.getContainerClass() == CraftingMenu.class && handler.getMenuType().equals(Optional.of(MenuType.CRAFTING))));
     }
 
     @SuppressWarnings("unchecked")
@@ -97,7 +96,15 @@ class DeepNullJeiPluginRegistrationTest {
         }
 
         @Override
-        public <C extends AbstractContainerMenu, R> void addRecipeTransferHandler(Class<? extends C> containerClass, MenuType<C> menuType, RecipeType<R> recipeType, int recipeSlotStart, int recipeSlotCount, int inventorySlotStart, int inventorySlotCount) {
+        public <C extends AbstractContainerMenu, R> void addRecipeTransferHandler(Class<C> containerClass, RecipeType<R> recipeType, int recipeSlotStart, int recipeSlotCount, int inventorySlotStart, int inventorySlotCount) {
+        }
+
+        @Override
+        public <C extends AbstractContainerMenu> void addRecipeTransferHandler(Class<C> containerClass, net.minecraft.resources.ResourceLocation recipeCategoryUid, int recipeSlotStart, int recipeSlotCount, int inventorySlotStart, int inventorySlotCount) {
+        }
+
+        @Override
+        public <C extends AbstractContainerMenu, R> void addRecipeTransferHandler(IRecipeTransferHandler<C, R> recipeTransferHandler, net.minecraft.resources.ResourceLocation recipeCategoryUid) {
         }
 
         @Override
@@ -107,10 +114,6 @@ class DeepNullJeiPluginRegistrationTest {
         @Override
         public <C extends AbstractContainerMenu, R> void addRecipeTransferHandler(IRecipeTransferHandler<C, R> recipeTransferHandler, RecipeType<R> recipeType) {
             specificHandlers.add(new SpecificRegistration(recipeTransferHandler, recipeType));
-        }
-
-        @Override
-        public <C extends AbstractContainerMenu> void addUniversalRecipeTransferHandler(IUniversalRecipeTransferHandler<C> recipeTransferHandler) {
         }
 
         @Override

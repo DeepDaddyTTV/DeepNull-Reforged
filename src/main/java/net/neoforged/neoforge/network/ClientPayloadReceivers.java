@@ -1,8 +1,8 @@
 package net.neoforged.neoforge.network;
 
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import dev.deepdaddyttv.deepnullreforged.compat.network.CustomPacketPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 public final class ClientPayloadReceivers {
     private ClientPayloadReceivers() {
@@ -15,7 +15,9 @@ public final class ClientPayloadReceivers {
     }
 
     private static <T extends CustomPacketPayload> void registerOne(RegisterPayloadHandlersEvent.ClientReceiver<T> receiver) {
-        ClientPlayNetworking.registerGlobalReceiver(receiver.type(), (payload, context) ->
-                receiver.handler().handle(payload, task -> context.client().execute(task)));
+        ClientPlayNetworking.registerGlobalReceiver(receiver.type().id(), (client, listener, buffer, sender) -> {
+            T payload = receiver.codec().decode(buffer);
+            receiver.handler().handle(payload, client::execute);
+        });
     }
 }

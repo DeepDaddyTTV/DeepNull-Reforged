@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.menu;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Components;
+
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode;
@@ -18,9 +20,9 @@ import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.registry.ModMenus;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.FriendlyByteBuf;
+import dev.deepdaddyttv.deepnullreforged.compat.network.ByteBufCodecs;
+import dev.deepdaddyttv.deepnullreforged.compat.network.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -73,7 +75,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
             boolean syncedChargingEnabled,
             ItemStack expectedItem
     ) {
-        public static final StreamCodec<RegistryFriendlyByteBuf, OpenData> STREAM_CODEC = StreamCodec.of(
+        public static final StreamCodec<FriendlyByteBuf, OpenData> STREAM_CODEC = StreamCodec.of(
                 OpenData::encode,
                 OpenData::decode
         );
@@ -100,29 +102,29 @@ public class DeepNullMenu extends AbstractContainerMenu {
             return DeepNullTier.byId(tierId);
         }
 
-        private static void encode(RegistryFriendlyByteBuf buffer, OpenData data) {
+        private static void encode(FriendlyByteBuf buffer, OpenData data) {
             ByteBufCodecs.VAR_INT.encode(buffer, data.sourceTypeId);
             ByteBufCodecs.VAR_INT.encode(buffer, data.viewModeId);
             ByteBufCodecs.VAR_INT.encode(buffer, data.tierId);
             ByteBufCodecs.VAR_INT.encode(buffer, data.inventorySlot);
-            BlockPos.STREAM_CODEC.encode(buffer, data.dockPos);
+            ByteBufCodecs.BLOCK_POS.encode(buffer, data.dockPos);
             ByteBufCodecs.VAR_INT.encode(buffer, data.syncedUpgradeMask);
             ByteBufCodecs.VAR_INT.encode(buffer, data.syncedEnergyStored);
             ByteBufCodecs.BOOL.encode(buffer, data.syncedChargingEnabled);
-            ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, data.expectedItem);
+            ByteBufCodecs.OPTIONAL_ITEM_STACK.encode(buffer, data.expectedItem);
         }
 
-        private static OpenData decode(RegistryFriendlyByteBuf buffer) {
+        private static OpenData decode(FriendlyByteBuf buffer) {
             return new OpenData(
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
-                    BlockPos.STREAM_CODEC.decode(buffer),
+                    ByteBufCodecs.BLOCK_POS.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.BOOL.decode(buffer),
-                    ItemStack.OPTIONAL_STREAM_CODEC.decode(buffer)
+                    ByteBufCodecs.OPTIONAL_ITEM_STACK.decode(buffer)
             );
         }
     }
@@ -156,7 +158,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
 
     public static DeepNullMenu forItem(int containerId, Inventory playerInventory, int inventorySlot, DeepNullTier tier, ViewMode viewMode) {
         ItemStack stack = dev.deepdaddyttv.deepnullreforged.inventory.CarriedDeepNulls.stackAt(playerInventory.player, inventorySlot);
-        DeepNullInventory inventory = new DeepNullInventory(tier, stack, playerInventory.player.level().registryAccess(), null);
+        DeepNullInventory inventory = new DeepNullInventory(tier, stack, playerInventory.player.getLevel().registryAccess(), null);
         return new DeepNullMenu(
                 containerId,
                 playerInventory,
@@ -357,7 +359,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
             return dev.deepdaddyttv.deepnullreforged.inventory.CarriedDeepNulls.stackAt(serverPlayer, inventorySlot) == dankInventory.backingStack();
         }
         return dockPos != null
-                && serverPlayer.level().getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock
+                && serverPlayer.getLevel().getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock
                 && dock.getStoredDeepNull() == dankInventory.backingStack();
     }
 
@@ -556,7 +558,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
         }
         for (ExtractionSnapshot snapshot : extractionSnapshots) {
             ItemStack current = dankInventory.getStackInSlot(snapshot.slot());
-            if (current.isEmpty() || !ItemStack.isSameItemSameComponents(current, snapshot.identity())) {
+            if (current.isEmpty() || !ItemStack.isSameItemSameTags(current, snapshot.identity())) {
                 return false;
             }
         }
@@ -658,7 +660,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
             case TANKS_IN_THE_WAY -> "upgrade.ender_upgrade.unlink_tanks_full";
             case NOT_LINKED -> "upgrade.ender_upgrade.unlink_not_linked";
         };
-        player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(key));
+        player.displayClientMessage(dev.deepdaddyttv.deepnullreforged.compat.Components.translatable(key), false);
         return result == DeepNullInventory.UnlinkResult.UNLINKED_TO_ORIGINAL || result == DeepNullInventory.UnlinkResult.UNLINKED_HERE;
     }
 
@@ -854,11 +856,11 @@ public class DeepNullMenu extends AbstractContainerMenu {
             return false;
         }
 
-        if (!(player.level().getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock)) {
+        if (!(player.getLevel().getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock)) {
             return false;
         }
 
-        return player.distanceToSqr(dockPos.getCenter()) <= 64.0D && dock.hasStoredDeepNull();
+        return player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(dockPos)) <= 64.0D && dock.hasStoredDeepNull();
     }
 
     @Override
@@ -1200,7 +1202,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
 
     private record FluidDeposit(ItemStack remaining, ItemStack overflow) {
         void returnOverflow(Player player) {
-            if (!overflow.isEmpty() && !player.getInventory().add(overflow) && !player.level().isClientSide()) {
+            if (!overflow.isEmpty() && !player.getInventory().add(overflow) && !player.getLevel().isClientSide()) {
                 player.drop(overflow, false);
             }
         }
@@ -1289,14 +1291,14 @@ public class DeepNullMenu extends AbstractContainerMenu {
         if (sourceType == SourceType.ITEM) {
             local = dev.deepdaddyttv.deepnullreforged.inventory.CarriedDeepNulls.stackAt(playerInventory.player, inventorySlot);
         } else if (sourceType == SourceType.DOCK && dockPos != null
-                && playerInventory.player.level().getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock
+                && playerInventory.player.getLevel().getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock
                 && dock.getStoredDeepNull().is(expectedItem.getItem())) {
             var inventory = dock.createInventory();
             if (inventory != null) return inventory;
         }
         // The menu-open packet can arrive before the held item or dock update.
         return new DeepNullInventory(tier, local.is(expectedItem.getItem()) ? local : expectedItem,
-                playerInventory.player.level().registryAccess(), null);
+                playerInventory.player.getLevel().registryAccess(), null);
     }
 
     private static final class LockedPlayerSlot extends Slot {
@@ -1331,7 +1333,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
             super(container, slot, xPosition, yPosition);
         }
 
-        @Override
+        // 1.20+ hook; on 1.19.2 the fluid screen skips the highlight itself.
         public boolean isHighlightable() {
             return false; // The fluid screen highlights the tank window, not the 16x16 item slot.
         }

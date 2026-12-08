@@ -6,10 +6,10 @@ import dev.deepdaddyttv.deepnullreforged.integration.jei.NullWorkbenchTransferSu
 import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import dev.deepdaddyttv.deepnullreforged.compat.network.ByteBufCodecs;
+import dev.deepdaddyttv.deepnullreforged.compat.network.StreamCodec;
+import dev.deepdaddyttv.deepnullreforged.compat.network.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
@@ -64,9 +64,9 @@ public final class NullWorkbenchPayloads {
 
     public record ApplyStylePayload(BlockPos blockPos, int frameColor, int glassColor, boolean reset) implements CustomPacketPayload {
         public static final Type<ApplyStylePayload> TYPE = payloadType("null_workbench_apply_style");
-        public static final StreamCodec<RegistryFriendlyByteBuf, ApplyStylePayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, ApplyStylePayload> STREAM_CODEC =
                 StreamCodec.composite(
-                        BlockPos.STREAM_CODEC,
+                        ByteBufCodecs.BLOCK_POS,
                         ApplyStylePayload::blockPos,
                         ByteBufCodecs.VAR_INT,
                         ApplyStylePayload::frameColor,
@@ -85,11 +85,11 @@ public final class NullWorkbenchPayloads {
 
     public record TransferRecipePayload(BlockPos blockPos, ResourceLocation resultItemId, boolean maxTransfer) implements CustomPacketPayload {
         public static final Type<TransferRecipePayload> TYPE = payloadType("null_workbench_transfer_recipe");
-        public static final StreamCodec<RegistryFriendlyByteBuf, TransferRecipePayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, TransferRecipePayload> STREAM_CODEC =
                 StreamCodec.composite(
-                        BlockPos.STREAM_CODEC,
+                        ByteBufCodecs.BLOCK_POS,
                         TransferRecipePayload::blockPos,
-                        ResourceLocation.STREAM_CODEC,
+                        ByteBufCodecs.RESOURCE_LOCATION,
                         TransferRecipePayload::resultItemId,
                         ByteBufCodecs.BOOL,
                         TransferRecipePayload::maxTransfer,

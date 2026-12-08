@@ -16,7 +16,6 @@
       "dev.deepdaddyttv.deepnullreforged.gametest.DeepNullRegressionGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.EnderChannelGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.DockEnergyGameTests",
-      "dev.deepdaddyttv.deepnullreforged.gametest.RefinedStorageRegressionGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.TrinketsRegressionGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.NullWorkbenchRegressionGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.CraftingTransferRegressionGameTests"
@@ -42,10 +41,19 @@
   },
   "suggests": {
     "ae2": "*",
-    "refinedstorage": "*",
     "trinkets": "*",
     "emi": "*",
     "roughlyenoughitems": "*",
     "jei": "*"
+  },
+  "custom": {
+    "loom:injected_interfaces": {
+      "net/minecraft/class_1799": [
+        "dev/deepdaddyttv/deepnullreforged/compat/ItemStackCompat"
+      ],
+      "net/minecraft/class_4516": [
+        "dev/deepdaddyttv/deepnullreforged/compat/GameTestHelperCompat"
+      ]
+    }
   }
 }

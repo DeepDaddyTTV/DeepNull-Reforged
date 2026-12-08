@@ -48,9 +48,9 @@ public final class DeepNullHudState {
 
             return new HudKey(
                     held.inventorySlot(),
-                    ItemStack.hashItemAndComponents(held.stack()),
+                    dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.hashItemAndTag(held.stack()),
                     preview.selectedSlot(),
-                    ItemStack.hashItemAndComponents(preview.itemStack()),
+                    dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.hashItemAndTag(preview.itemStack()),
                     selectedFluid.isEmpty() ? 0 : selectedFluid.hashCode(),
                     selectedChemical.isEmpty() ? 0 : 31 * selectedChemical.chemicalId().hashCode() + Long.hashCode(selectedChemical.amount()),
                     preview.contentMode()

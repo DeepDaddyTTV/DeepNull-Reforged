@@ -1,5 +1,8 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Components;
+
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
@@ -16,7 +19,7 @@ import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import dev.deepdaddyttv.deepnullreforged.client.compat.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import dev.deepdaddyttv.deepnullreforged.client.input.CharacterEvent;
@@ -173,7 +176,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 0,
                 DIALOGUE_WIDTH - (DIALOGUE_TEXT_PADDING_X * 2),
                 DIALOGUE_TEXTBOX_HEIGHT,
-                Component.translatable("dn.stoneworks_amount.desc")
+                Components.translatable("dn.stoneworks_amount.desc")
         ));
         stoneworksAmountBox.setMaxLength(10);
         stoneworksAmountBox.setBordered(false);
@@ -192,7 +195,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 0,
                 EXTRACT_FIELD_WIDTH - 2 * EXTRACT_FIELD_INSET,
                 font.lineHeight,
-                Component.translatable("dn.custom_extract_amount.desc")
+                Components.translatable("dn.custom_extract_amount.desc")
         ));
         customExtractionBox.setMaxLength(10);
         customExtractionBox.setBordered(false);
@@ -211,7 +214,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+    protected void renderBg(PoseStack poseStack, float partialTick, int mouseX, int mouseY) {
+        GuiGraphics graphics = GuiGraphics.of(poseStack);
         graphics.blit(backgroundTexture, leftPos, topPos, 0.0F, 0.0F, baseImageWidth, imageHeight, 256, 256);
         if (integratedEnergyGui) {
             renderIntegratedEnergyFill(graphics);
@@ -228,9 +232,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
+        GuiGraphics graphics = GuiGraphics.of(poseStack);
+        renderBackground(graphics.pose());
+        super.render(graphics.pose(), mouseX, mouseY, partialTick);
 
         // Panels and editors draw above slot items, which render at z 100-300.
         graphics.pose().pushPose();
@@ -258,12 +263,12 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             graphics.pose().translate(0.0F, 0.0F, 50.0F);
             renderCustomExtractionEditor(graphics);
             graphics.pose().translate(0.0F, 0.0F, 50.0F);
-            customExtractionBox.render(graphics, mouseX, mouseY, partialTick);
+            customExtractionBox.render(graphics.pose(), mouseX, mouseY, partialTick);
         }
         graphics.pose().popPose();
 
         if (customExtractionBox == null || !customExtractionBox.visible || !isWithin(customExtractionPopupBounds(), mouseX, mouseY)) {
-            renderTooltip(graphics, mouseX, mouseY);
+            renderTooltip(graphics.pose(), mouseX, mouseY);
         }
         if (integratedEnergyGui) {
             renderIntegratedCreativeEnergyTooltip(graphics, mouseX, mouseY);
@@ -276,7 +281,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     @Override
-    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+    protected void renderLabels(PoseStack poseStack, int mouseX, int mouseY) {
+        GuiGraphics graphics = GuiGraphics.of(poseStack);
         InfoPanelScroll.fittedText(graphics, font, title, titleLabelX, titleLabelY,
                 NullShortcutController.titleFitWidth(topPos, baseImageWidth, titleLabelX), 0xFFFFFFFF);
         graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFFFFFFFF, false);
@@ -392,7 +398,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        double scrollX = 0.0D;
         if (scrollY != 0.0D && customExtractionBox != null && customExtractionBox.visible
                 && isWithin(customExtractionPopupBounds(), mouseX, mouseY)) {
             int current = NullExtractionPresets.indexOf(customExtractionMode, parseCustomExtractionAmount());
@@ -409,7 +416,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             requestStorageAction(scrollY > 0.0D ? NullStorageAction.CYCLE_FORWARD : NullStorageAction.CYCLE_BACKWARD, slot.index, slot.index);
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     @Override
@@ -526,13 +533,13 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     @Override
-    protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
-        List<Component> tooltip = new ArrayList<>(super.getTooltipFromContainerItem(stack));
+    public List<Component> getTooltipFromItem(ItemStack stack) {
+        List<Component> tooltip = new ArrayList<>(super.getTooltipFromItem(stack));
         if (!isStorageItemSlot(hoveredSlot) || stack.isEmpty()) {
             return tooltip;
         }
 
-        Component countLine = Component.literal("")
+        Component countLine = Components.literal("")
                 .append(label("dn.count.desc", countText(stack)))
                 .withStyle(ChatFormatting.GRAY);
 
@@ -623,9 +630,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         graphics.renderComponentTooltip(
                 font,
                 List.of(
-                        Component.translatable("dn.energy.desc"),
-                        Component.literal(menu.getDisplayedEnergyStored() + " / " + menu.getDisplayedEnergyCapacity() + " FE"),
-                        Component.translatable("dn.charging.desc").append(": ").append(Component.translatable(menu.isChargingEnabledDisplayed() ? "dn.enabled.desc" : "dn.disabled.desc"))
+                        Components.translatable("dn.energy.desc"),
+                        Components.literal(menu.getDisplayedEnergyStored() + " / " + menu.getDisplayedEnergyCapacity() + " FE"),
+                        Components.translatable("dn.charging.desc").append(": ").append(Components.translatable(menu.isChargingEnabledDisplayed() ? "dn.enabled.desc" : "dn.disabled.desc"))
                 ),
                 mouseX,
                 mouseY
@@ -685,15 +692,15 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int textWidth = InfoPanelScroll.textWidth(panelWidth);
 
         if (slot == null || !slot.hasItem() || !(slot instanceof SlotItemHandler)) {
-            lineY = drawWrapped(graphics, Component.translatable("dn.hover_for_details.desc"), textX, lineY, textWidth, 0xFFC9D0DB);
+            lineY = drawWrapped(graphics, Components.translatable("dn.hover_for_details.desc"), textX, lineY, textWidth, 0xFFC9D0DB);
             lineY += 4;
-            lineY = drawWrapped(graphics, Component.translatable("dn.alt_click_set.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(graphics, Component.translatable("dn.alt_arrow_move.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(graphics, Component.translatable("dn.middle_click_custom_extract.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(graphics, Component.translatable("dn.ctrl_click_change.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(graphics, Component.translatable("dn.p_click_toggle.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(graphics, Components.translatable("dn.alt_click_set.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(graphics, Components.translatable("dn.alt_arrow_move.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(graphics, Components.translatable("dn.middle_click_custom_extract.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(graphics, Components.translatable("dn.ctrl_click_change.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(graphics, Components.translatable("dn.p_click_toggle.desc"), textX, lineY, textWidth, 0xFF99A5B5);
             lineY += 4;
-            return drawWrapped(graphics, Component.translatable("dn.upgrades_hint.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            return drawWrapped(graphics, Components.translatable("dn.upgrades_hint.desc"), textX, lineY, textWidth, 0xFF99A5B5);
         }
 
         int storageSlot = slot.index;
@@ -703,7 +710,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         textX += 20;
         int besideIconWidth = Math.max(1, textWidth - 16);
         graphics.renderItem(stack.copyWithCount(1), itemX, lineY);
-        lineY = drawWrapped(graphics, Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(storageSlot + 1)), textX, lineY, besideIconWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(graphics, Components.translatable("dn.slot.desc").append(" ").append(Integer.toString(storageSlot + 1)), textX, lineY, besideIconWidth, 0xFFE8EDF5);
         lineY = drawWrapped(graphics, stack.getHoverName(), textX, lineY, besideIconWidth, 0xFFFFFFFF);
         lineY = Math.max(lineY, itemY + 16) + 4;
         lineY = drawWrapped(graphics, label("dn.count.desc", countText(stack)), textX - 20, lineY, textWidth, 0xFFE8EDF5);
@@ -729,30 +736,30 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         String key = menu.getDankInventory().isFluidOnly()
                 ? "item.deepnullreforged.damp_null_"
                 : "item.deepnullreforged.deep_null_";
-        return Component.translatable(key + menu.getTier().ordinalId());
+        return Components.translatable(key + menu.getTier().ordinalId());
     }
 
     private Component label(String key, Component value) {
-        return Component.translatable(key).append(": ").append(value);
+        return Components.translatable(key).append(": ").append(value);
     }
 
     private Component countText(ItemStack stack) {
         if (menu.getDankInventory().supportsLocking() && menu.getDankInventory().isLocked()) {
-            return Component.translatable("dn.infinite.desc");
+            return Components.translatable("dn.infinite.desc");
         }
-        return Component.literal(DeepNullConfig.showFullDeepNullCounts()
+        return Components.literal(DeepNullConfig.showFullDeepNullCounts()
                 ? DeepNullCountFormatter.formatExact(stack.getCount())
                 : DeepNullCountFormatter.formatCompact(stack.getCount()));
     }
 
     private Component tagText(int slotIndex) {
         if (!DeepNullConfig.isTagMatchingEnabled()) {
-            return Component.translatable("dn.disabled_by_config.desc");
+            return Components.translatable("dn.disabled_by_config.desc");
         }
         if (!menu.getDankInventory().supportsTagMatching(slotIndex)) {
-            return Component.translatable("dn.not_oredicted.desc");
+            return Components.translatable("dn.not_oredicted.desc");
         }
-        return Component.translatable(menu.getDankInventory().isTagMatchingEnabled(slotIndex) ? "dn.enabled.desc" : "dn.disabled.desc");
+        return Components.translatable(menu.getDankInventory().isTagMatchingEnabled(slotIndex) ? "dn.enabled.desc" : "dn.disabled.desc");
     }
 
     public boolean isStorageItemSlot(Slot slot) {
@@ -788,7 +795,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     private Component chargingLabel() {
-        return Component.translatable(menu.isChargingEnabledDisplayed() ? "dn.charging_on.desc" : "dn.charging_off.desc");
+        return Components.translatable(menu.isChargingEnabledDisplayed() ? "dn.charging_on.desc" : "dn.charging_off.desc");
     }
 
     private Component transferLockLabel() {
@@ -884,15 +891,15 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private void renderIconButtonTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         int x = leftPos + baseImageWidth - 1;
         if (isWithin(mouseX, mouseY, x, topPos + 38, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
-            graphics.renderTooltip(font, Component.translatable("dn.info.desc"), mouseX, mouseY);
+            graphics.renderTooltip(font, Components.translatable("dn.info.desc"), mouseX, mouseY);
         } else if (isWithin(mouseX, mouseY, x, topPos + 59, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
             graphics.renderTooltip(font, transferLockLabel(), mouseX, mouseY);
         } else if (isWithin(mouseX, mouseY, x, topPos + 80, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
-            graphics.renderTooltip(font, Component.translatable("dn.upgrades_screen.desc"), mouseX, mouseY);
+            graphics.renderTooltip(font, Components.translatable("dn.upgrades_screen.desc"), mouseX, mouseY);
         } else if (menu.hasEnergyUpgrade() && isWithin(mouseX, mouseY, x, topPos + 101, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
             graphics.renderTooltip(font, chargingLabel(), mouseX, mouseY);
         } else if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS) && isWithin(mouseX, mouseY, x, stoneworksButtonY(), TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
-            graphics.renderTooltip(font, Component.translatable("upgrade.stoneworks_upgrade.installed"), mouseX, mouseY);
+            graphics.renderTooltip(font, Components.translatable("upgrade.stoneworks_upgrade.installed"), mouseX, mouseY);
         }
     }
 
@@ -929,7 +936,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 infoPanelOpen = false;
                 syncStoneworksAmountBox();
             } else if (stoneworksAmountBox != null) {
-                stoneworksAmountBox.setFocused(false);
+                stoneworksAmountBox.setFocus(false);
             }
             updateStoneworksAmountBox();
             return true;
@@ -971,10 +978,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int textX = panelX + 14;
 
         graphics.blit(INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
-        InfoPanelScroll.fittedText(graphics, font, Component.translatable("upgrade.stoneworks_upgrade.installed"), textX, panelY + 12, INFO_TAB_WIDTH - 24, 0xFFFFFFFF);
-        graphics.drawString(font, Component.translatable("dn.stoneworks_amount.desc"), textX, panelY + 30, 0xFFC9D0DB, false);
+        InfoPanelScroll.fittedText(graphics, font, Components.translatable("upgrade.stoneworks_upgrade.installed"), textX, panelY + 12, INFO_TAB_WIDTH - 24, 0xFFFFFFFF);
+        graphics.drawString(font, Components.translatable("dn.stoneworks_amount.desc"), textX, panelY + 30, 0xFFC9D0DB, false);
         renderStoneworksAmountEditor(graphics);
-        graphics.drawString(font, Component.translatable("dn.stoneworks_outputs.desc"), textX, panelY + 64, 0xFFC9D0DB, false);
+        graphics.drawString(font, Components.translatable("dn.stoneworks_outputs.desc"), textX, panelY + 64, 0xFFC9D0DB, false);
 
         List<StoneworksMaterial> materials = menu.getVisibleStoneworksMaterials();
         int startX = textX;
@@ -1003,8 +1010,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
         ItemStack displayStack = menu.getStoneworksDisplayStack(material);
         List<Component> tooltip = new ArrayList<>();
-        tooltip.add(displayStack.isEmpty() ? Component.literal(material.name()) : displayStack.getHoverName());
-        tooltip.add(Component.translatable(menu.isStoneworksMonitoring(material) ? "dn.monitoring_on.desc" : "dn.monitoring_off.desc"));
+        tooltip.add(displayStack.isEmpty() ? Components.literal(material.name()) : displayStack.getHoverName());
+        tooltip.add(Components.translatable(menu.isStoneworksMonitoring(material) ? "dn.monitoring_on.desc" : "dn.monitoring_off.desc"));
         graphics.renderComponentTooltip(font, tooltip, mouseX, mouseY);
     }
 
@@ -1035,10 +1042,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         stoneworksAmountBox.visible = stoneworksPanelOpen && menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS);
         stoneworksAmountBox.active = stoneworksAmountBox.visible;
         Rect2i bounds = stoneworksDialogBounds();
-        stoneworksAmountBox.setX(bounds.getX() + DIALOGUE_TEXT_PADDING_X);
-        stoneworksAmountBox.setY(bounds.getY() + DIALOGUE_TEXT_PADDING_Y + 3);
+        stoneworksAmountBox.x = bounds.getX() + DIALOGUE_TEXT_PADDING_X;
+        stoneworksAmountBox.y = (bounds.getY() + DIALOGUE_TEXT_PADDING_Y + 3);
         if (!stoneworksAmountBox.visible) {
-            stoneworksAmountBox.setFocused(false);
+            stoneworksAmountBox.setFocus(false);
             return;
         }
         if (!stoneworksAmountBox.isFocused() && stoneworksAmountBox.getValue().isEmpty()) {
@@ -1090,9 +1097,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         updateCustomExtractionBox();
         customExtractionBox.visible = true;
         customExtractionBox.active = false;
-        customExtractionBox.setFocused(true);
+        customExtractionBox.setFocus(true);
         if (stoneworksAmountBox != null) {
-            stoneworksAmountBox.setFocused(false);
+            stoneworksAmountBox.setFocus(false);
         }
         PacketDistributor.sendToServer(new DeepNullPayloads.ExtractionEditBeginPayload(
                 menu.containerId,
@@ -1122,7 +1129,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         activeExtractionEditId = Long.MIN_VALUE;
         extractionEditReady = false;
         extractionSliderDragging = false;
-        customExtractionBox.setFocused(false);
+        customExtractionBox.setFocus(false);
         customExtractionBox.visible = false;
         customExtractionBox.active = false;
     }
@@ -1142,8 +1149,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return;
         }
         Rect2i bounds = customExtractionDialogBounds();
-        customExtractionBox.setX(bounds.getX() + EXTRACT_FIELD_INSET);
-        customExtractionBox.setY(bounds.getY() + (bounds.getHeight() - font.lineHeight) / 2);
+        customExtractionBox.x = bounds.getX() + EXTRACT_FIELD_INSET;
+        customExtractionBox.y = (bounds.getY() + (bounds.getHeight() - font.lineHeight) / 2);
         customExtractionBox.visible = true;
         customExtractionBox.active = extractionEditReady;
     }
@@ -1167,11 +1174,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         Rect2i dialog = customExtractionDialogBounds();
         graphics.fill(popup.getX(), popup.getY(), popup.getX() + popup.getWidth(), popup.getY() + popup.getHeight(), 0xF0121820);
         graphics.renderOutline(popup.getX(), popup.getY(), popup.getWidth(), popup.getHeight(), selectedPaletteColor(0xFF));
-        Component heading = Component.translatable("dn.custom_extract_limit.desc");
+        Component heading = Components.translatable("dn.custom_extract_limit.desc");
         graphics.drawString(font, heading, popup.getX() + 8, popup.getY() + 6, 0xFFFFFFFF, false);
         if (customExtractionApplyAll) {
             // Sits on the heading row, right-aligned, so it never collides with the number field below.
-            Component applyAll = Component.translatable("dn.apply_all.desc");
+            Component applyAll = Components.translatable("dn.apply_all.desc");
             int labelX = popup.getX() + 8 + font.width(heading) + 6;
             int labelWidth = popup.getX() + popup.getWidth() - 8 - labelX;
             int drawnWidth = Math.min(labelWidth, font.width(applyAll));
@@ -1191,13 +1198,13 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int selectedIndex = NullExtractionPresets.indexOf(customExtractionMode, parseCustomExtractionAmount());
         int selectedX = extractionStopX(slider, selectedIndex);
         graphics.fill(selectedX - 3, centerY - 3, selectedX + 4, centerY + 4, selectedPaletteColor(0xFF));
-        graphics.drawString(font, Component.literal("\uD83D\uDD12"), extractionStopX(slider, NullExtractionPresets.stopCount() - 1) - 3, slider.getY() - 10, 0xFFFFFFFF, false);
+        graphics.drawString(font, Components.literal("\uD83D\uDD12"), extractionStopX(slider, NullExtractionPresets.stopCount() - 1) - 3, slider.getY() - 10, 0xFFFFFFFF, false);
 
         graphics.fill(dialog.getX(), dialog.getY(), dialog.getX() + dialog.getWidth(), dialog.getY() + dialog.getHeight(), 0xFF1B222A);
         graphics.renderOutline(dialog.getX(), dialog.getY(), dialog.getWidth(), dialog.getHeight(),
                 extractionEditReady && customExtractionBox.isFocused() ? selectedPaletteColor(0xFF) : EXTRACT_TRACK_COLOR);
-        drawEditorButton(graphics, customExtractionUndoButtonBounds(), Component.translatable("dn.undo.desc"), extractionEditReady);
-        drawEditorButton(graphics, customExtractionApplyButtonBounds(), Component.translatable("dn.apply.desc"), extractionEditReady);
+        drawEditorButton(graphics, customExtractionUndoButtonBounds(), Components.translatable("dn.undo.desc"), extractionEditReady);
+        drawEditorButton(graphics, customExtractionApplyButtonBounds(), Components.translatable("dn.apply.desc"), extractionEditReady);
     }
 
     private void drawEditorButton(GuiGraphics graphics, Rect2i bounds, Component label, boolean active) {
@@ -1225,16 +1232,16 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         }
         if (isWithin(stoneworksMinusButtonBounds(), event.x(), event.y())) {
             adjustStoneworksAmount(-stoneworksDialogStep());
-            stoneworksAmountBox.setFocused(true);
+            stoneworksAmountBox.setFocus(true);
             return true;
         }
         if (isWithin(stoneworksPlusButtonBounds(), event.x(), event.y())) {
             adjustStoneworksAmount(stoneworksDialogStep());
-            stoneworksAmountBox.setFocused(true);
+            stoneworksAmountBox.setFocus(true);
             return true;
         }
         if (isWithin(stoneworksDialogBounds(), event.x(), event.y())) {
-            stoneworksAmountBox.setFocused(true);
+            stoneworksAmountBox.setFocus(true);
             return stoneworksAmountBox.mouseClicked(event.x(), event.y(), event.button());
         }
         return false;
@@ -1257,13 +1264,13 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         if (isWithin(customExtractionSliderBounds(), event.x(), event.y())) {
             if (extractionEditReady) {
                 extractionSliderDragging = true;
-                customExtractionBox.setFocused(false);
+                customExtractionBox.setFocus(false);
                 setExtractionSliderFromMouse(event.x());
             }
             return true;
         }
         if (isWithin(customExtractionDialogBounds(), event.x(), event.y())) {
-            customExtractionBox.setFocused(true);
+            customExtractionBox.setFocus(true);
             return customExtractionBox.mouseClicked(event.x(), event.y(), event.button());
         }
         return false;

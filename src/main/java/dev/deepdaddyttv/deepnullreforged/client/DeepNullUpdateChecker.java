@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Components;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
@@ -106,15 +108,15 @@ public final class DeepNullUpdateChecker {
     }
 
     private static MutableComponent buildUpdateMessage(String latestVersion) {
-        MutableComponent prefix = Component.literal("[DeepNull Reforged] ").withStyle(ChatFormatting.AQUA);
-        MutableComponent body = Component.literal("A newer version is available on CurseForge: v" + latestVersion + " ")
+        MutableComponent prefix = Components.literal("[DeepNull Reforged] ").withStyle(ChatFormatting.AQUA);
+        MutableComponent body = Components.literal("A newer version is available on CurseForge: v" + latestVersion + " ")
                 .withStyle(ChatFormatting.YELLOW);
-        MutableComponent link = Component.literal("Open CurseForge")
+        MutableComponent link = Components.literal("Open CurseForge")
                 .setStyle(Style.EMPTY
                         .withColor(ChatFormatting.GOLD)
                         .withUnderlined(true)
                         .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, CURSEFORGE_PROJECT_URL))
-                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(CURSEFORGE_PROJECT_URL))));
+                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Components.literal(CURSEFORGE_PROJECT_URL))));
         return prefix.append(body).append(link);
     }
 

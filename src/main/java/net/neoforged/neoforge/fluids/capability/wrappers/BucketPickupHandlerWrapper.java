@@ -76,7 +76,7 @@ public final class BucketPickupHandlerWrapper implements IFluidHandler {
             return contained;
         }
 
-        ItemStack pickedUp = bucketPickup.pickupBlock(player, level, pos, level.getBlockState(pos));
+        ItemStack pickedUp = bucketPickup.pickupBlock(level, pos, level.getBlockState(pos));
         return pickedUp.isEmpty()
                 ? FluidStack.EMPTY
                 : FluidUtil.getFluidContained(pickedUp).orElse(contained);

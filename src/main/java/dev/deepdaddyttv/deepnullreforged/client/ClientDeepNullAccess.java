@@ -42,7 +42,7 @@ public final class ClientDeepNullAccess {
             return new HeldDeepNull(
                     mainHandSlot,
                     mainHandStack,
-                    new DeepNullInventory(deepNullItem.tier(), mainHandStack, player.level().registryAccess(), null)
+                    new DeepNullInventory(deepNullItem.tier(), mainHandStack, player.getLevel().registryAccess(), null)
             );
         }
 
@@ -51,7 +51,7 @@ public final class ClientDeepNullAccess {
             return new HeldDeepNull(
                     40,
                     offhandStack,
-                    new DeepNullInventory(deepNullItem.tier(), offhandStack, player.level().registryAccess(), null)
+                    new DeepNullInventory(deepNullItem.tier(), offhandStack, player.getLevel().registryAccess(), null)
             );
         }
 
@@ -73,7 +73,7 @@ public final class ClientDeepNullAccess {
             return new HeldDeepNull(
                     wornSlot,
                     wornStack,
-                    new DeepNullInventory(deepNullItem.tier(), wornStack, player.level().registryAccess(), null)
+                    new DeepNullInventory(deepNullItem.tier(), wornStack, player.getLevel().registryAccess(), null)
             );
         }
 
@@ -93,7 +93,7 @@ public final class ClientDeepNullAccess {
                     DeepNullInventory.peekSelectedForRender(
                             mainHandStack,
                             deepNullItem instanceof DampNullItem,
-                            player.level().registryAccess()
+                            player.getLevel().registryAccess()
                     )
             );
         }
@@ -106,7 +106,7 @@ public final class ClientDeepNullAccess {
                     DeepNullInventory.peekSelectedForRender(
                             offhandStack,
                             deepNullItem instanceof DampNullItem,
-                            player.level().registryAccess()
+                            player.getLevel().registryAccess()
                     )
             );
         }
@@ -120,7 +120,7 @@ public final class ClientDeepNullAccess {
                     DeepNullInventory.peekSelectedForRender(
                             wornStack,
                             deepNullItem instanceof DampNullItem,
-                            player.level().registryAccess()
+                            player.getLevel().registryAccess()
                     )
             );
         }

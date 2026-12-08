@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.registry;
 
+import dev.deepdaddyttv.deepnullreforged.compat.transfer.ItemStorageCompat;
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock;
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
@@ -16,7 +17,7 @@ import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
-import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
+import dev.deepdaddyttv.deepnullreforged.compat.transfer.SlottedStorage;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
@@ -25,7 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -51,7 +52,7 @@ public final class ModCapabilities {
                 stack.getItem() instanceof DeepNullItem
                         && DeepNullInventory.peekHasAnyUpgrade(stack, DeepNullUpgradeType.ENERGY, DeepNullUpgradeType.DEEP_ENERGY)
                         ? new NullItemEnergyStorage(context) : null);
-        ItemStorage.ITEM.registerForItems(
+        ItemStorageCompat.ITEM.registerForItems(
                 (stack, context) -> new HeldNullItemStorage(context, stack.getItem()),
                 ModItems.REDSTONE_DEEP_NULL.get(),
                 ModItems.LAPIS_DEEP_NULL.get(),
@@ -252,7 +253,7 @@ public final class ModCapabilities {
             return inventory != null && inventory.hasEnergyUpgrade() ? new DeepNullEnergyStorage(inventory) : null;
         }
 
-        EnergyStorage fabricStorage = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
+        EnergyStorage fabricStorage = ContainerItemContext.withInitial(stack).find(EnergyStorage.ITEM);
         return fabricStorage == null ? null : new FabricEnergyStorage(fabricStorage);
     }
 
@@ -378,7 +379,7 @@ public final class ModCapabilities {
                 : pos.relative(state.getValue(NullWorkbenchBlock.FACING).getClockWise().getOpposite());
     }
 
-    private static @Nullable HolderLookup.Provider currentRegistries() {
+    private static @Nullable RegistryAccess currentRegistries() {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server != null) {
             return server.registryAccess();
@@ -391,7 +392,7 @@ public final class ModCapabilities {
             if (level == null) {
                 return null;
             }
-            return (HolderLookup.Provider) level.getClass().getMethod("registryAccess").invoke(level);
+            return (RegistryAccess) level.getClass().getMethod("registryAccess").invoke(level);
         } catch (ReflectiveOperationException | LinkageError ignored) {
             return null;
         }
@@ -410,7 +411,7 @@ public final class ModCapabilities {
     }
 
     private static @Nullable StorageView<FluidVariant> firstFluidView(Storage<FluidVariant> storage) {
-        for (StorageView<FluidVariant> view : storage.nonEmptyViews()) {
+        for (StorageView<FluidVariant> view : dev.deepdaddyttv.deepnullreforged.compat.transfer.StorageViews.of(storage)) {
             if (!view.isResourceBlank() && view.getAmount() > 0) {
                 return view;
             }
@@ -568,7 +569,7 @@ public final class ModCapabilities {
             }
 
             long capacity = 0L;
-            for (StorageView<FluidVariant> view : storage) {
+            for (StorageView<FluidVariant> view : dev.deepdaddyttv.deepnullreforged.compat.transfer.StorageViews.of(storage)) {
                 capacity += view.getCapacity();
             }
 

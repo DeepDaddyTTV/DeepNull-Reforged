@@ -24,7 +24,7 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import dev.deepdaddyttv.deepnullreforged.compat.RecipeHolder;
 import net.minecraft.world.level.Level;
 
 import java.lang.reflect.Method;
@@ -33,7 +33,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
@@ -92,7 +91,7 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         helper.assertValueEqual(handlers.size(), 2, "JEI should register exactly two carried DeepNull crafting handlers");
 
         DeepNullCraftingTransferHandler inventoryHandler = handlers.stream()
-                .filter(handler -> handler.getContainerClass() == InventoryMenu.class)
+                .filter(handler -> (Class<?>) handler.getContainerClass() == InventoryMenu.class)
                 .findFirst()
                 .orElse(null);
         helper.assertTrue(inventoryHandler != null, "JEI should register a carried DeepNull handler for the player 2x2 inventory menu");
@@ -102,7 +101,7 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         helper.assertTrue(inventoryHandler.getMenuType().isEmpty(), "InventoryMenu JEI handler should not require a menu type");
 
         DeepNullCraftingTransferHandler craftingHandler = handlers.stream()
-                .filter(handler -> handler.getContainerClass() == CraftingMenu.class)
+                .filter(handler -> (Class<?>) handler.getContainerClass() == CraftingMenu.class)
                 .findFirst()
                 .orElse(null);
         helper.assertTrue(craftingHandler != null, "JEI should register a carried DeepNull handler for the crafting table menu");
@@ -512,12 +511,11 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         helper.succeed();
     }
 
-    @SuppressWarnings("unchecked")
     private static RecipeHolder<CraftingRecipe> recipe(Level level, String id) {
         return level.getRecipeManager()
-                .byKey(ResourceLocation.parse(id))
-                .filter(holder -> holder.value() instanceof CraftingRecipe)
-                .map(holder -> (RecipeHolder<CraftingRecipe>) holder)
+                .byKey(new ResourceLocation(id))
+                .filter(recipe -> recipe instanceof CraftingRecipe)
+                .map(recipe -> RecipeHolder.of((CraftingRecipe) recipe))
                 .orElseThrow(() -> new AssertionError("Missing crafting recipe " + id));
     }
 
@@ -537,7 +535,15 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         }
 
         @Override
-        public <C extends AbstractContainerMenu, R> void addRecipeTransferHandler(Class<? extends C> containerClass, MenuType<C> menuType, RecipeType<R> recipeType, int recipeSlotStart, int recipeSlotCount, int inventorySlotStart, int inventorySlotCount) {
+        public <C extends AbstractContainerMenu, R> void addRecipeTransferHandler(Class<C> containerClass, RecipeType<R> recipeType, int recipeSlotStart, int recipeSlotCount, int inventorySlotStart, int inventorySlotCount) {
+        }
+
+        @Override
+        public <C extends AbstractContainerMenu> void addRecipeTransferHandler(Class<C> containerClass, ResourceLocation recipeCategoryUid, int recipeSlotStart, int recipeSlotCount, int inventorySlotStart, int inventorySlotCount) {
+        }
+
+        @Override
+        public <C extends AbstractContainerMenu, R> void addRecipeTransferHandler(IRecipeTransferHandler<C, R> recipeTransferHandler, ResourceLocation recipeCategoryUid) {
         }
 
         @Override
@@ -553,9 +559,6 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         public <C extends AbstractContainerMenu, R> void addUniversalRecipeTransferHandler(IRecipeTransferHandler<C, R> recipeTransferHandler) {
         }
 
-        @Override
-        public <C extends AbstractContainerMenu> void addUniversalRecipeTransferHandler(mezz.jei.api.recipe.transfer.IUniversalRecipeTransferHandler<C> recipeTransferHandler) {
-        }
 
         @SuppressWarnings("unchecked")
         private static <T> T proxy(Class<T> type) {

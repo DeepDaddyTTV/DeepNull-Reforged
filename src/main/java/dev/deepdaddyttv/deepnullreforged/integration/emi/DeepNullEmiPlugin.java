@@ -4,7 +4,7 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
 import dev.emi.emi.api.recipe.handler.EmiRecipeHandler;
-import dev.emi.emi.registry.EmiRecipeFiller;
+import dev.emi.emi.EmiRecipeFiller;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 

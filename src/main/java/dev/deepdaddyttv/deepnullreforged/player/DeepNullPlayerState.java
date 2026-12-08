@@ -1,17 +1,13 @@
 package dev.deepdaddyttv.deepnullreforged.player;
 
-import com.mojang.serialization.Codec;
-import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentTarget;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.world.entity.player.Player;
 
+/**
+ * Per-player DeepNull settings. Fabric API for 1.19.2 has no data attachments, so the value lives
+ * on the player (PlayerMixin) and is saved in the player's NBT.
+ */
 public final class DeepNullPlayerState {
-    private static final AttachmentType<Boolean> GLOBAL_AUTO_PICKUP_ENABLED = AttachmentRegistry.create(
-            DeepNullReforged.id("global_auto_pickup_enabled"),
-            builder -> builder.persistent(Codec.BOOL).copyOnDeath().initializer(() -> true)
-    );
+    public static final String GLOBAL_AUTO_PICKUP_TAG = "deepnullreforged:global_auto_pickup_enabled";
 
     private DeepNullPlayerState() {
     }
@@ -20,11 +16,11 @@ public final class DeepNullPlayerState {
     }
 
     public static boolean isGlobalAutoPickupEnabled(Player player) {
-        return attachmentTarget(player).getAttachedOrCreate(GLOBAL_AUTO_PICKUP_ENABLED);
+        return holder(player).deepnullreforged$isGlobalAutoPickupEnabled();
     }
 
     public static void setGlobalAutoPickupEnabled(Player player, boolean enabled) {
-        attachmentTarget(player).setAttached(GLOBAL_AUTO_PICKUP_ENABLED, enabled);
+        holder(player).deepnullreforged$setGlobalAutoPickupEnabled(enabled);
     }
 
     public static boolean toggleGlobalAutoPickup(Player player) {
@@ -37,7 +33,13 @@ public final class DeepNullPlayerState {
         setGlobalAutoPickupEnabled(clone, isGlobalAutoPickupEnabled(original));
     }
 
-    private static AttachmentTarget attachmentTarget(Player player) {
-        return (AttachmentTarget) player;
+    private static Holder holder(Player player) {
+        return (Holder) player;
+    }
+
+    public interface Holder {
+        boolean deepnullreforged$isGlobalAutoPickupEnabled();
+
+        void deepnullreforged$setGlobalAutoPickupEnabled(boolean enabled);
     }
 }

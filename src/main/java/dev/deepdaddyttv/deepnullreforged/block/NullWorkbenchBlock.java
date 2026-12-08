@@ -1,6 +1,8 @@
 package dev.deepdaddyttv.deepnullreforged.block;
 
-import com.mojang.serialization.MapCodec;
+import dev.deepdaddyttv.deepnullreforged.compat.Components;
+
+import net.minecraft.network.FriendlyByteBuf;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
@@ -29,7 +31,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.Material;
+import net.minecraft.world.level.material.MaterialColor;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -40,7 +43,6 @@ import java.util.EnumMap;
 import java.util.Map;
 
 public class NullWorkbenchBlock extends BaseEntityBlock {
-    public static final MapCodec<NullWorkbenchBlock> CODEC = simpleCodec(NullWorkbenchBlock::new);
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final EnumProperty<NullWorkbenchPart> PART = EnumProperty.create("part", NullWorkbenchPart.class);
     private static final VoxelShape MAIN_NORTH_SHAPE = Shapes.or(
@@ -58,7 +60,7 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
     private static final Map<Direction, VoxelShape> EXTENSION_SHAPES = createShapes(EXTENSION_NORTH_SHAPE);
 
     public NullWorkbenchBlock() {
-        this(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).requiresCorrectToolForDrops().strength(5.0F, 6.0F).noOcclusion());
+        this(BlockBehaviour.Properties.of(Material.METAL, MaterialColor.WOOD).requiresCorrectToolForDrops().strength(5.0F, 6.0F).noOcclusion());
     }
 
     private NullWorkbenchBlock(BlockBehaviour.Properties properties) {
@@ -66,11 +68,6 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
         registerDefaultState(stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
                 .setValue(PART, NullWorkbenchPart.MAIN));
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override
@@ -104,7 +101,7 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         Direction facing = state.getValue(FACING).getOpposite();
         return state.getValue(PART) == NullWorkbenchPart.MAIN
                 ? MAIN_SHAPES.getOrDefault(facing, MAIN_NORTH_SHAPE)
@@ -112,12 +109,12 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return getShape(state, level, pos, context);
     }
 
     @Override
-    protected float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+    public float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
         float hardness = state.getDestroySpeed(level, pos);
         if (hardness == -1.0F) {
             return 0.0F;
@@ -130,8 +127,13 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
         return super.getDestroyProgress(state, player, level, pos);
     }
 
+    /** 1.19.2 has a single use(); this replays 1.20.5+'s useItemOn then useWithoutItem order. */
     @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
+        return hand == InteractionHand.MAIN_HAND ? useWithoutItem(state, level, pos, player, hitResult) : InteractionResult.PASS;
+    }
+
+    public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (level.isClientSide || !(player instanceof ServerPlayer serverPlayer)) {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
@@ -139,10 +141,10 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
         if (!(level.getBlockEntity(mainPos) instanceof NullWorkbenchBlockEntity workbench)) {
             return InteractionResult.PASS;
         }
-        serverPlayer.openMenu(new ExtendedScreenHandlerFactory<BlockPos>() {
+        serverPlayer.openMenu(new ExtendedScreenHandlerFactory() {
             @Override
             public Component getDisplayName() {
-                return Component.translatable("container.deepnullreforged.null_workbench");
+                return Components.translatable("container.deepnullreforged.null_workbench");
             }
 
             @Override
@@ -151,15 +153,15 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
             }
 
             @Override
-            public BlockPos getScreenOpeningData(ServerPlayer player) {
-                return mainPos;
+            public void writeScreenOpeningData(ServerPlayer player, FriendlyByteBuf buffer) {
+                buffer.writeBlockPos(mainPos);
             }
         });
         return InteractionResult.CONSUME;
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (state.is(newState.getBlock())) {
             super.onRemove(state, level, pos, newState, movedByPiston);
             return;
