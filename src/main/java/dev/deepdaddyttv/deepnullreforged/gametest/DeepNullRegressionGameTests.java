@@ -55,6 +55,14 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 
 public final class DeepNullRegressionGameTests implements FabricGameTest {
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void fluid_names_use_the_fluid_not_its_bucket(GameTestHelper helper) {
+        net.minecraft.network.chat.Component name = new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 1000).getHoverName();
+        helper.assertTrue(name.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents translatable
+                && translatable.getKey().equals("block.minecraft.water"), "Water should be named by its fluid key, not the bucket's: " + name);
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void fabric_fluid_adapter_preserves_fractional_amounts(GameTestHelper helper) throws Exception {
         var storage = new net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant>() {
             protected net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant getBlankVariant() {
