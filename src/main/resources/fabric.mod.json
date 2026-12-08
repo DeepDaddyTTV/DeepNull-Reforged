@@ -50,6 +50,9 @@
     "loom:injected_interfaces": {
       "net/minecraft/class_1799": [
         "dev/deepdaddyttv/deepnullreforged/compat/ItemStackCompat"
+      ],
+      "net/minecraft/class_4516": [
+        "dev/deepdaddyttv/deepnullreforged/compat/GameTestHelperCompat"
       ]
     }
   }

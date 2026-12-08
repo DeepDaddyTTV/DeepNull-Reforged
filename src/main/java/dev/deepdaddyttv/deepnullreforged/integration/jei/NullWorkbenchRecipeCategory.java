@@ -11,7 +11,7 @@ import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
-import dev.deepdaddyttv.deepnullreforged.client.compat.GuiGraphics;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
@@ -39,10 +39,12 @@ public final class NullWorkbenchRecipeCategory implements IRecipeCategory<NullWo
     private final IDrawable background;
     private final IDrawable icon;
     private final IDrawableAnimated progress;
+    private final IDrawable slot;
 
     public NullWorkbenchRecipeCategory(IGuiHelper guiHelper) {
         this.background = guiHelper.createDrawable(BACKGROUND_TEXTURE, BACKGROUND_U, BACKGROUND_V, BACKGROUND_WIDTH, BACKGROUND_HEIGHT);
-        this.icon = guiHelper.createDrawableItemLike(ModBlocks.NULL_WORKBENCH.get());
+        this.icon = guiHelper.createDrawableIngredient(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, new net.minecraft.world.item.ItemStack(ModBlocks.NULL_WORKBENCH.get()));
+        this.slot = guiHelper.getSlotDrawable();
         IDrawableStatic progressStatic = guiHelper.createDrawable(PROGRESS_TEXTURE, 61, 93, PROGRESS_WIDTH, PROGRESS_HEIGHT);
         this.progress = guiHelper.createAnimatedDrawable(progressStatic, 72, IDrawableAnimated.StartDirection.LEFT, false);
     }
@@ -70,17 +72,20 @@ public final class NullWorkbenchRecipeCategory implements IRecipeCategory<NullWo
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, NullWorkbenchRecipes.CraftRecipe recipe, IFocusGroup focuses) {
         for (int i = 0; i < recipe.ingredients().size(); i++) {
-            builder.addInputSlot(INPUT_X + (i * INPUT_SPACING), INPUT_Y)
-                    .addItemStack(recipe.ingredients().get(i).stack())
-                    .setStandardSlotBackground();
+            builder.addSlot(mezz.jei.api.recipe.RecipeIngredientRole.INPUT, INPUT_X + (i * INPUT_SPACING), INPUT_Y)
+                    .addItemStack(recipe.ingredients().get(i).stack());
         }
-        builder.addOutputSlot(OUTPUT_X, OUTPUT_Y)
-                .addItemStack(recipe.result())
-                .setOutputSlotBackground();
+        builder.addSlot(mezz.jei.api.recipe.RecipeIngredientRole.OUTPUT, OUTPUT_X, OUTPUT_Y)
+                .addItemStack(recipe.result());
     }
 
     @Override
-    public void draw(NullWorkbenchRecipes.CraftRecipe recipe, mezz.jei.api.gui.ingredient.IRecipeSlotsView recipeSlotsView, GuiGraphics guiGraphics, double mouseX, double mouseY) {
-        progress.draw(guiGraphics, PROGRESS_X, PROGRESS_Y);
+    public void draw(NullWorkbenchRecipes.CraftRecipe recipe, mezz.jei.api.gui.ingredient.IRecipeSlotsView recipeSlotsView, PoseStack poseStack, double mouseX, double mouseY) {
+        // JEI 11 has no slot background setters, so draw the slot frames here.
+        for (int i = 0; i < recipe.ingredients().size(); i++) {
+            slot.draw(poseStack, INPUT_X + (i * INPUT_SPACING) - 1, INPUT_Y - 1);
+        }
+        slot.draw(poseStack, OUTPUT_X - 1, OUTPUT_Y - 1);
+        progress.draw(poseStack, PROGRESS_X, PROGRESS_Y);
     }
 }

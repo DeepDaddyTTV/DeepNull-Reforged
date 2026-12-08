@@ -12,8 +12,8 @@ import dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.RegistryAccess;
+import dev.deepdaddyttv.deepnullreforged.compat.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -34,7 +34,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.item.component.CustomData;
+import dev.deepdaddyttv.deepnullreforged.compat.component.CustomData;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ClipContext.Block;
@@ -153,9 +153,9 @@ public class DeepNullItem extends Item {
     }
 
     @Override
-    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+    public int getUseDuration(ItemStack stack) {
         int proxyDuration = getProxyUseDuration(stack);
-        return proxyDuration > 0 ? proxyDuration : super.getUseDuration(stack, entity);
+        return proxyDuration > 0 ? proxyDuration : super.getUseDuration(stack);
     }
 
     @Override
@@ -165,7 +165,7 @@ public class DeepNullItem extends Item {
             return InteractionResult.PASS;
         }
 
-        HolderLookup.Provider registries = context.getLevel().registryAccess();
+        RegistryAccess registries = context.getLevel().registryAccess();
         DeepNullInventory inventory = new DeepNullInventory(tier, context.getItemInHand(), registries, null);
 
         if (player.isShiftKeyDown() && !inventory.isTransferLocked()) {
@@ -259,8 +259,8 @@ public class DeepNullItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        DeepNullInventory inventory = new DeepNullInventory(tier, stack, context.registries(), null);
+    public void appendHoverText(ItemStack stack, @org.jetbrains.annotations.Nullable Level level, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+        DeepNullInventory inventory = new DeepNullInventory(tier, stack, (level == null ? null : level.registryAccess()), null);
         tooltipComponents.add(Component.translatable("dn.number_of_slots.desc")
                 .append(Component.literal(": " + tier.slotCount()).withStyle(ChatFormatting.GRAY)));
         String capacity = tier.creative() ? Component.translatable("dn.infinite.desc").getString() : Integer.toString(tier.perSlotCapacity());
@@ -452,7 +452,7 @@ public class DeepNullItem extends Item {
             return InteractionResultHolder.fail(deepNullStack);
         }
 
-        setProxyUseState(deepNullStack, selectedSlot, selectedStack.getUseAnimation(), selectedStack.getUseDuration(player));
+        setProxyUseState(deepNullStack, selectedSlot, selectedStack.getUseAnimation(), selectedStack.getUseDuration());
         player.startUsingItem(hand);
         return InteractionResultHolder.consume(deepNullStack);
     }
@@ -498,7 +498,7 @@ public class DeepNullItem extends Item {
         if (useAnim != UseAnim.EAT && useAnim != UseAnim.DRINK) {
             return false;
         }
-        return entity == null || selectedStack.getUseDuration(entity) > 0;
+        return entity == null || selectedStack.getUseDuration() > 0;
     }
 
     private static InteractionResultHolder<ItemStack> proxyStoredItemUse(

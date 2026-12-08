@@ -17,7 +17,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import dev.deepdaddyttv.deepnullreforged.compat.RecipeHolder;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -121,12 +121,11 @@ final class DeepNullEmiCraftingHandler<T extends AbstractContainerMenu> implemen
         return null;
     }
 
-    @SuppressWarnings("unchecked")
     private static @Nullable RecipeHolder<CraftingRecipe> craftingRecipe(EmiRecipe recipe) {
         if (recipe.getCategory() != VanillaEmiRecipeCategories.CRAFTING) {
             return null;
         }
-        RecipeHolder<?> holder = recipe.getBackingRecipe();
-        return holder != null && holder.value() instanceof CraftingRecipe ? (RecipeHolder<CraftingRecipe>) holder : null;
+        Object backing = recipe.getBackingRecipe();
+        return backing instanceof CraftingRecipe craftingRecipe ? RecipeHolder.of(craftingRecipe) : null;
     }
 }

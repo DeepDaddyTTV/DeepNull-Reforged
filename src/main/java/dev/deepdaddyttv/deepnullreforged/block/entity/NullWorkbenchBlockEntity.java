@@ -12,7 +12,7 @@ import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -46,14 +46,17 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
 
     private final ItemStackHandler items = new ItemStackHandler(10) {
         @Override
-        public void deserializeNBT(HolderLookup.Provider provider, CompoundTag nbt) {
+        public void deserializeNBT(RegistryAccess provider, CompoundTag nbt) {
             setSize(10);
             ListTag tagList = nbt.getList("Items", Tag.TAG_COMPOUND);
             for (int i = 0; i < tagList.size(); i++) {
                 CompoundTag itemTags = tagList.getCompound(i);
                 int slot = itemTags.getInt("Slot");
                 if (slot >= 0 && slot < getSlots()) {
-                    ItemStack.parse(provider, itemTags).ifPresent(stack -> stacks.set(slot, stack));
+                    ItemStack parsed = dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.parse(itemTags);
+                    if (!parsed.isEmpty()) {
+                        stacks.set(slot, parsed);
+                    }
                 }
             }
             onLoad();
@@ -252,8 +255,9 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        RegistryAccess registries = level == null ? null : level.registryAccess();
         tag.put(ITEMS_TAG, items.serializeNBT(registries));
         tag.putInt(CRAFT_PROGRESS_TAG, craftProgress);
         tag.putInt(CRAFT_DURATION_TAG, craftDuration);
@@ -262,8 +266,9 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        RegistryAccess registries = level == null ? null : level.registryAccess();
         if (tag.contains(ITEMS_TAG, Tag.TAG_COMPOUND)) {
             items.deserializeNBT(registries, tag.getCompound(ITEMS_TAG));
         }
@@ -274,9 +279,9 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        CompoundTag tag = super.getUpdateTag(registries);
-        saveAdditional(tag, registries);
+    public CompoundTag getUpdateTag() {
+        CompoundTag tag = super.getUpdateTag();
+        saveAdditional(tag);
         return tag;
     }
 

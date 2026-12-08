@@ -31,10 +31,10 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.BlockHitResult;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode;
-import net.minecraft.world.item.component.CustomData;
+import dev.deepdaddyttv.deepnullreforged.compat.component.CustomData;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.core.component.DataComponents;
+import dev.deepdaddyttv.deepnullreforged.compat.component.DataComponents;
 import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -378,9 +378,9 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 100));
         player.setItemInHand(InteractionHand.MAIN_HAND, deepNullStack);
 
-        var storage = (net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>)
+        var storage = (dev.deepdaddyttv.deepnullreforged.compat.transfer.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>)
                 net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext.ofPlayerHand(player, InteractionHand.MAIN_HAND)
-                        .find(net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.ITEM);
+                        .find(dev.deepdaddyttv.deepnullreforged.compat.transfer.ItemStorageCompat.ITEM);
         helper.assertTrue(storage != null, "Held DeepNulls expose Fabric item storage");
         var slot = storage.getSlot(0);
         helper.assertValueEqual(slot.getAmount(), 100L, "Item storage exposes the full stored stack count");
@@ -408,7 +408,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         player.setPos(face.getX() + 0.5, face.getY() - 1, face.getZ() + 3.5);
         player.setYRot(180);
         player.setXRot(0);
-        Item stick = net.minecraft.core.registries.Registry.ITEM.get(net.minecraft.resources.ResourceLocation.parse("constructionstick:diamond_stick"));
+        Item stick = net.minecraft.core.Registry.ITEM.get(new net.minecraft.resources.ResourceLocation("constructionstick:diamond_stick"));
         ItemStack tool = new ItemStack(stick);
         player.setItemInHand(InteractionHand.MAIN_HAND, tool);
         var hit = new BlockHitResult(Vec3.atCenterOf(face).add(0, 0, 0.5), net.minecraft.core.Direction.SOUTH, face, false);
@@ -441,9 +441,9 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.EMERALD, stack, helper.getLevel().registryAccess(), null);
         inventory.setStackInSlot(0, new ItemStack(Items.QUARTZ_BLOCK, 317));
         player.setItemInHand(InteractionHand.OFF_HAND, stack);
-        var storage = (net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>)
+        var storage = (dev.deepdaddyttv.deepnullreforged.compat.transfer.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>)
                 net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext.ofPlayerHand(player, InteractionHand.OFF_HAND)
-                        .find(net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.ITEM);
+                        .find(dev.deepdaddyttv.deepnullreforged.compat.transfer.ItemStorageCompat.ITEM);
         var slot = storage.getSlot(0);
         var quartz = net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(Items.QUARTZ_BLOCK);
         try (var root = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
@@ -467,7 +467,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     public static void dampnull_menu_stacked_bucket_click_conserves_contents(GameTestHelper helper) {
         verifyMenuBucketAccounting(helper, Items.WATER_BUCKET);
         if (net.neoforged.fml.ModList.get().isLoaded("allthemodium")) {
-            Item soulBucket = net.minecraft.core.registries.Registry.ITEM.get(net.minecraft.resources.ResourceLocation.parse("allthemodium:soul_lava_bucket"));
+            Item soulBucket = net.minecraft.core.Registry.ITEM.get(new net.minecraft.resources.ResourceLocation("allthemodium:soul_lava_bucket"));
             helper.assertTrue(soulBucket != Items.AIR, "Allthemodium must register its Soul Lava bucket");
             verifyMenuBucketAccounting(helper, soulBucket);
         }
@@ -515,9 +515,9 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         inv.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), upgrade);
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.setItemInHand(InteractionHand.MAIN_HAND, held);
-        var storage = (net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>)
+        var storage = (dev.deepdaddyttv.deepnullreforged.compat.transfer.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>)
                 net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext.ofPlayerHand(player, InteractionHand.MAIN_HAND)
-                        .find(net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.ITEM);
+                        .find(dev.deepdaddyttv.deepnullreforged.compat.transfer.ItemStorageCompat.ITEM);
         var slot = storage.getSlot(0);
         var quartz = net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(Items.QUARTZ_BLOCK);
         for (boolean commit : new boolean[]{false, true}) {
@@ -544,7 +544,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         inventory.setCustomExtractionMinimum(0, 0);
         inventory.setSelectedSlot(0);
         var data = dock.getStoredDeepNull().get(DataComponents.CUSTOM_DATA);
-        var storage = (net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>)
+        var storage = (dev.deepdaddyttv.deepnullreforged.compat.transfer.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>)
                 net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(helper.getLevel(), helper.absolutePos(pos), net.minecraft.core.Direction.NORTH);
         var slot = storage.getSlot(0);
         for (int i = 0; i < 10; i++) {
@@ -579,7 +579,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
 
         CompoundTag saved = tossed.saveWithoutId(new CompoundTag());
         helper.assertValueEqual((int) saved.getShort("PickupDelay"), 100, "Eligible player-tossed items should wait five seconds before pickup");
-        helper.assertTrue(tossed.getOwner() == player, "Player-tossed items should record the tossing player as the owner");
+        helper.assertTrue(player.getUUID().equals(tossed.getThrower()), "Player-tossed items should record the tossing player as the owner");
         helper.assertFalse(handled, "Thrown items should not be absorbed by DeepNull while pickup delay is active");
         helper.assertFalse(tossed.isRemoved(), "Thrown item entity should remain while pickup delay is active");
         helper.assertValueEqual(tossed.getItem().getCount(), 2, "Thrown stack should remain unchanged while pickup delay is active");
@@ -730,8 +730,8 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 100));
 
         var storage = net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(helper.getLevel(), absoluteDockPos, net.minecraft.core.Direction.UP);
-        helper.assertTrue(storage instanceof net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<?>, "Dock item storage should be slotted");
-        var slot = ((net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>) storage).getSlot(0);
+        helper.assertTrue(storage instanceof dev.deepdaddyttv.deepnullreforged.compat.transfer.SlottedStorage<?>, "Dock item storage should be slotted");
+        var slot = ((dev.deepdaddyttv.deepnullreforged.compat.transfer.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>) storage).getSlot(0);
         helper.assertValueEqual(slot.getAmount(), 100L, "Dock item storage should expose the full stored count");
         helper.assertValueEqual(slot.getCapacity(), (long) inventory.getSlotLimit(0), "Dock item storage should report the DeepNull slot limit");
 

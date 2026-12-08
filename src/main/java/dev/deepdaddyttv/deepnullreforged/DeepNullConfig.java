@@ -532,45 +532,45 @@ public final class DeepNullConfig {
             CLIENT_UI_THEME.save();
         }
         clientUiTheme = CLIENT_UI_THEME.get();
-        clientShowHud = CLIENT_SHOW_HUD.getAsBoolean();
-        clientHudOffsetX = CLIENT_HUD_OFFSET_X.getAsInt();
-        clientHudOffsetY = CLIENT_HUD_OFFSET_Y.getAsInt();
+        clientShowHud = CLIENT_SHOW_HUD.get();
+        clientHudOffsetX = CLIENT_HUD_OFFSET_X.get();
+        clientHudOffsetY = CLIENT_HUD_OFFSET_Y.get();
         clientHudBackgroundOpacity = CLIENT_HUD_BACKGROUND_OPACITY.get().floatValue();
-        clientHudDisplayMs = CLIENT_HUD_DISPLAY_MS.getAsInt();
-        clientEnableShiftScrollSelection = CLIENT_ENABLE_SHIFT_SCROLL_SELECTION.getAsBoolean();
-        clientEnableUpdateChecker = CLIENT_ENABLE_UPDATE_CHECKER.getAsBoolean();
-        clientShowGuideMeHint = CLIENT_SHOW_GUIDEME_HINT.getAsBoolean();
-        clientInvertDampNullInteraction = CLIENT_INVERT_DAMPNULL_INTERACTION.getAsBoolean();
-        clientAnimateDockedNulls = CLIENT_ANIMATE_DOCKED_NULLS.getAsBoolean();
-        clientShowFullDeepNullCounts = CLIENT_SHOW_FULL_DEEPNULL_COUNTS.getAsBoolean();
+        clientHudDisplayMs = CLIENT_HUD_DISPLAY_MS.get();
+        clientEnableShiftScrollSelection = CLIENT_ENABLE_SHIFT_SCROLL_SELECTION.get();
+        clientEnableUpdateChecker = CLIENT_ENABLE_UPDATE_CHECKER.get();
+        clientShowGuideMeHint = CLIENT_SHOW_GUIDEME_HINT.get();
+        clientInvertDampNullInteraction = CLIENT_INVERT_DAMPNULL_INTERACTION.get();
+        clientAnimateDockedNulls = CLIENT_ANIMATE_DOCKED_NULLS.get();
+        clientShowFullDeepNullCounts = CLIENT_SHOW_FULL_DEEPNULL_COUNTS.get();
     }
 
     private static void bakeCommon() {
-        defaultTransferLocked = COMMON_DEFAULT_TRANSFER_LOCKED.getAsBoolean();
-        defaultAutoPickupEnabled = COMMON_DEFAULT_AUTO_PICKUP_ENABLED.getAsBoolean();
-        defaultAutoFeedingEnabled = COMMON_DEFAULT_AUTO_FEEDING_ENABLED.getAsBoolean();
-        defaultAutoSmeltingEnabled = COMMON_DEFAULT_AUTO_SMELTING_ENABLED.getAsBoolean();
-        defaultStoneworksAmount = COMMON_DEFAULT_STONEWORKS_AMOUNT.getAsInt();
-        enableCraftingTweaksReturnIntegration = COMMON_ENABLE_CRAFTINGTWEAKS_RETURN_INTEGRATION.getAsBoolean();
-        enableJeiCraftingTransfer = COMMON_ENABLE_JEI_CRAFTING_TRANSFER.getAsBoolean();
+        defaultTransferLocked = COMMON_DEFAULT_TRANSFER_LOCKED.get();
+        defaultAutoPickupEnabled = COMMON_DEFAULT_AUTO_PICKUP_ENABLED.get();
+        defaultAutoFeedingEnabled = COMMON_DEFAULT_AUTO_FEEDING_ENABLED.get();
+        defaultAutoSmeltingEnabled = COMMON_DEFAULT_AUTO_SMELTING_ENABLED.get();
+        defaultStoneworksAmount = COMMON_DEFAULT_STONEWORKS_AMOUNT.get();
+        enableCraftingTweaksReturnIntegration = COMMON_ENABLE_CRAFTINGTWEAKS_RETURN_INTEGRATION.get();
+        enableJeiCraftingTransfer = COMMON_ENABLE_JEI_CRAFTING_TRANSFER.get();
     }
 
     private static void bakeServer() {
-        tagMatchingDisabled = SERVER_DISABLE_TAG_MATCHING.getAsBoolean();
+        tagMatchingDisabled = SERVER_DISABLE_TAG_MATCHING.get();
         tagBlacklist = normalizeTags(SERVER_TAG_BLACKLIST.get());
         tagWhitelist = normalizeTags(SERVER_TAG_WHITELIST.get());
-        serverEnableAutoPickup = SERVER_ENABLE_AUTO_PICKUP.getAsBoolean();
-        serverEnableAutoFeeding = SERVER_ENABLE_AUTO_FEEDING.getAsBoolean();
-        serverEnableAutoSmelting = SERVER_ENABLE_AUTO_SMELTING.getAsBoolean();
-        serverEnableCompression = SERVER_ENABLE_COMPRESSION.getAsBoolean();
-        serverEnableStoneworks = SERVER_ENABLE_STONEWORKS.getAsBoolean();
-        serverEnableStoneGenerator = SERVER_ENABLE_STONE_GENERATOR.getAsBoolean();
-        serverEnableObsidianGenerator = SERVER_ENABLE_OBSIDIAN_GENERATOR.getAsBoolean();
-        serverEnableSpongeUpgrade = SERVER_ENABLE_SPONGE_UPGRADE.getAsBoolean();
-        serverVoidFullItemsOnPickup = SERVER_VOID_FULL_ITEMS_ON_PICKUP.getAsBoolean();
-        serverVoidFullFluidsOnSponge = SERVER_VOID_FULL_FLUIDS_ON_SPONGE.getAsBoolean();
-        serverEnableChemicalStorage = SERVER_ENABLE_CHEMICAL_STORAGE.getAsBoolean();
-        dockGeneratorBufferSize = SERVER_DOCK_GENERATOR_BUFFER_SIZE.getAsInt();
+        serverEnableAutoPickup = SERVER_ENABLE_AUTO_PICKUP.get();
+        serverEnableAutoFeeding = SERVER_ENABLE_AUTO_FEEDING.get();
+        serverEnableAutoSmelting = SERVER_ENABLE_AUTO_SMELTING.get();
+        serverEnableCompression = SERVER_ENABLE_COMPRESSION.get();
+        serverEnableStoneworks = SERVER_ENABLE_STONEWORKS.get();
+        serverEnableStoneGenerator = SERVER_ENABLE_STONE_GENERATOR.get();
+        serverEnableObsidianGenerator = SERVER_ENABLE_OBSIDIAN_GENERATOR.get();
+        serverEnableSpongeUpgrade = SERVER_ENABLE_SPONGE_UPGRADE.get();
+        serverVoidFullItemsOnPickup = SERVER_VOID_FULL_ITEMS_ON_PICKUP.get();
+        serverVoidFullFluidsOnSponge = SERVER_VOID_FULL_FLUIDS_ON_SPONGE.get();
+        serverEnableChemicalStorage = SERVER_ENABLE_CHEMICAL_STORAGE.get();
+        dockGeneratorBufferSize = SERVER_DOCK_GENERATOR_BUFFER_SIZE.get();
         itemCapacityByTier = normalizeIntList(SERVER_ITEM_CAPACITY_BY_TIER.get(), DEFAULT_ITEM_CAPACITY_BY_TIER);
         fluidCapacityByTier = normalizeFluidCapacityByTier(SERVER_FLUID_CAPACITY_BY_TIER.get());
         if (Arrays.equals(fluidCapacityByTier, DEFAULT_FLUID_CAPACITY_BY_TIER)

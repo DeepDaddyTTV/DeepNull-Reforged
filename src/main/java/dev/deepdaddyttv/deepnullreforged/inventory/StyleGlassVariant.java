@@ -43,7 +43,7 @@ public enum StyleGlassVariant {
             if (modifier.is(Items.CREEPER_HEAD)) {
                 return CREEPER;
             }
-            if (modifier.is(ItemTags.PICKAXES)) {
+            if (modifier.getItem() instanceof net.minecraft.world.item.PickaxeItem) {
                 return PICKAXE;
             }
             return DEFAULT;

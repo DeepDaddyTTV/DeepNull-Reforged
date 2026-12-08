@@ -41,7 +41,7 @@ public final class DeepNullReforged {
     }
 
     public static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(MODID, path);
+        return new ResourceLocation(MODID, path);
     }
 
     static List<String> inventorySorterSlotBlacklists() {
