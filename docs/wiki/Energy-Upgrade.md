@@ -2,6 +2,9 @@
 
 Adds FE storage and transfer to DeepNulls.
 
+> [!edition fabric]
+> Fabric uses Team Reborn Energy instead of FE. One unit equals one FE, so the numbers below are the same.
+
 ## Availability
 
 - DeepNull only
