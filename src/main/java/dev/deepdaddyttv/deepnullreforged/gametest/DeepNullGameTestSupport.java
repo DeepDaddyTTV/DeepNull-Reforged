@@ -12,7 +12,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import com.mojang.authlib.GameProfile;
+import net.neoforged.neoforge.common.util.FakePlayer;
+
+import java.util.Collections;
+import java.util.Map;
+import java.util.UUID;
+import java.util.WeakHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 final class DeepNullGameTestSupport {
     static final String EMPTY_TEMPLATE_NAMESPACE = "minecraft";
@@ -97,8 +104,14 @@ final class DeepNullGameTestSupport {
         return total;
     }
 
+    private static final Map<GameTestHelper, ServerPlayer> TEST_PLAYERS = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final AtomicInteger TEST_PLAYER_IDS = new AtomicInteger();
+
     static ServerPlayer fakePlayer(GameTestHelper helper) {
-        ServerPlayer player = FakePlayerFactory.getMinecraft(helper.getLevel());
+        // One fake player per test: tests run side by side, and a shared player would share its inventory,
+        // open menu and position between them. Repeat calls in the same test get the same player.
+        ServerPlayer player = TEST_PLAYERS.computeIfAbsent(helper, key -> new FakePlayer(key.getLevel(),
+                new GameProfile(UUID.randomUUID(), "DNTest" + TEST_PLAYER_IDS.incrementAndGet())));
         player.getInventory().clearContent();
         player.containerMenu = player.inventoryMenu;
         player.moveTo(helper.absolutePos(new BlockPos(1, 1, 1)).getX() + 0.5D, helper.absolutePos(new BlockPos(1, 1, 1)).getY(), helper.absolutePos(new BlockPos(1, 1, 1)).getZ() + 0.5D);
