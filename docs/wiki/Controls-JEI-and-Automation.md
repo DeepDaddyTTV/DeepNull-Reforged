@@ -106,7 +106,7 @@ Middle-click an **occupied** slot to open its extraction editor. The extraction 
 - **Undo** puts back the settings the slot had when you opened the editor.
 - `Enter` or `Esc` closes the editor and keeps your change.
 
-`Ctrl + Middle Click` opens the editor in **Apply All** mode. Your change then goes to every occupied slot in that Null at once, and Undo restores each of them.
+`Ctrl + Middle Click` opens the editor in **Apply All** mode, or click the **Apply All** toggle on the editor's heading row. Your change then goes to every occupied slot in that Null at once, and Undo restores each of them. Switching the toggle keeps the limit you already picked.
 
 Example: Apply All with the slider on 64 makes every stored item keep at least 64.
 
