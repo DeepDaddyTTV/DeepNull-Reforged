@@ -5,6 +5,7 @@ The Docking Station holds one DeepNull or DampNull and exposes it to automation.
 ## Capabilities
 
 - Item automation for docked DeepNulls
+- Automation can always see what's stored and put things in, but only takes things out while Auto-Export is on. It leaves behind what each slot's extraction setting keeps: Keep 1 leaves one item, so a docked Stoneworks Null never runs dry
 - Fluid automation for docked DampNulls
 - Energy automation for docked DeepNulls with an Energy or Deep Energy Upgrade. With Auto-Export on, the dock also pushes energy into touching blocks that accept it, up to the Null's transfer rate per block each tick. Other Docking Stations are skipped.
 
