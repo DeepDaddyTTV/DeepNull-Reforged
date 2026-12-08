@@ -19,6 +19,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -97,6 +98,12 @@ public final class NullWorkbenchRegressionGameTests {
         DeepNullInventory sourceInventory = new DeepNullInventory(DeepNullTier.GOLD, sourceNull, helper.getLevel().registryAccess(), null);
         sourceInventory.setAutoPickupEnabled(false);
         sourceInventory.setStyle(0x223344, 0x556677, StyleGlassVariant.PICKAXE);
+        sourceInventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 32));
+        sourceInventory.setExtractionMode(0, ItemExtractionMode.KEEP_16);
+        sourceInventory.setStackInSlot(1, new ItemStack(Items.DIRT, 32));
+        sourceInventory.setCustomExtractionMinimum(1, 5);
+        sourceInventory.setStackInSlot(1, ItemStack.EMPTY);
+        sourceInventory.setExtractionMode(2, ItemExtractionMode.KEEP_ALL);
 
         workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, sourceNull);
         workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT, new ItemStack(ModItems.SYNCHRONIZER.get()));
@@ -122,6 +129,9 @@ public final class NullWorkbenchRegressionGameTests {
         DeepNullGameTestSupport.assertValueEqual(helper, restoredInventory.getFrameColor(), 0x223344, "Restore should preserve frame color");
         DeepNullGameTestSupport.assertValueEqual(helper, restoredInventory.getGlassColor(), 0x556677, "Restore should preserve glass color");
         DeepNullGameTestSupport.assertValueEqual(helper, restoredInventory.getStyleVariant(), StyleGlassVariant.PICKAXE, "Restore should preserve style variant");
+        DeepNullGameTestSupport.assertValueEqual(helper, restoredInventory.getExtractionMode(0), ItemExtractionMode.KEEP_16, "Restore copies extraction modes exactly");
+        DeepNullGameTestSupport.assertValueEqual(helper, restoredInventory.getExtractionMinimum(1), 5, "Restore copies a custom amount on a slot that is empty");
+        DeepNullGameTestSupport.assertValueEqual(helper, restoredInventory.getExtractionMode(2), ItemExtractionMode.KEEP_ALL, "Restore copies a mode set on an empty slot");
         helper.succeed();
     }
 
