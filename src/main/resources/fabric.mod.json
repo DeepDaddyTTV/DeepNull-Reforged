@@ -18,6 +18,9 @@
     ],
     "client": [
       "dev.deepdaddyttv.deepnullreforged.client.DeepNullReforgedClient"
+    ],
+    "rei_plugins": [
+      "dev.deepdaddyttv.deepnullreforged.integration.DeepNullReiPlugin"
     ]
   },
   "mixins": [
@@ -28,5 +31,8 @@
     "minecraft": "1.16.x",
     "java": ">=8",
     "fabric": "*"
+  },
+  "suggests": {
+    "roughlyenoughitems": "*"
   }
 }

@@ -13,6 +13,10 @@ base {
 repositories {
     maven { url = 'https://maven.fabricmc.net/' }
     maven {
+        url = 'https://maven.shedaniel.me/'
+        content { includeGroup 'me.shedaniel'; includeGroup 'me.shedaniel.cloth'; includeGroup 'me.shedaniel.cloth.api' }
+    }
+    maven {
         url = 'https://api.modrinth.com/maven'
         content { includeGroup 'maven.modrinth' }
     }
@@ -52,6 +56,7 @@ dependencies {
         transitive = false
     }
 
+    modCompileOnly("me.shedaniel:RoughlyEnoughItems-api:${rei_version}") { transitive = false }
     compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
     implementation 'com.electronwill.night-config:core:3.6.5'
     implementation 'com.electronwill.night-config:toml:3.6.5'
