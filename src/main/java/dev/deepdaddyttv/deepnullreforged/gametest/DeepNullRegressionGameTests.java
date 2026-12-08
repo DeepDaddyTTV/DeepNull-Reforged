@@ -915,9 +915,9 @@ public final class DeepNullRegressionGameTests {
             inventory.setStoneworksMonitoring(material, true);
         }
 
-        GameTestAsserts.assertTrue(helper, inventory.runStoneworksCycle(false), "Stoneworks should produce dirt while below the configured target");
+        GameTestAsserts.assertTrue(helper, inventory.runStoneworksCycle(DeepNullInventory.StoneworksWater.NONE), "Stoneworks should produce dirt while below the configured target");
         GameTestAsserts.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(inventory, Items.DIRT), 4, "Stoneworks should stop exactly at the configured item target");
-        GameTestAsserts.assertFalse(helper, inventory.runStoneworksCycle(false), "Stoneworks should stop once the target item count is reached");
+        GameTestAsserts.assertFalse(helper, inventory.runStoneworksCycle(DeepNullInventory.StoneworksWater.NONE), "Stoneworks should stop once the target item count is reached");
         helper.succeed();
     }
 
@@ -950,10 +950,81 @@ public final class DeepNullRegressionGameTests {
         dampDock.createInventory().fillFluid(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME), false);
         GameTestAsserts.assertTrue(helper, DeepNullDockBlockEntity.hasNearbyWaterDampNull(helper.getLevel(), absoluteDeep), "A touching dock with water counts, corners included");
 
-        GameTestAsserts.assertTrue(helper, deepDock.createInventory().runStoneworksCycle(true), "Water support lets Stoneworks make clay");
-        GameTestAsserts.assertTrue(helper, DeepNullGameTestSupport.storedItemCount(deepDock.createInventory(), Items.CLAY) > 0, "Clay is produced");
-        GameTestAsserts.assertValueEqual(helper, dampDock.createInventory().getFluidInSlot(0).getAmount(), FluidAttributes.BUCKET_VOLUME, "The water is not used up");
+        // A control Null with the same setup and nothing touching its dock makes no clay.
+        BlockPos controlPos = new BlockPos(4, 1, 4);
+        helper.setBlock(controlPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var controlDock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(controlPos));
+        controlDock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        DeepNullInventory control = controlDock.createInventory();
+        control.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.STONEWORKS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.STONEWORKS));
+        control.setStoneworksTargetStacks(4);
+        control.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        control.setStoneworksMonitoring(StoneworksMaterial.CLAY, true);
+
+        // Docks run Stoneworks once a second; give both docks two runs.
+        helper.runAfterDelay(45, () -> {
+        int clay = DeepNullGameTestSupport.storedItemCount(deepDock.createInventory(), Items.CLAY);
+        GameTestAsserts.assertTrue(helper, clay > 0, "Clay is produced next to the water DampNull");
+        GameTestAsserts.assertTrue(helper, DeepNullGameTestSupport.storedItemCount(deepDock.createInventory(), Items.DIRT) > 0, "Other Stoneworks outputs still run");
+        GameTestAsserts.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(controlDock.createInventory(), Items.CLAY), 0, "No clay without a water DampNull");
+        GameTestAsserts.assertTrue(helper, DeepNullGameTestSupport.storedItemCount(controlDock.createInventory(), Items.DIRT) > 0, "The control still makes dirt");
+        int water = dampDock.createInventory().getFluidInSlot(0).getAmount();
+        GameTestAsserts.assertValueEqual(helper, water, FluidAttributes.BUCKET_VOLUME - clay * DeepNullInventory.STONEWORKS_CLAY_WATER, "Each clay uses water from the DampNull");
+        GameTestAsserts.assertValueEqual(helper, farDock.createInventory().getFluidInSlot(0).getAmount(), FluidAttributes.BUCKET_VOLUME, "A DampNull that is not touching is not used");
         helper.succeed();
+        });
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void docked_stoneworks_ignores_a_nearby_players_dampnull(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 1, 1);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        DeepNullInventory docked = dock.createInventory();
+        docked.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.STONEWORKS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.STONEWORKS));
+        docked.setStoneworksTargetStacks(4);
+        docked.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        docked.setStoneworksMonitoring(StoneworksMaterial.CLAY, true);
+
+        // A player three blocks away carries a water DampNull and, in its own slot, a Stoneworks Null.
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        BlockPos near = helper.absolutePos(new BlockPos(4, 1, 1));
+        player.setPos(near.getX() + 0.5D, near.getY(), near.getZ() + 0.5D);
+        ItemStack damp = DeepNullGameTestSupport.dampNullStack(DeepNullTier.EMERALD);
+        new DeepNullInventory(DeepNullTier.EMERALD, damp, helper.getLevel().registryAccess(), null)
+                .fillFluid(new FluidStack(Fluids.WATER, FluidAttributes.BUCKET_VOLUME), false);
+        player.getInventory().setItem(0, damp);
+        ItemStack carried = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        DeepNullInventory carriedInventory = new DeepNullInventory(DeepNullTier.EMERALD, carried, helper.getLevel().registryAccess(), null);
+        carriedInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.STONEWORKS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.STONEWORKS));
+        carriedInventory.setStoneworksTargetStacks(4);
+        carriedInventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        carriedInventory.setStoneworksMonitoring(StoneworksMaterial.CLAY, true);
+        player.getInventory().setItem(1, carried);
+
+        for (int tick = 1; tick <= 45; tick++) {
+            helper.runAfterDelay(tick, () -> {
+                for (int slot = 0; slot < 2; slot++) {
+                    ItemStack stack = player.getInventory().getItem(slot);
+                    stack.getItem().inventoryTick(stack, helper.getLevel(), player, slot, false);
+                }
+            });
+        }
+        helper.runAfterDelay(46, () -> {
+            GameTestAsserts.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(dock.createInventory(), Items.CLAY), 0,
+                    "A docked Stoneworks Null never draws water from a nearby player");
+            GameTestAsserts.assertTrue(helper, DeepNullGameTestSupport.storedItemCount(dock.createInventory(), Items.DIRT) > 0, "The dock still makes dirt");
+            ItemStack carriedNow = player.getInventory().getItem(1);
+            int carriedClay = DeepNullGameTestSupport.storedItemCount(
+                    new DeepNullInventory(DeepNullTier.EMERALD, carriedNow, helper.getLevel().registryAccess(), null), Items.CLAY);
+            GameTestAsserts.assertTrue(helper, carriedClay > 0, "A carried Stoneworks Null uses its own player's DampNull");
+            int water = new DeepNullInventory(DeepNullTier.EMERALD, player.getInventory().getItem(0), helper.getLevel().registryAccess(), null)
+                    .getFluidInSlot(0).getAmount();
+            GameTestAsserts.assertValueEqual(helper, water, FluidAttributes.BUCKET_VOLUME - carriedClay * DeepNullInventory.STONEWORKS_CLAY_WATER,
+                    "Only the carried Null's clay used the player's water");
+            helper.succeed();
+        });
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
