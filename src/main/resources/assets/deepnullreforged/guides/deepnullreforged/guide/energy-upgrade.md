@@ -29,6 +29,10 @@ Adds Forge Energy storage and charging support to DeepNulls.
 | Emerald | 1,000,000 FE | 20,000 FE/t |
 | Creative | Infinite-style behavior | Infinite-style behavior |
 
+## Docked
+
+In a Docking Station with Auto-Export on, the DeepNull pushes its energy into touching blocks that accept it, such as cables, machines and chargers. Each block gets up to the transfer rate per tick. Shift-right-click the dock with an empty hand to turn Auto-Export on.
+
 ## Crafting
 
 <RecipeFor id="deepnullreforged:energy_upgrade" fallbackText="See JEI for the current recipe." />
