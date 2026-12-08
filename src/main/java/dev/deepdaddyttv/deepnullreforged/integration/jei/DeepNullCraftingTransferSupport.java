@@ -27,6 +27,7 @@ import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 public final class DeepNullCraftingTransferSupport {
     private DeepNullCraftingTransferSupport() {
@@ -50,6 +51,25 @@ public final class DeepNullCraftingTransferSupport {
         }
 
         return new TransferPlan(context, layout, selection.slotItems(), selection.craftCount());
+    }
+
+    /**
+     * Checks a grid layout described by item predicates, for recipe viewers that do not hand the client a recipe holder.
+     * Entries are in grid order and a {@code null} entry is an empty slot.
+     */
+    public static boolean canFillLayout(AbstractContainerMenu menu, Player player, List<? extends @Nullable Predicate<ItemStack>> slots) {
+        CraftingContext context = resolveContext(menu);
+        if (context == null || slots.size() > context.gridWidth() * context.gridHeight()) {
+            return false;
+        }
+        @SuppressWarnings("unchecked")
+        Predicate<ItemStack>[] layout = new Predicate[context.gridWidth() * context.gridHeight()];
+        boolean anyInput = false;
+        for (int index = 0; index < slots.size(); index++) {
+            layout[index] = slots.get(index);
+            anyInput |= layout[index] != null;
+        }
+        return anyInput && selectLayout(layout, scanSources(player, context).availableCounts(), false) != null;
     }
 
     public static boolean executeTransfer(AbstractContainerMenu menu, Player player, RecipeHolder<CraftingRecipe> recipeHolder, boolean maxTransfer) {
@@ -246,11 +266,11 @@ public final class DeepNullCraftingTransferSupport {
         availableCounts.merge(new StackKey(stack), count, Integer::sum);
     }
 
-    private static @Nullable Selection selectLayout(Ingredient[] layout, Map<StackKey, Integer> availableCounts, boolean maxTransfer) {
+    private static @Nullable Selection selectLayout(Predicate<ItemStack>[] layout, Map<StackKey, Integer> availableCounts, boolean maxTransfer) {
         List<SlotRequirement> requirements = new ArrayList<>();
         for (int index = 0; index < layout.length; index++) {
-            Ingredient ingredient = layout[index];
-            if (ingredient == null || ingredient.isEmpty()) {
+            Predicate<ItemStack> ingredient = layout[index];
+            if (ingredient == null || ingredient instanceof Ingredient vanillaIngredient && vanillaIngredient.isEmpty()) {
                 continue;
             }
             List<StackKey> candidates = new ArrayList<>();

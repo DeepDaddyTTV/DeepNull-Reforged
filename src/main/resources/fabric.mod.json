@@ -22,6 +22,9 @@
     ],
     "jei_mod_plugin": [
       "dev.deepdaddyttv.deepnullreforged.integration.jei.DeepNullJeiPlugin"
+    ],
+    "rei_client": [
+      "dev.deepdaddyttv.deepnullreforged.integration.rei.DeepNullReiPlugin"
     ]
   },
   "mixins": [
@@ -35,6 +38,7 @@
   },
   "suggests": {
     "ae2": "*",
-    "jei": "*"
+    "jei": "*",
+    "roughlyenoughitems": "*"
   }
 }

@@ -22,9 +22,13 @@ repositories {
             includeGroup 'maven.modrinth'
         }
     }
-    maven {
-        url = 'https://maven.creeperhost.net/'
-        content { includeGroup 'com.refinedmods.refinedstorage' }
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.shedaniel.me/' } }
+        filter { includeGroup 'me.shedaniel' }
+    }
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.creeperhost.net/' } }
+        filter { includeGroup 'com.refinedmods.refinedstorage' }
     }
 }
 
@@ -73,6 +77,8 @@ dependencies {
     implementation(include("teamreborn:energy:${team_reborn_energy_version}"))
 
     compileOnly "mezz.jei:jei-${jei_minecraft_version}-common-api:${jei_version}"
+    compileOnly("me.shedaniel:RoughlyEnoughItems-api-fabric:${rei_version}") { transitive = false }
+    compileOnly("me.shedaniel:RoughlyEnoughItems-default-plugin-fabric:${rei_version}") { transitive = false }
     compileOnly "com.refinedmods.refinedstorage:refinedstorage-common-api:${refinedstorage_version}"
     // ItemResource and FluidResource are not in the API jars.
     compileOnly("com.refinedmods.refinedstorage:refinedstorage-common:${refinedstorage_version}") { transitive = false }
