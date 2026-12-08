@@ -87,6 +87,29 @@ public final class DeepNullStyle {
         if (tag.isEmpty()) stack.setTag(null);
     }
 
+    /** The item used up to give this Null its glass variant, kept so a style Reset can hand it back (main line). */
+    private static final String STYLE_MODIFIER_TAG = "DeepNullStyleModifier";
+
+    public static void rememberStyleModifier(ItemStack nullStack, ItemStack modifier) {
+        if (modifier.isEmpty()) {
+            if (nullStack.hasTag()) nullStack.getTag().remove(STYLE_MODIFIER_TAG);
+            return;
+        }
+        ItemStack single = modifier.copy();
+        single.setCount(1);
+        nullStack.getOrCreateTag().put(STYLE_MODIFIER_TAG, single.save(new net.minecraft.nbt.CompoundNBT()));
+    }
+
+    /** Removes and returns the remembered style item, or EMPTY when none was kept (such as a Null styled before 4.3.0). */
+    public static ItemStack takeStyleModifier(ItemStack nullStack) {
+        net.minecraft.nbt.CompoundNBT tag = nullStack.getTag();
+        if (tag == null || !tag.contains(STYLE_MODIFIER_TAG)) return ItemStack.EMPTY;
+        ItemStack modifier = ItemStack.of(tag.getCompound(STYLE_MODIFIER_TAG));
+        tag.remove(STYLE_MODIFIER_TAG);
+        if (tag.isEmpty()) nullStack.setTag(null);
+        return modifier;
+    }
+
     public static void resetStyle(ItemStack stack) {
         setStyle(stack, defaultFrameColor(stack), defaultGlassColor(stack), StyleGlassVariant.DEFAULT);
     }

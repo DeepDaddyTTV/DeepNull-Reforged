@@ -103,6 +103,8 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "workbench/sync backs up and restores settings, keeps contents", this::workbenchSync);
         check(failures, "workbench/style applies colours and glass, reset clears them", this::workbenchStyle);
         check(failures, "workbench/automation fills inputs, empties output, simulations change nothing", this::workbenchAutomation);
+        check(failures, "workbench/style Reset and replaced glass hand back the style item", this::workbenchStyleRefund);
+        check(failures, "workbench/shift-click fills the open tab's slots", this::workbenchTabShiftClick);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
         java.nio.file.Files.createDirectories(report.getParent());
@@ -908,5 +910,52 @@ public final class OpenIssueRegressions implements IDataProvider {
                 "shift-click did not remove Deep Energy");
         require(!menu.slots.get(menu.slots.size() - 9 + player.inventory.selected).mayPickup(player), "held Null's hotbar slot was unlocked");
         require(menu.stillValid(player), "menu closed while the Null was held");
+    }
+    private static int countItem(PlayerEntity player, Item item) {
+        int count = 0;
+        for (int slot = 0; slot < player.inventory.getContainerSize(); slot++) {
+            ItemStack stack = player.inventory.getItem(slot);
+            if (stack.getItem() == item) count += stack.getCount();
+        }
+        return count;
+    }
+    private void workbenchStyleRefund() {
+        PlayerEntity player = player();
+        NullWorkbenchBlockEntity bench = workbench();
+        net.minecraftforge.items.IItemHandlerModifiable items = (net.minecraftforge.items.IItemHandlerModifiable) bench.getItemHandler();
+        items.setStackInSlot(5, new ItemStack(ModContent.DEEP_NULLS[1].get()));
+        items.setStackInSlot(9, new ItemStack(Items.CREEPER_HEAD));
+        require(bench.applyStyleColors(0x112233, 0x445566, player), "Apply with a creeper head");
+        items.setStackInSlot(9, new ItemStack(Items.IRON_PICKAXE));
+        require(bench.applyStyleColors(0x112233, 0x445566, player), "Apply with a pickaxe over the creeper glass");
+        require(countItem(player, Items.CREEPER_HEAD) == 1, "replacing a glass variant did not hand back its item");
+        require(bench.resetStyleColors(player), "Reset");
+        require(DeepNullStyle.variant(items.getStackInSlot(5)) == StyleGlassVariant.DEFAULT && !items.getStackInSlot(5).hasTag(), "Reset left style data");
+        require(countItem(player, Items.IRON_PICKAXE) == 1 && items.getStackInSlot(9).isEmpty(), "Reset did not hand the pickaxe to the player");
+        require(bench.applyStyleColors(0x778899, 0x112233, player) && DeepNullStyle.variant(items.getStackInSlot(5)) == StyleGlassVariant.DEFAULT,
+                "Apply after Reset used a glass item");
+        require(bench.resetStyleColors(player) && countItem(player, Items.IRON_PICKAXE) == 1, "a second Reset refunded again");
+    }
+    private void workbenchTabShiftClick() {
+        PlayerEntity player = player();
+        player.level = mock(World.class);
+        NullWorkbenchBlockEntity bench = workbench();
+        IItemHandler items = bench.getItemHandler();
+        dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu menu = new dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu(0, player.inventory, bench);
+        int hotbar = menu.slots.size() - 9;
+        player.inventory.setItem(0, new ItemStack(ModContent.DEEP_NULLS[1].get()));
+        menu.quickMoveStack(player, hotbar);
+        require(items.getStackInSlot(0).getItem() == ModContent.DEEP_NULLS[1].get() && items.getStackInSlot(5).isEmpty(), "Craft tab did not take the Null into the grid");
+        require(menu.clickMenuButton(player, dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu.BUTTON_TAB_BASE + dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu.TAB_SYNC), "switch to Sync");
+        player.inventory.setItem(0, new ItemStack(ModContent.DEEP_NULLS[2].get()));
+        menu.quickMoveStack(player, hotbar);
+        require(items.getStackInSlot(5).getItem() == ModContent.DEEP_NULLS[2].get(), "Sync tab did not take the Null into the Null slot");
+        require(menu.clickMenuButton(player, dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu.BUTTON_TAB_BASE + dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu.TAB_STYLE), "switch to Style");
+        player.inventory.setItem(0, new ItemStack(ModContent.SYNCHRONIZER.get()));
+        menu.quickMoveStack(player, hotbar);
+        require(items.getStackInSlot(6).isEmpty() && !player.inventory.getItem(0).isEmpty(), "Style tab took a Synchronizer");
+        player.inventory.setItem(0, new ItemStack(Items.CREEPER_HEAD));
+        menu.quickMoveStack(player, hotbar);
+        require(!items.getStackInSlot(9).isEmpty(), "Style tab did not take the style item");
     }
 }
