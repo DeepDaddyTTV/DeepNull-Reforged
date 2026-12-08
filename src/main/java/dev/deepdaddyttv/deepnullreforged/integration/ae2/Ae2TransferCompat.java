@@ -1,19 +1,232 @@
 package dev.deepdaddyttv.deepnullreforged.integration.ae2;
 
+import appeng.api.config.Actionable;
+import appeng.api.networking.security.IActionSource;
+import appeng.api.stacks.AEFluidKey;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.IStorageMonitorableAccessor;
+import appeng.api.storage.MEStorage;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
+import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * Shift-click transfer between a DeepNull and an ME network on AE2 for Fabric.
+ * Only loaded when the "ae2" mod is present.
+ */
 public final class Ae2TransferCompat {
+    /** AE2 Fabric counts fluids in droplets: 81 per millibucket. */
+    static final long DROPLETS_PER_MB = AEFluidKey.AMOUNT_BUCKET / 1000L;
+
     private Ae2TransferCompat() {
     }
 
     public static @Nullable InteractionResult tryShiftItemTransfer(UseOnContext context, DeepNullInventory inventory) {
-        return null;
+        if (context.getLevel().isClientSide) {
+            // The client has no grid to open, so it only checks that an ME block answers here.
+            return findAccessor(context) != null ? InteractionResult.sidedSuccess(true) : null;
+        }
+        MEStorage storage = getStorage(context);
+        if (storage == null) {
+            return null;
+        }
+
+        IActionSource actionSource = actionSource(context);
+        boolean moved = false;
+        if (inventory.getTransferDirectionMode().allowsInsert()) {
+            moved = moveItemsToStorage(inventory, storage, actionSource);
+        }
+        if (!moved && inventory.getTransferDirectionMode().allowsExtract()) {
+            moved = refillStoredItemTypes(inventory, storage, actionSource);
+        }
+        return moved ? InteractionResult.sidedSuccess(false) : InteractionResult.FAIL;
     }
 
     public static @Nullable InteractionResult tryShiftFluidTransfer(UseOnContext context, DeepNullInventory inventory) {
-        return null;
+        if (context.getLevel().isClientSide) {
+            // The client has no grid to open, so it only checks that an ME block answers here.
+            return findAccessor(context) != null ? InteractionResult.sidedSuccess(true) : null;
+        }
+        MEStorage storage = getStorage(context);
+        if (storage == null) {
+            return null;
+        }
+
+        IActionSource actionSource = actionSource(context);
+        boolean moved = false;
+        if (inventory.getTransferDirectionMode().allowsInsert()) {
+            moved = moveFluidsToStorage(inventory, storage, actionSource);
+        }
+        if (!moved && inventory.getTransferDirectionMode().allowsExtract()) {
+            moved = refillStoredFluidTypes(inventory, storage, actionSource);
+        }
+        return moved ? InteractionResult.sidedSuccess(false) : InteractionResult.FAIL;
+    }
+
+    private static IActionSource actionSource(UseOnContext context) {
+        return context.getPlayer() != null ? IActionSource.ofPlayer(context.getPlayer()) : IActionSource.empty();
+    }
+
+    /**
+     * AE2 12 for Minecraft 1.19.2 exposes network storage through {@link IStorageMonitorableAccessor}, the same
+     * lookup its storage buses use to reach a subnetwork (ME Interfaces answer it).
+     */
+    public static @Nullable MEStorage getStorage(UseOnContext context) {
+        IStorageMonitorableAccessor accessor = findAccessor(context);
+        return accessor != null ? accessor.getInventory(actionSource(context)) : null;
+    }
+
+    private static @Nullable IStorageMonitorableAccessor findAccessor(UseOnContext context) {
+        IStorageMonitorableAccessor accessor = IStorageMonitorableAccessor.SIDED.find(context.getLevel(), context.getClickedPos(), context.getClickedFace());
+        if (accessor == null) {
+            accessor = IStorageMonitorableAccessor.SIDED.find(context.getLevel(), context.getClickedPos(), null);
+        }
+        return accessor;
+    }
+
+    public static boolean moveItemsToStorage(DeepNullInventory inventory, MEStorage storage, IActionSource actionSource) {
+        if (inventory.getTransferOutputMode().isLocked()) {
+            return false;
+        }
+        boolean movedAny = false;
+        boolean progressed;
+        do {
+            progressed = false;
+            for (int slot = 0; slot < inventory.getSlots(); slot++) {
+                ItemStack extractable = inventory.getExtractableStackInSlot(slot);
+                if (extractable.isEmpty()) {
+                    continue;
+                }
+
+                AEItemKey key = AEItemKey.of(extractable);
+                if (key == null) {
+                    continue;
+                }
+                if (inventory.getTransferOutputMode().matchingOnly()
+                        && storage.extract(key, 1, Actionable.SIMULATE, actionSource) <= 0L) {
+                    continue;
+                }
+
+                long inserted = storage.insert(key, extractable.getCount(), Actionable.MODULATE, actionSource);
+                if (inserted <= 0) {
+                    continue;
+                }
+
+                inventory.extractItem(slot, (int) Math.min(inserted, Integer.MAX_VALUE), false);
+                movedAny = true;
+                progressed = true;
+            }
+        } while (progressed);
+        return movedAny;
+    }
+
+    public static boolean refillStoredItemTypes(DeepNullInventory inventory, MEStorage storage, IActionSource actionSource) {
+        boolean movedAny = false;
+        for (int slot = 0; slot < inventory.getSlots(); slot++) {
+            ItemStack stored = inventory.getStackInSlot(slot);
+            if (stored.isEmpty()) {
+                continue;
+            }
+
+            int space = inventory.getSlotLimit(slot) - stored.getCount();
+            if (space <= 0) {
+                continue;
+            }
+
+            AEItemKey key = AEItemKey.of(stored);
+            if (key == null) {
+                continue;
+            }
+
+            long moved = storage.extract(key, space, Actionable.MODULATE, actionSource);
+            if (moved <= 0) {
+                continue;
+            }
+
+            ItemStack leftover = inventory.insertItem(slot, key.toStack((int) Math.min(moved, Integer.MAX_VALUE)), false);
+            if (!leftover.isEmpty()) {
+                storage.insert(key, leftover.getCount(), Actionable.MODULATE, actionSource);
+            }
+            movedAny = true;
+        }
+        return movedAny;
+    }
+
+    public static boolean moveFluidsToStorage(DeepNullInventory inventory, MEStorage storage, IActionSource actionSource) {
+        if (inventory.getTransferOutputMode().isLocked()) {
+            return false;
+        }
+        boolean movedAny = false;
+        boolean progressed;
+        do {
+            progressed = false;
+            for (int slot = 0; slot < inventory.getFluidSlotCount(); slot++) {
+                FluidStack stored = inventory.getFluidInSlot(slot);
+                if (stored.isEmpty()) {
+                    continue;
+                }
+
+                AEFluidKey key = AEFluidKey.of(stored.getFluid());
+                if (inventory.getTransferOutputMode().matchingOnly()
+                        && storage.extract(key, 1, Actionable.SIMULATE, actionSource) <= 0L) {
+                    continue;
+                }
+
+                // Only whole millibuckets, so nothing is lost converting back from droplets.
+                long acceptedDroplets = storage.insert(key, stored.getAmount() * DROPLETS_PER_MB, Actionable.SIMULATE, actionSource);
+                long millibuckets = acceptedDroplets / DROPLETS_PER_MB;
+                if (millibuckets <= 0) {
+                    continue;
+                }
+                long inserted = storage.insert(key, millibuckets * DROPLETS_PER_MB, Actionable.MODULATE, actionSource);
+                int insertedMb = (int) Math.min(inserted / DROPLETS_PER_MB, Integer.MAX_VALUE);
+                if (insertedMb <= 0) {
+                    continue;
+                }
+
+                inventory.drainFluid(slot, insertedMb, false);
+                movedAny = true;
+                progressed = true;
+            }
+        } while (progressed);
+        return movedAny;
+    }
+
+    public static boolean refillStoredFluidTypes(DeepNullInventory inventory, MEStorage storage, IActionSource actionSource) {
+        boolean movedAny = false;
+        for (int slot = 0; slot < inventory.getFluidSlotCount(); slot++) {
+            FluidStack stored = inventory.getFluidInSlot(slot);
+            if (stored.isEmpty()) {
+                continue;
+            }
+
+            int space = inventory.getFluidCapacity() - stored.getAmount();
+            if (space <= 0) {
+                continue;
+            }
+
+            AEFluidKey key = AEFluidKey.of(stored.getFluid());
+            long available = storage.extract(key, space * DROPLETS_PER_MB, Actionable.SIMULATE, actionSource);
+            long millibuckets = available / DROPLETS_PER_MB;
+            if (millibuckets <= 0) {
+                continue;
+            }
+
+            long extracted = storage.extract(key, millibuckets * DROPLETS_PER_MB, Actionable.MODULATE, actionSource);
+            int extractedMb = (int) Math.min(extracted / DROPLETS_PER_MB, Integer.MAX_VALUE);
+            if (extractedMb <= 0) {
+                continue;
+            }
+
+            int filled = inventory.fillFluid(slot, new FluidStack(stored.getFluid(), extractedMb), false);
+            if (filled < extractedMb) {
+                storage.insert(key, (long) (extractedMb - filled) * DROPLETS_PER_MB, Actionable.MODULATE, actionSource);
+            }
+            movedAny = true;
+        }
+        return movedAny;
     }
 }

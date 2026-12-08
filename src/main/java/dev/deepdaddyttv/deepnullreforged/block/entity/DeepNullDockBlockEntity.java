@@ -49,9 +49,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private @Nullable BlockApiCache<EnergyStorage, Direction>[] energyTargets;
     private @Nullable DeepNullInventory cachedInventory;
     private @Nullable ItemStack cachedStack;
-    private @Nullable CustomData cachedData;
+    private @Nullable net.minecraft.nbt.CompoundTag cachedData;
     private @Nullable ItemStack energyCacheStack;
-    private @Nullable CustomData energyCacheData;
+    private @Nullable net.minecraft.nbt.CompoundTag energyCacheData;
     private int cachedEnergy;
     private int cachedEnergyRate;
     private ItemStack generatorBuffer = ItemStack.EMPTY;
@@ -156,14 +156,15 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     // data changes. CustomData is replaced on every persisted edit, so an identity check is enough. A Null on an
     // Ender channel can change remotely without a local write, so it is never cached.
     private @Nullable DeepNullInventory automationInventory() {
-        CustomData data = storedDeepNull.get(DataComponents.CUSTOM_DATA);
+        // 1.19.2: every persisted edit replaces the stack's tag, so compare the tag itself without copying it.
+        net.minecraft.nbt.CompoundTag data = storedDeepNull.getTag();
         if (cachedInventory != null && cachedStack == storedDeepNull && cachedData == data) {
             return cachedInventory;
         }
         DeepNullInventory inventory = createInventory();
         cachedInventory = inventory != null && !inventory.isOnEnderChannel() ? inventory : null;
         cachedStack = storedDeepNull;
-        cachedData = storedDeepNull.get(DataComponents.CUSTOM_DATA);
+        cachedData = storedDeepNull.getTag();
         return inventory;
     }
 
@@ -468,7 +469,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         if (sent > 0 && !isCreativeNull()) {
             cachedEnergy -= sent;
             DeepNullInventory.writeStoredEnergy(storedDeepNull, cachedEnergy);
-            energyCacheData = storedDeepNull.get(DataComponents.CUSTOM_DATA);
+            energyCacheData = storedDeepNull.getTag();
             // Saved with the world; no block update, since clients show nothing from a dock's energy.
             setChanged();
         }
@@ -476,7 +477,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     private void refreshEnergyCache() {
-        CustomData data = storedDeepNull.get(DataComponents.CUSTOM_DATA);
+        net.minecraft.nbt.CompoundTag data = storedDeepNull.getTag();
         if (energyCacheStack == storedDeepNull && energyCacheData == data) {
             return;
         }

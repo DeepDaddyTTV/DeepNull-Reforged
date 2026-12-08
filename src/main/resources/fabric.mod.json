@@ -18,7 +18,8 @@
       "dev.deepdaddyttv.deepnullreforged.gametest.DockEnergyGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.TrinketsRegressionGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.NullWorkbenchRegressionGameTests",
-      "dev.deepdaddyttv.deepnullreforged.gametest.CraftingTransferRegressionGameTests"
+      "dev.deepdaddyttv.deepnullreforged.gametest.CraftingTransferRegressionGameTests",
+      "dev.deepdaddyttv.deepnullreforged.gametest.Ae2TransferGameTests"
     ],
     "emi": [
       "dev.deepdaddyttv.deepnullreforged.integration.emi.DeepNullEmiPlugin"
