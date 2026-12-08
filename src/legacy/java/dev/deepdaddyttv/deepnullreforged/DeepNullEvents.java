@@ -125,11 +125,6 @@ public class DeepNullEvents {
         ItemStack nullStack = player.getMainHandItem();
         ItemStack upgradeStack = player.getOffhandItem();
         if (!(nullStack.getItem() instanceof DeepNullItem || nullStack.getItem() instanceof DampNullItem)) return;
-        if (upgradeStack.getItem() == ModContent.SYNCHRONIZER.get()) {
-            synchronize(nullStack, upgradeStack, player);
-            event.setCanceled(true);
-            return;
-        }
         if (!(upgradeStack.getItem() instanceof DeepNullUpgradeItem)) return;
 
         String id = ((DeepNullUpgradeItem) upgradeStack.getItem()).getUpgradeId();
@@ -140,32 +135,6 @@ public class DeepNullEvents {
                     .withStyle(TextFormatting.GREEN), false);
             event.setCanceled(true);
         }
-    }
-
-    private void synchronize(ItemStack nullStack, ItemStack synchronizer, PlayerEntity player) {
-        CompoundNBT synchronizerTag = synchronizer.getOrCreateTag();
-        if (!synchronizerTag.contains("StoredConfig", net.minecraftforge.common.util.Constants.NBT.TAG_COMPOUND)) {
-            CompoundNBT source = nullStack.getOrCreateTag();
-            CompoundNBT config = new CompoundNBT();
-            copyConfigKey(source, config, "DeepNullUpgrades");
-            copyConfigKey(source, config, "SelectedSlot");
-            copyConfigKey(source, config, "AutoPickup");
-            copyConfigKey(source, config, "AutoPickupInitialized");
-            copyConfigKey(source, config, "Style");
-            copyConfigKey(source, config, "FrameColor");
-            copyConfigKey(source, config, "GlassColor");
-            synchronizerTag.put("StoredConfig", config);
-            player.displayClientMessage(new StringTextComponent("Null configuration saved").withStyle(TextFormatting.AQUA), false);
-        } else {
-            CompoundNBT target = nullStack.getOrCreateTag();
-            CompoundNBT config = synchronizerTag.getCompound("StoredConfig");
-            for (String key : config.getAllKeys()) target.put(key, config.get(key).copy());
-            player.displayClientMessage(new StringTextComponent("Null configuration restored").withStyle(TextFormatting.AQUA), false);
-        }
-    }
-
-    private void copyConfigKey(CompoundNBT source, CompoundNBT destination, String key) {
-        if (source.contains(key)) destination.put(key, source.get(key).copy());
     }
 
     @SubscribeEvent
