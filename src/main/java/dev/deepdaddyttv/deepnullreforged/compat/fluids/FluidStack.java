@@ -5,8 +5,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 
@@ -62,12 +60,10 @@ public final class FluidStack {
             return Component.empty();
         }
 
-        Item bucket = fluid.getBucket();
-        if (bucket != null && bucket != ItemStack.EMPTY.getItem()) {
-            ItemStack stack = new ItemStack(bucket);
-            if (!stack.isEmpty()) {
-                return stack.getHoverName();
-            }
+        Component name = net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes.getName(
+                net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(fluid));
+        if (name != null && !name.getString().isBlank()) {
+            return name;
         }
 
         Identifier id = BuiltInRegistries.FLUID.getKey(fluid);
