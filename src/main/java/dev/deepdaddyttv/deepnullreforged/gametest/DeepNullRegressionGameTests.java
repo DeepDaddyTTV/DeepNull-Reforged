@@ -132,6 +132,24 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void breaking_dock_preserves_attached_contents(GameTestHelper helper) {
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.getLevel().setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get().defaultBlockState(), 3);
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(pos);
+        var stack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        var inventory = new DeepNullInventory(DeepNullTier.EMERALD, stack, helper.getLevel().registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(Items.CLAY, 500000));
+        dock.setStoredDeepNull(stack);
+        helper.getLevel().destroyBlock(pos, true);
+        var drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(2),
+                entity -> entity.getItem().is(stack.getItem()));
+        helper.assertValueEqual(drops.size(), 1, "Breaking a dock must drop exactly one attached Null");
+        var restored = new DeepNullInventory(DeepNullTier.EMERALD, drops.getFirst().getItem(), helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(restored.getStackInSlot(0).getCount(), 500000, "Dropped Null must retain stored contents");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void tier_support_matrix_and_defaults_stay_stable(GameTestHelper helper) {
         DeepNullInventory deepRedstone = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.REDSTONE);
         DeepNullInventory deepIron = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.IRON);
