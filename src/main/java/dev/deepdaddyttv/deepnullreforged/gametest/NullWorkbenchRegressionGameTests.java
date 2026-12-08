@@ -169,6 +169,51 @@ public final class NullWorkbenchRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void workbench_damp_null_craft_refuses_held_items_and_keeps_upgrades(GameTestHelper helper) {
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        int nullSlot = NullWorkbenchBlockEntity.INPUT_SLOT_START;
+        int upgradeSlot = NullWorkbenchBlockEntity.INPUT_SLOT_START + 1;
+
+        // A Null that still holds items is refused, so nothing is wiped.
+        ItemStack filled = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        new DeepNullInventory(DeepNullTier.IRON, filled, helper.getLevel().registryAccess(), null)
+                .setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 32));
+        workbench.getItemHandler().setStackInSlot(nullSlot, filled);
+        workbench.getItemHandler().setStackInSlot(upgradeSlot, new ItemStack(ModItems.FLUID_UPGRADE.get()));
+        DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 80);
+        helper.assertTrue(workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "No DampNull from a Null that holds items");
+        ItemStack stillThere = workbench.getStackInSlot(nullSlot);
+        helper.assertValueEqual(new DeepNullInventory(DeepNullTier.IRON, stillThere, helper.getLevel().registryAccess(), null)
+                .getStackInSlot(0).getCount(), 32, "The Null keeps its items");
+        helper.assertFalse(workbench.getStackInSlot(upgradeSlot).isEmpty(), "The Fluid Upgrade is not used");
+
+        // An upgrade a DampNull can't take is refused too.
+        ItemStack filtered = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        DeepNullInventory filteredInventory = new DeepNullInventory(DeepNullTier.IRON, filtered, helper.getLevel().registryAccess(), null);
+        filteredInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), new ItemStack(ModItems.FILTER_UPGRADE.get()));
+        workbench.getItemHandler().setStackInSlot(nullSlot, filtered);
+        DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 80);
+        helper.assertTrue(workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "No DampNull while a Filter Upgrade is installed");
+
+        // The Fluid Upgrade installed in a Null can't go on a DampNull either.
+        ItemStack fluidUpgraded = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        new DeepNullInventory(DeepNullTier.IRON, fluidUpgraded, helper.getLevel().registryAccess(), null)
+                .getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FLUID.slot(), new ItemStack(ModItems.FLUID_UPGRADE.get()));
+        workbench.getItemHandler().setStackInSlot(nullSlot, fluidUpgraded);
+        DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 80);
+        helper.assertTrue(workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "No DampNull while a Fluid Upgrade is installed");
+
+        // An empty Null with no upgrades makes a DampNull.
+        workbench.getItemHandler().setStackInSlot(nullSlot, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 80);
+        ItemStack damp = workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT);
+        helper.assertTrue(damp.is(ModItems.IRON_DAMP_NULL.get()), "An empty Null becomes a DampNull");
+        helper.assertTrue(workbench.getStackInSlot(nullSlot).isEmpty(), "The Null is used up");
+        helper.assertTrue(workbench.getStackInSlot(upgradeSlot).isEmpty(), "The Fluid Upgrade is used up");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void workbench_backup_and_restore_round_trip(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         ItemStack sourceNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
