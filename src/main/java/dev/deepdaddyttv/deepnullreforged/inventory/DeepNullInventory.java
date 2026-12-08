@@ -4664,4 +4664,29 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
+
+    /** The item used up to give this Null its glass variant, kept so a style Reset can hand it back. */
+    private static final String STYLE_MODIFIER_TAG = "DeepNullStyleModifier";
+
+    public static void rememberStyleModifier(ItemStack nullStack, ItemStack modifier) {
+        StackCompat.updateCustomData(nullStack, tag -> {
+            if (modifier.isEmpty()) {
+                tag.remove(STYLE_MODIFIER_TAG);
+            } else {
+                tag.put(STYLE_MODIFIER_TAG, StackCompat.save(modifier.copyWithCount(1)));
+            }
+        });
+    }
+
+    /** Removes and returns the remembered style item, or EMPTY when none was kept (such as a Null styled before 4.3.0). */
+    public static ItemStack takeStyleModifier(ItemStack nullStack) {
+        CompoundTag data = StackCompat.customDataView(nullStack);
+        if (data == null || !data.contains(STYLE_MODIFIER_TAG, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack modifier = StackCompat.parseItem(data.getCompound(STYLE_MODIFIER_TAG));
+        StackCompat.updateCustomData(nullStack, tag -> tag.remove(STYLE_MODIFIER_TAG));
+        return modifier;
+    }
+
 }
