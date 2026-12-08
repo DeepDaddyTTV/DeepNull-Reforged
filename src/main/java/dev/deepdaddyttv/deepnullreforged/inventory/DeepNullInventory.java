@@ -3754,6 +3754,37 @@ public class DeepNullInventory extends ItemStackHandler {
         return tag.contains(ROOT_TAG, Tag.TAG_COMPOUND) ? tag.getCompound(ROOT_TAG) : null;
     }
 
+    /** The item used up to give this Null its glass variant, kept so a style Reset can hand it back. */
+    private static final String STYLE_MODIFIER_TAG = "DeepNullStyleModifier";
+
+    public static void rememberStyleModifier(ItemStack nullStack, ItemStack modifier, net.minecraft.core.RegistryAccess registries) {
+        CustomData.update(DataComponents.CUSTOM_DATA, nullStack, tag -> {
+            if (modifier.isEmpty()) {
+                tag.remove(STYLE_MODIFIER_TAG);
+            } else {
+                // 1.19.2 keeps it as a plain NBT stack on the Null's tag.
+                tag.put(STYLE_MODIFIER_TAG, dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.save(modifier.copyWithCount(1)));
+            }
+        });
+    }
+
+    /** Removes and returns the remembered style item, or EMPTY when none was kept (such as a Null styled before 4.3.0). */
+    public static ItemStack takeStyleModifier(ItemStack nullStack, net.minecraft.core.RegistryAccess registries) {
+        CustomData data = nullStack.get(DataComponents.CUSTOM_DATA);
+        if (data == null || !data.contains(STYLE_MODIFIER_TAG)) {
+            return ItemStack.EMPTY;
+        }
+        CompoundTag stored = data.copyTag().getCompound(STYLE_MODIFIER_TAG);
+        ItemStack modifier;
+        try {
+            modifier = dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.parse(stored);
+        } catch (RuntimeException exception) {
+            modifier = ItemStack.EMPTY;
+        }
+        CustomData.update(DataComponents.CUSTOM_DATA, nullStack, tag -> tag.remove(STYLE_MODIFIER_TAG));
+        return modifier;
+    }
+
     private static int defaultFrameColor(DeepNullTier tier, boolean fluidOnly) {
         return DEFAULT_STYLE_COLOR;
     }
