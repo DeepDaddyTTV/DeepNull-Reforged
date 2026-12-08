@@ -2059,10 +2059,11 @@ public class DeepNullInventory extends ItemStackHandler {
         return extractItemInternal(slot, amount, simulate, true);
     }
 
+    /**
+     * Hoppers, pipes and other automation pulling from a docked Null keep the same amount behind as the slot's
+     * extraction setting: Keep 1 leaves one, so a docked Stoneworks Null still has cobblestone to work with.
+     */
     public ItemStack extractItemForDockAutomation(int slot, int amount, boolean simulate) {
-        if (getExtractionMode(slot) == ItemExtractionMode.KEEP_1) {
-            return extractItemInternal(slot, amount, simulate, true);
-        }
         return extractItemInternal(slot, amount, simulate, false);
     }
 
