@@ -134,8 +134,10 @@ public class DeepNullEvents {
 
         String id = ((DeepNullUpgradeItem) upgradeStack.getItem()).getUpgradeId();
         if (DeepNullData.addUpgrade(nullStack, id)) {
+            // Named from the upgrade id: the offhand stack may be empty once it is consumed.
             if (!player.abilities.instabuild) upgradeStack.shrink(1);
-            player.displayClientMessage(new StringTextComponent("Installed ").append(upgradeStack.getHoverName()).withStyle(TextFormatting.GREEN), false);
+            player.displayClientMessage(new net.minecraft.util.text.TranslationTextComponent("upgrade." + id + ".installed")
+                    .withStyle(TextFormatting.GREEN), false);
             event.setCanceled(true);
         }
     }

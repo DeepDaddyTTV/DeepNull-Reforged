@@ -80,6 +80,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "hotkeys/held Null actions validate slot, upgrade and value", this::hotkeyActions);
         check(failures, "hotkeys/global and per-Null toggles gate pickup", this::hotkeyPickupToggles);
         check(failures, "storage/saved Count byte never overflows", this::savedCountByte);
+        check(failures, "upgrades/install message names the consumed upgrade", this::installMessage);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
         java.nio.file.Files.createDirectories(report.getParent());
@@ -355,6 +356,27 @@ public final class OpenIssueRegressions implements IDataProvider {
         PlayerEntity clone = player();
         dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState.copyForClone(original, clone);
         require(!dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState.isGlobalAutoPickupEnabled(clone), "global toggle lost on respawn");
+    }
+    private void installMessage() {
+        PlayerEntity player = player();
+        World world = mock(World.class);
+        player.level = world;
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        ItemStack upgrade = new ItemStack(ModContent.UPGRADES.get("energy_upgrade").get());
+        when(player.getMainHandItem()).thenReturn(bag);
+        when(player.getOffhandItem()).thenReturn(upgrade);
+        when(player.getItemInHand(Hand.MAIN_HAND)).thenReturn(bag);
+        when(player.blockPosition()).thenReturn(net.minecraft.util.math.BlockPos.ZERO);
+        when(player.getCommandSenderWorld()).thenReturn(world);
+        net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickItem event =
+                new net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickItem(player, Hand.MAIN_HAND);
+        new dev.deepdaddyttv.deepnullreforged.DeepNullEvents().onInstallUpgrade(event);
+        require(upgrade.isEmpty() && DeepNullData.hasUpgrade(bag, "energy_upgrade"), "upgrade not installed and consumed");
+        ArgumentCaptor<net.minecraft.util.text.ITextComponent> message = ArgumentCaptor.forClass(net.minecraft.util.text.ITextComponent.class);
+        verify(player).displayClientMessage(message.capture(), eq(false));
+        require(message.getValue() instanceof net.minecraft.util.text.TranslationTextComponent
+                && "upgrade.energy_upgrade.installed".equals(((net.minecraft.util.text.TranslationTextComponent) message.getValue()).getKey()),
+                "install message was " + message.getValue());
     }
     private void savedCountByte() {
         ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[5].get());
