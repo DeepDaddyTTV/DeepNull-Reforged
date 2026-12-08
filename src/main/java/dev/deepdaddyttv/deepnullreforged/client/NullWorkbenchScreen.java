@@ -125,6 +125,9 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         super.init();
         titleLabelX = 16;
         titleLabelY = 6;
+        // The tabs sit above the panel. On short windows (GUI scale 3) the centred panel leaves no room for them,
+        // so move it down as far as the window allows.
+        topPos = Math.max(topPos, Math.min(TAB_Y_OFFSET, height - imageHeight));
 
         frameColorBox = new EditBox(font, leftPos + STYLE_FRAME_BOX_X + 1, topPos + STYLE_FRAME_BOX_Y + 1, STYLE_BOX_WIDTH, STYLE_BOX_HEIGHT, Components.translatable("container.deepnullreforged.null_workbench.frame_color"));
         frameColorBox.setMaxLength(7);
