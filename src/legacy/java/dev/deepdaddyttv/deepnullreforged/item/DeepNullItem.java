@@ -85,9 +85,9 @@ public class DeepNullItem extends Item {
                 if (delegated.getResult().consumesAction()) {
                     if (ItemStack.isSame(usable, resultStack) && ItemStack.tagMatches(usable, resultStack)) {
                         int consumed = Math.max(0, before - resultStack.getCount());
-                        if (consumed > 0) handler.extractItem(selected, consumed, false);
+                        if (consumed > 0) handler.extractItemIgnoreExtractionMode(selected, consumed, false);
                     } else {
-                        handler.extractItem(selected, 1, false);
+                        handler.extractItemIgnoreExtractionMode(selected, 1, false);
                         ItemStack remainder = handler.insertMatching(resultStack, true);
                         if (!remainder.isEmpty() && !player.addItem(remainder)) player.drop(remainder, false);
                     }
@@ -119,9 +119,13 @@ public class DeepNullItem extends Item {
         int selected = Math.max(0, Math.min(handler.getSlots() - 1, bag.getOrCreateTag().getInt(SELECTED_SLOT_TAG)));
         ItemStack stored = handler.getStackInSlot(selected);
         if (stored.isEmpty()) return ActionResultType.PASS;
+        // Placement keeps back both the slot's placement and extraction amounts (main line).
+        int available = player.abilities.instabuild ? stored.getMaxStackSize()
+                : Math.min(handler.getExtractableAmount(selected), handler.getPlaceableAmount(selected));
+        if (available <= 0) return ActionResultType.PASS;
 
         ItemStack usable = stored.copy();
-        usable.setCount(Math.min(stored.getCount(), stored.getMaxStackSize()));
+        usable.setCount(Math.min(available, Math.min(stored.getCount(), stored.getMaxStackSize())));
         int before = usable.getCount();
         net.minecraft.util.math.BlockRayTraceResult hit = new net.minecraft.util.math.BlockRayTraceResult(
                 context.getClickLocation(), context.getClickedFace(), context.getClickedPos(), context.isInside());

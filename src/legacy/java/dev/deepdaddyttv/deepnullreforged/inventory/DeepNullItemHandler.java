@@ -11,6 +11,7 @@ import net.minecraftforge.items.ItemHandlerHelper;
 import net.minecraftforge.items.ItemStackHandler;
 
 import javax.annotation.Nonnull;
+import java.util.Arrays;
 
 public class DeepNullItemHandler extends ItemStackHandler {
     public static final String INVENTORY_TAG = "DeepNullInventory";
@@ -18,11 +19,19 @@ public class DeepNullItemHandler extends ItemStackHandler {
     private final DeepNullTier tier;
     private boolean loading;
     private CompoundNBT lastSaved;
+    private final ItemExtractionMode[] extractionModes;
+    private final int[] customExtractionAmounts;
+    private final ItemPlacementMode[] placementModes;
 
     public DeepNullItemHandler(ItemStack owner, DeepNullTier tier) {
         super(tier.slots());
         this.owner = owner;
         this.tier = tier;
+        this.extractionModes = new ItemExtractionMode[tier.slots()];
+        this.customExtractionAmounts = new int[tier.slots()];
+        this.placementModes = new ItemPlacementMode[tier.slots()];
+        Arrays.fill(extractionModes, ItemExtractionMode.KEEP_1);
+        Arrays.fill(placementModes, ItemPlacementMode.KEEP_1);
         lastSaved = owner.getTagElement(INVENTORY_TAG);
         if (lastSaved != null) deserializeNBT(lastSaved);
     }
@@ -113,17 +122,40 @@ public class DeepNullItemHandler extends ItemStackHandler {
         return remainder;
     }
 
+    /** Automation and hand extraction: keeps back the slot's extraction-mode amount (main line). */
     @Override
     @Nonnull
     public ItemStack extractItem(int slot, int amount, boolean simulate) {
+        return extract(slot, amount, simulate, false);
+    }
+
+    /** Internal consumption (use, feeding) and docked-Null hand access ignore the extraction mode. */
+    @Nonnull
+    public ItemStack extractItemIgnoreExtractionMode(int slot, int amount, boolean simulate) {
+        return extract(slot, amount, simulate, true);
+    }
+
+    /** Dock automation treats the default Keep 1 mode as extract-all, like the main line. */
+    @Nonnull
+    public ItemStack extractItemForDockAutomation(int slot, int amount, boolean simulate) {
+        refresh();
+        validateSlotIndex(slot);
+        return extract(slot, amount, simulate, extractionModes[slot] == ItemExtractionMode.KEEP_1);
+    }
+
+    private ItemStack extract(int slot, int amount, boolean simulate, boolean ignoreExtractionMode) {
         refresh();
         validateSlotIndex(slot);
         if (amount <= 0) return ItemStack.EMPTY;
         ItemStack existing = stacks.get(slot);
         if (existing.isEmpty()) return ItemStack.EMPTY;
 
-        int extracted = Math.min(amount, existing.getCount());
-        if (tier.creative()) extracted = Math.min(amount, existing.getMaxStackSize());
+        // Creative storage is endless, so it hands out up to a stack whatever its stored count.
+        int available = !ignoreExtractionMode ? getExtractableAmount(slot)
+                : tier.creative() ? existing.getMaxStackSize() : existing.getCount();
+        int extracted = Math.min(amount, available);
+        if (!ignoreExtractionMode) extracted = Math.min(extracted, existing.getMaxStackSize());
+        if (extracted <= 0) return ItemStack.EMPTY;
         ItemStack result = ItemHandlerHelper.copyStackWithSize(existing, extracted);
         if (!simulate && !tier.creative()) {
             existing.shrink(extracted);
@@ -131,6 +163,99 @@ public class DeepNullItemHandler extends ItemStackHandler {
             onContentsChanged(slot);
         }
         return result;
+    }
+
+    public ItemExtractionMode getExtractionMode(int slot) {
+        refresh();
+        validateSlotIndex(slot);
+        return extractionModes[slot];
+    }
+
+    public int getExtractionMinimum(int slot) {
+        refresh();
+        validateSlotIndex(slot);
+        return extractionModes[slot] == ItemExtractionMode.CUSTOM
+                ? Math.max(0, customExtractionAmounts[slot])
+                : Math.max(0, extractionModes[slot].keptAmount());
+    }
+
+    public net.minecraft.util.text.ITextComponent getExtractionTooltip(int slot) {
+        return getExtractionMode(slot).tooltip(getExtractionMinimum(slot));
+    }
+
+    public void setExtractionMode(int slot, ItemExtractionMode mode) {
+        refresh();
+        validateSlotIndex(slot);
+        extractionModes[slot] = mode == null ? ItemExtractionMode.KEEP_1 : mode;
+        if (extractionModes[slot] != ItemExtractionMode.CUSTOM) customExtractionAmounts[slot] = 0;
+        saveOwner();
+    }
+
+    /** Sets a kept amount, snapping 0/1/16/64 to their named modes and anything else to Custom. */
+    public boolean setCustomExtractionMinimum(int slot, int amount) {
+        refresh();
+        validateSlotIndex(slot);
+        int clamped = Math.max(0, Math.min(getSlotLimit(slot), amount));
+        ItemExtractionMode next;
+        switch (clamped) {
+            case 0: next = ItemExtractionMode.KEEP_NONE; break;
+            case 1: next = ItemExtractionMode.KEEP_1; break;
+            case 16: next = ItemExtractionMode.KEEP_16; break;
+            case 64: next = ItemExtractionMode.KEEP_64; break;
+            default: next = ItemExtractionMode.CUSTOM;
+        }
+        int nextAmount = next == ItemExtractionMode.CUSTOM ? clamped : 0;
+        if (extractionModes[slot] == next && customExtractionAmounts[slot] == nextAmount) return false;
+        extractionModes[slot] = next;
+        customExtractionAmounts[slot] = nextAmount;
+        saveOwner();
+        return true;
+    }
+
+    public void cycleExtractionMode(int slot, boolean forward) {
+        setExtractionMode(slot, getExtractionMode(slot).cycle(forward));
+    }
+
+    public ItemPlacementMode getPlacementMode(int slot) {
+        refresh();
+        validateSlotIndex(slot);
+        return placementModes[slot];
+    }
+
+    public void setPlacementMode(int slot, ItemPlacementMode mode) {
+        refresh();
+        validateSlotIndex(slot);
+        placementModes[slot] = mode == null ? ItemPlacementMode.KEEP_1 : mode;
+        saveOwner();
+    }
+
+    public void cyclePlacementMode(int slot, boolean forward) {
+        setPlacementMode(slot, getPlacementMode(slot).cycle(forward));
+    }
+
+    public int getExtractableAmount(int slot) {
+        ItemStack stack = getStackInSlot(slot);
+        if (stack.isEmpty()) return 0;
+        int kept = getExtractionMinimum(slot);
+        if (kept == Integer.MAX_VALUE) return 0;
+        if (tier.creative()) return stack.getMaxStackSize();
+        return Math.max(0, stack.getCount() - kept);
+    }
+
+    public int getPlaceableAmount(int slot) {
+        ItemStack stack = getStackInSlot(slot);
+        if (stack.isEmpty()) return 0;
+        int kept = getPlacementMode(slot).keptAmount();
+        if (kept == Integer.MAX_VALUE) return 0;
+        if (tier.creative()) return stack.getMaxStackSize();
+        return Math.max(0, stack.getCount() - kept);
+    }
+
+    /** What a shift-click can take: the extractable amount, capped at one stack. */
+    public ItemStack getExtractableStackInSlot(int slot) {
+        ItemStack stack = getStackInSlot(slot);
+        int amount = Math.min(stack.getMaxStackSize(), getExtractableAmount(slot));
+        return amount <= 0 ? ItemStack.EMPTY : ItemHandlerHelper.copyStackWithSize(stack, amount);
     }
 
     public ItemStack insertMatching(ItemStack incoming, boolean allowEmptySlot) {
@@ -196,6 +321,11 @@ public class DeepNullItemHandler extends ItemStackHandler {
 
     @Override
     protected void onContentsChanged(int slot) {
+        // An emptied slot forgets its extraction setting; placement modes persist (main line).
+        if (stacks.get(slot).isEmpty()) {
+            extractionModes[slot] = ItemExtractionMode.KEEP_1;
+            customExtractionAmounts[slot] = 0;
+        }
         if (!loading) saveOwner();
     }
 
@@ -221,7 +351,45 @@ public class DeepNullItemHandler extends ItemStackHandler {
         }
         CompoundNBT root = new CompoundNBT();
         root.put("Items", list);
+        int[] extraction = new int[extractionModes.length];
+        int[] placement = new int[placementModes.length];
+        for (int slot = 0; slot < extraction.length; slot++) {
+            extraction[slot] = extractionModes[slot].ordinal();
+            placement[slot] = placementModes[slot].ordinal();
+        }
+        root.putIntArray("ExtractionModes", extraction);
+        root.putIntArray("CustomExtractionModes", Arrays.copyOf(customExtractionAmounts, customExtractionAmounts.length));
+        root.putIntArray("PlacementModes", placement);
         return root;
+    }
+
+    private void readModes(CompoundNBT root) {
+        int[] extraction = root.getIntArray("ExtractionModes");
+        int[] custom = root.getIntArray("CustomExtractionModes");
+        int[] placement = root.getIntArray("PlacementModes");
+        ItemExtractionMode[] extractionValues = ItemExtractionMode.values();
+        ItemPlacementMode[] placementValues = ItemPlacementMode.values();
+        for (int slot = 0; slot < extractionModes.length; slot++) {
+            int e = slot < extraction.length ? extraction[slot] : -1;
+            int p = slot < placement.length ? placement[slot] : -1;
+            extractionModes[slot] = e >= 0 && e < extractionValues.length ? extractionValues[e] : ItemExtractionMode.KEEP_1;
+            placementModes[slot] = p >= 0 && p < placementValues.length ? placementValues[p] : ItemPlacementMode.KEEP_1;
+            customExtractionAmounts[slot] = slot < custom.length ? custom[slot] : 0;
+            // Same clean-up as the main line's sanitizeState.
+            if (stacks.get(slot).isEmpty()) {
+                extractionModes[slot] = ItemExtractionMode.KEEP_1;
+                customExtractionAmounts[slot] = 0;
+            } else if (extractionModes[slot] == ItemExtractionMode.CUSTOM) {
+                if (customExtractionAmounts[slot] <= 0) {
+                    extractionModes[slot] = ItemExtractionMode.KEEP_NONE;
+                    customExtractionAmounts[slot] = 0;
+                } else {
+                    customExtractionAmounts[slot] = Math.min(customExtractionAmounts[slot], getSlotLimit(slot));
+                }
+            } else {
+                customExtractionAmounts[slot] = 0;
+            }
+        }
     }
 
     @Override
@@ -240,6 +408,7 @@ public class DeepNullItemHandler extends ItemStackHandler {
             }
             stacks.set(slot, stack);
         }
+        readModes(root);
         loading = false;
         onLoad();
     }

@@ -81,6 +81,9 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "hotkeys/global and per-Null toggles gate pickup", this::hotkeyPickupToggles);
         check(failures, "storage/saved Count byte never overflows", this::savedCountByte);
         check(failures, "upgrades/install message names the consumed upgrade", this::installMessage);
+        check(failures, "modes/extraction keeps back the slot amount and persists", this::extractionModes);
+        check(failures, "modes/shift-click and dock automation follow extraction modes", this::extractionPaths);
+        check(failures, "modes/slot clicks cycle extraction and placement, placement gates use", this::modeClicks);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
         java.nio.file.Files.createDirectories(report.getParent());
@@ -356,6 +359,81 @@ public final class OpenIssueRegressions implements IDataProvider {
         PlayerEntity clone = player();
         dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState.copyForClone(original, clone);
         require(!dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState.isGlobalAutoPickupEnabled(clone), "global toggle lost on respawn");
+    }
+    private void extractionModes() {
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        handler.insertItem(0, new ItemStack(Items.DIRT, 10), false);
+        require(handler.getExtractionMode(0) == dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_1, "default is not Keep 1");
+        require(handler.extractItem(0, 64, true).getCount() == 9, "Keep 1 extracted the last item");
+        handler.setExtractionMode(0, dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_ALL);
+        require(handler.extractItem(0, 64, true).isEmpty(), "Keep All extracted");
+        require(handler.extractItemIgnoreExtractionMode(0, 64, true).getCount() == 10, "internal use blocked by mode");
+        require(handler.setCustomExtractionMinimum(0, 4) && handler.getExtractionMode(0)
+                == dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.CUSTOM, "custom amount not stored");
+        handler.setPlacementMode(0, dev.deepdaddyttv.deepnullreforged.inventory.ItemPlacementMode.KEEP_NONE);
+        DeepNullItemHandler restored = ((DeepNullItem) bag.getItem()).createHandler(ItemStack.of(bag.save(new CompoundNBT())));
+        require(restored.getExtractionMinimum(0) == 4 && restored.extractItem(0, 64, true).getCount() == 6, "custom amount not persisted");
+        require(restored.getPlacementMode(0) == dev.deepdaddyttv.deepnullreforged.inventory.ItemPlacementMode.KEEP_NONE, "placement not persisted");
+        require(handler.setCustomExtractionMinimum(0, 16) && handler.getExtractionMode(0)
+                == dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_16, "16 did not snap to Keep 16");
+        handler.extractItemIgnoreExtractionMode(0, 10, false);
+        require(handler.getExtractionMode(0) == dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_1, "emptied slot kept its mode");
+    }
+    private void extractionPaths() {
+        PlayerEntity player = player();
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        handler.insertItem(0, new ItemStack(Items.DIRT, 10), false);
+        DeepNullMenu menu = new DeepNullMenu(1, player.inventory, handler, Hand.MAIN_HAND, DeepNullTier.byId(2));
+        menu.quickMoveStack(player, 0);
+        require(handler.getStackInSlot(0).getCount() == 1 && player.inventory.countItem(Items.DIRT) == 9, "shift-click ignored Keep 1");
+        menu.clicked(0, 0, ClickType.PICKUP, player);
+        require(handler.getStackInSlot(0).getCount() == 1 && player.inventory.getCarried().isEmpty(), "pickup took the kept item");
+        handler.insertItem(0, new ItemStack(Items.DIRT, 63), false);
+        player.inventory.items.set(0, new ItemStack(Items.DIRT, 64));
+        menu.quickMoveStack(player, menu.slots.size() - 9);
+        require(handler.getStackInSlot(0).getCount() == 128 && handler.getStackInSlot(1).isEmpty()
+                && player.inventory.items.get(0).isEmpty(), "shift-click opened a new slot instead of merging");
+
+        DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+        ItemStack docked = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        ((DeepNullItem) docked.getItem()).createHandler(docked).insertItem(0, new ItemStack(Items.CLAY, 5), false);
+        require(dock.insertNull(docked), "dock refused Null");
+        IItemHandler automation = dock.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, Direction.UP).orElseThrow(AssertionError::new);
+        require(automation.extractItem(0, 64, false).getCount() == 5, "dock Keep 1 did not extract everything");
+        ItemStack held = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        IItemHandler capability = held.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY).orElseThrow(AssertionError::new);
+        capability.insertItem(0, new ItemStack(Items.CLAY, 5), false);
+        require(capability.extractItem(0, 64, false).getCount() == 4, "held capability ignored Keep 1");
+    }
+    private void modeClicks() {
+        PlayerEntity player = player();
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        handler.insertItem(0, new ItemStack(Items.STONE, 3), false);
+        handler.insertItem(1, new ItemStack(Items.DIRT, 3), false);
+        player.containerMenu = new DeepNullMenu(1, player.inventory, handler, Hand.MAIN_HAND, DeepNullTier.byId(2));
+        dev.deepdaddyttv.deepnullreforged.network.MenuSlotActionPacket.apply(player, 0, dev.deepdaddyttv.deepnullreforged.network.MenuSlotActionPacket.CYCLE_EXTRACTION_FORWARD);
+        require(handler.getExtractionMode(0) == dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_16, "Ctrl+click did not cycle forward");
+        dev.deepdaddyttv.deepnullreforged.network.MenuSlotActionPacket.apply(player, 0, dev.deepdaddyttv.deepnullreforged.network.MenuSlotActionPacket.CYCLE_EXTRACTION_BACKWARD);
+        dev.deepdaddyttv.deepnullreforged.network.MenuSlotActionPacket.apply(player, 0, dev.deepdaddyttv.deepnullreforged.network.MenuSlotActionPacket.CYCLE_EXTRACTION_BACKWARD);
+        require(handler.getExtractionMode(0) == dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_ALL, "Ctrl+right-click did not cycle back");
+        dev.deepdaddyttv.deepnullreforged.network.MenuSlotActionPacket.apply(player, 0, dev.deepdaddyttv.deepnullreforged.network.MenuSlotActionPacket.CYCLE_PLACEMENT_BACKWARD);
+        require(handler.getPlacementMode(0) == dev.deepdaddyttv.deepnullreforged.inventory.ItemPlacementMode.KEEP_ALL, "P+right-click did not cycle back");
+        require(dev.deepdaddyttv.deepnullreforged.network.MenuSlotActionPacket.apply(player, 1, dev.deepdaddyttv.deepnullreforged.network.MenuSlotActionPacket.SELECT)
+                && bag.getTag().getInt(DeepNullItem.SELECTED_SLOT_TAG) == 1, "Alt+click did not select");
+        require(!dev.deepdaddyttv.deepnullreforged.network.MenuSlotActionPacket.apply(player, 5, dev.deepdaddyttv.deepnullreforged.network.MenuSlotActionPacket.SELECT), "selected an empty slot");
+        // Placement Keep 1 (default) leaves the last block in the Null.
+        handler.extractItemIgnoreExtractionMode(1, 2, false);
+        handler.setExtractionMode(1, dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_NONE);
+        require(handler.getPlaceableAmount(1) == 0 && handler.getPlaceableAmount(0) == 0, "placement ignored its kept amount");
+        World world = mock(World.class);
+        ItemUseContext context = mock(ItemUseContext.class);
+        when(context.getPlayer()).thenReturn(player);
+        when(context.getItemInHand()).thenReturn(bag);
+        when(context.getLevel()).thenReturn(world);
+        require(bag.getItem().useOn(context) == net.minecraft.util.ActionResultType.PASS, "placed the kept block");
     }
     private void installMessage() {
         PlayerEntity player = player();

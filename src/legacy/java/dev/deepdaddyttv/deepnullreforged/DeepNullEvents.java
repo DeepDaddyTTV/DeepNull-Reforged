@@ -186,7 +186,7 @@ public class DeepNullEvents {
                     ItemStack serving = food.copy();
                     serving.setCount(1);
                     player.eat(player.level, serving);
-                    handler.extractItem(storedSlot, 1, false);
+                    handler.extractItemIgnoreExtractionMode(storedSlot, 1, false);
                     return;
                 }
             }

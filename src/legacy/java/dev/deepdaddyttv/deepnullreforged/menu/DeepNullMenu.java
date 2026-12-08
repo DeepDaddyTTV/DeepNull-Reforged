@@ -81,6 +81,14 @@ public class DeepNullMenu extends Container {
         return tier;
     }
 
+    public DeepNullItemHandler getHandler() {
+        return handler;
+    }
+
+    public Hand getHand() {
+        return hand;
+    }
+
     @Override
     public void addSlotListener(IContainerListener listener) {
         super.addSlotListener(listener);
@@ -153,9 +161,22 @@ public class DeepNullMenu extends Container {
         result = source.copy();
         int storageSlots = tier.slots();
         if (index < storageSlots) {
-            if (!moveItemStackTo(source, storageSlots, slots.size(), true)) return ItemStack.EMPTY;
+            // Shift-click takes what the slot's extraction mode allows, one stack at a time (main line).
+            ItemStack movable = handler.getExtractableStackInSlot(index);
+            if (movable.isEmpty()) return ItemStack.EMPTY;
+            ItemStack remaining = movable.copy();
+            if (!moveItemStackTo(remaining, storageSlots, slots.size(), true)) return ItemStack.EMPTY;
+            int moved = movable.getCount() - remaining.getCount();
+            if (moved <= 0) return ItemStack.EMPTY;
+            handler.extractItem(index, moved, false);
+            slot.setChanged();
+            return ItemStack.EMPTY;
         } else {
-            if (!moveItemStackTo(source, 0, storageSlots, false)) return ItemStack.EMPTY;
+            // Merge into a slot already holding the item before opening a new one: vanilla
+            // merging stops at 64, so a full-stack slot would look full (main line inserts by match).
+            ItemStack remainder = handler.insertMatching(source.copy(), true);
+            if (remainder.getCount() == source.getCount()) return ItemStack.EMPTY;
+            source.setCount(remainder.getCount());
         }
         if (source.isEmpty()) slot.set(ItemStack.EMPTY); else slot.setChanged();
         return result;
