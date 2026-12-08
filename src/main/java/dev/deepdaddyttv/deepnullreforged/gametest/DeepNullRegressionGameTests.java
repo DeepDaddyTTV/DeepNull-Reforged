@@ -176,8 +176,12 @@ public final class DeepNullRegressionGameTests {
         GameTestAsserts.assertValueEqual(helper, inventory.getExtractionMinimum(2), 1, "Empty slots should remain at Keep 1");
 
         inventory.setStackInSlot(0, ItemStack.EMPTY);
-        GameTestAsserts.assertValueEqual(helper, inventory.getExtractionMode(0), ItemExtractionMode.KEEP_1, "Cleared slot should reset to Keep 1");
-        GameTestAsserts.assertValueEqual(helper, inventory.getExtractionMinimum(0), 1, "Cleared slot minimum should reset to 1");
+        GameTestAsserts.assertValueEqual(helper, inventory.getExtractionMode(0), ItemExtractionMode.KEEP_16, "A cleared slot keeps its extraction mode");
+        GameTestAsserts.assertValueEqual(helper, inventory.getExtractionMinimum(0), 16, "A cleared slot keeps its custom amount");
+        DeepNullInventory reopened = new DeepNullInventory(DeepNullTier.REDSTONE, inventory.backingStack(), helper.getLevel().registryAccess(), null);
+        GameTestAsserts.assertValueEqual(helper, reopened.getExtractionMinimum(0), 16, "The kept setting survives a save and reload");
+        reopened.insertItem(0, new ItemStack(Items.COBBLESTONE, 20), false);
+        GameTestAsserts.assertValueEqual(helper, reopened.getExtractionMinimum(0), 16, "Refilling the slot uses the remembered setting");
         helper.succeed();
     }
 
