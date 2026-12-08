@@ -52,6 +52,8 @@ Supported targets include:
 - vanilla crafting tables
 - compatible modded crafting menus with a normal crafting matrix
 
+If this causes trouble with a modded crafting table, set `enableJeiCraftingTransfer` to `false` in the common config. JEI then handles crafting grids on its own, and the Null Workbench keeps its JEI transfer.
+
 ## Docking Station
 
 The docking station exposes:

@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.network;
 
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
@@ -605,6 +606,9 @@ public final class DeepNullPayloads {
     }
 
     private static void handleCraftingTransfer(CraftingTransferPayload payload, ServerPlayer player) {
+        if (!DeepNullConfig.enableJeiCraftingTransfer()) {
+            return;
+        }
         ResourceKey<net.minecraft.world.item.crafting.Recipe<?>> recipeKey = ResourceKey.create(Registries.RECIPE, payload.recipeId());
         RecipeHolder<?> recipeHolder = player.level() instanceof ServerLevel serverLevel
                 ? serverLevel.recipeAccess().byKey(recipeKey).orElse(null)

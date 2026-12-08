@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.integration.jei;
 
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.client.DeepNullFluidScreen;
 import dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen;
@@ -115,8 +116,11 @@ public final class DeepNullJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
-        for (DeepNullCraftingTransferHandler transferHandler : createCraftingTransferHandlers(registration.getTransferHelper())) {
-            registration.addRecipeTransferHandler(transferHandler, RecipeTypes.CRAFTING);
+        // With the option off, JEI keeps its own transfer for crafting grids.
+        if (DeepNullConfig.enableJeiCraftingTransfer()) {
+            for (DeepNullCraftingTransferHandler transferHandler : createCraftingTransferHandlers(registration.getTransferHelper())) {
+                registration.addRecipeTransferHandler(transferHandler, RecipeTypes.CRAFTING);
+            }
         }
         registration.addRecipeTransferHandler(new NullWorkbenchRecipeTransferHandler(registration.getTransferHelper()), NullWorkbenchRecipeCategory.RECIPE_TYPE);
     }
