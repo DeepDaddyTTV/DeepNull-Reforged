@@ -23,7 +23,10 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Collections;
+import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 final class DeepNullGameTestSupport {
     static final String EMPTY_TEMPLATE_NAMESPACE = "fabric-gametest-api-v1";
@@ -108,8 +111,13 @@ final class DeepNullGameTestSupport {
         return total;
     }
 
+    private static final Map<GameTestHelper, ServerPlayer> TEST_PLAYERS = Collections.synchronizedMap(new WeakHashMap<>());
+
     static ServerPlayer fakePlayer(GameTestHelper helper) {
-        ServerPlayer player = ModList.get().isLoaded("cardinal-components-base") ? detachedPlayer(helper) : helper.makeMockServerPlayerInLevel();
+        // One player per test: tests run side by side, so each gets its own inventory, open menu and position.
+        // Repeat calls in the same test get the same player.
+        ServerPlayer player = TEST_PLAYERS.computeIfAbsent(helper, key ->
+                ModList.get().isLoaded("cardinal-components-base") ? detachedPlayer(key) : key.makeMockServerPlayerInLevel());
         player.getInventory().clearContent();
         player.containerMenu = player.inventoryMenu;
         player.moveTo(
