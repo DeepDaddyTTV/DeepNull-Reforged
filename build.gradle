@@ -7,6 +7,7 @@ plugins {
 def includeJeiRuntime = providers.gradleProperty("includeJeiRuntime").map(Boolean.&parseBoolean).orElse(false)
 def includeAe2Runtime = providers.gradleProperty("includeAe2Runtime").map(Boolean.&parseBoolean).orElse(false)
 def includeMekanismRuntime = providers.gradleProperty("includeMekanismRuntime").map(Boolean.&parseBoolean).orElse(false)
+def includeRefinedStorageRuntime = providers.gradleProperty("includeRefinedStorageRuntime").map(Boolean.&parseBoolean).orElse(false)
 
 tasks.named('wrapper', Wrapper).configure {
     // Define wrapper values here so as to not have to always do so when updating gradlew.properties.
@@ -25,6 +26,10 @@ repositories {
     mavenCentral()
     maven { url = 'https://maven.blamejared.com' }
     maven { url = 'https://modmaven.dev/' }
+    maven {
+        url = 'https://maven.creeperhost.net/'
+        content { includeGroup 'com.refinedmods.refinedstorage' }
+    }
 }
 
 base {
@@ -116,6 +121,12 @@ dependencies {
     compileOnly "mekanism:Mekanism:${mekanism_artifact_version}"
     if (includeMekanismRuntime.get()) {
         localRuntime "mekanism:Mekanism:${mekanism_artifact_version}"
+    }
+    compileOnly "com.refinedmods.refinedstorage:refinedstorage-common-api:${refinedstorage_version}"
+    // ItemResource and FluidResource are not in the API jars.
+    compileOnly("com.refinedmods.refinedstorage:refinedstorage-common:${refinedstorage_version}") { transitive = false }
+    if (includeRefinedStorageRuntime.get()) {
+        localRuntime "com.refinedmods.refinedstorage:refinedstorage-neoforge:${refinedstorage_version}"
     }
 
     testImplementation platform("org.junit:junit-bom:5.12.1")
