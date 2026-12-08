@@ -43,6 +43,9 @@ public final class DeepNullCiSmokeClient {
                     || !dev.deepdaddyttv.deepnullreforged.client.ClientModEvents.isTertiaryGuiButton(2)) {
                 throw new IllegalStateException("GUI mouse actions no longer match screen buttons");
             }
+            // Load every mixin target now, so a client mixin that names a missing method fails here
+            // instead of the first time a player opens a container.
+            org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment().audit();
             stopRequested = true;
             DeepNullReforged.LOGGER.info("DeepNull Fabric CI smoke: client reached menu screen {}, shutting down", screenName);
             minecraft.stop();
