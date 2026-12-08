@@ -22,6 +22,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.world.Containers;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.TickableBlockEntity;
@@ -214,6 +216,11 @@ public class NullWorkbenchBlockEntity extends BlockEntity implements TickableBlo
     }
 
     public boolean applyStyleColors(int frameColor, int glassColor) {
+        return applyStyleColors(frameColor, glassColor, null);
+    }
+
+    /** Applies colours, and a glass variant when a style item is in its slot. The item replaced is handed back. */
+    public boolean applyStyleColors(int frameColor, int glassColor, @Nullable Player player) {
         ItemStack input = items.getStackInSlot(NULL_SLOT);
         if (!DeepNullStyle.isNull(input)) return false;
         ItemStack modifier = items.getStackInSlot(STYLE_MODIFIER_SLOT);
@@ -225,6 +232,8 @@ public class NullWorkbenchBlockEntity extends BlockEntity implements TickableBlo
             ItemStack remaining = modifier.copy();
             remaining.shrink(1);
             items.setStackInSlot(STYLE_MODIFIER_SLOT, remaining.isEmpty() ? ItemStack.EMPTY : remaining);
+            refund(DeepNullStyle.takeStyleModifier(styled), player);
+            DeepNullStyle.rememberStyleModifier(styled, modifier);
         }
         items.setStackInSlot(NULL_SLOT, styled);
         setChangedAndSync();
@@ -232,13 +241,31 @@ public class NullWorkbenchBlockEntity extends BlockEntity implements TickableBlo
     }
 
     public boolean resetStyleColors() {
+        return resetStyleColors(null);
+    }
+
+    /**
+     * Puts the Null's style back to default and hands back the item that gave it its glass variant. The item goes
+     * to the player, not the style slot, so the next Apply uses nothing unless the player puts a new item in.
+     */
+    public boolean resetStyleColors(@Nullable Player player) {
         ItemStack input = items.getStackInSlot(NULL_SLOT);
         if (!DeepNullStyle.isNull(input)) return false;
         ItemStack styled = input.copy();
         DeepNullStyle.resetStyle(styled);
+        refund(DeepNullStyle.takeStyleModifier(styled), player);
         items.setStackInSlot(NULL_SLOT, styled);
         setChangedAndSync();
         return true;
+    }
+
+    private void refund(ItemStack stack, @Nullable Player player) {
+        if (stack.isEmpty() || level == null) return;
+        if (player != null) {
+            if (!player.inventory.add(stack)) player.drop(stack, false);
+        } else {
+            Containers.dropItemStack(level, worldPosition.getX() + 0.5D, worldPosition.getY() + 1.0D, worldPosition.getZ() + 0.5D, stack);
+        }
     }
 
     public void setChangedAndSync() {

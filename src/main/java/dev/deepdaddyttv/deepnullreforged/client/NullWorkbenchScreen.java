@@ -391,6 +391,8 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         if (!insideAbsolute(mouseX, mouseY, tabX(index), tabY(), TAB_WIDTH, TAB_HEIGHT)) return false;
         if (activeTab != target) {
             activeTab = target;
+            menu.setActiveTab(target.ordinal());
+            clickMenuButton(NullWorkbenchMenu.BUTTON_TAB_BASE + target.ordinal());
             refreshStyleFields();
             updateWidgetVisibility();
             updateMachineSlotState();
