@@ -1,8 +1,12 @@
 package dev.deepdaddyttv.deepnullreforged.client.render;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Rotations;
+
+import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
+
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
+import com.mojang.math.Vector3f;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismClientCompat;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullContentMode;
@@ -24,21 +28,19 @@ import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BannerItem;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.client.renderer.block.model.ItemTransforms.TransformType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.TorchBlock;
-import net.neoforged.neoforge.client.event.ModelEvent;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
-import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
-import net.neoforged.neoforge.client.textures.FluidSpriteCache;
-import net.neoforged.neoforge.fluids.FluidStack;
-import org.joml.Vector3f;
+import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import dev.deepdaddyttv.deepnullreforged.compat.FluidSpriteCache;
+import net.minecraftforge.fluids.FluidStack;
 
 public final class DeepNullItemRendering {
     private static final IClientItemExtensions EXTENSIONS = new IClientItemExtensions() {
@@ -51,24 +53,9 @@ public final class DeepNullItemRendering {
     private DeepNullItemRendering() {
     }
 
-    public static void registerClientExtensions(RegisterClientExtensionsEvent event) {
-        event.registerItem(
-                EXTENSIONS,
-                ModItems.REDSTONE_DEEP_NULL.get(),
-                ModItems.LAPIS_DEEP_NULL.get(),
-                ModItems.IRON_DEEP_NULL.get(),
-                ModItems.GOLD_DEEP_NULL.get(),
-                ModItems.DIAMOND_DEEP_NULL.get(),
-                ModItems.EMERALD_DEEP_NULL.get(),
-                ModItems.CREATIVE_DEEP_NULL.get(),
-                ModItems.REDSTONE_DAMP_NULL.get(),
-                ModItems.LAPIS_DAMP_NULL.get(),
-                ModItems.IRON_DAMP_NULL.get(),
-                ModItems.GOLD_DAMP_NULL.get(),
-                ModItems.DIAMOND_DAMP_NULL.get(),
-                ModItems.EMERALD_DAMP_NULL.get(),
-                ModItems.CREATIVE_DAMP_NULL.get()
-        );
+    /** Client extensions shared by every DeepNull and DampNull item. */
+    public static IClientItemExtensions extensions() {
+        return EXTENSIONS;
     }
 
     public static void registerAdditionalModels(ModelEvent.RegisterAdditional event) {
@@ -94,7 +81,7 @@ public final class DeepNullItemRendering {
         }
 
         Minecraft minecraft = Minecraft.getInstance();
-        HolderLookup.Provider registries = minecraft.level == null ? null : minecraft.level.registryAccess();
+        RegistryAccess registries = minecraft.level == null ? null : minecraft.level.registryAccess();
         DeepNullInventory.SelectedRenderPreview preview = DeepNullInventory.peekSelectedForRender(deepNullStack, deepNullItem instanceof DampNullItem, registries);
         return new RenderContents(preview.itemStack(), preview.fluidStack(), preview.chemicalStack(), preview.contentMode());
     }
@@ -118,7 +105,7 @@ public final class DeepNullItemRendering {
         }
 
         @Override
-        public void renderByItem(ItemStack stack, ItemDisplayContext displayContext, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        public void renderByItem(ItemStack stack, TransformType displayContext, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
             Minecraft minecraft = Minecraft.getInstance();
             ItemRenderer itemRenderer = minecraft.getItemRenderer();
             BakedModel baseModel = getBaseModel(stack);
@@ -130,20 +117,20 @@ public final class DeepNullItemRendering {
             }
 
             if (renderContents.contentMode() == DeepNullContentMode.FLUIDS) {
-                if (!renderContents.storedFluid().isEmpty() && displayContext != ItemDisplayContext.GUI) {
+                if (!renderContents.storedFluid().isEmpty() && displayContext != TransformType.GUI) {
                     poseStack.pushPose();
                     applyContainedFluidTransform(poseStack, displayContext);
                     applyContainedFluidSpin(poseStack);
                     renderStoredFluid(renderContents.storedFluid(), poseStack, buffer, packedLight, packedOverlay);
                     poseStack.popPose();
-                } else if (!renderContents.storedChemical().isEmpty() && displayContext != ItemDisplayContext.GUI) {
+                } else if (!renderContents.storedChemical().isEmpty() && displayContext != TransformType.GUI) {
                     poseStack.pushPose();
                     applyContainedFluidTransform(poseStack, displayContext);
                     applyContainedFluidSpin(poseStack);
                     renderStoredChemical(renderContents.storedChemical(), poseStack, buffer, packedLight, packedOverlay);
                     poseStack.popPose();
                 }
-            } else if (!renderContents.selectedStack().isEmpty() && displayContext != ItemDisplayContext.GUI) {
+            } else if (!renderContents.selectedStack().isEmpty() && displayContext != TransformType.GUI) {
                 ItemStack selectedStack = renderContents.selectedStack();
                 BakedModel selectedModel = itemRenderer.getModel(selectedStack, minecraft.level, minecraft.player, 0);
                 poseStack.pushPose();
@@ -213,11 +200,11 @@ public final class DeepNullItemRendering {
                 int packedLight,
                 int packedOverlay
         ) {
-            ItemStack renderStack = selectedStack.copyWithCount(1);
+            ItemStack renderStack = Stacks.copyWithCount(selectedStack, 1);
             if (selectedModel.isCustomRenderer()) {
                 itemRenderer.render(
                         renderStack,
-                        ItemDisplayContext.NONE,
+                        TransformType.NONE,
                         false,
                         poseStack,
                         buffer,
@@ -240,7 +227,7 @@ public final class DeepNullItemRendering {
                 PoseStack poseStack,
                 ItemStack selectedStack,
                 BakedModel selectedModel,
-                ItemDisplayContext displayContext,
+                TransformType displayContext,
                 boolean blockLike
         ) {
             boolean firstPerson = displayContext.firstPerson();
@@ -293,17 +280,16 @@ public final class DeepNullItemRendering {
                 poseStack.translate(0.5D, 0.5D, 0.5D);
             }
 
-            Axis rotationAxis = customRendered
-                    ? Axis.of(new Vector3f(1.0F, Math.max(rotation, 1.0F), 1.0F))
-                    : Axis.of(new Vector3f(1.0F, 1.0F, 1.0F));
-            poseStack.mulPose(rotationAxis.rotationDegrees(rotation));
+                        poseStack.mulPose(customRendered
+                    ? Rotations.axisDegrees(1.0F, Math.max(rotation, 1.0F), 1.0F, rotation)
+                    : Rotations.axisDegrees(1.0F, 1.0F, 1.0F, rotation));
 
             if (blockLike) {
                 poseStack.translate(-0.5D, -0.5D, -0.5D);
             }
         }
 
-        private static void applyContainedFluidTransform(PoseStack poseStack, ItemDisplayContext displayContext) {
+        private static void applyContainedFluidTransform(PoseStack poseStack, TransformType displayContext) {
             boolean firstPerson = displayContext.firstPerson();
             poseStack.scale(firstPerson ? 0.55F : 0.5F, firstPerson ? 0.55F : 0.5F, firstPerson ? 0.55F : 0.5F);
             poseStack.translate(0.9D, firstPerson ? 1.18D : 0.9D, 0.9D);
@@ -311,7 +297,7 @@ public final class DeepNullItemRendering {
 
         private static void applyContainedFluidSpin(PoseStack poseStack) {
             float rotation = (Util.getMillis() % 24_000L) * 0.015F;
-            poseStack.mulPose(Axis.YP.rotationDegrees(rotation));
+            poseStack.mulPose(Vector3f.YP.rotationDegrees(rotation));
         }
 
         private static void renderStoredFluid(
@@ -333,7 +319,7 @@ public final class DeepNullItemRendering {
                 tint |= 0xFF000000;
             }
 
-            VertexConsumer vertexConsumer = buffer.getBuffer(RenderType.entityTranslucent(sprite.atlasLocation()));
+            VertexConsumer vertexConsumer = buffer.getBuffer(RenderType.entityTranslucent(sprite.atlas().location()));
             renderFluidCube(poseStack, vertexConsumer, sprite, tint, packedLight, packedOverlay);
         }
 
@@ -354,7 +340,7 @@ public final class DeepNullItemRendering {
                 tint |= 0xFF000000;
             }
 
-            VertexConsumer vertexConsumer = buffer.getBuffer(RenderType.entityTranslucent(sprite.atlasLocation()));
+            VertexConsumer vertexConsumer = buffer.getBuffer(RenderType.entityTranslucent(sprite.atlas().location()));
             renderChemicalCube(poseStack, vertexConsumer, sprite, tint, packedLight, packedOverlay);
         }
 
@@ -467,12 +453,13 @@ public final class DeepNullItemRendering {
                 float normalY,
                 float normalZ
         ) {
-            vertexConsumer.addVertex(pose.pose(), x, y, z)
-                    .setColor(tint)
-                    .setUv(u, v)
-                    .setOverlay(packedOverlay)
-                    .setLight(packedLight)
-                    .setNormal(pose, normalX, normalY, normalZ);
+            vertexConsumer.vertex(pose.pose(), x, y, z)
+                    .color((tint >> 16) & 0xFF, (tint >> 8) & 0xFF, tint & 0xFF, (tint >>> 24) & 0xFF)
+                    .uv(u, v)
+                    .overlayCoords(packedOverlay)
+                    .uv2(packedLight)
+                    .normal(pose.normal(), normalX, normalY, normalZ)
+                    .endVertex();
         }
 
         private static boolean isFullBlockItem(ItemStack stack) {
@@ -484,27 +471,27 @@ public final class DeepNullItemRendering {
         }
     }
 
-    private static ModelResourceLocation baseModelLocation(DeepNullTier tier) {
+    private static ResourceLocation baseModelLocation(DeepNullTier tier) {
         ResourceLocation id = DeepNullReforged.id("item/deep_null_base_" + tier.ordinalId());
-        return ModelResourceLocation.standalone(id);
+        return id;
     }
 
-    private static ModelResourceLocation dampBaseModelLocation(DeepNullTier tier) {
+    private static ResourceLocation dampBaseModelLocation(DeepNullTier tier) {
         ResourceLocation id = DeepNullReforged.id("item/damp_null_base_" + tier.ordinalId());
-        return ModelResourceLocation.standalone(id);
+        return id;
     }
 
-    private static ModelResourceLocation styledBaseModelLocation() {
+    private static ResourceLocation styledBaseModelLocation() {
         ResourceLocation id = DeepNullReforged.id("item/deep_null_styled");
-        return ModelResourceLocation.standalone(id);
+        return id;
     }
 
-    private static ModelResourceLocation styledDampBaseModelLocation() {
+    private static ResourceLocation styledDampBaseModelLocation() {
         ResourceLocation id = DeepNullReforged.id("item/damp_null_styled");
-        return ModelResourceLocation.standalone(id);
+        return id;
     }
 
-    private static ModelResourceLocation variantBaseModelLocation(DeepNullTier tier, boolean fluidOnly, StyleGlassVariant variant) {
+    private static ResourceLocation variantBaseModelLocation(DeepNullTier tier, boolean fluidOnly, StyleGlassVariant variant) {
         String path = switch (variant) {
             case CREEPER -> "item/deep_null_creeper_base_" + tier.ordinalId();
             case PICKAXE -> "item/deep_null_pickaxe_base_" + tier.ordinalId();
@@ -514,10 +501,10 @@ public final class DeepNullItemRendering {
                     ? "item/damp_null_base_" + tier.ordinalId()
                     : "item/deep_null_base_" + tier.ordinalId();
         };
-        return ModelResourceLocation.standalone(DeepNullReforged.id(path));
+        return DeepNullReforged.id(path);
     }
 
-    private static ModelResourceLocation styledVariantModelLocation(boolean fluidOnly, StyleGlassVariant variant) {
+    private static ResourceLocation styledVariantModelLocation(boolean fluidOnly, StyleGlassVariant variant) {
         String path = switch (variant) {
             case CREEPER -> "item/deep_null_creeper_styled";
             case PICKAXE -> "item/deep_null_pickaxe_styled";
@@ -525,7 +512,7 @@ public final class DeepNullItemRendering {
             case FISHING_ROD -> "item/damp_null_fishing_rod_styled";
             case DEFAULT -> fluidOnly ? "item/damp_null_styled" : "item/deep_null_styled";
         };
-        return ModelResourceLocation.standalone(DeepNullReforged.id(path));
+        return DeepNullReforged.id(path);
     }
 
     private record RenderContents(ItemStack selectedStack, FluidStack storedFluid, StoredChemical storedChemical, DeepNullContentMode contentMode) {

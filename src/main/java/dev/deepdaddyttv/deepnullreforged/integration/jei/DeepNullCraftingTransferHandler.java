@@ -13,12 +13,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
-import net.neoforged.neoforge.network.PacketDistributor;
+import dev.deepdaddyttv.deepnullreforged.compat.PacketDistributor;
 
 import java.util.Optional;
 
-public final class DeepNullCraftingTransferHandler implements IRecipeTransferHandler<AbstractContainerMenu, RecipeHolder<CraftingRecipe>> {
+public final class DeepNullCraftingTransferHandler implements IRecipeTransferHandler<AbstractContainerMenu, CraftingRecipe> {
     private final IRecipeTransferHandlerHelper transferHelper;
     private final Class<? extends AbstractContainerMenu> containerClass;
     private final Optional<? extends MenuType<?>> menuType;
@@ -45,14 +44,14 @@ public final class DeepNullCraftingTransferHandler implements IRecipeTransferHan
     }
 
     @Override
-    public RecipeType<RecipeHolder<CraftingRecipe>> getRecipeType() {
+    public RecipeType<CraftingRecipe> getRecipeType() {
         return RecipeTypes.CRAFTING;
     }
 
     @Override
     public IRecipeTransferError transferRecipe(
             AbstractContainerMenu container,
-            RecipeHolder<CraftingRecipe> recipe,
+            CraftingRecipe recipe,
             IRecipeSlotsView recipeSlots,
             Player player,
             boolean maxTransfer,
@@ -70,7 +69,7 @@ public final class DeepNullCraftingTransferHandler implements IRecipeTransferHan
         }
 
         ClientDeepNullJeiSession.markTransfer(container);
-        PacketDistributor.sendToServer(new DeepNullPayloads.CraftingTransferPayload(recipe.id(), maxTransfer));
+        PacketDistributor.sendToServer(new DeepNullPayloads.CraftingTransferPayload(recipe.getId(), maxTransfer));
         return null;
     }
 }

@@ -1,5 +1,9 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.compat.ButtonBuilder;
+
+import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
@@ -13,11 +17,11 @@ import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import dev.deepdaddyttv.deepnullreforged.compat.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import dev.deepdaddyttv.deepnullreforged.compat.CompatContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.ChatFormatting;
@@ -28,11 +32,11 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.neoforged.neoforge.client.textures.FluidSpriteCache;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.items.SlotItemHandler;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
+import dev.deepdaddyttv.deepnullreforged.compat.FluidSpriteCache;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.items.SlotItemHandler;
+import dev.deepdaddyttv.deepnullreforged.compat.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -43,7 +47,7 @@ import java.util.Set;
 import java.util.HashMap;
 import java.util.Map;
 
-public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implements StorageActionResultListener, ExtractionEditResultListener {
+public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implements StorageActionResultListener, ExtractionEditResultListener {
     private static final List<NullShortcutController.Action> SHORTCUT_ACTIONS = List.of(
             NullShortcutController.Action.SWAP,
             NullShortcutController.Action.MERGE,
@@ -189,7 +193,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         customExtractionBox.active = false;
         addWidget(customExtractionBox);
         if (menu.getDankInventory().supportsLocking()) {
-            lockButton = Button.builder(lockLabel(), button -> {
+            lockButton = ButtonBuilder.builder(lockLabel(), button -> {
                         boolean next = !menu.getDankInventory().isLocked();
                         menu.getDankInventory().setLocked(next);
                         button.setMessage(lockLabel());
@@ -240,6 +244,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     @Override
+    protected boolean overridesSlotContents(Slot slot) {
+        return isStorageItemSlot(slot) && slot.hasItem();
+    }
+
+    @Override
     protected void renderSlotContents(GuiGraphics guiGraphics, ItemStack itemstack, Slot slot, String countString) {
         if (isStorageItemSlot(slot) && !itemstack.isEmpty()) {
             if (shortcutAnimations.suppressesItemSlot(slot.index)) {
@@ -250,7 +259,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 return;
             }
             String overlay = compactSlotCountText(itemstack);
-            super.renderSlotContents(guiGraphics, itemstack.copyWithCount(1), slot, "");
+            super.renderSlotContents(guiGraphics, Stacks.copyWithCount(itemstack, 1), slot, "");
             if (overlay != null && !overlay.isEmpty()) {
                 renderStorageCountOverlay(guiGraphics, slot, overlay);
             }
@@ -419,7 +428,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         if (scrollY != 0.0D && customExtractionBox != null && customExtractionBox.visible
                 && isWithin(customExtractionPopupBounds(), mouseX, mouseY)) {
             int current = NullExtractionPresets.indexOf(customExtractionMode, parseCustomExtractionAmount());
@@ -436,7 +445,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             requestStorageAction(scrollY > 0.0D ? NullStorageAction.CYCLE_FORWARD : NullStorageAction.CYCLE_BACKWARD, slot.index, slot.index);
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     @Override
@@ -721,7 +730,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int itemY = lineY;
         textX += 20;
         int besideIconWidth = Math.max(1, textWidth - 16);
-        guiGraphics.renderItem(stack.copyWithCount(1), itemX, lineY);
+        guiGraphics.renderItem(Stacks.copyWithCount(stack, 1), itemX, lineY);
         lineY = drawWrapped(guiGraphics, Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(storageSlot + 1)), textX, lineY, besideIconWidth, 0xFFE8EDF5);
         lineY = drawWrapped(guiGraphics, stack.getHoverName(), textX, lineY, besideIconWidth, 0xFFFFFFFF);
         lineY = Math.max(lineY, itemY + 16) + 4;
@@ -747,7 +756,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return drawWrapped(guiGraphics, Component.translatable("dn.fluid_empty_hint.desc"), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFF99A5B5);
         }
 
-        lineY = drawWrapped(guiGraphics, fluidStack.getHoverName(), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFFFFFFF);
+        lineY = drawWrapped(guiGraphics, fluidStack.getDisplayName(), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFFFFFFF);
         lineY += 4;
         lineY = drawWrapped(guiGraphics, label("dn.amount.desc", Component.literal(fluidStack.getAmount() + " mB")), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFE8EDF5);
         lineY = drawWrapped(guiGraphics, label("dn.capacity.desc", Component.literal(fluidCapacityText())), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFE8EDF5);
@@ -893,7 +902,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         guiGraphics.renderTooltip(
                 font,
                 List.of(
-                        fluidStack.getHoverName(),
+                        fluidStack.getDisplayName(),
                         Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(hovered.index + 1)),
                         Component.translatable("dn.amount.desc").append(": ").append(Component.literal(fluidStack.getAmount() + " mB")),
                         Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText()))
@@ -1033,7 +1042,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 infoPanelOpen = false;
                 syncStoneworksAmountBox();
             } else if (stoneworksAmountBox != null) {
-                stoneworksAmountBox.setFocused(false);
+                stoneworksAmountBox.setFocus(false);
             }
             updateStoneworksAmountBox();
             return true;
@@ -1151,9 +1160,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         stoneworksAmountBox.active = stoneworksAmountBox.visible;
         Rect2i bounds = stoneworksDialogBounds();
         stoneworksAmountBox.setX(bounds.getX() + DIALOGUE_TEXT_PADDING_X);
-        stoneworksAmountBox.setY(bounds.getY() + DIALOGUE_TEXT_PADDING_Y + 3);
+        stoneworksAmountBox.y = bounds.getY() + DIALOGUE_TEXT_PADDING_Y + 3;
         if (!stoneworksAmountBox.visible) {
-            stoneworksAmountBox.setFocused(false);
+            stoneworksAmountBox.setFocus(false);
             return;
         }
         if (!stoneworksAmountBox.isFocused() && stoneworksAmountBox.getValue().isEmpty()) {
@@ -1205,9 +1214,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         updateCustomExtractionBox();
         customExtractionBox.visible = true;
         customExtractionBox.active = false;
-        customExtractionBox.setFocused(true);
+        customExtractionBox.setFocus(true);
         if (stoneworksAmountBox != null) {
-            stoneworksAmountBox.setFocused(false);
+            stoneworksAmountBox.setFocus(false);
         }
         PacketDistributor.sendToServer(new DeepNullPayloads.ExtractionEditBeginPayload(
                 menu.containerId,
@@ -1237,7 +1246,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         activeExtractionEditId = Long.MIN_VALUE;
         extractionEditReady = false;
         extractionSliderDragging = false;
-        customExtractionBox.setFocused(false);
+        customExtractionBox.setFocus(false);
         customExtractionBox.visible = false;
         customExtractionBox.active = false;
     }
@@ -1258,7 +1267,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         }
         Rect2i bounds = customExtractionDialogBounds();
         customExtractionBox.setX(bounds.getX() + EXTRACT_FIELD_INSET);
-        customExtractionBox.setY(bounds.getY() + (bounds.getHeight() - font.lineHeight) / 2);
+        customExtractionBox.y = bounds.getY() + (bounds.getHeight() - font.lineHeight) / 2;
         customExtractionBox.visible = true;
         customExtractionBox.active = extractionEditReady;
     }
@@ -1271,7 +1280,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         renderDialogue(guiGraphics, bounds, stoneworksAmountBox.isFocused());
         renderStepButton(guiGraphics, stoneworksMinusButtonBounds(), MINUS_BUTTON_TEXTURE, MINUS_BUTTON_U, MINUS_BUTTON_V);
         renderStepButton(guiGraphics, stoneworksPlusButtonBounds(), PLUS_BUTTON_TEXTURE, PLUS_BUTTON_U, PLUS_BUTTON_V);
-        stoneworksAmountBox.render(guiGraphics, mouseX, mouseY, partialTick);
+        stoneworksAmountBox.render(guiGraphics.pose(), mouseX, mouseY, partialTick);
     }
 
     private void renderCustomExtractionEditor(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
@@ -1315,7 +1324,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 extractionEditReady && customExtractionBox.isFocused() ? selectedPaletteColor(0xFF) : EXTRACT_TRACK_COLOR);
         drawEditorButton(guiGraphics, customExtractionUndoButtonBounds(), Component.translatable("dn.undo.desc"), extractionEditReady);
         drawEditorButton(guiGraphics, customExtractionApplyButtonBounds(), Component.translatable("dn.apply.desc"), extractionEditReady);
-        customExtractionBox.render(guiGraphics, mouseX, mouseY, partialTick);
+        customExtractionBox.render(guiGraphics.pose(), mouseX, mouseY, partialTick);
         guiGraphics.pose().popPose();
     }
 
@@ -1344,17 +1353,17 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         }
         if (isWithin(stoneworksMinusButtonBounds(), mouseX, mouseY)) {
             adjustStoneworksAmount(-stoneworksDialogStep());
-            stoneworksAmountBox.setFocused(true);
+            stoneworksAmountBox.setFocus(true);
             return true;
         }
         if (isWithin(stoneworksPlusButtonBounds(), mouseX, mouseY)) {
             adjustStoneworksAmount(stoneworksDialogStep());
-            stoneworksAmountBox.setFocused(true);
+            stoneworksAmountBox.setFocus(true);
             return true;
         }
         if (isWithin(stoneworksDialogBounds(), mouseX, mouseY)) {
-            stoneworksAmountBox.setFocused(true);
-            if (isWithin(mouseX, mouseY, stoneworksAmountBox.getX(), stoneworksAmountBox.getY(), stoneworksAmountBox.getWidth(), stoneworksAmountBox.getHeight())) {
+            stoneworksAmountBox.setFocus(true);
+            if (isWithin(mouseX, mouseY, stoneworksAmountBox.x, stoneworksAmountBox.y, stoneworksAmountBox.getWidth(), stoneworksAmountBox.getHeight())) {
                 stoneworksAmountBox.mouseClicked(mouseX, mouseY, button);
             }
             return true;
@@ -1379,14 +1388,14 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         if (isWithin(customExtractionSliderBounds(), mouseX, mouseY)) {
             if (extractionEditReady) {
                 extractionSliderDragging = true;
-                customExtractionBox.setFocused(false);
+                customExtractionBox.setFocus(false);
                 setExtractionSliderFromMouse(mouseX);
             }
             return true;
         }
         if (isWithin(customExtractionDialogBounds(), mouseX, mouseY)) {
-            customExtractionBox.setFocused(true);
-            if (isWithin(mouseX, mouseY, customExtractionBox.getX(), customExtractionBox.getY(), customExtractionBox.getWidth(), customExtractionBox.getHeight())) {
+            customExtractionBox.setFocus(true);
+            if (isWithin(mouseX, mouseY, customExtractionBox.x, customExtractionBox.y, customExtractionBox.getWidth(), customExtractionBox.getHeight())) {
                 customExtractionBox.mouseClicked(mouseX, mouseY, button);
             }
             return true;

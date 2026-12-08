@@ -1,6 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.integration.ae2;
 
-import appeng.api.AECapabilities;
+import appeng.api.storage.IStorageMonitorableAccessor;
 import appeng.api.config.Actionable;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEFluidKey;
@@ -10,10 +10,17 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.CapabilityManager;
+import net.minecraftforge.common.capabilities.CapabilityToken;
 import org.jetbrains.annotations.Nullable;
 
 public final class Ae2TransferCompat {
+    private static final Capability<IStorageMonitorableAccessor> STORAGE_ACCESSOR = CapabilityManager.get(new CapabilityToken<>() {
+    });
+
     private Ae2TransferCompat() {
     }
 
@@ -64,11 +71,18 @@ public final class Ae2TransferCompat {
     }
 
     public static @Nullable MEStorage getStorage(UseOnContext context) {
-        MEStorage storage = context.getLevel().getCapability(AECapabilities.ME_STORAGE, context.getClickedPos(), context.getClickedFace());
-        if (storage == null) {
-            storage = context.getLevel().getCapability(AECapabilities.ME_STORAGE, context.getClickedPos(), null);
+        BlockEntity blockEntity = context.getLevel().getBlockEntity(context.getClickedPos());
+        if (blockEntity == null) {
+            return null;
         }
-        return storage;
+        IStorageMonitorableAccessor accessor = blockEntity.getCapability(STORAGE_ACCESSOR, context.getClickedFace()).resolve()
+                .or(() -> blockEntity.getCapability(STORAGE_ACCESSOR, null).resolve())
+                .orElse(null);
+        if (accessor == null) {
+            return null;
+        }
+        IActionSource source = context.getPlayer() != null ? IActionSource.ofPlayer(context.getPlayer()) : IActionSource.empty();
+        return accessor.getInventory(source);
     }
 
     public static boolean moveItemsToStorage(DeepNullInventory inventory, MEStorage storage, IActionSource actionSource) {

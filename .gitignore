@@ -22,9 +22,11 @@ eclipse
 run
 runs
 run-data
+run-gametest
 .DS_Store
 .jdk
 mdk-1.21.1
 original-danknull
 
 repo
+logs/

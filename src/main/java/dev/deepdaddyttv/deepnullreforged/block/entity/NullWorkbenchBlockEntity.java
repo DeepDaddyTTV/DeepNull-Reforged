@@ -1,5 +1,12 @@
 package dev.deepdaddyttv.deepnullreforged.block.entity;
 
+import net.minecraft.core.Direction;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.common.capabilities.Capability;
+import dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities;
+import dev.deepdaddyttv.deepnullreforged.compat.CapabilityHolder;
+import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
+
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
@@ -12,7 +19,7 @@ import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -22,12 +29,31 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.IItemHandlerModifiable;
+import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 public class NullWorkbenchBlockEntity extends BlockEntity {
+
+    private final CapabilityHolder capabilities = new CapabilityHolder();
+
+    @Override
+    public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
+        if (!remove) {
+            LazyOptional<T> provided = ModCapabilities.workbenchCapability(this, capabilities, capability, side);
+            if (provided.isPresent()) {
+                return provided;
+            }
+        }
+        return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void invalidateCaps() {
+        super.invalidateCaps();
+        capabilities.invalidate();
+    }
     public static final int INPUT_SLOT_START = 0;
     public static final int INPUT_SLOT_COUNT = 4;
     public static final int OUTPUT_SLOT = 4;
@@ -46,14 +72,14 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
 
     private final ItemStackHandler items = new ItemStackHandler(10) {
         @Override
-        public void deserializeNBT(HolderLookup.Provider provider, CompoundTag nbt) {
+        public void deserializeNBT(CompoundTag nbt) {
             setSize(10);
             ListTag tagList = nbt.getList("Items", Tag.TAG_COMPOUND);
             for (int i = 0; i < tagList.size(); i++) {
                 CompoundTag itemTags = tagList.getCompound(i);
                 int slot = itemTags.getInt("Slot");
                 if (slot >= 0 && slot < getSlots()) {
-                    ItemStack.parse(provider, itemTags).ifPresent(stack -> stacks.set(slot, stack));
+                    Stacks.parse(itemTags).ifPresent(stack -> stacks.set(slot, stack));
                 }
             }
             onLoad();
@@ -253,9 +279,9 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.put(ITEMS_TAG, items.serializeNBT(registries));
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        tag.put(ITEMS_TAG, items.serializeNBT());
         tag.putInt(CRAFT_PROGRESS_TAG, craftProgress);
         tag.putInt(CRAFT_DURATION_TAG, craftDuration);
         tag.putInt(SYNC_PROGRESS_TAG, syncProgress);
@@ -263,10 +289,10 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    public void load(CompoundTag tag) {
+        super.load(tag);
         if (tag.contains(ITEMS_TAG, Tag.TAG_COMPOUND)) {
-            items.deserializeNBT(registries, tag.getCompound(ITEMS_TAG));
+            items.deserializeNBT(tag.getCompound(ITEMS_TAG));
         }
         craftProgress = tag.getInt(CRAFT_PROGRESS_TAG);
         craftDuration = tag.contains(CRAFT_DURATION_TAG) ? tag.getInt(CRAFT_DURATION_TAG) : CRAFT_DURATION;
@@ -275,9 +301,9 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        CompoundTag tag = super.getUpdateTag(registries);
-        saveAdditional(tag, registries);
+    public CompoundTag getUpdateTag() {
+        CompoundTag tag = super.getUpdateTag();
+        saveAdditional(tag);
         return tag;
     }
 
@@ -392,7 +418,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         if (output.isEmpty()) {
             return true;
         }
-        return ItemStack.isSameItemSameComponents(output, result)
+        return Stacks.isSameItemSameComponents(output, result)
                 && output.getCount() + result.getCount() <= output.getMaxStackSize();
     }
 
@@ -409,7 +435,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         if (existing.isEmpty()) {
             return true;
         }
-        return ItemStack.isSameItemSameComponents(existing, result)
+        return Stacks.isSameItemSameComponents(existing, result)
                 && existing.getCount() + result.getCount() <= existing.getMaxStackSize();
     }
 

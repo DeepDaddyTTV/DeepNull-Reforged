@@ -13,111 +13,108 @@ import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
-import net.neoforged.fml.ModList;
+import dev.deepdaddyttv.deepnullreforged.compat.Capabilities;
+import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
+import dev.deepdaddyttv.deepnullreforged.compat.CapabilityHolder;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.capabilities.ICapabilityProvider;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.event.AttachCapabilitiesEvent;
+import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fluids.capability.IFluidHandlerItem;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.IItemHandlerModifiable;
+import net.minecraftforge.server.ServerLifecycleHooks;
+import net.minecraftforge.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 
 public final class ModCapabilities {
     private ModCapabilities() {
     }
 
-    public static void register(RegisterCapabilitiesEvent event) {
-        if (ModList.get().isLoaded("mekanism")) {
-            MekanismCompat.registerCapabilities(event);
+    private static final ResourceLocation ITEM_PROVIDER_ID = DeepNullReforged.id("deep_null_storage");
+
+    /** Gives DeepNull and DampNull stacks their item, fluid and energy capabilities. */
+    public static void attachItemCapabilities(AttachCapabilitiesEvent<ItemStack> event) {
+        ItemStack stack = event.getObject();
+        if (!(stack.getItem() instanceof DeepNullItem)) {
+            return;
         }
-        event.registerItem(
-                Capabilities.ItemHandler.ITEM,
-                (stack, context) -> createItemHandler(stack),
-                ModItems.REDSTONE_DEEP_NULL.get(),
-                ModItems.LAPIS_DEEP_NULL.get(),
-                ModItems.IRON_DEEP_NULL.get(),
-                ModItems.GOLD_DEEP_NULL.get(),
-                ModItems.DIAMOND_DEEP_NULL.get(),
-                ModItems.EMERALD_DEEP_NULL.get(),
-                ModItems.CREATIVE_DEEP_NULL.get()
-        );
-        event.registerItem(
-                Capabilities.FluidHandler.ITEM,
-                (stack, context) -> createFluidHandler(stack),
-                ModItems.REDSTONE_DAMP_NULL.get(),
-                ModItems.LAPIS_DAMP_NULL.get(),
-                ModItems.IRON_DAMP_NULL.get(),
-                ModItems.GOLD_DAMP_NULL.get(),
-                ModItems.DIAMOND_DAMP_NULL.get(),
-                ModItems.EMERALD_DAMP_NULL.get(),
-                ModItems.CREATIVE_DAMP_NULL.get(),
-                ModItems.REDSTONE_DEEP_NULL.get(),
-                ModItems.LAPIS_DEEP_NULL.get(),
-                ModItems.IRON_DEEP_NULL.get(),
-                ModItems.GOLD_DEEP_NULL.get(),
-                ModItems.DIAMOND_DEEP_NULL.get(),
-                ModItems.EMERALD_DEEP_NULL.get(),
-                ModItems.CREATIVE_DEEP_NULL.get()
-        );
-        event.registerItem(
-                Capabilities.EnergyStorage.ITEM,
-                (stack, context) -> createEnergyStorage(stack),
-                ModItems.REDSTONE_DEEP_NULL.get(),
-                ModItems.LAPIS_DEEP_NULL.get(),
-                ModItems.IRON_DEEP_NULL.get(),
-                ModItems.GOLD_DEEP_NULL.get(),
-                ModItems.DIAMOND_DEEP_NULL.get(),
-                ModItems.EMERALD_DEEP_NULL.get(),
-                ModItems.CREATIVE_DEEP_NULL.get()
-        );
-        event.registerBlockEntity(
-                Capabilities.ItemHandler.BLOCK,
-                ModBlockEntities.DEEP_NULL_DOCK.get(),
-                ModCapabilities::createDockEntityHandler
-        );
-        event.registerBlockEntity(
-                Capabilities.ItemHandler.BLOCK,
-                ModBlockEntities.NULL_WORKBENCH.get(),
-                (workbench, side) -> workbench.getAutomationHandler()
-        );
-        event.registerBlockEntity(
-                Capabilities.FluidHandler.BLOCK,
-                ModBlockEntities.DEEP_NULL_DOCK.get(),
-                ModCapabilities::createDockEntityFluidHandler
-        );
-        event.registerBlockEntity(
-                Capabilities.EnergyStorage.BLOCK,
-                ModBlockEntities.DEEP_NULL_DOCK.get(),
-                ModCapabilities::createDockEntityEnergyStorage
-        );
-        event.registerBlock(
-                Capabilities.ItemHandler.BLOCK,
-                ModCapabilities::createDockHandler,
-                ModBlocks.DEEP_NULL_DOCK.get()
-        );
-        event.registerBlock(
-                Capabilities.ItemHandler.BLOCK,
-                ModCapabilities::createNullWorkbenchHandler,
-                ModBlocks.NULL_WORKBENCH.get()
-        );
-        event.registerBlock(
-                Capabilities.FluidHandler.BLOCK,
-                ModCapabilities::createDockFluidHandler,
-                ModBlocks.DEEP_NULL_DOCK.get()
-        );
-        event.registerBlock(
-                Capabilities.EnergyStorage.BLOCK,
-                ModCapabilities::createDockEnergyStorage,
-                ModBlocks.DEEP_NULL_DOCK.get()
-        );
+        event.addCapability(ITEM_PROVIDER_ID, new ICapabilityProvider() {
+            @Override
+            public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
+                return itemCapability(stack, capability);
+            }
+        });
+    }
+
+    public static <T> LazyOptional<T> itemCapability(ItemStack stack, Capability<T> capability) {
+        Object value = null;
+        if (capability == ForgeCapabilities.ITEM_HANDLER) {
+            value = createItemHandler(stack);
+        } else if (capability == ForgeCapabilities.FLUID_HANDLER_ITEM || capability == ForgeCapabilities.FLUID_HANDLER) {
+            value = createFluidHandler(stack);
+        } else if (capability == ForgeCapabilities.ENERGY) {
+            value = createEnergyStorage(stack);
+        } else if (ModList.get().isLoaded("mekanism")) {
+            value = MekanismCompat.itemCapability(stack, capability);
+        }
+        return wrap(value);
+    }
+
+    /** Capabilities exposed by a docking station. */
+    public static <T> LazyOptional<T> dockCapability(DeepNullDockBlockEntity dock, CapabilityHolder holder, Capability<T> capability, @Nullable Direction side) {
+        if (capability == ForgeCapabilities.ITEM_HANDLER) {
+            return holder.get(capability, side, () -> cast(createDockEntityHandler(dock, side)));
+        }
+        if (capability == ForgeCapabilities.FLUID_HANDLER) {
+            return holder.get(capability, side, () -> cast(createDockEntityFluidHandler(dock, side)));
+        }
+        if (capability == ForgeCapabilities.ENERGY) {
+            return holder.get(capability, side, () -> cast(createDockEntityEnergyStorage(dock, side)));
+        }
+        if (ModList.get().isLoaded("mekanism")) {
+            return holder.get(capability, side, () -> cast(MekanismCompat.dockCapability(dock, capability, side)));
+        }
+        return LazyOptional.empty();
+    }
+
+    /** Capabilities exposed by the Null Workbench (main half). */
+    public static <T> LazyOptional<T> workbenchCapability(NullWorkbenchBlockEntity workbench, CapabilityHolder holder, Capability<T> capability, @Nullable Direction side) {
+        if (capability == ForgeCapabilities.ITEM_HANDLER) {
+            return holder.get(capability, side, () -> cast(workbench.getAutomationHandler()));
+        }
+        return LazyOptional.empty();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> @Nullable T cast(@Nullable Object value) {
+        return (T) value;
+    }
+
+    private static <T> LazyOptional<T> wrap(@Nullable Object value) {
+        if (value == null) {
+            return LazyOptional.empty();
+        }
+        T cast = cast(value);
+        return LazyOptional.of(() -> cast);
+    }
+
+    /** Block-level lookups, also used for the Null Workbench extension half that has no block entity. */
+    public static @Nullable IItemHandler blockItemHandler(Level level, BlockPos pos, BlockState state, @Nullable Direction side) {
+        if (state.is(ModBlocks.NULL_WORKBENCH.get())) {
+            return createNullWorkbenchHandler(level, pos, state, level.getBlockEntity(pos), side);
+        }
+        return createDockHandler(level, pos, state, level.getBlockEntity(pos), side);
     }
 
     private static @Nullable IItemHandler createItemHandler(ItemStack stack) {
@@ -231,7 +228,7 @@ public final class ModCapabilities {
                 : pos.relative(state.getValue(NullWorkbenchBlock.FACING).getClockWise().getOpposite());
     }
 
-    private static @Nullable HolderLookup.Provider currentRegistries() {
+    private static @Nullable RegistryAccess currentRegistries() {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server != null) {
             return server.registryAccess();
@@ -244,7 +241,7 @@ public final class ModCapabilities {
             if (level == null) {
                 return null;
             }
-            return (HolderLookup.Provider) level.getClass().getMethod("registryAccess").invoke(level);
+            return (RegistryAccess) level.getClass().getMethod("registryAccess").invoke(level);
         } catch (ReflectiveOperationException | LinkageError ignored) {
             return null;
         }

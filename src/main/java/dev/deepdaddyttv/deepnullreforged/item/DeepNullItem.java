@@ -1,5 +1,9 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
+import org.jetbrains.annotations.Nullable;
+
+import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
+
 import dev.deepdaddyttv.deepnullreforged.capability.DeepNullFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.integration.ae2.Ae2TransferCompat;
@@ -12,8 +16,7 @@ import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenuOpener;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -34,7 +37,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.item.component.CustomData;
+import dev.deepdaddyttv.deepnullreforged.compat.CustomData;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ClipContext.Block;
@@ -44,15 +47,15 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.fluids.FluidActionResult;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.fml.ModList;
+import dev.deepdaddyttv.deepnullreforged.compat.Capabilities;
+import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.fluids.FluidActionResult;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.fluids.FluidUtil;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.fml.ModList;
 
 import java.util.List;
 import java.util.ArrayList;
@@ -69,6 +72,11 @@ public class DeepNullItem extends Item {
     public DeepNullItem(DeepNullTier tier, Properties properties) {
         super(properties.stacksTo(1).rarity(tier.rarity()));
         this.tier = tier;
+    }
+
+    @Override
+    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+        consumer.accept(dev.deepdaddyttv.deepnullreforged.client.render.DeepNullItemRendering.extensions());
     }
 
     public DeepNullTier tier() {
@@ -134,7 +142,7 @@ public class DeepNullItem extends Item {
             return stack;
         }
 
-        ItemStack resultStack = selectedStack.copyWithCount(1).finishUsingItem(level, livingEntity);
+        ItemStack resultStack = Stacks.copyWithCount(selectedStack, 1).finishUsingItem(level, livingEntity);
         if (!level.isClientSide && livingEntity instanceof Player player) {
             applyStoredUseResult(player, inventory, proxySlot, selectedStack, resultStack);
         }
@@ -154,9 +162,9 @@ public class DeepNullItem extends Item {
     }
 
     @Override
-    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+    public int getUseDuration(ItemStack stack) {
         int proxyDuration = getProxyUseDuration(stack);
-        return proxyDuration > 0 ? proxyDuration : super.getUseDuration(stack, entity);
+        return proxyDuration > 0 ? proxyDuration : super.getUseDuration(stack);
     }
 
     @Override
@@ -166,7 +174,7 @@ public class DeepNullItem extends Item {
             return InteractionResult.PASS;
         }
 
-        HolderLookup.Provider registries = context.getLevel().registryAccess();
+        RegistryAccess registries = context.getLevel().registryAccess();
         DeepNullInventory inventory = new DeepNullInventory(tier, context.getItemInHand(), registries, null);
 
         if (player.isShiftKeyDown() && !inventory.isTransferLocked()) {
@@ -213,7 +221,7 @@ public class DeepNullItem extends Item {
             return InteractionResult.PASS;
         }
 
-        ItemStack workingCopy = selectedStack.copyWithCount(1);
+        ItemStack workingCopy = Stacks.copyWithCount(selectedStack, 1);
         BlockHitResult hitResult = new BlockHitResult(context.getClickLocation(), context.getClickedFace(), context.getClickedPos(), context.isInside());
         UseOnContext selectedContext = new UseOnContext(context.getLevel(), player, context.getHand(), workingCopy, hitResult);
         int before = workingCopy.getCount();
@@ -224,7 +232,7 @@ public class DeepNullItem extends Item {
         int used = before - workingCopy.getCount();
         if (used > 0) {
             inventory.extractItem(selectedSlot, used, false);
-        } else if (!ItemStack.isSameItemSameComponents(selectedStack, workingCopy)) {
+        } else if (!Stacks.isSameItemSameComponents(selectedStack, workingCopy)) {
             inventory.extractItem(selectedSlot, 1, false);
             if (!workingCopy.isEmpty()) {
                 player.getInventory().placeItemBackInInventory(workingCopy);
@@ -235,7 +243,7 @@ public class DeepNullItem extends Item {
 
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity interactionTarget, InteractionHand usedHand) {
-        DeepNullInventory inventory = new DeepNullInventory(tier, stack, player.level().registryAccess(), null);
+        DeepNullInventory inventory = new DeepNullInventory(tier, stack, player.level.registryAccess(), null);
         if (inventory.isFluidOnly()) {
             return InteractionResult.PASS;
         }
@@ -246,7 +254,7 @@ public class DeepNullItem extends Item {
         }
 
         InteractionResultHolder<ItemStack> result = proxyStoredItemUse(
-                player.level(),
+                player.level,
                 player,
                 usedHand,
                 stack,
@@ -260,8 +268,8 @@ public class DeepNullItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        DeepNullInventory inventory = new DeepNullInventory(tier, stack, context.registries(), null);
+    public void appendHoverText(ItemStack stack, @Nullable net.minecraft.world.level.Level level, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+        DeepNullInventory inventory = new DeepNullInventory(tier, stack, (level == null ? null : level.registryAccess()), null);
         tooltipComponents.add(Component.translatable("dn.number_of_slots.desc")
                 .append(Component.literal(": " + tier.slotCount()).withStyle(ChatFormatting.GRAY)));
         String capacity = tier.creative() ? Component.translatable("dn.infinite.desc").getString() : Integer.toString(tier.perSlotCapacity());
@@ -314,7 +322,7 @@ public class DeepNullItem extends Item {
 
         ItemStack beforeRefresh = stack.copy();
         DeepNullInventory inventory = new DeepNullInventory(tier, stack, level.registryAccess(), null);
-        if (!ItemStack.isSameItemSameComponents(beforeRefresh, stack)) {
+        if (!Stacks.isSameItemSameComponents(beforeRefresh, stack)) {
             player.getInventory().setChanged();
             if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
                 serverPlayer.inventoryMenu.broadcastChanges();
@@ -347,7 +355,7 @@ public class DeepNullItem extends Item {
 
     @Override
     public boolean isFoil(ItemStack stack) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag tag = CustomData.getOrEmpty(stack).copyTag();
         if (!tag.contains("DeepNull", Tag.TAG_COMPOUND)) {
             return false;
         }
@@ -407,7 +415,7 @@ public class DeepNullItem extends Item {
         if (selectedStack.getItem() instanceof BucketItem || selectedStack.is(Items.BUCKET)) {
             return true;
         }
-        return FluidUtil.getFluidHandler(selectedStack.copyWithCount(1)).isPresent();
+        return FluidUtil.getFluidHandler(Stacks.copyWithCount(selectedStack, 1)).isPresent();
     }
 
     private static boolean hasWaterDampNull(Player player) {
@@ -415,7 +423,7 @@ public class DeepNullItem extends Item {
             if (candidate.isEmpty() || !(candidate.getItem() instanceof DampNullItem dampNullItem)) {
                 continue;
             }
-            DeepNullInventory dampInventory = new DeepNullInventory(dampNullItem.tier(), candidate, player.level().registryAccess(), null);
+            DeepNullInventory dampInventory = new DeepNullInventory(dampNullItem.tier(), candidate, player.level.registryAccess(), null);
             if (dampInventory.containsFluidAmountAtLeast(Fluids.WATER, FluidType.BUCKET_VOLUME)) {
                 return true;
             }
@@ -424,7 +432,7 @@ public class DeepNullItem extends Item {
             if (candidate.isEmpty() || !(candidate.getItem() instanceof DampNullItem dampNullItem)) {
                 continue;
             }
-            DeepNullInventory dampInventory = new DeepNullInventory(dampNullItem.tier(), candidate, player.level().registryAccess(), null);
+            DeepNullInventory dampInventory = new DeepNullInventory(dampNullItem.tier(), candidate, player.level.registryAccess(), null);
             if (dampInventory.containsFluidAmountAtLeast(Fluids.WATER, FluidType.BUCKET_VOLUME)) {
                 return true;
             }
@@ -452,7 +460,7 @@ public class DeepNullItem extends Item {
             return InteractionResultHolder.fail(deepNullStack);
         }
 
-        setProxyUseState(deepNullStack, selectedSlot, selectedStack.getUseAnimation(), selectedStack.getUseDuration(player));
+        setProxyUseState(deepNullStack, selectedSlot, selectedStack.getUseAnimation(), selectedStack.getUseDuration());
         player.startUsingItem(hand);
         return InteractionResultHolder.consume(deepNullStack);
     }
@@ -498,7 +506,7 @@ public class DeepNullItem extends Item {
         if (useAnim != UseAnim.EAT && useAnim != UseAnim.DRINK) {
             return false;
         }
-        return entity == null || selectedStack.getUseDuration(entity) > 0;
+        return entity == null || selectedStack.getUseDuration() > 0;
     }
 
     private static InteractionResultHolder<ItemStack> proxyStoredItemUse(
@@ -516,7 +524,7 @@ public class DeepNullItem extends Item {
         }
 
         ItemStack originalHandStack = player.getItemInHand(hand);
-        ItemStack proxyStack = selectedStack.copyWithCount(1);
+        ItemStack proxyStack = Stacks.copyWithCount(selectedStack, 1);
         player.setItemInHand(hand, proxyStack);
 
         InteractionResultHolder<ItemStack> result;
@@ -549,8 +557,8 @@ public class DeepNullItem extends Item {
             ItemStack originalSelected,
             ItemStack resultStack
     ) {
-        ItemStack originalSingle = originalSelected.copyWithCount(1);
-        if (ItemStack.isSameItemSameComponents(originalSingle, resultStack)
+        ItemStack originalSingle = Stacks.copyWithCount(originalSelected, 1);
+        if (Stacks.isSameItemSameComponents(originalSingle, resultStack)
                 && resultStack.getCount() == originalSingle.getCount()) {
             return;
         }
@@ -570,17 +578,17 @@ public class DeepNullItem extends Item {
     }
 
     private static void setProxyUseState(ItemStack deepNullStack, int selectedSlot, UseAnim useAnim, int useDuration) {
-        CompoundTag root = deepNullStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag root = CustomData.getOrEmpty(deepNullStack).copyTag();
         CompoundTag deepNullTag = root.contains(DEEPNULL_TAG, Tag.TAG_COMPOUND) ? root.getCompound(DEEPNULL_TAG).copy() : new CompoundTag();
         deepNullTag.putInt(PROXY_USE_SLOT_TAG, selectedSlot);
         deepNullTag.putInt(PROXY_USE_ANIM_TAG, useAnim.ordinal());
         deepNullTag.putInt(PROXY_USE_DURATION_TAG, useDuration);
         root.put(DEEPNULL_TAG, deepNullTag);
-        deepNullStack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+        CustomData.set(deepNullStack, CustomData.of(root));
     }
 
     private static void clearProxyUseState(ItemStack deepNullStack) {
-        CompoundTag root = deepNullStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag root = CustomData.getOrEmpty(deepNullStack).copyTag();
         if (!root.contains(DEEPNULL_TAG, Tag.TAG_COMPOUND)) {
             return;
         }
@@ -592,11 +600,11 @@ public class DeepNullItem extends Item {
         deepNullTag.remove(PROXY_USE_ANIM_TAG);
         deepNullTag.remove(PROXY_USE_DURATION_TAG);
         root.put(DEEPNULL_TAG, deepNullTag);
-        deepNullStack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+        CustomData.set(deepNullStack, CustomData.of(root));
     }
 
     private static int getProxyUseSlot(ItemStack deepNullStack) {
-        CompoundTag root = deepNullStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag root = CustomData.getOrEmpty(deepNullStack).copyTag();
         if (!root.contains(DEEPNULL_TAG, Tag.TAG_COMPOUND)) {
             return -1;
         }
@@ -605,7 +613,7 @@ public class DeepNullItem extends Item {
     }
 
     private static int getProxyUseDuration(ItemStack deepNullStack) {
-        CompoundTag root = deepNullStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag root = CustomData.getOrEmpty(deepNullStack).copyTag();
         if (!root.contains(DEEPNULL_TAG, Tag.TAG_COMPOUND)) {
             return -1;
         }
@@ -614,7 +622,7 @@ public class DeepNullItem extends Item {
     }
 
     private static UseAnim getProxyUseAnimation(ItemStack deepNullStack) {
-        CompoundTag root = deepNullStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag root = CustomData.getOrEmpty(deepNullStack).copyTag();
         if (!root.contains(DEEPNULL_TAG, Tag.TAG_COMPOUND)) {
             return null;
         }
@@ -636,7 +644,7 @@ public class DeepNullItem extends Item {
             continue;
         }
 
-            IEnergyStorage energyStorage = candidate.getCapability(Capabilities.EnergyStorage.ITEM);
+            IEnergyStorage energyStorage = Capabilities.item(candidate, Capabilities.EnergyStorage.ITEM);
             if (energyStorage == null || !energyStorage.canReceive()) {
                 continue;
             }
@@ -673,7 +681,7 @@ public class DeepNullItem extends Item {
                 continue;
             }
 
-            ItemStack resultStack = candidate.copyWithCount(1).finishUsingItem(player.level(), player);
+            ItemStack resultStack = Stacks.copyWithCount(candidate, 1).finishUsingItem(player.level, player);
             applyStoredUseResult(player, inventory, slot, candidate, resultStack);
             return;
         }
@@ -708,7 +716,7 @@ public class DeepNullItem extends Item {
                 continue;
             }
 
-            DeepNullInventory targetInventory = new DeepNullInventory(deepNullItem.tier(), candidateStack, player.level().registryAccess(), null);
+            DeepNullInventory targetInventory = new DeepNullInventory(deepNullItem.tier(), candidateStack, player.level.registryAccess(), null);
             boolean matchesPreference = preferExistingMatch
                     ? targetInventory.containsGeneratorSeedStack(generated)
                     : !targetInventory.containsGeneratorSeedStack(generated) && targetInventory.allowsGeneratedOutput(generated);
@@ -806,17 +814,17 @@ public class DeepNullItem extends Item {
     }
 
     private static IItemHandler getBlockItemHandler(UseOnContext context) {
-        IItemHandler target = context.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, context.getClickedPos(), context.getClickedFace());
+        IItemHandler target = Capabilities.block(context.getLevel(), Capabilities.ItemHandler.BLOCK, context.getClickedPos(), context.getClickedFace());
         if (target == null) {
-            target = context.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, context.getClickedPos(), null);
+            target = Capabilities.block(context.getLevel(), Capabilities.ItemHandler.BLOCK, context.getClickedPos(), null);
         }
         return target;
     }
 
     private static IFluidHandler getBlockFluidHandler(UseOnContext context) {
-        IFluidHandler target = context.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, context.getClickedPos(), context.getClickedFace());
+        IFluidHandler target = Capabilities.block(context.getLevel(), Capabilities.FluidHandler.BLOCK, context.getClickedPos(), context.getClickedFace());
         if (target == null) {
-            target = context.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, context.getClickedPos(), null);
+            target = Capabilities.block(context.getLevel(), Capabilities.FluidHandler.BLOCK, context.getClickedPos(), null);
         }
         if (target == null) {
             target = FluidUtil.getFluidHandler(context.getLevel(), context.getClickedPos(), context.getClickedFace()).orElse(null);
@@ -866,7 +874,7 @@ public class DeepNullItem extends Item {
         }
 
         DeepNullFluidHandler sourceHandler = new DeepNullFluidHandler(inventory, context.getItemInHand(), selectedSlot);
-        FluidStack placeAmount = selectedFluid.copyWithAmount(Math.min(selectedFluid.getAmount(), FluidType.BUCKET_VOLUME));
+        FluidStack placeAmount = Stacks.copyWithAmount(selectedFluid, Math.min(selectedFluid.getAmount(), FluidType.BUCKET_VOLUME));
         if (FluidUtil.tryPlaceFluid(player, level, context.getHand(), clickedPos, sourceHandler, placeAmount)) {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
@@ -1021,7 +1029,7 @@ public class DeepNullItem extends Item {
         }
 
         DeepNullFluidHandler internalHandler = new DeepNullFluidHandler(inventory, ItemStack.EMPTY, targetSlot);
-        FluidStack transferStack = available.copyWithAmount(transferAmount);
+        FluidStack transferStack = Stacks.copyWithAmount(available, transferAmount);
         int accepted = internalHandler.fill(transferStack, IFluidHandler.FluidAction.SIMULATE);
         if (accepted >= transferAmount) {
             return new SourceAbsorbPlan(targetSlot, transferStack, false);
@@ -1030,7 +1038,7 @@ public class DeepNullItem extends Item {
         if (DeepNullConfig.voidFullFluidsOnSponge()) {
             FluidStack existing = inventory.getFluidInSlot(targetSlot);
             if (!existing.isEmpty()
-                    && FluidStack.isSameFluidSameComponents(existing, transferStack)
+                    && Stacks.isSameFluidSameComponents(existing, transferStack)
                     && existing.getAmount() >= inventory.getFluidCapacity()) {
                 return new SourceAbsorbPlan(targetSlot, transferStack, true);
             }
@@ -1084,7 +1092,7 @@ public class DeepNullItem extends Item {
 
         DeepNullFluidHandler internalHandler = new DeepNullFluidHandler(inventory, deepNullStack, plan.targetSlot());
         int inserted = internalHandler.fill(
-                pickedUp.copyWithAmount(Math.min(plan.fluid().getAmount(), pickedUp.getAmount())),
+                Stacks.copyWithAmount(pickedUp, Math.min(plan.fluid().getAmount(), pickedUp.getAmount())),
                 IFluidHandler.FluidAction.EXECUTE
         );
         if (inserted <= 0) {
@@ -1098,7 +1106,7 @@ public class DeepNullItem extends Item {
     private static IFluidHandler getSourceFluidHandler(Level level, Player player, BlockPos clickedPos, Direction side) {
         IFluidHandler targetHandler = FluidUtil.getFluidHandler(level, clickedPos, side).orElse(null);
         if (targetHandler == null && level.getBlockState(clickedPos).getBlock() instanceof net.minecraft.world.level.block.BucketPickup bucketPickup) {
-            targetHandler = new net.neoforged.neoforge.fluids.capability.wrappers.BucketPickupHandlerWrapper(player, bucketPickup, level, clickedPos);
+            targetHandler = new net.minecraftforge.fluids.capability.wrappers.BucketPickupHandlerWrapper(bucketPickup, level, clickedPos);
         }
         return targetHandler;
     }

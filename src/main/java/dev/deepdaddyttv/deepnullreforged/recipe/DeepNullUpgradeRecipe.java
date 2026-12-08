@@ -1,29 +1,30 @@
 package dev.deepdaddyttv.deepnullreforged.recipe;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
+
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullPanelItem;
 import dev.deepdaddyttv.deepnullreforged.registry.ModRecipeSerializers;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.CraftingBookCategory;
-import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 
 public class DeepNullUpgradeRecipe extends CustomRecipe {
-    public DeepNullUpgradeRecipe(CraftingBookCategory category) {
-        super(category);
+    public DeepNullUpgradeRecipe(ResourceLocation id) {
+        super(id);
     }
 
     @Override
-    public boolean matches(CraftingInput input, Level level) {
-        if (input.width() < 3 || input.height() < 3) {
+    public boolean matches(CraftingContainer input, Level level) {
+        if (input.getWidth() < 3 || input.getHeight() < 3) {
             return false;
         }
 
-        ItemStack center = input.getItem(1, 1);
+        ItemStack center = input.getItem(1 + 1 * input.getWidth());
         if (!(center.getItem() instanceof DeepNullItem deepNullItem) || deepNullItem.tier().creative()) {
             return false;
         }
@@ -34,19 +35,19 @@ public class DeepNullUpgradeRecipe extends CustomRecipe {
             return false;
         }
 
-        return matchesPanel(input.getItem(1, 0), nextTier)
-                && matchesPanel(input.getItem(0, 1), nextTier)
-                && matchesPanel(input.getItem(2, 1), nextTier)
-                && matchesPanel(input.getItem(1, 2), nextTier)
-                && input.getItem(0, 0).isEmpty()
-                && input.getItem(2, 0).isEmpty()
-                && input.getItem(0, 2).isEmpty()
-                && input.getItem(2, 2).isEmpty();
+        return matchesPanel(input.getItem(1 + 0 * input.getWidth()), nextTier)
+                && matchesPanel(input.getItem(0 + 1 * input.getWidth()), nextTier)
+                && matchesPanel(input.getItem(2 + 1 * input.getWidth()), nextTier)
+                && matchesPanel(input.getItem(1 + 2 * input.getWidth()), nextTier)
+                && input.getItem(0 + 0 * input.getWidth()).isEmpty()
+                && input.getItem(2 + 0 * input.getWidth()).isEmpty()
+                && input.getItem(0 + 2 * input.getWidth()).isEmpty()
+                && input.getItem(2 + 2 * input.getWidth()).isEmpty();
     }
 
     @Override
-    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
-        ItemStack center = input.getItem(1, 1);
+    public ItemStack assemble(CraftingContainer input) {
+        ItemStack center = input.getItem(1 + 1 * input.getWidth());
         if (!(center.getItem() instanceof DeepNullItem deepNullItem)) {
             return ItemStack.EMPTY;
         }
@@ -55,7 +56,7 @@ public class DeepNullUpgradeRecipe extends CustomRecipe {
         if (nextTier == deepNullItem.tier()) {
             return ItemStack.EMPTY;
         }
-        ItemStack upgraded = center.transmuteCopy(switch (nextTier) {
+        ItemStack upgraded = Stacks.transmuteCopy(center, switch (nextTier) {
             case LAPIS -> dev.deepdaddyttv.deepnullreforged.registry.ModItems.LAPIS_DEEP_NULL.get();
             case IRON -> dev.deepdaddyttv.deepnullreforged.registry.ModItems.IRON_DEEP_NULL.get();
             case GOLD -> dev.deepdaddyttv.deepnullreforged.registry.ModItems.GOLD_DEEP_NULL.get();

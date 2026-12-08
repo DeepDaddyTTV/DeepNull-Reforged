@@ -1,7 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.capability;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.minecraftforge.energy.IEnergyStorage;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.BooleanSupplier;

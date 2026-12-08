@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
+
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -7,8 +9,6 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -17,9 +17,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Item.TooltipContext;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.CustomData;
+import dev.deepdaddyttv.deepnullreforged.compat.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
@@ -85,8 +84,8 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
+    public void appendHoverText(ItemStack stack, @Nullable net.minecraft.world.level.Level level, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+        super.appendHoverText(stack, level, tooltipComponents, tooltipFlag);
         UUID channel = getChannel(stack);
         LinkData legacy = getLink(stack);
         if (channel == null && legacy == null) {
@@ -136,7 +135,7 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
         if (stack.isEmpty() || !(stack.getItem() instanceof EnderUpgradeItem)) {
             return null;
         }
-        String value = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getString(CHANNEL_TAG);
+        String value = CustomData.getOrEmpty(stack).copyTag().getString(CHANNEL_TAG);
         if (value.isEmpty()) {
             return null;
         }
@@ -150,19 +149,19 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
     /** Points the card at a channel. Any old channel or dock link on the card is dropped. */
     public static void setChannel(ItemStack stack, UUID channel, boolean fluidOnly, DeepNullTier tier) {
         clearLink(stack);
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag tag = CustomData.getOrEmpty(stack).copyTag();
         tag.putString(CHANNEL_TAG, channel.toString());
         tag.putBoolean(LINK_FLUID_ONLY_TAG, fluidOnly);
         tag.putInt(LINK_TIER_TAG, tier.ordinalId());
-        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        CustomData.set(stack, CustomData.of(tag));
     }
 
     public static boolean linkedFluidOnly(ItemStack stack) {
-        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getBoolean(LINK_FLUID_ONLY_TAG);
+        return CustomData.getOrEmpty(stack).copyTag().getBoolean(LINK_FLUID_ONLY_TAG);
     }
 
     public static DeepNullTier linkedTier(ItemStack stack) {
-        return DeepNullTier.byId(stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getInt(LINK_TIER_TAG));
+        return DeepNullTier.byId(CustomData.getOrEmpty(stack).copyTag().getInt(LINK_TIER_TAG));
     }
 
     /** First eight hex digits of the channel ID, shown under Advanced Tooltips. */
@@ -180,7 +179,7 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
                 || blank.isEmpty() || !(blank.getItem() instanceof EnderUpgradeItem) || isLinked(blank)) {
             return ItemStack.EMPTY;
         }
-        return linked.copyWithCount(1);
+        return Stacks.copyWithCount(linked, 1);
     }
 
     /** True when the two cards point at the same channel. */
@@ -190,12 +189,12 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
     }
 
     public static @Nullable LinkData getLink(ItemStack stack) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag tag = CustomData.getOrEmpty(stack).copyTag();
         ResourceLocation dimensionId = ResourceLocation.tryParse(tag.getString(LINK_DIMENSION_TAG));
         if (dimensionId == null || !tag.contains(LINK_X_TAG, Tag.TAG_INT) || !tag.contains(LINK_Y_TAG, Tag.TAG_INT) || !tag.contains(LINK_Z_TAG, Tag.TAG_INT)) {
             return null;
         }
-        ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, dimensionId);
+        ResourceKey<Level> dimension = ResourceKey.create(net.minecraft.core.Registry.DIMENSION_REGISTRY, dimensionId);
         return new LinkData(
                 dimension,
                 new BlockPos(tag.getInt(LINK_X_TAG), tag.getInt(LINK_Y_TAG), tag.getInt(LINK_Z_TAG)),
@@ -205,7 +204,7 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
     }
 
     public static void setLink(ItemStack stack, ResourceKey<Level> dimension, BlockPos pos, boolean fluidOnly, DeepNullTier tier) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag tag = CustomData.getOrEmpty(stack).copyTag();
         tag.remove(CHANNEL_TAG);
         tag.putString(LINK_DIMENSION_TAG, dimension.location().toString());
         tag.putInt(LINK_X_TAG, pos.getX());
@@ -213,11 +212,11 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
         tag.putInt(LINK_Z_TAG, pos.getZ());
         tag.putBoolean(LINK_FLUID_ONLY_TAG, fluidOnly);
         tag.putInt(LINK_TIER_TAG, tier.ordinalId());
-        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        CustomData.set(stack, CustomData.of(tag));
     }
 
     public static void clearLink(ItemStack stack) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag tag = CustomData.getOrEmpty(stack).copyTag();
         tag.remove(LINK_DIMENSION_TAG);
         tag.remove(LINK_X_TAG);
         tag.remove(LINK_Y_TAG);
@@ -226,9 +225,9 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
         tag.remove(LINK_TIER_TAG);
         tag.remove(CHANNEL_TAG);
         if (tag.isEmpty()) {
-            stack.remove(DataComponents.CUSTOM_DATA);
+            CustomData.remove(stack);
         } else {
-            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+            CustomData.set(stack, CustomData.of(tag));
         }
     }
 

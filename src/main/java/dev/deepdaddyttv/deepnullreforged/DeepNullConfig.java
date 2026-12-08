@@ -2,9 +2,9 @@ package dev.deepdaddyttv.deepnullreforged;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.event.config.ModConfigEvent;
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -15,16 +15,16 @@ import java.util.Set;
 public final class DeepNullConfig {
     private static final int TIER_COUNT = DeepNullTier.values().length;
 
-    private static final ModConfigSpec.Builder CLIENT_BUILDER = new ModConfigSpec.Builder();
-    private static final ModConfigSpec.Builder COMMON_BUILDER = new ModConfigSpec.Builder();
-    private static final ModConfigSpec.Builder SERVER_BUILDER = new ModConfigSpec.Builder();
+    private static final ForgeConfigSpec.Builder CLIENT_BUILDER = new ForgeConfigSpec.Builder();
+    private static final ForgeConfigSpec.Builder COMMON_BUILDER = new ForgeConfigSpec.Builder();
+    private static final ForgeConfigSpec.Builder SERVER_BUILDER = new ForgeConfigSpec.Builder();
 
-    public static final ModConfigSpec CLIENT_SPEC;
-    private static final ModConfigSpec.EnumValue<UiTheme> CLIENT_UI_THEME;
+    public static final ForgeConfigSpec CLIENT_SPEC;
+    private static final ForgeConfigSpec.EnumValue<UiTheme> CLIENT_UI_THEME;
     private static volatile boolean legacyThemeMigrationPending;
     private static volatile UiTheme clientUiTheme = UiTheme.VANILLA;
-    public static final ModConfigSpec COMMON_SPEC;
-    public static final ModConfigSpec SERVER_SPEC;
+    public static final ForgeConfigSpec COMMON_SPEC;
+    public static final ForgeConfigSpec SERVER_SPEC;
 
     private static final int[] DEFAULT_ITEM_CAPACITY_BY_TIER = {
             128, 512, 1152, 2048, 3200, Integer.MAX_VALUE, Integer.MAX_VALUE
@@ -63,52 +63,52 @@ public final class DeepNullConfig {
             4, 6, 6, 8, 10, 12, 12
     };
 
-    private static final ModConfigSpec.BooleanValue CLIENT_SHOW_HUD;
-    private static final ModConfigSpec.IntValue CLIENT_HUD_OFFSET_X;
-    private static final ModConfigSpec.IntValue CLIENT_HUD_OFFSET_Y;
-    private static final ModConfigSpec.DoubleValue CLIENT_HUD_BACKGROUND_OPACITY;
-    private static final ModConfigSpec.IntValue CLIENT_HUD_DISPLAY_MS;
-    private static final ModConfigSpec.BooleanValue CLIENT_ENABLE_SHIFT_SCROLL_SELECTION;
-    private static final ModConfigSpec.BooleanValue CLIENT_ENABLE_UPDATE_CHECKER;
-    private static final ModConfigSpec.BooleanValue CLIENT_SHOW_GUIDEME_HINT;
-    private static final ModConfigSpec.BooleanValue CLIENT_INVERT_DAMPNULL_INTERACTION;
-    private static final ModConfigSpec.BooleanValue CLIENT_ANIMATE_DOCKED_NULLS;
-    private static final ModConfigSpec.BooleanValue CLIENT_SHOW_FULL_DEEPNULL_COUNTS;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_SHOW_HUD;
+    private static final ForgeConfigSpec.IntValue CLIENT_HUD_OFFSET_X;
+    private static final ForgeConfigSpec.IntValue CLIENT_HUD_OFFSET_Y;
+    private static final ForgeConfigSpec.DoubleValue CLIENT_HUD_BACKGROUND_OPACITY;
+    private static final ForgeConfigSpec.IntValue CLIENT_HUD_DISPLAY_MS;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_ENABLE_SHIFT_SCROLL_SELECTION;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_ENABLE_UPDATE_CHECKER;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_SHOW_GUIDEME_HINT;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_INVERT_DAMPNULL_INTERACTION;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_ANIMATE_DOCKED_NULLS;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_SHOW_FULL_DEEPNULL_COUNTS;
 
-    private static final ModConfigSpec.BooleanValue COMMON_DEFAULT_TRANSFER_LOCKED;
-    private static final ModConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_PICKUP_ENABLED;
-    private static final ModConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_FEEDING_ENABLED;
-    private static final ModConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_SMELTING_ENABLED;
-    private static final ModConfigSpec.IntValue COMMON_DEFAULT_STONEWORKS_AMOUNT;
-    private static final ModConfigSpec.BooleanValue COMMON_ENABLE_CRAFTINGTWEAKS_RETURN_INTEGRATION;
-    private static final ModConfigSpec.BooleanValue COMMON_ENABLE_JEI_CRAFTING_TRANSFER;
+    private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_TRANSFER_LOCKED;
+    private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_PICKUP_ENABLED;
+    private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_FEEDING_ENABLED;
+    private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_SMELTING_ENABLED;
+    private static final ForgeConfigSpec.IntValue COMMON_DEFAULT_STONEWORKS_AMOUNT;
+    private static final ForgeConfigSpec.BooleanValue COMMON_ENABLE_CRAFTINGTWEAKS_RETURN_INTEGRATION;
+    private static final ForgeConfigSpec.BooleanValue COMMON_ENABLE_JEI_CRAFTING_TRANSFER;
 
-    private static final ModConfigSpec.BooleanValue SERVER_DISABLE_TAG_MATCHING;
-    private static final ModConfigSpec.ConfigValue<List<? extends String>> SERVER_TAG_BLACKLIST;
-    private static final ModConfigSpec.ConfigValue<List<? extends String>> SERVER_TAG_WHITELIST;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_AUTO_PICKUP;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_AUTO_FEEDING;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_AUTO_SMELTING;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_COMPRESSION;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_STONEWORKS;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_STONE_GENERATOR;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_OBSIDIAN_GENERATOR;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_SPONGE_UPGRADE;
-    private static final ModConfigSpec.BooleanValue SERVER_VOID_FULL_ITEMS_ON_PICKUP;
-    private static final ModConfigSpec.BooleanValue SERVER_VOID_FULL_FLUIDS_ON_SPONGE;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_CHEMICAL_STORAGE;
-    private static final ModConfigSpec.IntValue SERVER_DOCK_GENERATOR_BUFFER_SIZE;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ITEM_CAPACITY_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_FLUID_CAPACITY_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ENERGY_CAPACITY_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_DEEP_ENERGY_CAPACITY_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ENERGY_TRANSFER_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_DEEP_ENERGY_TRANSFER_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_DAMPNULL_TANK_COUNT_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_STONE_GENERATION_RATE_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_SPONGE_ABSORB_LIMIT_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_SPONGE_RANGE_WIDTH_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_SPONGE_RANGE_HEIGHT_BY_TIER;
+    private static final ForgeConfigSpec.BooleanValue SERVER_DISABLE_TAG_MATCHING;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends String>> SERVER_TAG_BLACKLIST;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends String>> SERVER_TAG_WHITELIST;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_AUTO_PICKUP;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_AUTO_FEEDING;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_AUTO_SMELTING;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_COMPRESSION;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_STONEWORKS;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_STONE_GENERATOR;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_OBSIDIAN_GENERATOR;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_SPONGE_UPGRADE;
+    private static final ForgeConfigSpec.BooleanValue SERVER_VOID_FULL_ITEMS_ON_PICKUP;
+    private static final ForgeConfigSpec.BooleanValue SERVER_VOID_FULL_FLUIDS_ON_SPONGE;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_CHEMICAL_STORAGE;
+    private static final ForgeConfigSpec.IntValue SERVER_DOCK_GENERATOR_BUFFER_SIZE;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ITEM_CAPACITY_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_FLUID_CAPACITY_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ENERGY_CAPACITY_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_DEEP_ENERGY_CAPACITY_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ENERGY_TRANSFER_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_DEEP_ENERGY_TRANSFER_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_DAMPNULL_TANK_COUNT_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_STONE_GENERATION_RATE_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_SPONGE_ABSORB_LIMIT_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_SPONGE_RANGE_WIDTH_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_SPONGE_RANGE_HEIGHT_BY_TIER;
 
     private static volatile boolean clientShowHud = true;
     private static volatile int clientHudOffsetX;
@@ -225,10 +225,10 @@ public final class DeepNullConfig {
                 .define("disableTagMatching", false);
         SERVER_TAG_BLACKLIST = SERVER_BUILDER
                 .comment("Dictionary-style item tags that will not be allowed for tag matching unless explicitly whitelisted. Example: c:storage_blocks/coal")
-                .defineListAllowEmpty("tagBlacklist", List.of(), () -> "", DeepNullConfig::validateTagName);
+                .defineListAllowEmpty(List.of("tagBlacklist"), () -> List.of(), DeepNullConfig::validateTagName);
         SERVER_TAG_WHITELIST = SERVER_BUILDER
                 .comment("If non-empty, only these dictionary-style item tags will be allowed for tag matching. Example: c:ingots/copper")
-                .defineListAllowEmpty("tagWhitelist", List.of(), () -> "", DeepNullConfig::validateTagName);
+                .defineListAllowEmpty(List.of("tagWhitelist"), () -> List.of(), DeepNullConfig::validateTagName);
         SERVER_BUILDER.pop();
 
         SERVER_BUILDER.push("features");
@@ -517,45 +517,45 @@ public final class DeepNullConfig {
             CLIENT_UI_THEME.save();
         }
         clientUiTheme = CLIENT_UI_THEME.get();
-        clientShowHud = CLIENT_SHOW_HUD.getAsBoolean();
-        clientHudOffsetX = CLIENT_HUD_OFFSET_X.getAsInt();
-        clientHudOffsetY = CLIENT_HUD_OFFSET_Y.getAsInt();
+        clientShowHud = CLIENT_SHOW_HUD.get();
+        clientHudOffsetX = CLIENT_HUD_OFFSET_X.get();
+        clientHudOffsetY = CLIENT_HUD_OFFSET_Y.get();
         clientHudBackgroundOpacity = CLIENT_HUD_BACKGROUND_OPACITY.get().floatValue();
-        clientHudDisplayMs = CLIENT_HUD_DISPLAY_MS.getAsInt();
-        clientEnableShiftScrollSelection = CLIENT_ENABLE_SHIFT_SCROLL_SELECTION.getAsBoolean();
-        clientEnableUpdateChecker = CLIENT_ENABLE_UPDATE_CHECKER.getAsBoolean();
-        clientShowGuideMeHint = CLIENT_SHOW_GUIDEME_HINT.getAsBoolean();
-        clientInvertDampNullInteraction = CLIENT_INVERT_DAMPNULL_INTERACTION.getAsBoolean();
-        clientAnimateDockedNulls = CLIENT_ANIMATE_DOCKED_NULLS.getAsBoolean();
-        clientShowFullDeepNullCounts = CLIENT_SHOW_FULL_DEEPNULL_COUNTS.getAsBoolean();
+        clientHudDisplayMs = CLIENT_HUD_DISPLAY_MS.get();
+        clientEnableShiftScrollSelection = CLIENT_ENABLE_SHIFT_SCROLL_SELECTION.get();
+        clientEnableUpdateChecker = CLIENT_ENABLE_UPDATE_CHECKER.get();
+        clientShowGuideMeHint = CLIENT_SHOW_GUIDEME_HINT.get();
+        clientInvertDampNullInteraction = CLIENT_INVERT_DAMPNULL_INTERACTION.get();
+        clientAnimateDockedNulls = CLIENT_ANIMATE_DOCKED_NULLS.get();
+        clientShowFullDeepNullCounts = CLIENT_SHOW_FULL_DEEPNULL_COUNTS.get();
     }
 
     private static void bakeCommon() {
-        defaultTransferLocked = COMMON_DEFAULT_TRANSFER_LOCKED.getAsBoolean();
-        defaultAutoPickupEnabled = COMMON_DEFAULT_AUTO_PICKUP_ENABLED.getAsBoolean();
-        defaultAutoFeedingEnabled = COMMON_DEFAULT_AUTO_FEEDING_ENABLED.getAsBoolean();
-        defaultAutoSmeltingEnabled = COMMON_DEFAULT_AUTO_SMELTING_ENABLED.getAsBoolean();
-        defaultStoneworksAmount = COMMON_DEFAULT_STONEWORKS_AMOUNT.getAsInt();
-        enableCraftingTweaksReturnIntegration = COMMON_ENABLE_CRAFTINGTWEAKS_RETURN_INTEGRATION.getAsBoolean();
-        enableJeiCraftingTransfer = COMMON_ENABLE_JEI_CRAFTING_TRANSFER.getAsBoolean();
+        defaultTransferLocked = COMMON_DEFAULT_TRANSFER_LOCKED.get();
+        defaultAutoPickupEnabled = COMMON_DEFAULT_AUTO_PICKUP_ENABLED.get();
+        defaultAutoFeedingEnabled = COMMON_DEFAULT_AUTO_FEEDING_ENABLED.get();
+        defaultAutoSmeltingEnabled = COMMON_DEFAULT_AUTO_SMELTING_ENABLED.get();
+        defaultStoneworksAmount = COMMON_DEFAULT_STONEWORKS_AMOUNT.get();
+        enableCraftingTweaksReturnIntegration = COMMON_ENABLE_CRAFTINGTWEAKS_RETURN_INTEGRATION.get();
+        enableJeiCraftingTransfer = COMMON_ENABLE_JEI_CRAFTING_TRANSFER.get();
     }
 
     private static void bakeServer() {
-        tagMatchingDisabled = SERVER_DISABLE_TAG_MATCHING.getAsBoolean();
+        tagMatchingDisabled = SERVER_DISABLE_TAG_MATCHING.get();
         tagBlacklist = normalizeTags(SERVER_TAG_BLACKLIST.get());
         tagWhitelist = normalizeTags(SERVER_TAG_WHITELIST.get());
-        serverEnableAutoPickup = SERVER_ENABLE_AUTO_PICKUP.getAsBoolean();
-        serverEnableAutoFeeding = SERVER_ENABLE_AUTO_FEEDING.getAsBoolean();
-        serverEnableAutoSmelting = SERVER_ENABLE_AUTO_SMELTING.getAsBoolean();
-        serverEnableCompression = SERVER_ENABLE_COMPRESSION.getAsBoolean();
-        serverEnableStoneworks = SERVER_ENABLE_STONEWORKS.getAsBoolean();
-        serverEnableStoneGenerator = SERVER_ENABLE_STONE_GENERATOR.getAsBoolean();
-        serverEnableObsidianGenerator = SERVER_ENABLE_OBSIDIAN_GENERATOR.getAsBoolean();
-        serverEnableSpongeUpgrade = SERVER_ENABLE_SPONGE_UPGRADE.getAsBoolean();
-        serverVoidFullItemsOnPickup = SERVER_VOID_FULL_ITEMS_ON_PICKUP.getAsBoolean();
-        serverVoidFullFluidsOnSponge = SERVER_VOID_FULL_FLUIDS_ON_SPONGE.getAsBoolean();
-        serverEnableChemicalStorage = SERVER_ENABLE_CHEMICAL_STORAGE.getAsBoolean();
-        dockGeneratorBufferSize = SERVER_DOCK_GENERATOR_BUFFER_SIZE.getAsInt();
+        serverEnableAutoPickup = SERVER_ENABLE_AUTO_PICKUP.get();
+        serverEnableAutoFeeding = SERVER_ENABLE_AUTO_FEEDING.get();
+        serverEnableAutoSmelting = SERVER_ENABLE_AUTO_SMELTING.get();
+        serverEnableCompression = SERVER_ENABLE_COMPRESSION.get();
+        serverEnableStoneworks = SERVER_ENABLE_STONEWORKS.get();
+        serverEnableStoneGenerator = SERVER_ENABLE_STONE_GENERATOR.get();
+        serverEnableObsidianGenerator = SERVER_ENABLE_OBSIDIAN_GENERATOR.get();
+        serverEnableSpongeUpgrade = SERVER_ENABLE_SPONGE_UPGRADE.get();
+        serverVoidFullItemsOnPickup = SERVER_VOID_FULL_ITEMS_ON_PICKUP.get();
+        serverVoidFullFluidsOnSponge = SERVER_VOID_FULL_FLUIDS_ON_SPONGE.get();
+        serverEnableChemicalStorage = SERVER_ENABLE_CHEMICAL_STORAGE.get();
+        dockGeneratorBufferSize = SERVER_DOCK_GENERATOR_BUFFER_SIZE.get();
         itemCapacityByTier = normalizeIntList(SERVER_ITEM_CAPACITY_BY_TIER.get(), DEFAULT_ITEM_CAPACITY_BY_TIER);
         fluidCapacityByTier = normalizeFluidCapacityByTier(SERVER_FLUID_CAPACITY_BY_TIER.get());
         if (Arrays.equals(fluidCapacityByTier, DEFAULT_FLUID_CAPACITY_BY_TIER)
@@ -578,14 +578,14 @@ public final class DeepNullConfig {
         return configuredValues.length == 0 ? fallback : configuredValues[index];
     }
 
-    private static ModConfigSpec.ConfigValue<List<? extends Integer>> integerListConfig(
-            ModConfigSpec.Builder builder,
+    private static ForgeConfigSpec.ConfigValue<List<? extends Integer>> integerListConfig(
+            ForgeConfigSpec.Builder builder,
             String name,
             int[] defaults,
             String comment
     ) {
         return builder.comment(comment)
-                .defineListAllowEmpty(name, intList(defaults), () -> 0, DeepNullConfig::validateIntegerValue);
+                .defineListAllowEmpty(List.of(name), () -> intList(defaults), DeepNullConfig::validateIntegerValue);
     }
 
     private static List<Integer> intList(int[] values) {
