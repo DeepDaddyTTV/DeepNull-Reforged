@@ -901,6 +901,10 @@ public class DeepNullMenu extends AbstractContainerMenu {
         if (clickType == ClickType.CLONE || clickType == ClickType.PICKUP_ALL) {
             return;
         }
+        if (clickType == ClickType.THROW && isStorageSlot(slotId)) {
+            throwSingleStorageStack(slotId, button, player);
+            return;
+        }
         if (isFluidStorageView() && clickType == ClickType.PICKUP && slotId >= 0 && slotId < storageSlotCount) {
             ItemStack carried = getCarried();
             if (!carried.isEmpty()) {
@@ -934,6 +938,27 @@ public class DeepNullMenu extends AbstractContainerMenu {
             }
         }
         super.clicked(slotId, button, clickType, player);
+    }
+
+    private void throwSingleStorageStack(int slotId, int button, Player player) {
+        if (isFluidStorageView() || !getCarried().isEmpty() || button < 0 || button > 1) {
+            return;
+        }
+
+        Slot slot = slots.get(slotId);
+        if (!slot.hasItem() || !slot.mayPickup(player)) {
+            return;
+        }
+
+        int requested = button == 0 ? 1 : slot.getItem().getMaxStackSize();
+        ItemStack thrown = slot.safeTake(requested, requested, player);
+        if (thrown.isEmpty()) {
+            return;
+        }
+
+        player.drop(thrown, true);
+        slot.setChanged();
+        broadcastChanges();
     }
 
     private int addDeepNullSlots() {
