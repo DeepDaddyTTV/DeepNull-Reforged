@@ -199,9 +199,6 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
             if (activeTab == WorkbenchTab.STYLE && handleLargeSlotClick(mouseX, mouseY, button, leftPos + STYLE_MODIFIER_SLOT_X, topPos + STYLE_MODIFIER_SLOT_Y, NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT)) {
                 return true;
             }
-            if (activeTab == WorkbenchTab.STYLE && handleLargeSlotClick(mouseX, mouseY, button, leftPos + STYLE_OUTPUT_PREVIEW_X, topPos + STYLE_OUTPUT_PREVIEW_Y, NullWorkbenchBlockEntity.OUTPUT_SLOT)) {
-                return true;
-            }
             if (activeTab == WorkbenchTab.SYNC && ClientModEvents.isPrimaryGuiButton(button)) {
                 if (insideAbsolute(mouseX, mouseY, leftPos + SYNC_BACKUP_BUTTON_X, topPos + SYNC_BACKUP_BUTTON_Y, SYNC_BACKUP_BUTTON_WIDTH, SYNC_BACKUP_BUTTON_HEIGHT)) {
                     if (minecraft != null && minecraft.gameMode != null) {
@@ -264,10 +261,7 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
                 renderStyleGradient(graphics);
                 renderStyleSelection(graphics);
             }
-            ItemStack output = menu.getOutputStack();
-            if (!output.isEmpty()) {
-                renderLargeSlotItem(graphics, output, leftPos + STYLE_OUTPUT_PREVIEW_X, topPos + STYLE_OUTPUT_PREVIEW_Y);
-            } else if (hasStyledNull()) {
+            if (hasStyledNull()) {
                 ItemStack preview = previewStack();
                 renderLargeSlotItem(graphics, preview, leftPos + STYLE_OUTPUT_PREVIEW_X, topPos + STYLE_OUTPUT_PREVIEW_Y);
             }
@@ -674,7 +668,7 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
 
     private void updateMachineSlotLayout() {
         menu.setCraftSlotsActive(activeTab == WorkbenchTab.CRAFT);
-        menu.setOutputSlotActive(activeTab == WorkbenchTab.CRAFT || activeTab == WorkbenchTab.STYLE);
+        menu.setOutputSlotActive(activeTab == WorkbenchTab.CRAFT);
     }
 
     private int tabX(int index) {

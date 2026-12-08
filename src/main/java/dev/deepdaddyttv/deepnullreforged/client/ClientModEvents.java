@@ -64,6 +64,7 @@ public final class ClientModEvents {
         KeyBindingHelper.registerKeyBinding(CYCLE_STONE_GENERATOR);
 
         BlockEntityRendererRegistry.register(ModBlockEntities.DEEP_NULL_DOCK.get(), DeepNullDockRenderer::new);
+        BlockEntityRendererRegistry.register(ModBlockEntities.NULL_WORKBENCH.get(), dev.deepdaddyttv.deepnullreforged.client.render.NullWorkbenchRenderer::new);
 
         ColorProviderRegistry.ITEM.register((stack, tintIndex) -> {
                     if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || tintIndex < 0 || tintIndex > 1) {
