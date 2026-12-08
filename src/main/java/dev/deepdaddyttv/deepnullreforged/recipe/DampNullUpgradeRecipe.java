@@ -5,27 +5,29 @@ import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullPanelItem;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import dev.deepdaddyttv.deepnullreforged.registry.ModRecipeSerializers;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
-import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 
 public class DampNullUpgradeRecipe extends CustomRecipe {
-    public DampNullUpgradeRecipe(CraftingBookCategory category) {
-        super(category);
+    public DampNullUpgradeRecipe(ResourceLocation id, CraftingBookCategory category) {
+        super(id, category);
     }
 
     @Override
-    public boolean matches(CraftingInput input, Level level) {
-        if (input.width() < 3 || input.height() < 3) {
+    public boolean matches(CraftingContainer input, Level level) {
+        if (input.getWidth() < 3 || input.getHeight() < 3) {
             return false;
         }
 
-        ItemStack center = input.getItem(1, 1);
+        ItemStack center = input.getItem((1) + (1) * input.getWidth());
         if (!(center.getItem() instanceof DampNullItem dampNullItem) || dampNullItem.tier().creative()) {
             return false;
         }
@@ -36,19 +38,19 @@ public class DampNullUpgradeRecipe extends CustomRecipe {
             return false;
         }
 
-        return matchesBucket(input.getItem(0, 0))
-                && matchesBucket(input.getItem(2, 0))
-                && matchesBucket(input.getItem(0, 2))
-                && matchesBucket(input.getItem(2, 2))
-                && matchesPanel(input.getItem(1, 0), nextTier)
-                && matchesPanel(input.getItem(0, 1), nextTier)
-                && matchesPanel(input.getItem(2, 1), nextTier)
-                && matchesPanel(input.getItem(1, 2), nextTier);
+        return matchesBucket(input.getItem((0) + (0) * input.getWidth()))
+                && matchesBucket(input.getItem((2) + (0) * input.getWidth()))
+                && matchesBucket(input.getItem((0) + (2) * input.getWidth()))
+                && matchesBucket(input.getItem((2) + (2) * input.getWidth()))
+                && matchesPanel(input.getItem((1) + (0) * input.getWidth()), nextTier)
+                && matchesPanel(input.getItem((0) + (1) * input.getWidth()), nextTier)
+                && matchesPanel(input.getItem((2) + (1) * input.getWidth()), nextTier)
+                && matchesPanel(input.getItem((1) + (2) * input.getWidth()), nextTier);
     }
 
     @Override
-    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
-        ItemStack center = input.getItem(1, 1);
+    public ItemStack assemble(CraftingContainer input, RegistryAccess registryAccess) {
+        ItemStack center = input.getItem((1) + (1) * input.getWidth());
         if (!(center.getItem() instanceof DampNullItem dampNullItem)) {
             return ItemStack.EMPTY;
         }

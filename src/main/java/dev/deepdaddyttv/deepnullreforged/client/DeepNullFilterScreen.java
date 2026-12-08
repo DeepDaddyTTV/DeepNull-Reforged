@@ -109,7 +109,7 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
         if (modeButton != null) {
             modeButton.setMessage(filterModeLabel());
         }
-        renderBackground(guiGraphics, mouseX, mouseY, partialTick);
+        renderBackground(guiGraphics);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         renderTooltip(guiGraphics, mouseX, mouseY);
         renderEnergyTooltip(guiGraphics, mouseX, mouseY);

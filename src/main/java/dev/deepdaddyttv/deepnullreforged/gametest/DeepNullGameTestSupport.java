@@ -12,7 +12,6 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.neoforged.fml.ModList;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -135,11 +134,10 @@ final class DeepNullGameTestSupport {
      */
     private static ServerPlayer detachedPlayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "test-mock-player"), false);
-        ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
+        ServerPlayer player = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "test-mock-player"));
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
-        new ServerGamePacketListenerImpl(level.getServer(), connection, player, cookie);
+        new ServerGamePacketListenerImpl(level.getServer(), connection, player);
         return player;
     }
 

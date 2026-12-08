@@ -60,7 +60,7 @@ class DeepNullJeiPluginRegistrationTest {
         assertTrue(craftingHandler != null && craftingHandler.getMenuType().equals(Optional.of(MenuType.CRAFTING)), "CraftingMenu JEI handler should require MenuType.CRAFTING");
 
         assertEquals(3, registration.specificHandlers.size(), "The two carried DeepNull handlers plus the Null Workbench handler should be registered");
-        assertInstanceOf(NullWorkbenchRecipeTransferHandler.class, registration.specificHandlers.getLast().handler());
+        assertInstanceOf(NullWorkbenchRecipeTransferHandler.class, registration.specificHandlers.get(registration.specificHandlers.size() - 1).handler());
     }
 
     @Test

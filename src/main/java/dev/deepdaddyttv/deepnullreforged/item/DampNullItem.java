@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
+import net.minecraft.world.level.Level;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -17,8 +18,8 @@ public class DampNullItem extends DeepNullItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        DeepNullInventory inventory = new DeepNullInventory(tier(), stack, context.registries(), null);
+    public void appendHoverText(ItemStack stack, @org.jetbrains.annotations.Nullable Level level, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+        DeepNullInventory inventory = new DeepNullInventory(tier(), stack, (level == null ? null : level.registryAccess()), null);
         tooltipComponents.add(Component.translatable("dn.number_of_tanks.desc")
                 .append(Component.literal(": " + tier().dampNullTankCount()).withStyle(ChatFormatting.GRAY)));
         String capacity = tier().creative() ? Component.translatable("dn.infinite.desc").getString() : Integer.toString(tier().fluidCapacity() / 1000);

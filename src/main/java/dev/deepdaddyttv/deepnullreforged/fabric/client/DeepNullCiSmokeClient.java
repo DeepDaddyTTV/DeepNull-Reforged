@@ -4,7 +4,6 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.fabric.DeepNullCiSmoke;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
-import net.minecraft.client.gui.screens.NoticeWithLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 
@@ -43,6 +42,9 @@ public final class DeepNullCiSmokeClient {
                     || !dev.deepdaddyttv.deepnullreforged.client.ClientModEvents.isTertiaryGuiButton(2)) {
                 throw new IllegalStateException("GUI mouse actions no longer match screen buttons");
             }
+            // Load the container screen now so its mixin is applied; otherwise a broken screen mixin only fails once
+            // a container screen is first opened.
+            DeepNullReforged.LOGGER.info("DeepNull Fabric CI smoke: loaded {}", net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getName());
             stopRequested = true;
             DeepNullReforged.LOGGER.info("DeepNull Fabric CI smoke: client reached menu screen {}, shutting down", screenName);
             minecraft.stop();
@@ -51,7 +53,6 @@ public final class DeepNullCiSmokeClient {
 
     private static boolean isSmokeSuccessScreen(Screen screen) {
         return screen instanceof TitleScreen
-                || screen instanceof AccessibilityOnboardingScreen
-                || screen instanceof NoticeWithLinkScreen;
+                || screen instanceof AccessibilityOnboardingScreen;
     }
 }

@@ -11,7 +11,7 @@ import me.shedaniel.rei.plugin.common.displays.crafting.DefaultCraftingDisplay;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import dev.deepdaddyttv.deepnullreforged.compat.RecipeHolder;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -55,13 +55,12 @@ public final class DeepNullReiPlugin implements REIClientPlugin {
             return Result.createSuccessful();
         }
 
-        @SuppressWarnings("unchecked")
         private static @Nullable RecipeHolder<CraftingRecipe> craftingRecipe(Context context) {
             if (!(context.getDisplay() instanceof DefaultCraftingDisplay<?> display)) {
                 return null;
             }
-            RecipeHolder<?> holder = display.getOptionalRecipe().orElse(null);
-            return holder != null && holder.value() instanceof CraftingRecipe ? (RecipeHolder<CraftingRecipe>) holder : null;
+            Object backing = display.getOptionalRecipe().orElse(null);
+            return backing instanceof CraftingRecipe craftingRecipe ? RecipeHolder.of(craftingRecipe) : null;
         }
     }
 }

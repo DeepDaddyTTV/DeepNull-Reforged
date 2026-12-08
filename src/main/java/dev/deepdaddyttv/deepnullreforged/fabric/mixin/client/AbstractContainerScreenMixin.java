@@ -1,6 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.fabric.mixin.client;
 
 import dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen;
+import dev.deepdaddyttv.deepnullreforged.client.NullWorkbenchScreen;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -17,6 +18,8 @@ abstract class AbstractContainerScreenMixin {
     @Inject(method = "renderSlot", at = @At("HEAD"), cancellable = true)
     private void deepnullreforged$suppressStorageSlot(GuiGraphics graphics, Slot slot, CallbackInfo ci) {
         if ((Object) this instanceof DeepNullScreen deepNullScreen && deepNullScreen.suppressesStorageSlotContents(slot)) {
+            ci.cancel();
+        } else if ((Object) this instanceof NullWorkbenchScreen workbenchScreen && workbenchScreen.hidesSlot(slot)) {
             ci.cancel();
         }
     }

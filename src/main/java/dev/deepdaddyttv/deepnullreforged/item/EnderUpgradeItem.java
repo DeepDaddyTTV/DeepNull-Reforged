@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
+import net.minecraft.core.Registry;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -7,8 +8,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
+import dev.deepdaddyttv.deepnullreforged.compat.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -17,9 +17,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Item.TooltipContext;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.CustomData;
+import dev.deepdaddyttv.deepnullreforged.compat.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
@@ -85,8 +84,8 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
+    public void appendHoverText(ItemStack stack, @org.jetbrains.annotations.Nullable Level level, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+        super.appendHoverText(stack, level, tooltipComponents, tooltipFlag);
         UUID channel = getChannel(stack);
         LinkData legacy = getLink(stack);
         if (channel == null && legacy == null) {
@@ -195,7 +194,7 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
         if (dimensionId == null || !tag.contains(LINK_X_TAG, Tag.TAG_INT) || !tag.contains(LINK_Y_TAG, Tag.TAG_INT) || !tag.contains(LINK_Z_TAG, Tag.TAG_INT)) {
             return null;
         }
-        ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, dimensionId);
+        ResourceKey<Level> dimension = ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, dimensionId);
         return new LinkData(
                 dimension,
                 new BlockPos(tag.getInt(LINK_X_TAG), tag.getInt(LINK_Y_TAG), tag.getInt(LINK_Z_TAG)),

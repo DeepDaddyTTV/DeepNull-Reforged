@@ -16,7 +16,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import dev.deepdaddyttv.deepnullreforged.compat.RecipeHolder;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.neoforged.neoforge.common.crafting.IRecipeContainer;
 import org.jetbrains.annotations.Nullable;
@@ -66,7 +66,7 @@ public final class DeepNullCraftingTransferSupport {
             ItemStack stack = slot.getItem();
             temporaryCraftContents.add(stack.copy());
             if (!stack.isEmpty()) {
-                slot.setByPlayer(ItemStack.EMPTY);
+                slot.set(ItemStack.EMPTY);
             }
         }
 
@@ -76,7 +76,7 @@ public final class DeepNullCraftingTransferSupport {
             ItemStack slotItem = plan.slotItems()[gridIndex];
             Slot slot = menu.getSlot(slotIndex);
             if (slotItem.isEmpty()) {
-                slot.setByPlayer(ItemStack.EMPTY);
+                slot.set(ItemStack.EMPTY);
                 continue;
             }
 
@@ -85,7 +85,7 @@ public final class DeepNullCraftingTransferSupport {
                 return false;
             }
 
-            slot.setByPlayer(slotItem.copy());
+            slot.set(slotItem.copy());
         }
 
         ServerDeepNullJeiSession.mark(player, menu, List.copyOf(preferredDeepNullInventorySlots));
@@ -99,11 +99,10 @@ public final class DeepNullCraftingTransferSupport {
         if (player instanceof ServerPlayer serverPlayer && player.level() instanceof ServerLevel level) {
             // JEI selects a specific server recipe, not whichever recipe matches the grid first.
             var context = plan.context();
-            var input = context.craftMatrix().asCraftInput();
+            var input = context.craftMatrix();
             ItemStack result = ItemStack.EMPTY;
-            if (recipeHolder.value().matches(input, level) && context.resultContainer().setRecipeUsed(level, serverPlayer, recipeHolder)) {
-                ItemStack assembled = recipeHolder.value().assemble(input, level.registryAccess());
-                if (assembled.isItemEnabled(level.enabledFeatures())) result = assembled;
+            if (recipeHolder.value().matches(input, level) && context.resultContainer().setRecipeUsed(level, serverPlayer, recipeHolder.value())) {
+                result = recipeHolder.value().assemble(input, level.registryAccess());
             }
             context.resultContainer().setItem(0, result);
             // Earlier per-slot callbacks may already have sent a competing result.
@@ -123,7 +122,7 @@ public final class DeepNullCraftingTransferSupport {
             int slotIndex = context.craftSlotIndices().get(gridIndex);
             Slot slot = menu.getSlot(slotIndex);
             ItemStack stack = temporaryCraftContents.get(gridIndex);
-            slot.setByPlayer(stack.copy());
+            slot.set(stack.copy());
             temporaryCraftContents.set(gridIndex, ItemStack.EMPTY);
         }
         menu.slotsChanged(context.craftMatrix());
@@ -150,7 +149,7 @@ public final class DeepNullCraftingTransferSupport {
             }
         }
 
-        if (menu instanceof RecipeBookMenu<?, ?> recipeBookMenu) {
+        if (menu instanceof RecipeBookMenu<?> recipeBookMenu) {
             int resultSlotIndex = recipeBookMenu.getResultSlotIndex();
             if (resultSlotIndex < 0 || resultSlotIndex >= menu.slots.size()) {
                 return null;
@@ -354,7 +353,7 @@ public final class DeepNullCraftingTransferSupport {
 
         for (int index = 0; index < temporaryCraftContents.size() && remaining > 0; index++) {
             ItemStack stack = temporaryCraftContents.get(index);
-            if (!ItemStack.isSameItemSameComponents(stack, target)) {
+            if (!ItemStack.isSameItemSameTags(stack, target)) {
                 continue;
             }
             int taken = Math.min(remaining, stack.getCount());
@@ -383,7 +382,7 @@ public final class DeepNullCraftingTransferSupport {
                 break;
             }
             ItemStack stack = inventory.getItem(rawSlot);
-            if (!ItemStack.isSameItemSameComponents(stack, target)) {
+            if (!ItemStack.isSameItemSameTags(stack, target)) {
                 continue;
             }
             int taken = Math.min(remaining, stack.getCount());
@@ -408,7 +407,7 @@ public final class DeepNullCraftingTransferSupport {
             }
             for (int deepSlot = 0; deepSlot < deepNullInventory.getSlots() && remaining > 0; deepSlot++) {
                 ItemStack stored = deepNullInventory.getStackInSlot(deepSlot);
-                if (!ItemStack.isSameItemSameComponents(stored, target)) {
+                if (!ItemStack.isSameItemSameTags(stored, target)) {
                     continue;
                 }
                 ItemStack extracted = deepNullInventory.extractItem(deepSlot, remaining, false);
@@ -442,7 +441,7 @@ public final class DeepNullCraftingTransferSupport {
                 continue;
             }
 
-            slot.setByPlayer(remaining);
+            slot.set(remaining);
             changed = true;
         }
 
@@ -597,7 +596,7 @@ public final class DeepNullCraftingTransferSupport {
             }
 
             ItemStack stack = inventory.getItem(rawSlot);
-            if (stack.getItem() instanceof DeepNullItem || !ItemStack.isSameItemSameComponents(stack, target)) {
+            if (stack.getItem() instanceof DeepNullItem || !ItemStack.isSameItemSameTags(stack, target)) {
                 continue;
             }
 
@@ -678,7 +677,7 @@ public final class DeepNullCraftingTransferSupport {
 
         private StackKey(ItemStack sample) {
             this.sample = sample.copyWithCount(1);
-            this.hash = ItemStack.hashItemAndComponents(this.sample);
+            this.hash = dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.hashItemAndTag(this.sample);
         }
 
         public ItemStack sample() {
@@ -693,7 +692,7 @@ public final class DeepNullCraftingTransferSupport {
             if (!(obj instanceof StackKey other)) {
                 return false;
             }
-            return ItemStack.isSameItemSameComponents(sample, other.sample);
+            return ItemStack.isSameItemSameTags(sample, other.sample);
         }
 
         @Override

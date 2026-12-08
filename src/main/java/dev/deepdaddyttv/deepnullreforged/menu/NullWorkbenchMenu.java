@@ -189,7 +189,7 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
     public boolean stillValid(Player player) {
         return workbench != null
                 && player.level().getBlockEntity(blockPos) instanceof NullWorkbenchBlockEntity
-                && player.distanceToSqr(blockPos.getCenter()) <= 64.0D;
+                && player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(blockPos)) <= 64.0D;
     }
 
     @Override
@@ -285,7 +285,6 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
             return active;
         }
 
-        @Override
         public boolean isHighlightable() {
             return active;
         }

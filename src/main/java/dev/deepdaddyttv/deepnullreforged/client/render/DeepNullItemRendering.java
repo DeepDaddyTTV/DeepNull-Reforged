@@ -30,7 +30,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelManager;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.RandomSource;
@@ -112,7 +112,7 @@ public final class DeepNullItemRendering {
         }
 
         Minecraft minecraft = Minecraft.getInstance();
-        HolderLookup.Provider registries = minecraft.level == null ? null : minecraft.level.registryAccess();
+        RegistryAccess registries = minecraft.level == null ? null : minecraft.level.registryAccess();
         DeepNullInventory.SelectedRenderPreview preview = DeepNullInventory.peekSelectedForRender(
                 deepNullStack,
                 deepNullItem instanceof DampNullItem,
@@ -212,7 +212,7 @@ public final class DeepNullItemRendering {
             float red = (float) FastColor.ARGB32.red(color) / 255.0F;
             float green = (float) FastColor.ARGB32.green(color) / 255.0F;
             float blue = (float) FastColor.ARGB32.blue(color) / 255.0F;
-            buffer.putBulkData(pose, bakedQuad, red, green, blue, alpha, packedLight, packedOverlay);
+            buffer.putBulkData(pose, bakedQuad, red, green, blue, packedLight, packedOverlay);
         }
     }
 
@@ -563,12 +563,13 @@ public final class DeepNullItemRendering {
                 float normalY,
                 float normalZ
         ) {
-            vertexConsumer.addVertex(pose.pose(), x, y, z)
-                    .setColor(tint)
-                    .setUv(u, v)
-                    .setOverlay(packedOverlay)
-                    .setLight(packedLight)
-                    .setNormal(pose, normalX, normalY, normalZ);
+            vertexConsumer.vertex(pose.pose(), x, y, z)
+                    .color(tint)
+                    .uv(u, v)
+                    .overlayCoords(packedOverlay)
+                    .uv2(packedLight)
+                    .normal(pose.normal(), normalX, normalY, normalZ)
+                    .endVertex();
         }
 
         private static boolean isFullBlockItem(ItemStack stack) {

@@ -274,27 +274,27 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         updateMachineSlotLayout();
-        renderBackground(graphics, mouseX, mouseY, partialTick);
+        renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
     }
 
-    @Override
-    protected void renderSlot(GuiGraphics graphics, Slot slot) {
+    /** Slots the workbench draws itself or hides on the current tab; the screen mixin skips them. */
+    public boolean hidesSlot(Slot slot) {
         if (slot.index == NullWorkbenchBlockEntity.NULL_SLOT
                 || slot.index == NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT
                 || slot.index == NullWorkbenchBlockEntity.SYNC_NULL_OUTPUT_SLOT
                 || slot.index == NullWorkbenchBlockEntity.SYNC_SYNCHRONIZER_OUTPUT_SLOT
                 || slot.index == NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT) {
-            return;
+            return true;
         }
         if (slot.index >= NullWorkbenchBlockEntity.INPUT_SLOT_START && slot.index < NullWorkbenchBlockEntity.OUTPUT_SLOT && activeTab != WorkbenchTab.CRAFT) {
-            return;
+            return true;
         }
         if (slot.index == NullWorkbenchBlockEntity.OUTPUT_SLOT && activeTab != WorkbenchTab.CRAFT) {
-            return;
+            return true;
         }
-        super.renderSlot(graphics, slot);
+        return false;
     }
 
     @Override
