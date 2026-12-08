@@ -29,7 +29,12 @@ repositories {
     }
     exclusiveContent {
         forRepository { maven { url = 'https://maven.shedaniel.me/' } }
-        filter { includeGroup 'me.shedaniel' }
+        filter { includeGroupByRegex 'me\\.shedaniel(\\..*)?' }
+    }
+    // Mod Menu, pulled in by the optional Refined Storage runtime.
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.terraformersmc.com/releases/' } }
+        filter { includeGroup 'com.terraformersmc' }
     }
     exclusiveContent {
         forRepository { maven { url = 'https://maven.creeperhost.net/' } }
