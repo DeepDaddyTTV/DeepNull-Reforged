@@ -144,6 +144,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private ItemExtractionMode customExtractionInitialMode = ItemExtractionMode.KEEP_NONE;
     private ItemExtractionMode customExtractionMode = ItemExtractionMode.KEEP_NONE;
     private boolean customExtractionApplyAll;
+    // A limit picked before Apply All was switched, set again once the reopened edit is ready.
+    private @org.jetbrains.annotations.Nullable ExtractionCarry pendingExtractionCarry;
+
+    private record ExtractionCarry(ItemExtractionMode mode, int amount) {
+    }
     private float infoTextScale = 1F;
     private long nextExtractionEditId = 1L;
     private long activeExtractionEditId = Long.MIN_VALUE;
@@ -217,6 +222,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     protected void renderBg(PoseStack poseStack, float partialTick, int mouseX, int mouseY) {
         GuiGraphics graphics = GuiGraphics.of(poseStack);
         graphics.blit(backgroundTexture, leftPos, topPos, 0.0F, 0.0F, baseImageWidth, imageHeight, 256, 256);
+        TitleBarDecoration.coverForTitle(graphics, backgroundTexture, leftPos, topPos,
+                integratedEnergyGui ? TitleBarDecoration.WIDE_X : TitleBarDecoration.STANDARD_X, titleLabelX, drawnTitleWidth());
         if (integratedEnergyGui) {
             renderIntegratedEnergyFill(graphics);
         }
@@ -229,6 +236,15 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             }
         }
         renderIconButtons(graphics);
+    }
+
+    private int titleRoom() {
+        return shortcutController.titleWidthClearOfRail(leftPos, topPos, baseImageWidth, imageHeight, SHORTCUT_ACTIONS,
+                getInfoPanelArea(), titleLabelX, titleLabelY, font.lineHeight);
+    }
+
+    private int drawnTitleWidth() {
+        return Math.min(font.width(title), titleRoom());
     }
 
     @Override
@@ -269,6 +285,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
         if (customExtractionBox == null || !customExtractionBox.visible || !isWithin(customExtractionPopupBounds(), mouseX, mouseY)) {
             renderTooltip(graphics.pose(), mouseX, mouseY);
+        } else if (extractionEditReady && isWithin(customExtractionApplyAllBounds(), mouseX, mouseY)) {
+            graphics.renderTooltip(font, font.split(Components.translatable("dn.apply_all.tooltip"), 180), mouseX, mouseY);
         }
         if (integratedEnergyGui) {
             renderIntegratedCreativeEnergyTooltip(graphics, mouseX, mouseY);
@@ -284,8 +302,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     protected void renderLabels(PoseStack poseStack, int mouseX, int mouseY) {
         GuiGraphics graphics = GuiGraphics.of(poseStack);
         InfoPanelScroll.fittedText(graphics, font, title, titleLabelX, titleLabelY,
-                shortcutController.titleWidthClearOfRail(leftPos, topPos, baseImageWidth, imageHeight, SHORTCUT_ACTIONS,
-                        getInfoPanelArea(), titleLabelX, titleLabelY, font.lineHeight), 0xFFFFFFFF);
+                titleRoom(), 0xFFFFFFFF);
         graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFFFFFFFF, false);
     }
 
@@ -1122,6 +1139,26 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         ));
     }
 
+    /**
+     * Switches Apply All by reopening the edit with the other scope. A limit already picked is undone in the old
+     * scope and set again in the new one, so switching never leaves other slots changed.
+     */
+    private void toggleCustomExtractionApplyAll() {
+        int slot = customExtractionSlot;
+        int anchorX = customExtractionAnchorX;
+        int anchorY = customExtractionAnchorY;
+        int amount = parseCustomExtractionAmount();
+        ItemExtractionMode mode = customExtractionMode;
+        boolean changed = mode != customExtractionInitialMode || amount != customExtractionInitialValue;
+        if (changed) {
+            PacketDistributor.sendToServer(new DeepNullPayloads.ExtractionEditUndoPayload(menu.containerId, activeExtractionEditId));
+        }
+        openCustomExtractionEditor(slot, anchorX, anchorY, !customExtractionApplyAll);
+        if (changed && customExtractionSlot == slot) {
+            pendingExtractionCarry = new ExtractionCarry(mode, amount);
+        }
+    }
+
     private void closeCustomExtractionEditor(boolean retainChanges) {
         if (customExtractionBox == null) {
             return;
@@ -1139,6 +1176,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         customExtractionInitialMode = ItemExtractionMode.KEEP_NONE;
         customExtractionMode = ItemExtractionMode.KEEP_NONE;
         customExtractionApplyAll = false;
+        pendingExtractionCarry = null;
         activeExtractionEditId = Long.MIN_VALUE;
         extractionEditReady = false;
         extractionSliderDragging = false;
@@ -1189,15 +1227,14 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         graphics.renderOutline(popup.getX(), popup.getY(), popup.getWidth(), popup.getHeight(), selectedPaletteColor(0xFF));
         Component heading = Components.translatable("dn.custom_extract_limit.desc");
         graphics.drawString(font, heading, popup.getX() + 8, popup.getY() + 6, 0xFFFFFFFF, false);
-        if (customExtractionApplyAll) {
-            // Sits on the heading row, right-aligned, so it never collides with the number field below.
-            Component applyAll = Components.translatable("dn.apply_all.desc");
-            int labelX = popup.getX() + 8 + font.width(heading) + 6;
-            int labelWidth = popup.getX() + popup.getWidth() - 8 - labelX;
-            int drawnWidth = Math.min(labelWidth, font.width(applyAll));
-            InfoPanelScroll.fittedText(graphics, font, applyAll, popup.getX() + popup.getWidth() - 8 - drawnWidth,
-                    popup.getY() + 6, labelWidth, 0xFF9EC7FF);
-        }
+        // Apply All sits on the heading row as a toggle, so it can be found without knowing Ctrl+Middle-click.
+        Rect2i applyAllBounds = customExtractionApplyAllBounds();
+        graphics.fill(applyAllBounds.getX(), applyAllBounds.getY(), applyAllBounds.getX() + applyAllBounds.getWidth(),
+                applyAllBounds.getY() + applyAllBounds.getHeight(), customExtractionApplyAll ? 0xFF2C4A6B : 0xFF1B222A);
+        graphics.renderOutline(applyAllBounds.getX(), applyAllBounds.getY(), applyAllBounds.getWidth(), applyAllBounds.getHeight(),
+                customExtractionApplyAll ? 0xFF9EC7FF : EXTRACT_TRACK_COLOR);
+        InfoPanelScroll.fittedText(graphics, font, Components.translatable("dn.apply_all.desc"), applyAllBounds.getX() + 4,
+                applyAllBounds.getY() + 2, applyAllBounds.getWidth() - 8, customExtractionApplyAll ? 0xFF9EC7FF : 0xFF8A97A5);
         Component modeLabel = customExtractionMode.tooltip(parseCustomExtractionAmount());
         InfoPanelScroll.fittedText(graphics, font, modeLabel, popup.getX() + 8, popup.getY() + 17, popup.getWidth() - 32, 0xFFBAC6D4);
 
@@ -1263,6 +1300,12 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private boolean handleCustomExtractionEditorClick(MouseButtonEvent event) {
         if (!ClientModEvents.isPrimaryGuiButton(event.button()) || customExtractionBox == null || !customExtractionBox.visible) {
             return false;
+        }
+        if (isWithin(customExtractionApplyAllBounds(), event.x(), event.y())) {
+            if (extractionEditReady) {
+                toggleCustomExtractionApplyAll();
+            }
+            return true;
         }
         if (isWithin(customExtractionApplyButtonBounds(), event.x(), event.y())) {
             closeCustomExtractionEditor(true);
@@ -1449,7 +1492,13 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int minX = leftPos + 4;
         int maxX = leftPos + baseImageWidth - EXTRACT_DIALOG_WIDTH - 4;
         int x = Math.max(minX, Math.min(maxX, targetX));
-        int y = Math.max(topPos + 4, customExtractionAnchorY - EXTRACT_DIALOG_HEIGHT - 12);
+        int minY = topPos + 4;
+        Rect2i rail = getShortcutRailArea();
+        if (rail.getY() < minY + EXTRACT_DIALOG_HEIGHT && rail.getX() < x + EXTRACT_DIALOG_WIDTH && x < rail.getX() + rail.getWidth()) {
+            // A Top rail sharing the title bar would otherwise sit on the editor's top edge and take its clicks.
+            minY = Math.max(minY, rail.getY() + rail.getHeight() + 2);
+        }
+        int y = Math.max(minY, customExtractionAnchorY - EXTRACT_DIALOG_HEIGHT - 12);
         return new Rect2i(x, y, EXTRACT_DIALOG_WIDTH, EXTRACT_DIALOG_HEIGHT);
     }
 
@@ -1466,6 +1515,12 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private Rect2i customExtractionUndoButtonBounds() {
         Rect2i popup = customExtractionPopupBounds();
         return new Rect2i(popup.getX() + 8, popup.getY() + popup.getHeight() - EXTRACT_BUTTON_HEIGHT - 7, EXTRACT_BUTTON_WIDTH, EXTRACT_BUTTON_HEIGHT);
+    }
+
+    private Rect2i customExtractionApplyAllBounds() {
+        Rect2i popup = customExtractionPopupBounds();
+        int width = font.width(Components.translatable("dn.apply_all.desc")) + 8;
+        return new Rect2i(popup.getX() + popup.getWidth() - width - 6, popup.getY() + 4, width, 12);
     }
 
     private Rect2i customExtractionApplyButtonBounds() {
@@ -1670,6 +1725,13 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 customExtractionInitialValue = payload.minimum();
                 setCustomExtractionBoxValue(customExtractionInitialValue);
                 extractionEditReady = true;
+                if (pendingExtractionCarry != null) {
+                    ExtractionCarry carry = pendingExtractionCarry;
+                    pendingExtractionCarry = null;
+                    customExtractionMode = carry.mode();
+                    setCustomExtractionBoxValue(carry.amount());
+                    sendExtractionSetting(carry.mode(), carry.amount());
+                }
                 if (customExtractionBox != null) {
                     customExtractionBox.active = true;
                     customExtractionBox.setCursorPosition(0);
