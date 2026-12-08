@@ -279,7 +279,7 @@ public final class DeepNullRegressionGameTests {
         fullCobble.setCount(inventory.getSlotLimit(0));
         inventory.setStackInSlot(0, fullCobble);
 
-        ItemEntity matchingOverflow = new ItemEntity(helper.getLevel(), 1.5D, 1.5D, 1.5D, new ItemStack(Items.COBBLESTONE, 5));
+        ItemEntity matchingOverflow = atTestPos(helper, 1.5D, 1.5D, 1.5D, new ItemStack(Items.COBBLESTONE, 5));
         helper.getLevel().addFreshEntity(matchingOverflow);
         boolean matchingHandled = CommonEvents.handleItemPickup(player, matchingOverflow);
 
@@ -287,7 +287,7 @@ public final class DeepNullRegressionGameTests {
         helper.assertTrue(matchingOverflow.isRemoved(), "Matching overflow item should be discarded after being voided");
         helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), inventory.getSlotLimit(0), "Voiding overflow must not change the stored full stack");
 
-        ItemEntity unrelatedPickup = new ItemEntity(helper.getLevel(), 2.5D, 1.5D, 1.5D, new ItemStack(Items.DIRT, 3));
+        ItemEntity unrelatedPickup = atTestPos(helper, 2.5D, 1.5D, 1.5D, new ItemStack(Items.DIRT, 3));
         helper.getLevel().addFreshEntity(unrelatedPickup);
         boolean unrelatedHandled = CommonEvents.handleItemPickup(player, unrelatedPickup);
 
@@ -535,6 +535,15 @@ public final class DeepNullRegressionGameTests {
         helper.succeed();
     }
 
+    /**
+     * Spawns item entities inside this test's own area. Absolute coordinates would put entities from different tests
+     * in the same spot, where they can merge with each other mid-test.
+     */
+    private static ItemEntity atTestPos(GameTestHelper helper, double x, double y, double z, ItemStack stack) {
+        Vec3 pos = helper.absoluteVec(new Vec3(x, y, z));
+        return new ItemEntity(helper.getLevel(), pos.x, pos.y, pos.z, stack);
+    }
+
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public void player_tossed_items_get_a_five_second_pickup_delay(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
@@ -544,7 +553,7 @@ public final class DeepNullRegressionGameTests {
         DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null);
         inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 8));
 
-        ItemEntity tossed = new ItemEntity(helper.getLevel(), 1.5D, 1.5D, 1.5D, new ItemStack(Items.COBBLESTONE, 2));
+        ItemEntity tossed = atTestPos(helper, 1.5D, 1.5D, 1.5D, new ItemStack(Items.COBBLESTONE, 2));
         helper.getLevel().addFreshEntity(tossed);
 
         CommonEvents.markPlayerTossedItem(player, tossed);
@@ -581,7 +590,7 @@ public final class DeepNullRegressionGameTests {
         DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null);
         inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 8));
 
-        ItemEntity tossed = new ItemEntity(helper.getLevel(), 1.5D, 1.5D, 1.5D, new ItemStack(Items.DIRT, 2));
+        ItemEntity tossed = atTestPos(helper, 1.5D, 1.5D, 1.5D, new ItemStack(Items.DIRT, 2));
         helper.getLevel().addFreshEntity(tossed);
 
         CommonEvents.markPlayerTossedItem(player, tossed);
@@ -728,7 +737,7 @@ public final class DeepNullRegressionGameTests {
         inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 8));
         DeepNullPlayerState.setGlobalAutoPickupEnabled(player, false);
 
-        ItemEntity dropped = new ItemEntity(helper.getLevel(), 1.5D, 1.5D, 1.5D, new ItemStack(Items.COBBLESTONE, 4));
+        ItemEntity dropped = atTestPos(helper, 1.5D, 1.5D, 1.5D, new ItemStack(Items.COBBLESTONE, 4));
         helper.getLevel().addFreshEntity(dropped);
         boolean handled = CommonEvents.handleItemPickup(player, dropped);
 
