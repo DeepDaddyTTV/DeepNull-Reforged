@@ -12,6 +12,11 @@ import dev.deepdaddyttv.deepnullreforged.capability.DampNullFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeHandler;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades;
+import dev.deepdaddyttv.deepnullreforged.menu.DeepNullUpgradeMenu;
+import dev.deepdaddyttv.deepnullreforged.capability.DeepNullEnergyStorage;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
@@ -126,6 +131,8 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "modes/slot clicks cycle extraction and placement, placement gates use", this::modeClicks);
         check(failures, "dock/Auto-Export gates items, fluids and energy, insertion stays open", this::dockAutoExport);
         check(failures, "dock/Auto-Export pushes energy to neighbours at the Null's rate", this::dockEnergyPush);
+        check(failures, "upgrades/tier rules and shared slots", this::upgradeRules);
+        check(failures, "upgrades/screen installs, swaps and removes upgrades", this::upgradeMenu);
         check(failures, "dock/menu stays bound to the docked Null through aborted transfers", this::dockMenu);
         check(failures, "workbench/craft tab makes Nulls, panels and DampNulls", this::workbenchCraft);
         check(failures, "workbench/sync backs up and restores settings, keeps contents", this::workbenchSync);
@@ -495,7 +502,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         Player player = player();
         Level world = mock(Level.class);
         player.level = world;
-        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[4].get());
         ItemStack upgrade = new ItemStack(ModContent.UPGRADES.get("energy_upgrade").get());
         when(player.getMainHandItem()).thenReturn(bag);
         when(player.getOffhandItem()).thenReturn(upgrade);
@@ -910,5 +917,61 @@ public final class OpenIssueRegressions implements ModInitializer {
         require(menu.slots.get(menu.slots.size() - 9).mayPickup(player), "dock menu locked the hotbar");
         dock.removeNull();
         require(!menu.stillValid(player), "menu stayed open after the Null left");
+    }
+    private void upgradeRules() {
+        ItemStack iron = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        require(!DeepNullUpgrades.install(iron, DeepNullUpgradeType.ENERGY), "Iron took an Energy Upgrade");
+        require(DeepNullUpgrades.install(iron, DeepNullUpgradeType.FILTER), "Iron refused a Filter Upgrade");
+        require(!DeepNullUpgrades.install(new ItemStack(ModContent.DEEP_NULLS[0].get()), DeepNullUpgradeType.FILTER), "Redstone took a Filter Upgrade");
+        require(!DeepNullUpgrades.install(new ItemStack(ModContent.DEEP_NULLS[4].get()), DeepNullUpgradeType.DEEP_ENERGY), "Diamond took Deep Energy");
+        ItemStack emerald = new ItemStack(ModContent.DEEP_NULLS[5].get());
+        require(DeepNullUpgrades.install(emerald, DeepNullUpgradeType.DEEP_ENERGY), "Emerald refused Deep Energy");
+        require(DeepNullUpgrades.hasEnergy(emerald) && new DeepNullEnergyStorage(emerald, DeepNullTier.EMERALD).getMaxEnergyStored() > 0,
+                "Deep Energy alone gave no energy storage");
+        require(!DeepNullUpgrades.install(emerald, DeepNullUpgradeType.ENERGY), "shared energy slot took a second upgrade");
+        java.util.List<DeepNullUpgradeType> damp = DeepNullUpgrades.visibleTypes(DeepNullTier.REDSTONE, true);
+        require(damp.equals(java.util.Arrays.asList(DeepNullUpgradeType.STONE_GENERATOR, DeepNullUpgradeType.SPONGE, DeepNullUpgradeType.ENDER)),
+                "DampNull upgrade slots were " + damp);
+        require(!DeepNullUpgrades.visibleTypes(DeepNullTier.REDSTONE, false).contains(DeepNullUpgradeType.FILTER)
+                && DeepNullUpgrades.visibleTypes(DeepNullTier.DIAMOND, false).contains(DeepNullUpgradeType.ENERGY),
+                "DeepNull upgrade slots ignore the tier");
+        // A Null from before shared slots that holds both energy upgrades shows Deep Energy first, then Energy.
+        ItemStack legacy = new ItemStack(ModContent.DEEP_NULLS[5].get());
+        DeepNullData.addUpgrade(legacy, "energy_upgrade");
+        DeepNullData.addUpgrade(legacy, "deep_energy_upgrade");
+        DeepNullUpgradeHandler handler = new DeepNullUpgradeHandler(() -> legacy, DeepNullTier.EMERALD, false, () -> { });
+        require(handler.extractItem(2, 1, false).getItem() == ModContent.UPGRADES.get("deep_energy_upgrade").get(), "legacy slot did not give Deep Energy first");
+        require(handler.extractItem(2, 1, false).getItem() == ModContent.UPGRADES.get("energy_upgrade").get(), "legacy slot lost the Energy Upgrade");
+        require(handler.getStackInSlot(2).isEmpty() && DeepNullData.upgrades(legacy).isEmpty(), "legacy slot kept an upgrade");
+    }
+    private void upgradeMenu() {
+        Player player = player();
+        player.level = mock(Level.class);
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[5].get());
+        player.inventory.setItem(player.inventory.selected, bag);
+        when(player.getItemInHand(InteractionHand.MAIN_HAND)).thenReturn(bag);
+        DeepNullUpgradeMenu menu = DeepNullUpgradeMenu.forHand(1, player.inventory, DeepNullTier.EMERALD, false, InteractionHand.MAIN_HAND);
+        require(menu.getUpgradeSlotCount() == 9, "Emerald showed " + menu.getUpgradeSlotCount() + " upgrade slots");
+        int energySlot = 2;
+        require(menu.getUpgradeTypeAt(energySlot) == DeepNullUpgradeType.ENERGY, "energy slot moved");
+        int playerStart = menu.getUpgradeSlotCount();
+        // Shift-click an Energy Upgrade in, then swap it for Deep Energy by clicking with it on the cursor.
+        player.inventory.setItem(9, new ItemStack(ModContent.UPGRADES.get("energy_upgrade").get()));
+        menu.quickMoveStack(player, playerStart);
+        require(DeepNullData.hasUpgrade(bag, "energy_upgrade") && player.inventory.getItem(9).isEmpty(), "shift-click did not install");
+        player.inventory.setCarried(new ItemStack(ModContent.UPGRADES.get("deep_energy_upgrade").get()));
+        menu.clicked(energySlot, 0, ClickType.PICKUP, player);
+        require(DeepNullData.hasUpgrade(bag, "deep_energy_upgrade") && !DeepNullData.hasUpgrade(bag, "energy_upgrade")
+                && player.inventory.getCarried().getItem() == ModContent.UPGRADES.get("energy_upgrade").get(), "swap failed");
+        player.inventory.setCarried(new ItemStack(ModContent.UPGRADES.get("filter_upgrade").get()));
+        menu.clicked(energySlot, 0, ClickType.PICKUP, player);
+        require(player.inventory.getCarried().getItem() == ModContent.UPGRADES.get("filter_upgrade").get()
+                && !DeepNullData.hasUpgrade(bag, "filter_upgrade"), "filter went into the energy slot");
+        player.inventory.setCarried(ItemStack.EMPTY);
+        menu.quickMoveStack(player, energySlot);
+        require(!DeepNullUpgrades.hasEnergy(bag) && player.inventory.contains(new ItemStack(ModContent.UPGRADES.get("deep_energy_upgrade").get())),
+                "shift-click did not remove Deep Energy");
+        require(!menu.slots.get(menu.slots.size() - 9 + player.inventory.selected).mayPickup(player), "held Null's hotbar slot was unlocked");
+        require(menu.stillValid(player), "menu closed while the Null was held");
     }
 }

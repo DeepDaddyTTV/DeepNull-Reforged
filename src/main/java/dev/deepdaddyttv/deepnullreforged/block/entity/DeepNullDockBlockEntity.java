@@ -150,7 +150,7 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
     public void tick() {
         if (level == null || level.isClientSide || !autoExportEnabled) return;
         ItemStack nested = getNull();
-        if (nested.getItem() instanceof DeepNullItem && DeepNullData.hasUpgrade(nested, "energy_upgrade")) pushEnergy();
+        if (nested.getItem() instanceof DeepNullItem && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.hasEnergy(nested)) pushEnergy();
     }
 
     /**

@@ -138,7 +138,7 @@ public class DeepNullItem extends Item {
         String capacity = tier.creative() ? new TranslatableComponent("dn.infinite.desc").getString() : Integer.toString(tier.itemCapacity());
         tooltip.add(new TextComponent(capacity + " ").append(new TranslatableComponent("dn.items_per_slot.desc")).withStyle(ChatFormatting.GRAY));
         appendInstalledUpgrades(stack, tooltip);
-        if (DeepNullData.hasUpgrade(stack, "energy_upgrade")) {
+        if (dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.hasEnergy(stack)) {
             dev.deepdaddyttv.deepnullreforged.platform.energy.IEnergyStorage energy = new DeepNullEnergyStorage(stack, tier);
             tooltip.add(new TranslatableComponent("dn.energy.desc").append(": ")
                     .append(new TextComponent(energy.getEnergyStored() + " / " + energy.getMaxEnergyStored() + " FE"))

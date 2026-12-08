@@ -7,6 +7,7 @@ import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem;
 import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
+import dev.deepdaddyttv.deepnullreforged.menu.DeepNullUpgradeMenu;
 import net.fabricmc.fabric.api.object.builder.v1.block.FabricBlockSettings;
 import net.fabricmc.fabric.api.tool.attribute.v1.FabricToolTags;
 import net.minecraft.world.level.material.MaterialColor;
@@ -67,6 +68,7 @@ public final class ModContent {
     public static final RegistryObject<MenuType<DeepNullMenu>> DEEP_NULL_MENU;
     public static final RegistryObject<BlockEntityType<NullWorkbenchBlockEntity>> NULL_WORKBENCH_TILE;
     public static final RegistryObject<MenuType<NullWorkbenchMenu>> NULL_WORKBENCH_MENU;
+    public static final RegistryObject<MenuType<DeepNullUpgradeMenu>> DEEP_NULL_UPGRADE_MENU;
     public static final RegistryObject<RecipeSerializer<?>> DEEP_NULL_UPGRADE_RECIPE;
     public static final RegistryObject<RecipeSerializer<?>> DAMP_NULL_UPGRADE_RECIPE;
     public static final RegistryObject<RecipeSerializer<?>> SYNCHRONIZER_CLEAR_RECIPE;
@@ -113,6 +115,8 @@ public final class ModContent {
                 ScreenHandlerRegistry.registerExtended(DeepNullReforged.id("null_workbench"), NullWorkbenchMenu::fromNetwork));
         DEEP_NULL_MENU = RegistryObject.of(DeepNullReforged.id("deep_null"),
                 ScreenHandlerRegistry.registerExtended(DeepNullReforged.id("deep_null"), DeepNullMenu::fromNetwork));
+        DEEP_NULL_UPGRADE_MENU = RegistryObject.of(DeepNullReforged.id("deep_null_upgrades"),
+                ScreenHandlerRegistry.registerExtended(DeepNullReforged.id("deep_null_upgrades"), DeepNullUpgradeMenu::fromNetwork));
         DEEP_NULL_UPGRADE_RECIPE = RECIPES.register("deepnull_upgrade",
                 () -> new SimpleRecipeSerializer<DeepNullUpgradeRecipe>(DeepNullUpgradeRecipe::new));
         DAMP_NULL_UPGRADE_RECIPE = RECIPES.register("dampnull_upgrade",
