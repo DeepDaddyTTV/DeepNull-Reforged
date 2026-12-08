@@ -22,7 +22,13 @@ repositories {
             includeGroup 'maven.modrinth'
         }
     }
+    maven {
+        url = 'https://maven.creeperhost.net/'
+        content { includeGroup 'com.refinedmods.refinedstorage' }
+    }
 }
+
+def includeRefinedStorageRuntime = providers.gradleProperty("includeRefinedStorageRuntime").map(Boolean.&parseBoolean).orElse(false)
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
@@ -67,6 +73,12 @@ dependencies {
     implementation(include("teamreborn:energy:${team_reborn_energy_version}"))
 
     compileOnly "mezz.jei:jei-${jei_minecraft_version}-common-api:${jei_version}"
+    compileOnly "com.refinedmods.refinedstorage:refinedstorage-common-api:${refinedstorage_version}"
+    // ItemResource and FluidResource are not in the API jars.
+    compileOnly("com.refinedmods.refinedstorage:refinedstorage-common:${refinedstorage_version}") { transitive = false }
+    if (includeRefinedStorageRuntime.get()) {
+        localRuntime "com.refinedmods.refinedstorage:refinedstorage-fabric:${refinedstorage_version}"
+    }
     runtimeOnly "mezz.jei:jei-${jei_minecraft_version}-fabric:${jei_version}"
     testImplementation "mezz.jei:jei-${jei_minecraft_version}-common-api:${jei_version}"
 
