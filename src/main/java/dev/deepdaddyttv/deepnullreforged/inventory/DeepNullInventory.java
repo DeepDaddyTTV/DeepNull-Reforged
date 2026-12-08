@@ -3246,12 +3246,27 @@ public class DeepNullInventory extends ItemStackHandler {
         if (channels == null || !(dock.getStoredDeepNull().getItem() instanceof DeepNullItem nullItem)) {
             return null;
         }
+        UUID previous = EnderUpgradeItem.getChannel(card);
         UUID id = startChannelFromDock(channels, dock);
         if (id == null) {
             return null;
         }
         EnderUpgradeItem.setChannel(card, id, nullItem instanceof DampNullItem, nullItem.tier());
+        // A relinked card leaves its old channel behind. Delete it when it holds nothing, so empty channels
+        // do not pile up in the save; one that still holds anything stays for its other cards.
+        if (previous != null && !previous.equals(id)) {
+            EnderChannels.Channel old = channels.channel(previous);
+            if (old != null && isStorageEmpty(old.storage())) {
+                channels.remove(previous);
+            }
+        }
         return id;
+    }
+
+    private static boolean isStorageEmpty(CompoundTag storage) {
+        return storage.getList(ITEMS_TAG, Tag.TAG_COMPOUND).isEmpty()
+                && storage.getList(FLUIDS_TAG, Tag.TAG_COMPOUND).isEmpty()
+                && storage.getList(CHEMICALS_TAG, Tag.TAG_COMPOUND).isEmpty();
     }
 
     private static @Nullable UUID startChannelFromDock(EnderChannels channels, DeepNullDockBlockEntity dock) {
