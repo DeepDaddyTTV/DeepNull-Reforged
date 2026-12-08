@@ -86,7 +86,8 @@ final class DeepNullEmiCraftingHandler<T extends AbstractContainerMenu> implemen
             AbstractContainerMenu menu = context.getScreenHandler();
             ClientDeepNullJeiSession.markTransfer(menu);
             PacketDistributor.sendToServer(new DeepNullPayloads.CraftingTransferPayload(holder.id(), context.getAmount() > 1));
-            // EMI shows the crafting screen again itself once this returns true.
+            // EMI 0.7 leaves its recipe screen open after a fill, so show the crafting screen again here.
+            Minecraft.getInstance().setScreen(context.getScreen());
             return true;
         }
         EmiRecipeHandler<T> fallback = fallback(recipe);
