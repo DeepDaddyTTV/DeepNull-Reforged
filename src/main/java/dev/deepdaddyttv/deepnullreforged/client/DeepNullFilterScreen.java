@@ -15,7 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
+import dev.deepdaddyttv.deepnullreforged.network.compat.PacketDistributor;
 
 public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> {
     private static final int SLOT_SPACING = 21;
@@ -109,7 +109,7 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
         if (modeButton != null) {
             modeButton.setMessage(filterModeLabel());
         }
-        renderBackground(guiGraphics, mouseX, mouseY, partialTick);
+        renderBackground(guiGraphics);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         renderTooltip(guiGraphics, mouseX, mouseY);
         renderEnergyTooltip(guiGraphics, mouseX, mouseY);

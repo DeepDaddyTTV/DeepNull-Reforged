@@ -1,15 +1,14 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
+import dev.deepdaddyttv.deepnullreforged.util.StackCompat;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
@@ -42,7 +41,7 @@ public class SynchronizerItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+    public void appendHoverText(ItemStack stack, @org.jetbrains.annotations.Nullable net.minecraft.world.level.Level context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         CompoundTag root = getRootTag(stack);
         if (!root.contains(CONFIGURATION_TAG, Tag.TAG_COMPOUND)) {
             tooltipComponents.add(Component.translatable("item.deepnullreforged.synchronizer.empty").withStyle(ChatFormatting.GRAY));
@@ -76,7 +75,7 @@ public class SynchronizerItem extends Item {
     }
 
     public static void storeConfiguration(ItemStack stack, CompoundTag configuration, DeepNullTier tier, boolean fluidOnly) {
-        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+        StackCompat.updateCustomData(stack, tag -> {
             CompoundTag root = tag.contains(ROOT_TAG, Tag.TAG_COMPOUND) ? tag.getCompound(ROOT_TAG).copy() : new CompoundTag();
             root.put(CONFIGURATION_TAG, configuration.copy());
             root.putBoolean(FLUID_ONLY_TAG, fluidOnly);
@@ -86,11 +85,11 @@ public class SynchronizerItem extends Item {
     }
 
     public static void clearConfiguration(ItemStack stack) {
-        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.remove(ROOT_TAG));
+        StackCompat.updateCustomData(stack, tag -> tag.remove(ROOT_TAG));
     }
 
     private static CompoundTag getRootTag(ItemStack stack) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag tag = StackCompat.copyCustomData(stack);
         return tag.contains(ROOT_TAG, Tag.TAG_COMPOUND) ? tag.getCompound(ROOT_TAG) : new CompoundTag();
     }
 

@@ -1,5 +1,14 @@
 package dev.deepdaddyttv.deepnullreforged.integration.mekanism;
 
+import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
+import mekanism.api.MekanismAPI;
+import mekanism.api.chemical.gas.Gas;
+import mekanism.api.chemical.gas.GasStack;
+import mekanism.api.chemical.gas.IGasHandler;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.CapabilityManager;
+import net.minecraftforge.common.capabilities.CapabilityToken;
+
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoredChemical;
@@ -7,12 +16,6 @@ import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
-import mekanism.api.MekanismAPITags;
-import mekanism.api.MekanismAPI;
-import mekanism.api.chemical.Chemical;
-import mekanism.api.chemical.ChemicalStack;
-import mekanism.api.chemical.IChemicalHandler;
-import mekanism.common.capabilities.Capabilities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -24,51 +27,37 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import net.minecraftforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
 public final class MekanismCompat {
     private MekanismCompat() {
     }
 
-    public static void registerCapabilities(RegisterCapabilitiesEvent event) {
-        event.registerItem(
-                Capabilities.CHEMICAL.item(),
-                (stack, context) -> createItemChemicalHandler(stack),
-                ModItems.REDSTONE_DAMP_NULL.get(),
-                ModItems.LAPIS_DAMP_NULL.get(),
-                ModItems.IRON_DAMP_NULL.get(),
-                ModItems.GOLD_DAMP_NULL.get(),
-                ModItems.DIAMOND_DAMP_NULL.get(),
-                ModItems.EMERALD_DAMP_NULL.get(),
-                ModItems.CREATIVE_DAMP_NULL.get()
-        );
-        event.registerBlockEntity(
-                Capabilities.CHEMICAL.block(),
-                ModBlockEntities.DEEP_NULL_DOCK.get(),
-                MekanismCompat::createDockEntityChemicalHandler
-        );
-        event.registerBlock(
-                Capabilities.CHEMICAL.block(),
-                MekanismCompat::createDockChemicalHandler,
-                ModBlocks.DEEP_NULL_DOCK.get()
-        );
+    public static final Capability<IGasHandler> GAS_HANDLER = CapabilityManager.get(new CapabilityToken<>() {
+    });
+
+    public static @Nullable Object itemCapability(ItemStack stack, Capability<?> capability) {
+        return capability == GAS_HANDLER && stack.getItem() instanceof DampNullItem ? createItemChemicalHandler(stack) : null;
     }
 
-    public static @Nullable IChemicalHandler getBlockChemicalHandler(UseOnContext context) {
-        IChemicalHandler target = context.getLevel().getCapability(Capabilities.CHEMICAL.block(), context.getClickedPos(), context.getClickedFace());
+    public static @Nullable Object dockCapability(DeepNullDockBlockEntity dock, Capability<?> capability, @Nullable Direction side) {
+        return capability == GAS_HANDLER ? createDockEntityChemicalHandler(dock, side) : null;
+    }
+
+    public static @Nullable IGasHandler getBlockChemicalHandler(UseOnContext context) {
+        IGasHandler target = dev.deepdaddyttv.deepnullreforged.capability.Capabilities.block(context.getLevel(), GAS_HANDLER, context.getClickedPos(), context.getClickedFace());
         if (target == null) {
-            target = context.getLevel().getCapability(Capabilities.CHEMICAL.block(), context.getClickedPos(), null);
+            target = dev.deepdaddyttv.deepnullreforged.capability.Capabilities.block(context.getLevel(), GAS_HANDLER, context.getClickedPos(), null);
         }
         return target;
     }
 
-    public static StoredChemical fromChemicalStack(ChemicalStack stack) {
+    public static StoredChemical fromGasStack(GasStack stack) {
         if (stack.isEmpty()) {
             return StoredChemical.EMPTY;
         }
-        Chemical chemical = stack.getChemical();
+        Gas chemical = stack.getType();
         ResourceLocation icon = chemical.getIcon();
         return new StoredChemical(
                 stack.getTypeRegistryName().toString(),
@@ -76,46 +65,33 @@ public final class MekanismCompat {
                 icon == null ? "" : icon.toString(),
                 chemical.getTint(),
                 chemical.getTranslationKey(),
-                chemical.is(MekanismAPITags.Chemicals.GASEOUS)
+                true
         );
     }
 
-    public static ChemicalStack toChemicalStack(DeepNullInventory inventory, StoredChemical stored) {
+    public static GasStack toGasStack(DeepNullInventory inventory, StoredChemical stored) {
         if (stored.isEmpty()) {
-            return ChemicalStack.EMPTY;
+            return GasStack.EMPTY;
         }
-        HolderLookup.Provider registries = currentRegistries();
-        if (registries == null) {
-            return ChemicalStack.EMPTY;
+        ResourceLocation id = ResourceLocation.tryParse(stored.chemicalId());
+        Gas gas = id == null ? null : MekanismAPI.gasRegistry().getValue(id);
+        if (gas == null || gas.isEmptyType()) {
+            return GasStack.EMPTY;
         }
-        Holder<Chemical> holder = Chemical.parseOptionalHolder(registries, stored.chemicalId());
-        if (holder.is(MekanismAPI.EMPTY_CHEMICAL_KEY)) {
-            return ChemicalStack.EMPTY;
-        }
-        return new ChemicalStack(holder, stored.amount());
+        return new GasStack(gas, stored.amount());
     }
 
-    private static @Nullable IChemicalHandler createItemChemicalHandler(ItemStack stack) {
+    private static @Nullable IGasHandler createItemChemicalHandler(ItemStack stack) {
         DeepNullInventory inventory = createInventory(stack);
         return inventory == null || !inventory.supportsChemicalStorage() ? null : new DeepNullChemicalHandler(inventory, stack);
     }
 
-    private static @Nullable IChemicalHandler createDockEntityChemicalHandler(DeepNullDockBlockEntity dock, @Nullable Direction side) {
+    private static @Nullable IGasHandler createDockEntityChemicalHandler(DeepNullDockBlockEntity dock, @Nullable Direction side) {
         DeepNullInventory inventory = dock.createInventory();
         if (inventory == null || !inventory.supportsChemicalStorage()) {
             return null;
         }
         return new DeepNullChemicalHandler(inventory, dock.getStoredDeepNull());
-    }
-
-    private static @Nullable IChemicalHandler createDockChemicalHandler(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity, @Nullable Direction side) {
-        if (blockEntity instanceof DeepNullDockBlockEntity dock) {
-            return createDockEntityChemicalHandler(dock, side);
-        }
-        if (level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock) {
-            return createDockEntityChemicalHandler(dock, side);
-        }
-        return null;
     }
 
     private static @Nullable DeepNullInventory createInventory(ItemStack stack) {

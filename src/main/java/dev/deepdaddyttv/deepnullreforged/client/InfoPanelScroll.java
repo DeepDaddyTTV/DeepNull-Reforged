@@ -16,7 +16,7 @@ final class InfoPanelScroll {
         int leftEnd = left - 4;
         if (rightSpace >= width) return new Rect2i(rightX, top, width, height);
         if (leftEnd - 4 < rightSpace) return new Rect2i(rightX, top, rightSpace, height);
-        int available = Math.clamp(leftEnd - 4, 1, width);
+        int available = net.minecraft.util.Mth.clamp(leftEnd - 4, 1, width);
         return new Rect2i(Math.max(0, leftEnd - available), top, available, height);
     }
 
@@ -109,7 +109,7 @@ final class InfoPanelScroll {
     }
 
     void wheel(double delta) {
-        offset = Math.clamp(offset - delta * 14, 0, maximum);
+        offset = net.minecraft.util.Mth.clamp(offset - delta * 14, 0, maximum);
     }
 
     int offset() {

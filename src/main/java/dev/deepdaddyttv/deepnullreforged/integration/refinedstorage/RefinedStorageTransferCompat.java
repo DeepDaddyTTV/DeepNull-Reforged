@@ -1,19 +1,17 @@
 package dev.deepdaddyttv.deepnullreforged.integration.refinedstorage;
 
-import com.refinedmods.refinedstorage.api.core.Action;
-import com.refinedmods.refinedstorage.api.network.Network;
-import com.refinedmods.refinedstorage.api.network.storage.StorageNetworkComponent;
-import com.refinedmods.refinedstorage.api.storage.Actor;
-import com.refinedmods.refinedstorage.common.api.storage.PlayerActor;
-import com.refinedmods.refinedstorage.common.api.support.network.AbstractNetworkNodeContainerBlockEntity;
-import com.refinedmods.refinedstorage.common.api.support.network.InWorldNetworkNodeContainer;
-import com.refinedmods.refinedstorage.common.support.resource.FluidResource;
-import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
+import com.refinedmods.refinedstorage.api.network.INetwork;
+import com.refinedmods.refinedstorage.api.network.node.INetworkNode;
+import com.refinedmods.refinedstorage.api.network.node.INetworkNodeProxy;
+import com.refinedmods.refinedstorage.api.util.Action;
+import com.refinedmods.refinedstorage.api.util.IComparer;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
+import dev.deepdaddyttv.deepnullreforged.util.StackCompat;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraftforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -23,66 +21,58 @@ import org.jetbrains.annotations.Nullable;
  * It runs only on that click, never on a tick.
  */
 public final class RefinedStorageTransferCompat {
+    private static final int EXACT = IComparer.COMPARE_NBT;
+
     private RefinedStorageTransferCompat() {
     }
 
     public static @Nullable InteractionResult tryShiftItemTransfer(UseOnContext context, DeepNullInventory inventory) {
-        StorageNetworkComponent storage = getStorage(context);
+        INetwork storage = getStorage(context);
         if (storage == null) {
             return null;
         }
         if (context.getLevel().isClientSide()) {
             return InteractionResult.SUCCESS;
         }
-        Actor actor = actor(context);
         boolean moved = false;
         if (inventory.getTransferDirectionMode().allowsInsert()) {
-            moved = moveItemsToStorage(inventory, storage, actor);
+            moved = moveItemsToStorage(inventory, storage);
         }
         if (!moved && inventory.getTransferDirectionMode().allowsExtract()) {
-            moved = refillStoredItemTypes(inventory, storage, actor);
+            moved = refillStoredItemTypes(inventory, storage);
         }
         return moved ? InteractionResult.sidedSuccess(false) : InteractionResult.FAIL;
     }
 
     public static @Nullable InteractionResult tryShiftFluidTransfer(UseOnContext context, DeepNullInventory inventory) {
-        StorageNetworkComponent storage = getStorage(context);
+        INetwork storage = getStorage(context);
         if (storage == null) {
             return null;
         }
         if (context.getLevel().isClientSide()) {
             return InteractionResult.SUCCESS;
         }
-        Actor actor = actor(context);
         boolean moved = false;
         if (inventory.getTransferDirectionMode().allowsInsert()) {
-            moved = moveFluidsToStorage(inventory, storage, actor);
+            moved = moveFluidsToStorage(inventory, storage);
         }
         if (!moved && inventory.getTransferDirectionMode().allowsExtract()) {
-            moved = refillStoredFluidTypes(inventory, storage, actor);
+            moved = refillStoredFluidTypes(inventory, storage);
         }
         return moved ? InteractionResult.sidedSuccess(false) : InteractionResult.FAIL;
     }
 
-    /** The storage of the network the clicked block belongs to, or null when it is not a connected RS block. */
-    public static @Nullable StorageNetworkComponent getStorage(UseOnContext context) {
-        if (!(context.getLevel().getBlockEntity(context.getClickedPos()) instanceof AbstractNetworkNodeContainerBlockEntity<?> blockEntity)) {
+    /** The network the clicked block belongs to, or null when it is not a connected RS block. */
+    public static @Nullable INetwork getStorage(UseOnContext context) {
+        BlockEntity blockEntity = context.getLevel().getBlockEntity(context.getClickedPos());
+        if (!(blockEntity instanceof INetworkNodeProxy<?> proxy)) {
             return null;
         }
-        for (InWorldNetworkNodeContainer container : blockEntity.getContainerProvider().getContainers()) {
-            Network network = container.getNode().getNetwork();
-            if (network != null) {
-                return network.getComponent(StorageNetworkComponent.class);
-            }
-        }
-        return null;
+        INetworkNode node = proxy.getNode();
+        return node == null ? null : node.getNetwork();
     }
 
-    private static Actor actor(UseOnContext context) {
-        return context.getPlayer() != null ? new PlayerActor(context.getPlayer()) : Actor.EMPTY;
-    }
-
-    public static boolean moveItemsToStorage(DeepNullInventory inventory, StorageNetworkComponent storage, Actor actor) {
+    public static boolean moveItemsToStorage(DeepNullInventory inventory, INetwork storage) {
         if (inventory.getTransferOutputMode().isLocked()) {
             return false;
         }
@@ -95,11 +85,13 @@ public final class RefinedStorageTransferCompat {
                 if (extractable.isEmpty()) {
                     continue;
                 }
-                long inserted = storage.insert(ItemResource.ofItemStack(extractable), extractable.getCount(), Action.EXECUTE, actor);
+                int count = extractable.getCount();
+                ItemStack remainder = storage.insertItem(extractable.copy(), count, Action.PERFORM);
+                int inserted = count - (remainder.isEmpty() ? 0 : remainder.getCount());
                 if (inserted <= 0) {
                     continue;
                 }
-                inventory.extractItem(slot, (int) Math.min(inserted, Integer.MAX_VALUE), false);
+                inventory.extractItem(slot, inserted, false);
                 movedAny = true;
                 progressed = true;
             }
@@ -107,7 +99,7 @@ public final class RefinedStorageTransferCompat {
         return movedAny;
     }
 
-    public static boolean refillStoredItemTypes(DeepNullInventory inventory, StorageNetworkComponent storage, Actor actor) {
+    public static boolean refillStoredItemTypes(DeepNullInventory inventory, INetwork storage) {
         boolean movedAny = false;
         for (int slot = 0; slot < inventory.getSlots(); slot++) {
             ItemStack stored = inventory.getStackInSlot(slot);
@@ -118,17 +110,17 @@ public final class RefinedStorageTransferCompat {
             if (space <= 0) {
                 continue;
             }
-            long moved = storage.extract(ItemResource.ofItemStack(stored), space, Action.EXECUTE, actor);
-            if (moved <= 0) {
+            ItemStack moved = storage.extractItem(stored.copyWithCount(1), space, EXACT, Action.PERFORM);
+            if (moved.isEmpty()) {
                 continue;
             }
-            inventory.insertItem(slot, stored.copyWithCount((int) Math.min(moved, Integer.MAX_VALUE)), false);
+            inventory.insertItem(slot, stored.copyWithCount(moved.getCount()), false);
             movedAny = true;
         }
         return movedAny;
     }
 
-    public static boolean moveFluidsToStorage(DeepNullInventory inventory, StorageNetworkComponent storage, Actor actor) {
+    public static boolean moveFluidsToStorage(DeepNullInventory inventory, INetwork storage) {
         if (inventory.getTransferOutputMode().isLocked()) {
             return false;
         }
@@ -141,16 +133,17 @@ public final class RefinedStorageTransferCompat {
                 if (stored.isEmpty()) {
                     continue;
                 }
-                FluidResource resource = fluidResource(stored);
                 if (inventory.getTransferOutputMode().matchingOnly()
-                        && storage.extract(resource, 1, Action.SIMULATE, actor) <= 0L) {
+                        && storage.extractFluid(stored, 1, EXACT, Action.SIMULATE).isEmpty()) {
                     continue;
                 }
-                long inserted = storage.insert(resource, stored.getAmount(), Action.EXECUTE, actor);
+                int amount = stored.getAmount();
+                FluidStack remainder = storage.insertFluid(stored.copy(), amount, Action.PERFORM);
+                int inserted = amount - (remainder.isEmpty() ? 0 : remainder.getAmount());
                 if (inserted <= 0) {
                     continue;
                 }
-                inventory.drainFluid(slot, (int) Math.min(inserted, Integer.MAX_VALUE), false);
+                inventory.drainFluid(slot, inserted, false);
                 movedAny = true;
                 progressed = true;
             }
@@ -158,7 +151,7 @@ public final class RefinedStorageTransferCompat {
         return movedAny;
     }
 
-    public static boolean refillStoredFluidTypes(DeepNullInventory inventory, StorageNetworkComponent storage, Actor actor) {
+    public static boolean refillStoredFluidTypes(DeepNullInventory inventory, INetwork storage) {
         boolean movedAny = false;
         for (int slot = 0; slot < inventory.getFluidSlotCount(); slot++) {
             FluidStack stored = inventory.getFluidInSlot(slot);
@@ -169,17 +162,13 @@ public final class RefinedStorageTransferCompat {
             if (space <= 0) {
                 continue;
             }
-            long moved = storage.extract(fluidResource(stored), space, Action.EXECUTE, actor);
-            if (moved <= 0) {
+            FluidStack moved = storage.extractFluid(stored, space, EXACT, Action.PERFORM);
+            if (moved.isEmpty()) {
                 continue;
             }
-            inventory.fillFluid(slot, stored.copyWithAmount((int) Math.min(moved, Integer.MAX_VALUE)), false);
+            inventory.fillFluid(slot, StackCompat.withAmount(stored, moved.getAmount()), false);
             movedAny = true;
         }
         return movedAny;
-    }
-
-    private static FluidResource fluidResource(FluidStack stack) {
-        return new FluidResource(stack.getFluid(), stack.getComponentsPatch());
     }
 }

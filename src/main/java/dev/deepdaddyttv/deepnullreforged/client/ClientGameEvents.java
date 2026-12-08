@@ -15,23 +15,26 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
-import net.neoforged.neoforge.client.event.ScreenEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.client.event.ScreenEvent;
+import dev.deepdaddyttv.deepnullreforged.network.compat.PacketDistributor;
 
-@EventBusSubscriber(modid = DeepNullReforged.MODID, value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = DeepNullReforged.MODID, value = Dist.CLIENT)
 public final class ClientGameEvents {
     private ClientGameEvents() {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
         if (player == null) {
@@ -142,7 +145,7 @@ public final class ClientGameEvents {
                 || minecraft.screen != null
                 || !DeepNullConfig.isShiftScrollSelectionEnabled()
                 || !player.isShiftKeyDown()
-                || event.getScrollDeltaY() == 0.0D) {
+                || event.getScrollDelta() == 0.0D) {
             return;
         }
 
@@ -151,7 +154,7 @@ public final class ClientGameEvents {
             return;
         }
 
-        int selectedSlot = ClientInteractionLogic.cycleSelected(held.inventory(), event.getScrollDeltaY() < 0.0D);
+        int selectedSlot = ClientInteractionLogic.cycleSelected(held.inventory(), event.getScrollDelta() < 0.0D);
         PacketDistributor.sendToServer(new DeepNullPayloads.SetSelectedSlotPayload(held.inventorySlot(), selectedSlot));
         event.setCanceled(true);
     }
@@ -216,7 +219,7 @@ public final class ClientGameEvents {
         ClientDeepNullJeiSession.clear();
     }
 
-    // Inventory sorters can consume the raw press before NeoForge dispatches screen events.
+    // Inventory sorters can consume the raw press before Forge dispatches screen events.
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onStorageMouseButton(InputEvent.MouseButton.Pre event) {
         Minecraft mc = Minecraft.getInstance();

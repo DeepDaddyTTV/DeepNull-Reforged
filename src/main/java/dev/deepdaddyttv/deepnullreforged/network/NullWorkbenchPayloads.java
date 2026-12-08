@@ -6,12 +6,12 @@ import dev.deepdaddyttv.deepnullreforged.integration.jei.NullWorkbenchTransferSu
 import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import dev.deepdaddyttv.deepnullreforged.network.compat.RegistryFriendlyByteBuf;
+import dev.deepdaddyttv.deepnullreforged.network.compat.ByteBufCodecs;
+import dev.deepdaddyttv.deepnullreforged.network.compat.StreamCodec;
+import dev.deepdaddyttv.deepnullreforged.network.compat.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import dev.deepdaddyttv.deepnullreforged.network.compat.DeepNullNetwork;
 
 public final class NullWorkbenchPayloads {
     private NullWorkbenchPayloads() {
@@ -21,8 +21,7 @@ public final class NullWorkbenchPayloads {
         return new CustomPacketPayload.Type<>(DeepNullReforged.id(path));
     }
 
-    public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("1");
+    public static void register(DeepNullNetwork.Registrar registrar) {
         registrar.playToServer(ApplyStylePayload.TYPE, ApplyStylePayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player) {
@@ -66,7 +65,7 @@ public final class NullWorkbenchPayloads {
         public static final Type<ApplyStylePayload> TYPE = payloadType("null_workbench_apply_style");
         public static final StreamCodec<RegistryFriendlyByteBuf, ApplyStylePayload> STREAM_CODEC =
                 StreamCodec.composite(
-                        BlockPos.STREAM_CODEC,
+                        dev.deepdaddyttv.deepnullreforged.network.compat.ByteBufCodecs.BLOCK_POS,
                         ApplyStylePayload::blockPos,
                         ByteBufCodecs.VAR_INT,
                         ApplyStylePayload::frameColor,
@@ -87,9 +86,9 @@ public final class NullWorkbenchPayloads {
         public static final Type<TransferRecipePayload> TYPE = payloadType("null_workbench_transfer_recipe");
         public static final StreamCodec<RegistryFriendlyByteBuf, TransferRecipePayload> STREAM_CODEC =
                 StreamCodec.composite(
-                        BlockPos.STREAM_CODEC,
+                        dev.deepdaddyttv.deepnullreforged.network.compat.ByteBufCodecs.BLOCK_POS,
                         TransferRecipePayload::blockPos,
-                        ResourceLocation.STREAM_CODEC,
+                        dev.deepdaddyttv.deepnullreforged.network.compat.ByteBufCodecs.RESOURCE_LOCATION,
                         TransferRecipePayload::resultItemId,
                         ByteBufCodecs.BOOL,
                         TransferRecipePayload::maxTransfer,

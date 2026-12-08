@@ -3,7 +3,7 @@ package dev.deepdaddyttv.deepnullreforged.integration.mekanism;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoredChemical;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.fml.ModList;
+import net.minecraftforge.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Method;

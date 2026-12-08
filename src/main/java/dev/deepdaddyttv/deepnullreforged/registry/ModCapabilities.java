@@ -19,105 +19,85 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
-import net.neoforged.fml.ModList;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.capabilities.ICapabilityProvider;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fluids.capability.IFluidHandlerItem;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.IItemHandlerModifiable;
+import net.minecraftforge.server.ServerLifecycleHooks;
+import net.minecraftforge.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 
 public final class ModCapabilities {
     private ModCapabilities() {
     }
 
-    public static void register(RegisterCapabilitiesEvent event) {
-        if (ModList.get().isLoaded("mekanism")) {
-            MekanismCompat.registerCapabilities(event);
+    /**
+     * Capability provider attached to every Null stack. Handlers are rebuilt on each query because the stack's
+     * contents live in its tag and change between queries.
+     */
+    public static ICapabilityProvider itemProvider(ItemStack stack) {
+        return new ICapabilityProvider() {
+            @Override
+            public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
+                return itemCapability(stack, capability);
+            }
+        };
+    }
+
+    public static <T> LazyOptional<T> itemCapability(ItemStack stack, Capability<T> capability) {
+        Object handler = null;
+        if (capability == ForgeCapabilities.ITEM_HANDLER) {
+            handler = createItemHandler(stack);
+        } else if (capability == ForgeCapabilities.FLUID_HANDLER_ITEM || capability == ForgeCapabilities.FLUID_HANDLER) {
+            handler = createFluidHandler(stack);
+        } else if (capability == ForgeCapabilities.ENERGY) {
+            handler = createEnergyStorage(stack);
+        } else if (ModList.get().isLoaded("mekanism")) {
+            handler = MekanismCompat.itemCapability(stack, capability);
         }
-        event.registerItem(
-                Capabilities.ItemHandler.ITEM,
-                (stack, context) -> createItemHandler(stack),
-                ModItems.REDSTONE_DEEP_NULL.get(),
-                ModItems.LAPIS_DEEP_NULL.get(),
-                ModItems.IRON_DEEP_NULL.get(),
-                ModItems.GOLD_DEEP_NULL.get(),
-                ModItems.DIAMOND_DEEP_NULL.get(),
-                ModItems.EMERALD_DEEP_NULL.get(),
-                ModItems.CREATIVE_DEEP_NULL.get()
-        );
-        event.registerItem(
-                Capabilities.FluidHandler.ITEM,
-                (stack, context) -> createFluidHandler(stack),
-                ModItems.REDSTONE_DAMP_NULL.get(),
-                ModItems.LAPIS_DAMP_NULL.get(),
-                ModItems.IRON_DAMP_NULL.get(),
-                ModItems.GOLD_DAMP_NULL.get(),
-                ModItems.DIAMOND_DAMP_NULL.get(),
-                ModItems.EMERALD_DAMP_NULL.get(),
-                ModItems.CREATIVE_DAMP_NULL.get(),
-                ModItems.REDSTONE_DEEP_NULL.get(),
-                ModItems.LAPIS_DEEP_NULL.get(),
-                ModItems.IRON_DEEP_NULL.get(),
-                ModItems.GOLD_DEEP_NULL.get(),
-                ModItems.DIAMOND_DEEP_NULL.get(),
-                ModItems.EMERALD_DEEP_NULL.get(),
-                ModItems.CREATIVE_DEEP_NULL.get()
-        );
-        event.registerItem(
-                Capabilities.EnergyStorage.ITEM,
-                (stack, context) -> createEnergyStorage(stack),
-                ModItems.REDSTONE_DEEP_NULL.get(),
-                ModItems.LAPIS_DEEP_NULL.get(),
-                ModItems.IRON_DEEP_NULL.get(),
-                ModItems.GOLD_DEEP_NULL.get(),
-                ModItems.DIAMOND_DEEP_NULL.get(),
-                ModItems.EMERALD_DEEP_NULL.get(),
-                ModItems.CREATIVE_DEEP_NULL.get()
-        );
-        event.registerBlockEntity(
-                Capabilities.ItemHandler.BLOCK,
-                ModBlockEntities.DEEP_NULL_DOCK.get(),
-                ModCapabilities::createDockEntityHandler
-        );
-        event.registerBlockEntity(
-                Capabilities.ItemHandler.BLOCK,
-                ModBlockEntities.NULL_WORKBENCH.get(),
-                (workbench, side) -> workbench.getAutomationHandler()
-        );
-        event.registerBlockEntity(
-                Capabilities.FluidHandler.BLOCK,
-                ModBlockEntities.DEEP_NULL_DOCK.get(),
-                ModCapabilities::createDockEntityFluidHandler
-        );
-        event.registerBlockEntity(
-                Capabilities.EnergyStorage.BLOCK,
-                ModBlockEntities.DEEP_NULL_DOCK.get(),
-                ModCapabilities::createDockEntityEnergyStorage
-        );
-        event.registerBlock(
-                Capabilities.ItemHandler.BLOCK,
-                ModCapabilities::createDockHandler,
-                ModBlocks.DEEP_NULL_DOCK.get()
-        );
-        event.registerBlock(
-                Capabilities.ItemHandler.BLOCK,
-                ModCapabilities::createNullWorkbenchHandler,
-                ModBlocks.NULL_WORKBENCH.get()
-        );
-        event.registerBlock(
-                Capabilities.FluidHandler.BLOCK,
-                ModCapabilities::createDockFluidHandler,
-                ModBlocks.DEEP_NULL_DOCK.get()
-        );
-        event.registerBlock(
-                Capabilities.EnergyStorage.BLOCK,
-                ModCapabilities::createDockEnergyStorage,
-                ModBlocks.DEEP_NULL_DOCK.get()
-        );
+        return wrap(handler);
+    }
+
+    public static <T> LazyOptional<T> dockCapability(DeepNullDockBlockEntity dock, Capability<T> capability, @Nullable Direction side) {
+        Object handler = null;
+        if (capability == ForgeCapabilities.ITEM_HANDLER) {
+            handler = createDockEntityHandler(dock, side);
+        } else if (capability == ForgeCapabilities.FLUID_HANDLER) {
+            handler = createDockEntityFluidHandler(dock, side);
+        } else if (capability == ForgeCapabilities.ENERGY) {
+            handler = createDockEntityEnergyStorage(dock, side);
+        } else if (ModList.get().isLoaded("mekanism")) {
+            handler = MekanismCompat.dockCapability(dock, capability, side);
+        }
+        return wrap(handler);
+    }
+
+    private static <T> LazyOptional<T> wrap(@Nullable Object handler) {
+        if (handler == null) {
+            return LazyOptional.empty();
+        }
+        Object resolved = handler;
+        return LazyOptional.of(() -> resolved).cast();
+    }
+
+    public static <T> LazyOptional<T> workbenchPartCapability(Level level, BlockPos pos, BlockState state, Capability<T> capability) {
+        if (capability != ForgeCapabilities.ITEM_HANDLER) {
+            return LazyOptional.empty();
+        }
+        return wrap(createNullWorkbenchHandler(level, pos, state, null, null));
+    }
+
+    public static <T> LazyOptional<T> workbenchCapability(NullWorkbenchBlockEntity workbench, Capability<T> capability) {
+        if (capability == ForgeCapabilities.ITEM_HANDLER) {
+            IItemHandler handler = workbench.getAutomationHandler();
+            return wrap(handler);
+        }
+        return LazyOptional.empty();
     }
 
     private static @Nullable IItemHandler createItemHandler(ItemStack stack) {

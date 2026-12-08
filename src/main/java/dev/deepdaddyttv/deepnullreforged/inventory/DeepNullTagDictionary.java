@@ -20,7 +20,7 @@ public final class DeepNullTagDictionary {
         if (storedStack.isEmpty() || incomingStack.isEmpty()) {
             return false;
         }
-        if (ItemStack.isSameItemSameComponents(storedStack, incomingStack)) {
+        if (ItemStack.isSameItemSameTags(storedStack, incomingStack)) {
             return true;
         }
         if (ItemStack.isSameItem(storedStack, incomingStack)) {

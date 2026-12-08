@@ -16,17 +16,19 @@ import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import dev.deepdaddyttv.deepnullreforged.registry.ModMenus;
 import dev.deepdaddyttv.deepnullreforged.registry.ModRecipeSerializers;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.InterModComms;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.ModList;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.loading.FMLPaths;
-import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.fml.event.lifecycle.InterModEnqueueEvent;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.InterModComms;
+import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import dev.deepdaddyttv.deepnullreforged.network.compat.DeepNullNetwork;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.fml.event.lifecycle.InterModEnqueueEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 import java.util.List;
@@ -37,8 +39,10 @@ public final class DeepNullReforged {
     public static final Logger LOGGER = LogUtils.getLogger();
     public static String MOD_VERSION = "0.0.0";
 
-    public DeepNullReforged(IEventBus modEventBus, ModContainer modContainer) {
-        MOD_VERSION = modContainer.getModInfo().getVersion().toString();
+    public DeepNullReforged() {
+        IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
+        ModLoadingContext modContainer = ModLoadingContext.get();
+        MOD_VERSION = modContainer.getActiveContainer().getModInfo().getVersion().toString();
         ModBlocks.BLOCKS.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
         ModBlockEntities.BLOCK_ENTITY_TYPES.register(modEventBus);
@@ -46,9 +50,8 @@ public final class DeepNullReforged {
         ModRecipeSerializers.RECIPE_SERIALIZERS.register(modEventBus);
         ModCreativeTabs.CREATIVE_MODE_TABS.register(modEventBus);
 
-        modEventBus.addListener(DeepNullPayloads::register);
-        modEventBus.addListener(NullWorkbenchPayloads::register);
-        modEventBus.addListener(ModCapabilities::register);
+        DeepNullPayloads.register(DeepNullNetwork.registrar());
+        NullWorkbenchPayloads.register(DeepNullNetwork.registrar());
         modEventBus.addListener(DeepNullReforged::commonSetup);
         modEventBus.addListener(DeepNullReforged::registerGameTests);
         modEventBus.addListener(DeepNullConfig::onLoad);
@@ -59,11 +62,11 @@ public final class DeepNullReforged {
         modContainer.registerConfig(ModConfig.Type.COMMON, DeepNullConfig.COMMON_SPEC);
         modContainer.registerConfig(ModConfig.Type.SERVER, DeepNullConfig.SERVER_SPEC);
 
-        NeoForge.EVENT_BUS.register(new CommonEvents());
+        MinecraftForge.EVENT_BUS.register(new CommonEvents());
     }
 
     public static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(MODID, path);
+        return new ResourceLocation(MODID, path);
     }
 
     private static void commonSetup(FMLCommonSetupEvent event) {

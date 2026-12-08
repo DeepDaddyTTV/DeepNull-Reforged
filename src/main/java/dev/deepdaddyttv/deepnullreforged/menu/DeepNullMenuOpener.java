@@ -41,7 +41,7 @@ public final class DeepNullMenuOpener {
         DeepNullTier tier = deepNullItem.tier();
         DeepNullInventory deepNullInventory = new DeepNullInventory(tier, stack, player.level().registryAccess(), null);
         DeepNullMenu.ViewMode normalizedView = normalizeView(viewMode, deepNullInventory);
-        player.openMenu(new SimpleMenuProvider(
+        net.minecraftforge.network.NetworkHooks.openScreen(player, new SimpleMenuProvider(
                 (containerId, playerInventory, livingPlayer) -> DeepNullMenu.forItem(containerId, playerInventory, inventorySlot, tier, normalizedView),
                 stack.getHoverName()
         ), buffer -> {
@@ -53,7 +53,7 @@ public final class DeepNullMenuOpener {
             buffer.writeVarInt(upgradeMask(deepNullInventory));
             buffer.writeVarInt(deepNullInventory.getEnergyStored());
             buffer.writeBoolean(deepNullInventory.isChargingEnabled());
-            ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, new ItemStack(stack.getItem()));
+            dev.deepdaddyttv.deepnullreforged.network.compat.ByteBufCodecs.OPTIONAL_ITEM_STACK.encode(buffer, new ItemStack(stack.getItem()));
         });
     }
 
@@ -70,7 +70,7 @@ public final class DeepNullMenuOpener {
         DeepNullTier tier = dock.getTier();
         DeepNullInventory inventory = dock.createInventory();
         DeepNullMenu.ViewMode normalizedView = normalizeView(viewMode, inventory);
-        player.openMenu(new SimpleMenuProvider(
+        net.minecraftforge.network.NetworkHooks.openScreen(player, new SimpleMenuProvider(
                 (containerId, playerInventory, livingPlayer) -> DeepNullMenu.forDock(containerId, playerInventory, dock, normalizedView),
                 Component.translatable("block." + DeepNullReforged.MODID + ".deepnull_dock")
         ), buffer -> {
@@ -82,7 +82,7 @@ public final class DeepNullMenuOpener {
             buffer.writeVarInt(inventory == null ? 0 : upgradeMask(inventory));
             buffer.writeVarInt(inventory == null ? 0 : inventory.getEnergyStored());
             buffer.writeBoolean(inventory != null && inventory.isChargingEnabled());
-            ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, new ItemStack(dock.getStoredDeepNull().getItem()));
+            dev.deepdaddyttv.deepnullreforged.network.compat.ByteBufCodecs.OPTIONAL_ITEM_STACK.encode(buffer, new ItemStack(dock.getStoredDeepNull().getItem()));
         });
     }
 

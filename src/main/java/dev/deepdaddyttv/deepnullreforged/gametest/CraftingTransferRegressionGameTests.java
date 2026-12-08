@@ -17,10 +17,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -53,7 +52,7 @@ public final class CraftingTransferRegressionGameTests {
         inventory.setCustomExtractionMinimum(0, 0);
 
         InventoryMenu menu = player.inventoryMenu;
-        RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
+        CraftingRecipe recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.planTransfer(menu, player, recipe, false) != null, "2x2 JEI transfer should detect a carried DeepNull from the main inventory");
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "2x2 JEI transfer should pull ingredients from a carried DeepNull in the main inventory");
@@ -63,10 +62,10 @@ public final class CraftingTransferRegressionGameTests {
             ItemStack stack = menu.getCraftSlots().getItem(i);
             if (stack.is(OAK_PLANKS)) {
                 plankSlots++;
-                helper.assertValueEqual(stack.getCount(), 1, "Each 2x2 crafting slot should receive one plank from a carried DeepNull in the main inventory");
+                DeepNullGameTestSupport.assertValueEqual(helper, stack.getCount(), 1, "Each 2x2 crafting slot should receive one plank from a carried DeepNull in the main inventory");
             }
         }
-        helper.assertValueEqual(plankSlots, 4, "All four 2x2 slots should be filled when the carried DeepNull is in the main inventory");
+        DeepNullGameTestSupport.assertValueEqual(helper, plankSlots, 4, "All four 2x2 slots should be filled when the carried DeepNull is in the main inventory");
         assertSelectedResult(helper, menu, recipe);
         helper.succeed();
     }
@@ -88,7 +87,7 @@ public final class CraftingTransferRegressionGameTests {
 
         CraftingMenu menu = new CraftingMenu(0, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(net.minecraft.core.BlockPos.ZERO)));
         player.containerMenu = menu;
-        RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:chest");
+        CraftingRecipe recipe = recipe(helper.getLevel(), "minecraft:chest");
 
         DeepNullCraftingTransferSupport.TransferPlan plan = DeepNullCraftingTransferSupport.planTransfer(menu, player, recipe, true);
         helper.assertTrue(plan != null, "3x3 JEI transfer should handle large stored DeepNull counts");
@@ -96,7 +95,7 @@ public final class CraftingTransferRegressionGameTests {
             helper.fail("Expected a transfer plan for large stored DeepNull counts");
             return;
         }
-        helper.assertValueEqual(plan.craftCount(), 24, "Max-transfer planning should use the full large stored count from the carried DeepNull");
+        DeepNullGameTestSupport.assertValueEqual(helper, plan.craftCount(), 24, "Max-transfer planning should use the full large stored count from the carried DeepNull");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, true), "3x3 JEI transfer should populate the crafting grid from a large stored DeepNull count");
 
@@ -111,10 +110,10 @@ public final class CraftingTransferRegressionGameTests {
             ItemStack stack = context.craftMatrix().getItem(i);
             if (stack.is(OAK_PLANKS)) {
                 plankSlots++;
-                helper.assertValueEqual(stack.getCount(), 24, "Each required 3x3 slot should receive the planned large-count transfer amount");
+                DeepNullGameTestSupport.assertValueEqual(helper, stack.getCount(), 24, "Each required 3x3 slot should receive the planned large-count transfer amount");
             }
         }
-        helper.assertValueEqual(plankSlots, 8, "Eight 3x3 slots should be filled for the chest recipe using the large-count DeepNull");
+        DeepNullGameTestSupport.assertValueEqual(helper, plankSlots, 8, "Eight 3x3 slots should be filled for the chest recipe using the large-count DeepNull");
         assertSelectedResult(helper, menu, recipe);
         helper.succeed();
     }
@@ -136,7 +135,7 @@ public final class CraftingTransferRegressionGameTests {
 
         CraftingMenu menu = new CraftingMenu(0, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(net.minecraft.core.BlockPos.ZERO)));
         player.containerMenu = menu;
-        RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:chest");
+        CraftingRecipe recipe = recipe(helper.getLevel(), "minecraft:chest");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.planTransfer(menu, player, recipe, false) != null, "3x3 JEI transfer should detect carried DeepNull ingredients");
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "3x3 JEI transfer should fill the crafting grid from the carried DeepNull");
@@ -152,29 +151,29 @@ public final class CraftingTransferRegressionGameTests {
             ItemStack stack = context.craftMatrix().getItem(i);
             if (stack.is(OAK_PLANKS)) {
                 plankSlots++;
-                helper.assertValueEqual(stack.getCount(), 1, "Each 3x3 crafting slot should receive one plank");
+                DeepNullGameTestSupport.assertValueEqual(helper, stack.getCount(), 1, "Each 3x3 crafting slot should receive one plank");
             }
         }
-        helper.assertValueEqual(plankSlots, 8, "Eight 3x3 slots should be filled for the chest recipe");
+        DeepNullGameTestSupport.assertValueEqual(helper, plankSlots, 8, "Eight 3x3 slots should be filled for the chest recipe");
         assertSelectedResult(helper, menu, recipe);
         helper.succeed();
     }
 
     private static net.minecraft.server.level.ServerPlayer craftingPlayer(GameTestHelper helper) {
         // A shared fake player's crafting matrix and JEI session otherwise survive between tests.
-        return new net.neoforged.neoforge.common.util.FakePlayer(helper.getLevel(),
+        return new net.minecraftforge.common.util.FakePlayer(helper.getLevel(),
                 new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "DNCraftTest"));
     }
 
     private static void assertSelectedResult(GameTestHelper helper, AbstractContainerMenu menu,
-                                             RecipeHolder<CraftingRecipe> recipe) {
+                                             CraftingRecipe recipe) {
         var context = DeepNullCraftingTransferSupport.resolveContext(menu);
-        var input = context.craftMatrix().asCraftInput();
-        helper.assertTrue(recipe.value().matches(input, helper.getLevel()), "Grid must match " + recipe.id());
-        ItemStack expected = recipe.value().assemble(input, helper.getLevel().registryAccess());
+        var input = context.craftMatrix();
+        helper.assertTrue(recipe.matches(input, helper.getLevel()), "Grid must match " + recipe.getId());
+        ItemStack expected = recipe.assemble(input, helper.getLevel().registryAccess());
         ItemStack actual = menu.getSlot(context.resultSlotIndex()).getItem();
         helper.assertTrue(!expected.isEmpty() && ItemStack.matches(expected, actual),
-                "Requested " + recipe.id() + " should produce " + expected + ", got " + actual);
+                "Requested " + recipe.getId() + " should produce " + expected + ", got " + actual);
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
@@ -182,11 +181,10 @@ public final class CraftingTransferRegressionGameTests {
         var player = craftingPlayer(helper);
         player.getInventory().setItem(0, new ItemStack(OAK_PLANKS, 4));
         // Same four planks as a crafting table, but the selected pack recipe has a distinct result.
-        RecipeHolder<CraftingRecipe> alternate = new RecipeHolder<>(
-                ResourceLocation.parse("deepnullreforged:test_alternate_planks"),
-                new ShapelessRecipe("", CraftingBookCategory.MISC, new ItemStack(Items.BOWL, 2),
-                        NonNullList.of(Ingredient.EMPTY, Ingredient.of(OAK_PLANKS), Ingredient.of(OAK_PLANKS),
-                                Ingredient.of(OAK_PLANKS), Ingredient.of(OAK_PLANKS))));
+        CraftingRecipe alternate = new ShapelessRecipe(
+                new ResourceLocation("deepnullreforged:test_alternate_planks"), "", CraftingBookCategory.MISC, new ItemStack(Items.BOWL, 2),
+                NonNullList.of(Ingredient.EMPTY, Ingredient.of(OAK_PLANKS), Ingredient.of(OAK_PLANKS),
+                        Ingredient.of(OAK_PLANKS), Ingredient.of(OAK_PLANKS)));
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(player.inventoryMenu, player, alternate, false),
                 "Transfer four planks for alternate recipe");
         assertSelectedResult(helper, player.inventoryMenu, alternate);
@@ -229,8 +227,8 @@ public final class CraftingTransferRegressionGameTests {
         }
         DeepNullInventory reloadedSource = new DeepNullInventory(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, sourceDeepNull, helper.getLevel().registryAccess(), null);
         DeepNullInventory reloadedSecondary = new DeepNullInventory(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, secondaryDeepNull, helper.getLevel().registryAccess(), null);
-        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 5, "Returned crafting leftovers should prefer the original carried DeepNull source");
-        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(reloadedSecondary, OAK_PLANKS), 10, "Returned crafting leftovers should not spill into other DeepNulls first");
+        DeepNullGameTestSupport.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 5, "Returned crafting leftovers should prefer the original carried DeepNull source");
+        DeepNullGameTestSupport.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(reloadedSecondary, OAK_PLANKS), 10, "Returned crafting leftovers should not spill into other DeepNulls first");
         helper.succeed();
     }
 
@@ -252,7 +250,7 @@ public final class CraftingTransferRegressionGameTests {
         }
 
         DeepNullInventory reloadedSource = new DeepNullInventory(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, sourceDeepNull, helper.getLevel().registryAccess(), null);
-        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 4, "Returned crafting leftovers should repopulate the preferred DeepNull even if it was fully drained by the transfer");
+        DeepNullGameTestSupport.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 4, "Returned crafting leftovers should repopulate the preferred DeepNull even if it was fully drained by the transfer");
         helper.succeed();
     }
 
@@ -267,12 +265,12 @@ public final class CraftingTransferRegressionGameTests {
         sourceInventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 8));
 
         InventoryMenu menu = player.inventoryMenu;
-        RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
+        CraftingRecipe recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "2x2 JEI transfer should succeed when both the DeepNull and player inventory contain matching items");
 
         DeepNullInventory reloadedSource = new DeepNullInventory(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, sourceDeepNull, helper.getLevel().registryAccess(), null);
-        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 8, "JEI transfer should leave the carried DeepNull untouched while player inventory has enough matching items");
+        DeepNullGameTestSupport.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 8, "JEI transfer should leave the carried DeepNull untouched while player inventory has enough matching items");
         helper.assertTrue(player.getInventory().getItem(9).isEmpty(), "JEI transfer should consume matching player inventory items first");
         helper.succeed();
     }
@@ -287,7 +285,7 @@ public final class CraftingTransferRegressionGameTests {
         sourceInventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 8));
 
         InventoryMenu menu = player.inventoryMenu;
-        RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
+        CraftingRecipe recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "2x2 JEI transfer should succeed before leftovers are returned");
         helper.assertTrue(DeepNullCraftingTransferSupport.returnCurrentCraftingContents(menu, player), "Clearing a JEI-filled grid should return items to the partially drained source DeepNull");
@@ -297,7 +295,7 @@ public final class CraftingTransferRegressionGameTests {
         }
 
         DeepNullInventory reloadedSource = new DeepNullInventory(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, sourceDeepNull, helper.getLevel().registryAccess(), null);
-        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 8, "Returned crafting leftovers should restore the partially drained source DeepNull");
+        DeepNullGameTestSupport.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 8, "Returned crafting leftovers should restore the partially drained source DeepNull");
         helper.succeed();
     }
 
@@ -312,7 +310,7 @@ public final class CraftingTransferRegressionGameTests {
         sourceInventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 8));
 
         InventoryMenu menu = player.inventoryMenu;
-        RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
+        CraftingRecipe recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "2x2 JEI transfer should succeed when player inventory provides the ingredients first");
         helper.assertTrue(DeepNullCraftingTransferSupport.returnCurrentCraftingContents(menu, player), "Clearing a JEI-filled grid should still return items to the matching DeepNull");
@@ -322,7 +320,7 @@ public final class CraftingTransferRegressionGameTests {
         }
 
         DeepNullInventory reloadedSource = new DeepNullInventory(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, sourceDeepNull, helper.getLevel().registryAccess(), null);
-        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 12, "Returned crafting leftovers should still prefer the matching carried DeepNull even when player inventory supplied the recipe");
+        DeepNullGameTestSupport.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 12, "Returned crafting leftovers should still prefer the matching carried DeepNull even when player inventory supplied the recipe");
         helper.assertTrue(player.getInventory().getItem(9).isEmpty(), "Returning leftovers should not dump them back into player inventory when a matching carried DeepNull can accept them");
         helper.succeed();
     }
@@ -338,12 +336,12 @@ public final class CraftingTransferRegressionGameTests {
         sourceInventory.setCustomExtractionMinimum(0, 1);
 
         InventoryMenu menu = player.inventoryMenu;
-        RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
+        CraftingRecipe recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "JEI transfer should use extractable DeepNull stock when extraction rules allow it");
 
         DeepNullInventory reloadedSource = new DeepNullInventory(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, sourceDeepNull, helper.getLevel().registryAccess(), null);
-        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 1, "JEI transfer should respect Keep 1 extraction rules instead of draining the slot fully");
+        DeepNullGameTestSupport.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 1, "JEI transfer should respect Keep 1 extraction rules instead of draining the slot fully");
 
         ItemStack blockedDeepNull = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
         player.getInventory().setItem(1, blockedDeepNull);
@@ -369,7 +367,7 @@ public final class CraftingTransferRegressionGameTests {
         sourceInventory.setCustomExtractionMinimum(0, 0);
 
         InventoryMenu menu = player.inventoryMenu;
-        RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
+        CraftingRecipe recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "JEI transfer should populate the crafting grid before close-return fallback is exercised");
 
@@ -386,7 +384,7 @@ public final class CraftingTransferRegressionGameTests {
         helper.assertTrue(DeepNullCraftingTransferSupport.returnCraftingSnapshotContents(menu, player, snapshot), "Snapshot fallback should return vanilla-cleared crafting leftovers to the preferred DeepNull");
 
         DeepNullInventory reloadedSource = new DeepNullInventory(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, sourceDeepNull, helper.getLevel().registryAccess(), null);
-        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 8, "Snapshot fallback should restore the DeepNull after vanilla already moved leftovers into player inventory");
+        DeepNullGameTestSupport.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 8, "Snapshot fallback should restore the DeepNull after vanilla already moved leftovers into player inventory");
         helper.assertFalse(player.getInventory().hasAnyOf(java.util.Set.of(OAK_PLANKS)), "Snapshot fallback should pull the returned planks back out of player inventory");
         helper.succeed();
     }
@@ -405,7 +403,7 @@ public final class CraftingTransferRegressionGameTests {
                 ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(net.minecraft.core.BlockPos.ZERO)));
         player.containerMenu = menu;
         var grid = DeepNullCraftingTransferSupport.resolveContext(menu).craftMatrix();
-        RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
+        CraftingRecipe recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "JEI transfer should populate the crafting grid before the close-return payload is exercised");
 
@@ -435,7 +433,7 @@ public final class CraftingTransferRegressionGameTests {
         }
 
         DeepNullInventory reloadedSource = new DeepNullInventory(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, sourceDeepNull, helper.getLevel().registryAccess(), null);
-        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 8, "Close-return payload should restore the DeepNull even after the server swapped back to the inventory menu");
+        DeepNullGameTestSupport.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 8, "Close-return payload should restore the DeepNull even after the server swapped back to the inventory menu");
         helper.assertFalse(player.getInventory().hasAnyOf(java.util.Set.of(OAK_PLANKS)), "Close-return payload should reclaim the returned planks from player inventory");
         helper.assertFalse(ServerDeepNullJeiSession.shouldReturn(player, menu.containerId), "Close-return payload should clear the JEI return session after reclaiming leftovers");
         helper.succeed();
@@ -452,7 +450,7 @@ public final class CraftingTransferRegressionGameTests {
         sourceInventory.setCustomExtractionMinimum(0, 0);
 
         InventoryMenu menu = player.inventoryMenu;
-        RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
+        CraftingRecipe recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "JEI transfer should populate the crafting grid before the Crafting Tweaks clear handler runs");
         helper.assertTrue(ServerDeepNullJeiSession.shouldReturn(player, menu), "JEI transfer should mark a preferred return session before the Crafting Tweaks clear handler runs");
@@ -463,16 +461,16 @@ public final class CraftingTransferRegressionGameTests {
         }
 
         DeepNullInventory reloadedSource = new DeepNullInventory(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, sourceDeepNull, helper.getLevel().registryAccess(), null);
-        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 4, "Crafting Tweaks clear handling should restore the original stored DeepNull count");
+        DeepNullGameTestSupport.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(reloadedSource, OAK_PLANKS), 4, "Crafting Tweaks clear handling should restore the original stored DeepNull count");
         helper.assertFalse(ServerDeepNullJeiSession.shouldReturn(player, menu), "Crafting Tweaks clear handling should clear the active JEI return session");
         helper.succeed();
     }
 
-    static RecipeHolder<CraftingRecipe> recipe(Level level, String id) {
+    static CraftingRecipe recipe(Level level, String id) {
         return level.getRecipeManager()
-                .byKey(ResourceLocation.parse(id))
-                .filter(holder -> holder.value() instanceof CraftingRecipe)
-                .map(holder -> (RecipeHolder<CraftingRecipe>) holder)
+                .byKey(new ResourceLocation(id))
+                .filter(holder -> holder instanceof CraftingRecipe)
+                .map(holder -> (CraftingRecipe) holder)
                 .orElseThrow(() -> new AssertionError("Missing crafting recipe " + id));
     }
 }

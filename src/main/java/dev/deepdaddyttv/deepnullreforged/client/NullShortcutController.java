@@ -281,7 +281,7 @@ final class NullShortcutController {
         if (actions.isEmpty() || !bounds.containsKey(actions.get(actions.size() - 1))) {
             return null;
         }
-        return anchorButton(displayedAnchor, bounds.get(actions.getLast()));
+        return anchorButton(displayedAnchor, bounds.get(actions.get(actions.size() - 1)));
     }
 
     private static Bounds anchorButton(Anchor anchor, Bounds last) {

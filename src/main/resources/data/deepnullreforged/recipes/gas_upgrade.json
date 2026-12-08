@@ -1,0 +1,36 @@
+{
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "mekanism"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ORO",
+    "TUT",
+    "OAO"
+  ],
+  "key": {
+    "O": {
+      "tag": "forge:ingots/osmium"
+    },
+    "R": {
+      "item": "mekanism:ingot_refined_obsidian"
+    },
+    "T": {
+      "item": "mekanism:ultimate_chemical_tank"
+    },
+    "U": {
+      "item": "deepnullreforged:upgrade_core"
+    },
+    "A": {
+      "tag": "mekanism:alloys/atomic"
+    }
+  },
+  "result": {
+    "count": 1,
+    "item": "deepnullreforged:gas_upgrade"
+  }
+}

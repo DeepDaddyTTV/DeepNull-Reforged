@@ -2,7 +2,7 @@
   <img src="./deepnull_media_logo_just_text.png" alt="DeepNull Reforged" width="960">
 </p>
 
-A modern NeoForge port and expansion of `/dank/null` by p455w0rd, rebuilt for Minecraft `1.21.1`.
+A modern Forge port and expansion of `/dank/null` by p455w0rd, rebuilt for Minecraft `1.20.1`.
 
 DeepNull Reforged keeps the original fast-access storage concept, then pushes it further with modern automation support, fluid handling, JEI integration, upgrades, configuration, in-game documentation, and a full companion fluid variant called the DampNull.
 
@@ -29,7 +29,7 @@ DeepNull Reforged adds two core storage tools:
 The mod is built around:
 
 - fast collection and direct use from your hotbar
-- strong automation support through NeoForge capabilities
+- strong automation support through Forge capabilities
 - dock-based integration for item, fluid, energy, and compatible chemical systems
 - upgrade-driven customization for storage, filtering, feeding, smelting, compression, transfer behavior, generation, and styling
 - companion documentation through both the GitHub wiki and optional GuideME integration
@@ -52,8 +52,8 @@ Stable builds are published on:
 
 ## Installation
 
-1. Install Minecraft `1.21.1`.
-2. Install NeoForge `21.1.219` or newer within the supported `1.21.1` range.
+1. Install Minecraft `1.20.1`.
+2. Install Forge `47.4.29` or newer for `1.20.1`.
 3. Place the downloaded `deepnull-reforged-*.jar` file in your `minecraft/mods/` folder.
 
 ## What It Does
@@ -87,17 +87,17 @@ Tier notes:
 - DampNulls store multiple fluids at once in internal tanks.
 - Fluids can be selected, placed into the world, and picked back up directly from source blocks.
 - DampNulls support transfer with compatible fluid inventories and tanks.
-- Optional Mekanism support allows DampNulls to work with compatible chemical storage and transfer.
+- Optional Mekanism support allows DampNulls to work with compatible gas storage and transfer (Mekanism 10.4 on 1.20.1 has gases only).
 - DampNulls now support generator-style and utility upgrades that expand them beyond simple tank storage.
 
 ### Docking Station
 
 - Adds a Docking Station that can hold either a DeepNull or DampNull.
-- Supports standard NeoForge capability-based automation for:
+- Supports standard Forge capability-based automation for:
   - item transfer
   - fluid transfer
   - FE transfer
-  - chemical transfer when the installed Null supports it
+  - gas transfer (Mekanism 10.4) when the installed Null supports it
 - Works with universal piping and storage systems that respect standard handlers.
 
 ### Upgrades
@@ -174,9 +174,9 @@ The full user-facing documentation is available on the GitHub wiki:
 
 This project targets:
 
-- Minecraft `1.21.1`
-- NeoForge `21.1.219`
-- Java `21`
+- Minecraft `1.20.1`
+- Forge `47.4.29`
+- Java `17`
 
 Build with:
 

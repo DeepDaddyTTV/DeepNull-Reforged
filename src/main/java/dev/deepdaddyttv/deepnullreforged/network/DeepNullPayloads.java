@@ -18,20 +18,19 @@ import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenuOpener;
 import dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import dev.deepdaddyttv.deepnullreforged.network.compat.RegistryFriendlyByteBuf;
+import dev.deepdaddyttv.deepnullreforged.network.compat.ByteBufCodecs;
+import dev.deepdaddyttv.deepnullreforged.network.compat.StreamCodec;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import dev.deepdaddyttv.deepnullreforged.network.compat.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.fluids.FluidStack;
+import dev.deepdaddyttv.deepnullreforged.network.compat.DeepNullNetwork;
+import dev.deepdaddyttv.deepnullreforged.network.compat.PacketDistributor;
+import net.minecraftforge.fluids.FluidStack;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
@@ -46,8 +45,7 @@ public final class DeepNullPayloads {
         return new CustomPacketPayload.Type<>(DeepNullReforged.id(path));
     }
 
-    public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("4");
+    public static void register(DeepNullNetwork.Registrar registrar) {
         registrar.playToClient(FluidContentsPayload.TYPE, FluidContentsPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> handleClientFluidContents(payload)));
         registrar.playToClient(StorageActionResultPayload.TYPE, StorageActionResultPayload.STREAM_CODEC, (payload, context) ->
@@ -606,14 +604,10 @@ public final class DeepNullPayloads {
         if (!DeepNullConfig.enableJeiCraftingTransfer()) {
             return;
         }
-        RecipeHolder<?> recipeHolder = player.serverLevel().getRecipeManager().byKey(payload.recipeId()).orElse(null);
-        if (!(recipeHolder instanceof RecipeHolder<?> rawHolder) || !(rawHolder.value() instanceof CraftingRecipe)) {
+        if (!(player.serverLevel().getRecipeManager().byKey(payload.recipeId()).orElse(null) instanceof CraftingRecipe craftingRecipe)) {
             return;
         }
-
-        @SuppressWarnings("unchecked")
-        RecipeHolder<CraftingRecipe> craftingRecipeHolder = (RecipeHolder<CraftingRecipe>) rawHolder;
-        DeepNullCraftingTransferSupport.executeTransfer(player.containerMenu, player, craftingRecipeHolder, payload.maxTransfer());
+        DeepNullCraftingTransferSupport.executeTransfer(player.containerMenu, player, craftingRecipe, payload.maxTransfer());
     }
 
     private static void handleCraftingReturn(CraftingReturnPayload payload, ServerPlayer player) {
@@ -661,7 +655,7 @@ public final class DeepNullPayloads {
         int acceptedCount = Math.min(encodedCount, MAX_TANK_CONTENTS);
         List<FluidStack> fluids = new ArrayList<>(acceptedCount);
         for (int index = 0; index < encodedCount; index++) {
-            FluidStack fluidStack = FluidStack.OPTIONAL_STREAM_CODEC.decode(buffer);
+            FluidStack fluidStack = dev.deepdaddyttv.deepnullreforged.network.compat.ByteBufCodecs.OPTIONAL_FLUID_STACK.decode(buffer);
             if (index < acceptedCount) {
                 fluids.add(fluidStack.isEmpty() ? FluidStack.EMPTY : fluidStack.copy());
             }
@@ -674,7 +668,7 @@ public final class DeepNullPayloads {
         buffer.writeVarInt(encodedCount);
         for (int index = 0; index < encodedCount; index++) {
             FluidStack fluidStack = fluids.get(index);
-            FluidStack.OPTIONAL_STREAM_CODEC.encode(buffer, fluidStack == null ? FluidStack.EMPTY : fluidStack);
+            dev.deepdaddyttv.deepnullreforged.network.compat.ByteBufCodecs.OPTIONAL_FLUID_STACK.encode(buffer, fluidStack == null ? FluidStack.EMPTY : fluidStack);
         }
     }
 
@@ -1046,7 +1040,7 @@ public final class DeepNullPayloads {
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT,
                         MenuFilterSlotPayload::slot,
-                        ItemStack.OPTIONAL_STREAM_CODEC,
+                        dev.deepdaddyttv.deepnullreforged.network.compat.ByteBufCodecs.OPTIONAL_ITEM_STACK,
                         MenuFilterSlotPayload::stack,
                         MenuFilterSlotPayload::new
                 );
@@ -1246,7 +1240,7 @@ public final class DeepNullPayloads {
         public static final Type<CraftingTransferPayload> TYPE = payloadType("crafting_transfer");
         public static final StreamCodec<RegistryFriendlyByteBuf, CraftingTransferPayload> STREAM_CODEC =
                 StreamCodec.composite(
-                        ResourceLocation.STREAM_CODEC,
+                        dev.deepdaddyttv.deepnullreforged.network.compat.ByteBufCodecs.RESOURCE_LOCATION,
                         CraftingTransferPayload::recipeId,
                         ByteBufCodecs.BOOL,
                         CraftingTransferPayload::maxTransfer,
@@ -1265,7 +1259,7 @@ public final class DeepNullPayloads {
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT,
                         CraftingReturnPayload::containerId,
-                        ItemStack.OPTIONAL_LIST_STREAM_CODEC,
+                        dev.deepdaddyttv.deepnullreforged.network.compat.ByteBufCodecs.OPTIONAL_ITEM_STACK_LIST,
                         CraftingReturnPayload::craftContents,
                         CraftingReturnPayload::new
                 );

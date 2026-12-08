@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.util.StackCompat;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismClientCompat;
@@ -25,11 +26,10 @@ import net.minecraft.util.FastColor;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.neoforged.neoforge.client.textures.FluidSpriteCache;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.minecraftforge.fluids.FluidStack;
+import dev.deepdaddyttv.deepnullreforged.network.compat.PacketDistributor;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -161,17 +161,17 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     @Override
-    protected void renderSlotHighlight(GuiGraphics guiGraphics, Slot slot, int mouseX, int mouseY, float partialTick) {
-        if (slot instanceof DeepNullMenu.FluidStorageSlot) {
-            return;
+    public int getSlotColor(int index) {
+        if (index >= 0 && index < menu.slots.size() && menu.slots.get(index) instanceof DeepNullMenu.FluidStorageSlot) {
+            return 0;
         }
-        super.renderSlotHighlight(guiGraphics, slot, mouseX, mouseY, partialTick);
+        return super.getSlotColor(index);
     }
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         hoveredTankIndex = getTankIndexAt(mouseX, mouseY);
-        renderBackground(guiGraphics, mouseX, mouseY, partialTick);
+        renderBackground(guiGraphics);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         if (infoPanelOpen) {
             renderInfoPanel(guiGraphics);
@@ -499,7 +499,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         }
         int capacity = menu.getDankInventory().getFluidCapacity();
         if (!contents.fluid().isEmpty()) {
-            renderFluidInTank(graphics, tankWindows.get(tankIndex), contents.fluid().copyWithAmount(saturatedInt(amount)), capacity);
+            renderFluidInTank(graphics, tankWindows.get(tankIndex), StackCompat.withAmount(contents.fluid(), saturatedInt(amount)), capacity);
         } else if (!contents.chemical().isEmpty()) {
             renderChemicalInTank(graphics, tankWindows.get(tankIndex), contents.chemical().copyWithAmount(amount), capacity);
         }
@@ -694,7 +694,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         guiGraphics.renderTooltip(
                 font,
                 List.of(
-                        fluidStack.isEmpty() ? chemicalStack.getHoverName() : fluidStack.getHoverName(),
+                        fluidStack.isEmpty() ? chemicalStack.getHoverName() : fluidStack.getDisplayName(),
                         Component.translatable("dn.amount.desc").append(": ").append(Component.literal(fluidAmountText(fluidStack, chemicalStack))),
                         Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText())),
                         Component.translatable("dn.shift_click_clear_tank.desc")
@@ -732,13 +732,14 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        double scrollX = 0.0D;
         Rect2i area = getInfoPanelArea();
         if (scrollY != 0 && infoPanelOpen && isWithin(mouseX, mouseY, area.getX(), area.getY(), area.getWidth(), area.getHeight())) {
             infoScroll.wheel(scrollY);
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     private void renderInfoPanel(GuiGraphics guiGraphics) {
@@ -776,7 +777,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             return drawWrapped(guiGraphics, Component.translatable(chemicalTransferHintKey()), textX, lineY, textWidth, 0xFF99A5B5);
         }
 
-        lineY = drawWrapped(guiGraphics, fluidStack.isEmpty() ? chemicalStack.getHoverName() : fluidStack.getHoverName(), textX, lineY, textWidth, 0xFFFFFFFF);
+        lineY = drawWrapped(guiGraphics, fluidStack.isEmpty() ? chemicalStack.getHoverName() : fluidStack.getDisplayName(), textX, lineY, textWidth, 0xFFFFFFFF);
         lineY += 4;
         lineY = drawWrapped(guiGraphics, Component.translatable("dn.amount.desc").append(": ").append(Component.literal(fluidAmountText(fluidStack, chemicalStack))), textX, lineY, textWidth, 0xFFE8EDF5);
         lineY = drawWrapped(guiGraphics, Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText())), textX, lineY, textWidth, 0xFFE8EDF5);
@@ -1093,7 +1094,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
                 return false;
             }
             boolean sameFluid = fluid.isEmpty() || (fluid.getAmount() == other.fluid.getAmount()
-                    && FluidStack.isSameFluidSameComponents(fluid, other.fluid));
+                    && StackCompat.sameFluid(fluid, other.fluid));
             boolean sameChemical = chemical.isEmpty() || (chemical.amount() == other.chemical.amount()
                     && chemical.chemicalId().equals(other.chemical.chemicalId())
                     && chemical.iconPath().equals(other.chemical.iconPath())

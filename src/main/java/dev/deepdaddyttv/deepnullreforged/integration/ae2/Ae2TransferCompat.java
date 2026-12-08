@@ -1,6 +1,9 @@
 package dev.deepdaddyttv.deepnullreforged.integration.ae2;
 
-import appeng.api.AECapabilities;
+import appeng.api.networking.GridHelper;
+import appeng.api.networking.IGrid;
+import appeng.api.networking.IGridNode;
+import appeng.api.networking.IInWorldGridNodeHost;
 import appeng.api.config.Actionable;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEFluidKey;
@@ -10,7 +13,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
 public final class Ae2TransferCompat {
@@ -64,11 +67,20 @@ public final class Ae2TransferCompat {
     }
 
     public static @Nullable MEStorage getStorage(UseOnContext context) {
-        MEStorage storage = context.getLevel().getCapability(AECapabilities.ME_STORAGE, context.getClickedPos(), context.getClickedFace());
-        if (storage == null) {
-            storage = context.getLevel().getCapability(AECapabilities.ME_STORAGE, context.getClickedPos(), null);
+        // AE2 15 exposes no storage capability in its API, so reach the clicked block's grid storage instead.
+        IInWorldGridNodeHost host = GridHelper.getNodeHost(context.getLevel(), context.getClickedPos());
+        if (host == null) {
+            return null;
         }
-        return storage;
+        IGridNode node = host.getGridNode(context.getClickedFace());
+        if (node == null) {
+            node = host.getGridNode(null);
+        }
+        if (node == null || !node.isActive()) {
+            return null;
+        }
+        IGrid grid = node.getGrid();
+        return grid == null ? null : grid.getStorageService().getInventory();
     }
 
     public static boolean moveItemsToStorage(DeepNullInventory inventory, MEStorage storage, IActionSource actionSource) {
