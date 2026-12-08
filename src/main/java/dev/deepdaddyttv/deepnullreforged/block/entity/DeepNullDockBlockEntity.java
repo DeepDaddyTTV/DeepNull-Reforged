@@ -33,6 +33,8 @@ import net.minecraft.world.level.storage.ValueOutput;
 import dev.deepdaddyttv.deepnullreforged.compat.items.IItemHandler;
 import dev.deepdaddyttv.deepnullreforged.compat.items.IItemHandlerModifiable;
 import dev.deepdaddyttv.deepnullreforged.compat.items.ItemHandlerHelper;
+import net.minecraft.world.level.material.Fluids;
+import dev.deepdaddyttv.deepnullreforged.compat.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 import team.reborn.energy.api.EnergyStorage;
 
@@ -174,11 +176,32 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     /**
-     * True when a Docking Station touching this one (sides, edges or corners) holds a DampNull with at least one
-     * bucket of water. That water lets a docked DeepNull's Stoneworks make clay, like carrying a DampNull does.
-     * The water is not used up.
+     * True when a Docking Station touching this one (sides, edges or corners) holds a DampNull with enough water
+     * for one clay block.
      */
     public static boolean hasNearbyWaterDampNull(Level level, BlockPos pos) {
+        return nearbyWaterDampNull(level, pos, DeepNullInventory.STONEWORKS_CLAY_WATER) != null;
+    }
+
+    /** Water for Stoneworks clay, drawn from a docked water DampNull touching this dock (corners included). */
+    public static DeepNullInventory.StoneworksWater nearbyStoneworksWater(Level level, BlockPos pos) {
+        return new DeepNullInventory.StoneworksWater() {
+            @Override
+            public boolean has(int amount) {
+                return nearbyWaterDampNull(level, pos, amount) != null;
+            }
+
+            @Override
+            public void use(int amount) {
+                DeepNullInventory damp = nearbyWaterDampNull(level, pos, amount);
+                if (damp != null) {
+                    damp.drainFluid(new FluidStack(Fluids.WATER, amount), false);
+                }
+            }
+        };
+    }
+
+    private static @Nullable DeepNullInventory nearbyWaterDampNull(Level level, BlockPos pos, int amount) {
         for (BlockPos neighbor : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) {
             if (neighbor.equals(pos) || !level.isLoaded(neighbor)) {
                 continue;
@@ -186,12 +209,12 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (level.getBlockEntity(neighbor) instanceof DeepNullDockBlockEntity other
                     && other.getStoredDeepNull().getItem() instanceof DampNullItem) {
                 DeepNullInventory dampInventory = other.createInventory();
-                if (dampInventory != null && dampInventory.containsFluidAmountAtLeast(net.minecraft.world.level.material.Fluids.WATER, dev.deepdaddyttv.deepnullreforged.compat.fluids.FluidType.BUCKET_VOLUME)) {
-                    return true;
+                if (dampInventory != null && dampInventory.containsFluidAmountAtLeast(Fluids.WATER, amount)) {
+                    return dampInventory;
                 }
             }
         }
-        return false;
+        return null;
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, DeepNullDockBlockEntity dock) {
@@ -216,7 +239,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
             DeepNullInventory inventory = dock.createInventory();
             if (inventory != null && inventory.hasStoneworksUpgrade()) {
-                inventory.runStoneworksCycle(hasNearbyWaterDampNull(level, pos));
+                inventory.runStoneworksCycle(nearbyStoneworksWater(level, pos));
             }
             return;
         }
@@ -423,6 +446,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             return 0;
         }
         if (energyTargets == null) {
+            // One cache per side. A side lookup that finds nothing falls back to the side-less lookup some energy mods expose instead.
             List<BlockApiCache<EnergyStorage, Direction>> caches = new ArrayList<>(6);
             for (Direction direction : Direction.values()) {
                 caches.add(BlockApiCache.create(EnergyStorage.SIDED, serverLevel, pos.relative(direction)));
@@ -436,6 +460,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 continue;
             }
             EnergyStorage target = cache.find(direction.getOpposite());
+            if (target == null) {
+                target = cache.find(null);
+            }
             if (target != null && target.supportsInsertion()) {
                 targets.add(target);
             }
