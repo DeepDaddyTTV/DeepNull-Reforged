@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import net.minecraft.core.Registry;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -173,7 +174,7 @@ public final class DockEnergyGameTests {
     }
 
     private static void fillWithNamedStacks(DeepNullInventory inventory) {
-        var items = net.minecraft.core.registries.BuiltInRegistries.ITEM.stream()
+        var items = net.minecraft.core.registries.Registry.ITEM.stream()
                 .filter(item -> item != net.minecraft.world.item.Items.AIR && !(item instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem))
                 .limit(inventory.getSlots())
                 .toList();

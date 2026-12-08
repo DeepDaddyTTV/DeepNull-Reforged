@@ -1,7 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import dev.deepdaddyttv.deepnullreforged.client.compat.GuiGraphics;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;

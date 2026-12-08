@@ -3,7 +3,7 @@ package dev.deepdaddyttv.deepnullreforged.client;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import dev.deepdaddyttv.deepnullreforged.client.compat.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 

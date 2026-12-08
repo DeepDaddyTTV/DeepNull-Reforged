@@ -19,7 +19,7 @@ abstract class PlayerMixin {
         }
 
         Player self = (Player) (Object) this;
-        if (self.level().isClientSide()) {
+        if (self.getLevel().isClientSide()) {
             return;
         }
 

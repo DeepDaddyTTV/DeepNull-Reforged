@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import net.minecraft.core.Registry;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
@@ -205,7 +206,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         var drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(2),
                 entity -> entity.getItem().is(stack.getItem()));
         helper.assertValueEqual(drops.size(), 1, "Breaking a dock must drop exactly one attached Null");
-        var restored = new DeepNullInventory(DeepNullTier.EMERALD, drops.getFirst().getItem(), helper.getLevel().registryAccess(), null);
+        var restored = new DeepNullInventory(DeepNullTier.EMERALD, drops.get(0).getItem(), helper.getLevel().registryAccess(), null);
         helper.assertValueEqual(restored.getStackInSlot(0).getCount(), 500000, "Dropped Null must retain stored contents");
         helper.succeed();
     }
@@ -407,7 +408,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         player.setPos(face.getX() + 0.5, face.getY() - 1, face.getZ() + 3.5);
         player.setYRot(180);
         player.setXRot(0);
-        Item stick = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("constructionstick:diamond_stick"));
+        Item stick = net.minecraft.core.registries.Registry.ITEM.get(net.minecraft.resources.ResourceLocation.parse("constructionstick:diamond_stick"));
         ItemStack tool = new ItemStack(stick);
         player.setItemInHand(InteractionHand.MAIN_HAND, tool);
         var hit = new BlockHitResult(Vec3.atCenterOf(face).add(0, 0, 0.5), net.minecraft.core.Direction.SOUTH, face, false);
@@ -466,7 +467,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     public static void dampnull_menu_stacked_bucket_click_conserves_contents(GameTestHelper helper) {
         verifyMenuBucketAccounting(helper, Items.WATER_BUCKET);
         if (net.neoforged.fml.ModList.get().isLoaded("allthemodium")) {
-            Item soulBucket = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("allthemodium:soul_lava_bucket"));
+            Item soulBucket = net.minecraft.core.registries.Registry.ITEM.get(net.minecraft.resources.ResourceLocation.parse("allthemodium:soul_lava_bucket"));
             helper.assertTrue(soulBucket != Items.AIR, "Allthemodium must register its Soul Lava bucket");
             verifyMenuBucketAccounting(helper, soulBucket);
         }
@@ -1059,7 +1060,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
 
         BlockEntity blockEntity = helper.getLevel().getBlockEntity(pos);
         helper.assertTrue(
-                Block.getDrops(state, helper.getLevel(), pos, blockEntity).stream().anyMatch(stack -> ItemStack.isSameItemSameComponents(stack, expectedDrop)),
+                Block.getDrops(state, helper.getLevel(), pos, blockEntity).stream().anyMatch(stack -> ItemStack.isSameItemSameTags(stack, expectedDrop)),
                 expectedDrop.getHoverName().getString() + " should drop itself when broken"
         );
     }
@@ -1463,11 +1464,11 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         List<ItemEntity> drops = helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D);
         List<ItemEntity> nullDrops = drops.stream().filter(entity -> entity.getItem().getItem() instanceof DeepNullItem).toList();
         helper.assertValueEqual(nullDrops.size(), 1, "A mined filled dock must drop exactly one stored Null");
-        helper.assertTrue(ItemStack.isSameItemSameComponents(nullDrops.getFirst().getItem(), expectedNull), "The dropped Null must preserve all stored data and components");
+        helper.assertTrue(ItemStack.isSameItemSameTags(nullDrops.get(0).getItem(), expectedNull), "The dropped Null must preserve all stored data and components");
         helper.assertValueEqual(droppedItemCount(drops, ModBlocks.DEEP_NULL_DOCK.get().asItem()), 1, "The dock block must drop exactly once");
         helper.assertValueEqual(droppedItemCount(drops, Items.COBBLESTONE), 20, "The generator buffer must be preserved without duplication");
 
-        DeepNullInventory droppedInventory = new DeepNullInventory(DeepNullTier.EMERALD, nullDrops.getFirst().getItem(), helper.getLevel().registryAccess(), null);
+        DeepNullInventory droppedInventory = new DeepNullInventory(DeepNullTier.EMERALD, nullDrops.get(0).getItem(), helper.getLevel().registryAccess(), null);
         helper.assertValueEqual(droppedInventory.getStackInSlot(0).getCount(), 1_307, "The dropped Null must preserve its large stored count");
         helper.assertValueEqual(droppedInventory.getStackInSlot(0).get(DataComponents.CUSTOM_NAME), Component.literal("Dock-preserved diamonds"), "The dropped Null must preserve stored item components");
         helper.assertValueEqual(droppedInventory.getSelectedSlot(), 0, "The dropped Null must preserve its selected slot");

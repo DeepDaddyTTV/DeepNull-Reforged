@@ -1,8 +1,8 @@
 package dev.deepdaddyttv.deepnullreforged.inventory;
 
+import net.minecraft.core.Registry;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.core.HolderLookup;
@@ -114,7 +114,7 @@ public final class EnderChannels extends SavedData {
             BlockPos originPos = null;
             ResourceLocation dimensionId = ResourceLocation.tryParse(entry.getString(ORIGIN_DIMENSION_TAG));
             if (dimensionId != null && entry.contains(ORIGIN_POS_TAG)) {
-                originDimension = ResourceKey.create(Registries.DIMENSION, dimensionId);
+                originDimension = ResourceKey.create(Registry.DIMENSION_REGISTRY, dimensionId);
                 originPos = BlockPos.of(entry.getLong(ORIGIN_POS_TAG));
             }
             data.channels.put(id, data.new Channel(

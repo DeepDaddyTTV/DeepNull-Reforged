@@ -3,7 +3,7 @@ package dev.deepdaddyttv.deepnullreforged.client;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import dev.deepdaddyttv.deepnullreforged.client.compat.GuiGraphics;
 import dev.deepdaddyttv.deepnullreforged.client.input.KeyEvent;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
@@ -282,7 +282,7 @@ final class NullShortcutController {
         if (actions.isEmpty() || !bounds.containsKey(actions.get(actions.size() - 1))) {
             return null;
         }
-        return anchorButton(displayedAnchor, bounds.get(actions.getLast()));
+        return anchorButton(displayedAnchor, bounds.get(actions.get(actions.size() - 1)));
     }
 
     private static Bounds anchorButton(Anchor anchor, Bounds last) {

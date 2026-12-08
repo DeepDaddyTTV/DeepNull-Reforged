@@ -65,7 +65,7 @@ public final class CommonEvents {
                 continue;
             }
 
-            DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), candidate, player.level().registryAccess(), null);
+            DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), candidate, player.getLevel().registryAccess(), null);
             if (!inventory.isAutoPickupEnabled()) {
                 continue;
             }

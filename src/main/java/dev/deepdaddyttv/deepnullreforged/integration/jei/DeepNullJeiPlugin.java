@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.integration.jei;
 
+import net.minecraft.core.Registry;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.client.DeepNullFluidScreen;
@@ -19,7 +20,6 @@ import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -221,7 +221,7 @@ public final class DeepNullJeiPlugin implements IModPlugin {
                 Ingredient.of(new ItemStack(ModItems.AUTO_SMELTING_UPGRADE.get()))));
 
         for (ItemStack dustStack : resolveDustDisplayStacks()) {
-            ResourceLocation dustId = BuiltInRegistries.ITEM.getKey(dustStack.getItem());
+            ResourceLocation dustId = Registry.ITEM.getKey(dustStack.getItem());
             recipes.add(stoneworksRecipe(registration, "dust_" + dustId.getNamespace(),
                     dustStack,
                     Ingredient.of(new ItemStack(ModItems.STONEWORKS_UPGRADE.get())),
@@ -269,11 +269,11 @@ public final class DeepNullJeiPlugin implements IModPlugin {
 
     private static List<ItemStack> resolveDustDisplayStacks() {
         List<ItemStack> dustStacks = new ArrayList<>();
-        for (var item : BuiltInRegistries.ITEM) {
+        for (var item : Registry.ITEM) {
             if (!(item instanceof BlockItem)) {
                 continue;
             }
-            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
+            ResourceLocation itemId = Registry.ITEM.getKey(item);
             if (!itemId.getPath().equalsIgnoreCase("dust")) {
                 continue;
             }

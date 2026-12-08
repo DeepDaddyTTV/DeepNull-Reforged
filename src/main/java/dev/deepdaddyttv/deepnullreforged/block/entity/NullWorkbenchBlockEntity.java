@@ -391,7 +391,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         if (output.isEmpty()) {
             return true;
         }
-        return ItemStack.isSameItemSameComponents(output, result)
+        return ItemStack.isSameItemSameTags(output, result)
                 && output.getCount() + result.getCount() <= output.getMaxStackSize();
     }
 
@@ -408,7 +408,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         if (existing.isEmpty()) {
             return true;
         }
-        return ItemStack.isSameItemSameComponents(existing, result)
+        return ItemStack.isSameItemSameTags(existing, result)
                 && existing.getCount() + result.getCount() <= existing.getMaxStackSize();
     }
 

@@ -50,7 +50,7 @@ final class DeepNullEmiCraftingHandler<T extends AbstractContainerMenu> implemen
             }
             stacks.add(EmiStack.of(stack));
             if (stack.getItem() instanceof DeepNullItem deepNullItem) {
-                DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), stack, player.level().registryAccess(), null);
+                DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), stack, player.getLevel().registryAccess(), null);
                 if (inventory.isFluidOnly()) {
                     continue;
                 }
