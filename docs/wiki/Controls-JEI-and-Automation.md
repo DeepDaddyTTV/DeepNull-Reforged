@@ -104,6 +104,7 @@ Middle-click an **occupied** slot to open its extraction editor. The extraction 
 - **0** lets everything out. **Keep All** lets nothing out.
 - Type any number into the box for a custom amount, such as 32 or 500.
 - **Undo** puts back the settings the slot had when you opened the editor.
+- A slot keeps its limit after it empties, so the next item put there gets the same limit.
 - `Enter` or `Esc` closes the editor and keeps your change.
 
 `Ctrl + Middle Click` opens the editor in **Apply All** mode, or click the **Apply All** toggle on the editor's heading row. Your change then goes to every occupied slot in that Null at once, and Undo restores each of them. Switching the toggle keeps the limit you already picked.
