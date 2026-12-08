@@ -625,10 +625,16 @@ public final class DeepNullPayloads {
         if (player.containerMenu.containerId == payload.containerId()) {
             returnedFromGrid = DeepNullCraftingTransferSupport.returnCurrentCraftingContents(player.containerMenu, player);
         }
+        boolean returnedFromSnapshot = false;
         if (!returnedFromGrid && !payload.craftContents().isEmpty()) {
-            DeepNullCraftingTransferSupport.returnCraftingSnapshotContents(player, payload.containerId(), payload.craftContents());
+            returnedFromSnapshot = DeepNullCraftingTransferSupport.returnCraftingSnapshotContents(player, payload.containerId(), payload.craftContents());
         }
         ServerDeepNullJeiSession.clear(player);
+        if (returnedFromGrid || returnedFromSnapshot) {
+            // The client closes the menu before this payload arrives, so the menu open now never saw the items go
+            // back into the Null. Resend it in full so no ghost stack stays on screen.
+            player.containerMenu.sendAllDataToRemote();
+        }
     }
 
     public record FluidContentsPayload(
