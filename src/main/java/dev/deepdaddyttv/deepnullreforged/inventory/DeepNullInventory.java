@@ -762,6 +762,11 @@ public class DeepNullInventory extends ItemStackHandler {
         return filled;
     }
 
+    /** True when a tank already holding this fluid still has room. */
+    public boolean hasMatchingFluidSlotWithRoom(FluidStack resource) {
+        return !resource.isEmpty() && fillExistingFluidSlotsOnly(resource.copyWithAmount(1), true) > 0;
+    }
+
     public int fillExistingFluidSlotsOnly(FluidStack resource, boolean simulate) {
         if (!acceptsNormalFluids() || resource.isEmpty()) {
             return 0;
@@ -2167,6 +2172,25 @@ public class DeepNullInventory extends ItemStackHandler {
     public ItemStack insertIntoExistingSlotsOnly(ItemStack stack, boolean simulate) {
         ItemStack remaining = insertIntoMatchingSlotsPrepared(stack, simulate, true);
         return insertIntoMatchingSlotsPrepared(remaining, simulate, false);
+    }
+
+    /**
+     * Automation (hoppers, pipes) inserting into a docked Null: fill the slots that already hold the item first, then
+     * an empty slot, the same order the Null uses for its own inserts. No compression or auto-smelting.
+     */
+    public ItemStack insertForAutomation(ItemStack stack, boolean simulate) {
+        if (fluidOnly || stack.isEmpty()) {
+            return stack;
+        }
+        return insertPreparedIntoFirstAvailableSlot(stack, simulate);
+    }
+
+    /** True when a slot already holding this item (or tag-matching it) still has room for at least one more. */
+    public boolean hasMatchingSlotWithRoom(ItemStack stack) {
+        if (fluidOnly || stack.isEmpty()) {
+            return false;
+        }
+        return insertIntoExistingSlotsOnly(stack.copyWithCount(1), true).isEmpty();
     }
 
     public ItemStack insertPickedUpIntoFirstAvailableSlot(ItemStack stack, boolean simulate) {

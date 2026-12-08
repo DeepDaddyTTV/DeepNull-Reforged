@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
@@ -54,7 +55,8 @@ public final class ModCapabilities {
         );
         event.registerItem(
                 Capabilities.Fluid.ITEM,
-                (stack, context) -> createFluidHandler(stack),
+                (stack, context) -> stack.getItem() instanceof DampNullItem
+                        ? new HeldDampNullFluids(context != null ? context : ItemAccess.forStack(stack), stack.getItem()) : null,
                 ModItems.REDSTONE_DAMP_NULL.get(),
                 ModItems.LAPIS_DAMP_NULL.get(),
                 ModItems.IRON_DAMP_NULL.get(),
@@ -182,20 +184,71 @@ public final class ModCapabilities {
         }
     }
 
-    private static @Nullable ResourceHandler<FluidResource> createFluidHandler(ItemStack stack) {
-        if (!(stack.getItem() instanceof DampNullItem)) {
-            return null;
+    // A held DampNull shows its selected tank, like a bucket. Like the item and energy handlers above, every change is
+    // made on a working copy and exchanged back into the caller's ItemAccess, so the caller's transaction decides.
+    private record HeldDampNullFluids(ItemAccess access, net.minecraft.world.item.Item item) implements ResourceHandler<FluidResource> {
+        private ItemStack current() {
+            ItemResource resource = access.getResource();
+            return resource.is(item) && access.getAmount() == 1 ? resource.toStack(1) : ItemStack.EMPTY;
         }
-        DeepNullInventory inventory = createInventory(stack);
-        if (inventory == null || !inventory.supportsFluidStorage()) {
-            return null;
+
+        private static int selectedTank(@Nullable DeepNullInventory inventory) {
+            if (inventory == null || !inventory.supportsFluidStorage() || inventory.getFluidSlotCount() <= 0) {
+                return -1;
+            }
+            int selected = inventory.getSelectedSlot();
+            return selected >= 0 && selected < inventory.getFluidSlotCount() ? selected : 0;
         }
-        return TransferCapabilityAdapters.fluid(
-                inventory,
-                stack::copy,
-                snapshot -> TransferCapabilityAdapters.restoreItemStack(stack, snapshot),
-                true
-        );
+
+        public int size() {
+            return selectedTank(createInventory(current())) >= 0 ? 1 : 0;
+        }
+        public FluidResource getResource(int index) {
+            var inv = createInventory(current());
+            int tank = index == 0 ? selectedTank(inv) : -1;
+            if (tank < 0) return FluidResource.EMPTY;
+            FluidStack stack = inv.getFluidInSlot(tank);
+            return stack.isEmpty() ? FluidResource.EMPTY : FluidResource.of(stack);
+        }
+        public long getAmountAsLong(int index) {
+            var inv = createInventory(current());
+            int tank = index == 0 ? selectedTank(inv) : -1;
+            return tank < 0 ? 0L : inv.getFluidInSlot(tank).getAmount();
+        }
+        public long getCapacityAsLong(int index, FluidResource resource) {
+            var inv = createInventory(current());
+            return index == 0 && selectedTank(inv) >= 0 ? inv.getFluidCapacity() : 0L;
+        }
+        public boolean isValid(int index, FluidResource resource) {
+            var inv = createInventory(current());
+            int tank = index == 0 ? selectedTank(inv) : -1;
+            return tank >= 0 && !resource.isEmpty() && inv.fillFluid(tank, resource.toStack(1), true) > 0;
+        }
+        public int insert(int index, FluidResource resource, int amount, TransactionContext tx) {
+            return move(index, resource, amount, tx, true);
+        }
+        public int extract(int index, FluidResource resource, int amount, TransactionContext tx) {
+            return move(index, resource, amount, tx, false);
+        }
+        private int move(int index, FluidResource resource, int amount, TransactionContext tx, boolean insert) {
+            if (index != 0 || amount <= 0 || (insert && resource.isEmpty())) return 0;
+            ItemStack working = current();
+            var inv = createInventory(working);
+            int tank = selectedTank(inv);
+            if (tank < 0) return 0;
+            if (!insert) {
+                FluidStack existing = inv.getFluidInSlot(tank);
+                if (existing.isEmpty() || (!resource.isEmpty() && !resource.matches(existing))) return 0;
+            }
+            try (var child = Transaction.open(tx)) {
+                inv.snapshotLinkedStorage(child);
+                int moved = insert ? inv.fillFluid(tank, resource.toStack(amount), false)
+                        : inv.drainFluid(tank, amount, false).getAmount();
+                if (moved <= 0 || access.exchange(ItemResource.of(working), 1, child) != 1) return 0;
+                child.commit();
+                return moved;
+            }
+        }
     }
 
     private record HeldNullEnergy(ItemAccess access, net.minecraft.world.item.Item item) implements EnergyHandler {

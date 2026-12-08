@@ -22,6 +22,11 @@ public final class TransferCapabilityAdapters {
     private TransferCapabilityAdapters() {
     }
 
+    /** A handler that decides for itself which slots an unaimed insert goes to (matching slots before empty ones). */
+    public interface PreferredItemInsert {
+        ItemStack insertPreferred(ItemStack stack, boolean simulate);
+    }
+
     public static ResourceHandler<ItemResource> item(IItemHandlerModifiable handler) {
         return new ItemHandlerResourceBridge(handler);
     }
@@ -164,6 +169,22 @@ public final class TransferCapabilityAdapters {
         }
 
         @Override
+        public int insert(ItemResource resource, int maxAmount, TransactionContext transaction) {
+            if (!(handler instanceof PreferredItemInsert preferred)) {
+                return ResourceHandler.super.insert(resource, maxAmount, transaction);
+            }
+            if (resource.isEmpty() || maxAmount <= 0) {
+                return 0;
+            }
+            ItemStack offered = resource.toStack(maxAmount);
+            if (preferred.insertPreferred(offered.copy(), true).getCount() >= maxAmount) {
+                return 0;
+            }
+            snapshot.accept(transaction);
+            return maxAmount - preferred.insertPreferred(offered, false).getCount();
+        }
+
+        @Override
         public int extract(int slot, ItemResource resource, int maxAmount, TransactionContext transaction) {
             if (!isValidSlot(slot) || maxAmount <= 0) {
                 return 0;
@@ -284,8 +305,29 @@ public final class TransferCapabilityAdapters {
             if (resolvedSlot < 0 || inventory.fillFluid(resolvedSlot, resource.toStack(1), true) <= 0) {
                 return 0;
             }
+            // Keep a fluid in the tank that already holds it: an empty tank only takes it once those are full.
+            if (!singleSelectedTankView && inventory.getFluidInSlot(resolvedSlot).isEmpty()
+                    && inventory.hasMatchingFluidSlotWithRoom(resource.toStack(1))) {
+                return 0;
+            }
             updateSnapshots(transaction);
+            // A linked Null keeps its tanks on the Ender channel; roll that back with the transaction too.
+            inventory.snapshotLinkedStorage(transaction);
             return inventory.fillFluid(resolvedSlot, resource.toStack(maxAmount), false);
+        }
+
+        @Override
+        public int insert(FluidResource resource, int maxAmount, TransactionContext transaction) {
+            DeepNullInventory inventory = currentInventory();
+            if (singleSelectedTankView || inventory == null || maxAmount <= 0 || resource.isEmpty()) {
+                return singleSelectedTankView ? ResourceHandler.super.insert(resource, maxAmount, transaction) : 0;
+            }
+            if (inventory.fillFluid(resource.toStack(maxAmount), true) <= 0) {
+                return 0;
+            }
+            updateSnapshots(transaction);
+            inventory.snapshotLinkedStorage(transaction);
+            return inventory.fillFluid(resource.toStack(maxAmount), false);
         }
 
         @Override
@@ -305,6 +347,7 @@ public final class TransferCapabilityAdapters {
             }
 
             updateSnapshots(transaction);
+            inventory.snapshotLinkedStorage(transaction);
             return inventory.drainFluid(resolvedSlot, maxAmount, false).getAmount();
         }
 
