@@ -28,7 +28,7 @@ This page covers controls, transfer behavior, JEI, EMI and REI integration, and 
 
 - `Left Click`: select tank
 - `Shift + Left Click`: clear tank
-- `Shift + Right Click`: transfer with compatible tanks or chemicals when transfer is unlocked
+- `Shift + Right Click`: transfer with compatible tanks when transfer is unlocked
 
 ## Transfer Lock
 
@@ -75,7 +75,6 @@ The docking station exposes:
 - item storage
 - fluid storage
 - energy storage
-- chemical storage when the Chemical Upgrade is installed
 
 That makes it useful with pipes, storage buses, tanks, and other standard NeoForge automation systems.
 

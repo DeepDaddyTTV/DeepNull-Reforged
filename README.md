@@ -24,13 +24,13 @@ DeepNull Reforged keeps the original fast-access storage concept, then pushes it
 DeepNull Reforged adds two core storage tools:
 
 - `DeepNull` for large-capacity item storage and direct item use
-- `DampNull` for multi-fluid and chemical storage with direct interaction
+- `DampNull` for multi-fluid storage with direct interaction
 
 The mod is built around:
 
 - fast collection and direct use from your hotbar
 - strong automation support through NeoForge capabilities
-- dock-based integration for item, fluid, energy, and compatible chemical systems
+- dock-based integration for item, fluid, and energy systems
 - upgrade-driven customization for storage, filtering, feeding, smelting, compression, transfer behavior, generation, and styling
 - companion documentation through both the GitHub wiki and optional GuideME integration
 
@@ -87,7 +87,6 @@ Tier notes:
 - DampNulls store multiple fluids at once in internal tanks.
 - Fluids can be selected, placed into the world, and picked back up directly from source blocks.
 - DampNulls support transfer with compatible fluid inventories and tanks.
-- Optional Mekanism support allows DampNulls to work with compatible chemical storage and transfer.
 - DampNulls now support generator-style and utility upgrades that expand them beyond simple tank storage.
 
 ### Docking Station
@@ -97,7 +96,6 @@ Tier notes:
   - item transfer
   - fluid transfer
   - FE transfer
-  - chemical transfer when the installed Null supports it
 - Works with universal piping and storage systems that respect standard handlers.
 
 ### Upgrades
@@ -108,7 +106,6 @@ DeepNulls and DampNulls support a growing upgrade system, including:
 - Bucket Upgrade
 - Energy Upgrade
 - Deep Energy Upgrade
-- Chemical Upgrade
 - Auto-Feeding Upgrade
 - Auto-Smelting Upgrade
 - Basic Compression Upgrade
@@ -127,7 +124,7 @@ These upgrades allow features like:
 - automatic eating from stored food
 - automatic smelting of supported world pickups
 - automatic `2x2` and `3x3` compression recipes
-- fluid and chemical transfer support
+- fluid transfer support
 - passive material generation and stone-processing automation
 - shared storage across dimensions through Ender Upgrade channels
 

@@ -16,7 +16,6 @@
   - [Stone Generator](Stone-Generator)
   - [Obsidian Generator](Obsidian-Generator)
   - [Sponge Upgrade](Sponge-Upgrade)
-  - [Chemical Upgrade](Chemical-Upgrade)
   - [Ender Upgrade](Ender-Upgrade)
 - [Items](Items)
   - [Docking Station](Docking-Station)

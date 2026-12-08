@@ -12,7 +12,7 @@ Puts a DeepNull or DampNull on an Ender channel. A channel is shared storage kep
 1. Dock a Null in a Docking Station.
 2. Shift-right-click the Docking Station with an Ender Upgrade.
 
-The docked Null becomes the channel's **original Null**. Its items, fluids and chemicals move onto the channel, and it stays on the channel even after it leaves the Docking Station. If the docked Null is already on a channel, the card joins that channel instead of starting a new one.
+The docked Null becomes the channel's **original Null**. Its items and fluids move onto the channel, and it stays on the channel even after it leaves the Docking Station. If the docked Null is already on a channel, the card joins that channel instead of starting a new one.
 
 A linked card glows like an enchanted item. A card only works in a Null of the same type and tier as the original Null. The tooltip shows the type and tier. With Advanced Tooltips on (F3+H), it also shows the card's channel code, such as `3F2A-91C4`, so you can tell two cards apart.
 
@@ -33,7 +33,7 @@ Open the upgrade screen of a Null on the channel, right-click the Ender Upgrade 
 
 - The channel's contents go back to the original Null if it is still docked where the channel started. Otherwise they go into the Null you unlinked from.
 - Items that do not fit go to your inventory, or drop at your feet.
-- If a fluid or chemical needs a tank that is already in use, Unlink is refused and nothing changes. Empty that tank and try again.
+- If a fluid needs a tank that is already in use, Unlink is refused and nothing changes. Empty that tank and try again.
 - The channel is deleted. Every card on it, including copies, becomes blank and can be linked again.
 
 ## Warning: One Channel Per Card
