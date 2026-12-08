@@ -20,7 +20,8 @@ public final class FluidStack {
     private int amount;
 
     public FluidStack(Fluid fluid, int amount) {
-        this.fluid = fluid == null ? Fluids.EMPTY : fluid;
+        this.fluid = fluid instanceof net.minecraft.world.level.material.FlowingFluid flowing
+                ? flowing.getSource(false).getType() : fluid == null ? Fluids.EMPTY : fluid;
         this.amount = Math.max(0, amount);
     }
 

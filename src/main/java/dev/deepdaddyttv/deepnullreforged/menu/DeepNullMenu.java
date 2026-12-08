@@ -724,6 +724,18 @@ public class DeepNullMenu extends AbstractContainerMenu {
 
     @Override
     public void clicked(int slotId, int button, ContainerInput clickType, Player player) {
+        if (clickType == ContainerInput.THROW && isStorageSlot(slotId)) {
+            Slot slot = slots.get(slotId);
+            if (getCarried().isEmpty() && (button == 0 || button == 1) && slot.mayPickup(player)) {
+                ItemStack dropped = slot.remove(button == 0 ? 1 : slot.getItem().getMaxStackSize());
+                if (!dropped.isEmpty()) {
+                    slot.onTake(player, dropped);
+                    player.drop(dropped, true);
+                    broadcastChanges();
+                }
+            }
+            return;
+        }
         if (clickType == ContainerInput.CLONE || clickType == ContainerInput.PICKUP_ALL) {
             return;
         }
@@ -878,7 +890,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
     }
 
     private ItemStack tryStoreFluidFromContainer(ItemStack stack, int preferredSlot, boolean allowFirstEmptyFallback) {
-        if (!dankInventory.supportsFluidStorage() || stack.isEmpty()) {
+        if (!dankInventory.supportsFluidStorage() || stack.getCount() != 1) {
             return stack;
         }
 

@@ -22,6 +22,24 @@ public final class NullWorkbenchRegressionGameTests {
     private static final BlockPos WORKBENCH_POS = new BlockPos(1, 1, 1);
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public void workbench_item_places_both_halves(GameTestHelper helper) {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        var pos = helper.absolutePos(WORKBENCH_POS);
+        player.teleportTo(pos.getX() + 3.0, pos.getY(), pos.getZ() + 3.0);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ModItems.NULL_WORKBENCH.get()));
+        var hit = new net.minecraft.world.phys.BlockHitResult(pos.getCenter(), net.minecraft.core.Direction.UP, pos, false);
+        var context = new net.minecraft.world.item.context.BlockPlaceContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, player.getMainHandItem(), hit);
+        ((net.minecraft.world.item.BlockItem) ModItems.NULL_WORKBENCH.get()).place(context);
+        var state = helper.getLevel().getBlockState(pos);
+        helper.assertTrue(state.is(dev.deepdaddyttv.deepnullreforged.registry.ModBlocks.NULL_WORKBENCH.get()), "Workbench item placement succeeds");
+        var extension = pos.relative(state.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.FACING).getCounterClockWise());
+        helper.assertTrue(helper.getLevel().getBlockState(extension).is(state.getBlock()), "Extension is placed");
+        helper.getLevel().destroyBlock(extension, true);
+        helper.assertTrue(helper.getLevel().getBlockState(pos).isAir(), "Removing extension removes main half");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public void null_workbench_recipe_catalog_stays_consistent(GameTestHelper helper) {
         List<NullWorkbenchRecipes.CraftRecipe> recipes = NullWorkbenchRecipes.all();
         helper.assertValueEqual(recipes.size(), 18, "Null Workbench recipe count");

@@ -164,7 +164,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
 
     public static @Nullable ItemStack transferFluidContainerWithDockedDampNull(DeepNullDockBlockEntity dock, ItemStack heldStack, boolean simulate) {
         DeepNullInventory inventory = dock.createInventory();
-        if (inventory == null || !inventory.supportsFluidStorage() || heldStack.isEmpty()) {
+        if (inventory == null || !inventory.supportsFluidStorage() || heldStack.getCount() != 1) {
             return null;
         }
 

@@ -607,7 +607,9 @@ public class DeepNullItem extends Item {
                 continue;
             }
 
-            IEnergyStorage energyStorage = ModCapabilities.getEnergyStorage(candidate);
+            var itemSlot = net.fabricmc.fabric.api.transfer.v1.item.ContainerStorage.of(playerInventory, null).getSlot(slot);
+            var itemContext = net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext.ofPlayerSlot(playerInventory.player, itemSlot);
+            IEnergyStorage energyStorage = ModCapabilities.getEnergyStorage(candidate, itemContext);
             if (energyStorage == null || !energyStorage.canReceive()) {
                 continue;
             }

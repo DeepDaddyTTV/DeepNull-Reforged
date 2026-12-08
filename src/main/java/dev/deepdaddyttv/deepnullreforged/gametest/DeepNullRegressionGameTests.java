@@ -40,6 +40,122 @@ import dev.deepdaddyttv.deepnullreforged.compat.items.ItemStackHandler;
 
 public final class DeepNullRegressionGameTests {
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public void fabric_fluid_bridge_preserves_unrepresentable_amounts(GameTestHelper helper) {
+        var storage = new net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant>() {
+            @Override protected net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant getBlankVariant() { return net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.blank(); }
+            @Override protected long getCapacity(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant variant) { return 81000; }
+        };
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.getLevel().setBlock(pos, net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState(), 3);
+        net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.registerForBlocks((level, blockPos, state, blockEntity, side) -> storage, net.minecraft.world.level.block.Blocks.BARREL);
+        storage.variant = net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(Fluids.WATER);
+        storage.amount = 82;
+        var handler = dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities.getBlockFluidHandler(helper.getLevel(), pos, net.minecraft.core.Direction.UP);
+        helper.assertTrue(handler.drain(2, dev.deepdaddyttv.deepnullreforged.compat.fluids.capability.IFluidHandler.FluidAction.EXECUTE).isEmpty(), "Fractional extraction is rejected");
+        helper.assertValueEqual(storage.amount, 82L, "Rejected extraction rolls back source");
+        storage.amount = 81;
+        helper.assertValueEqual(handler.drain(1, dev.deepdaddyttv.deepnullreforged.compat.fluids.capability.IFluidHandler.FluidAction.EXECUTE).getAmount(), 1, "Whole millibucket transfers");
+        helper.assertValueEqual(storage.amount, 0L, "Only transferred fluid is removed");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public void stacked_dock_buckets_cannot_duplicate_or_void_fluid(GameTestHelper helper) {
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.getLevel().setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get().defaultBlockState(), 3);
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(pos);
+        var inventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
+        inventory.fillFluid(0, new FluidStack(Fluids.WATER, 2000), false);
+        dock.setStoredDeepNull(inventory.backingStack());
+        helper.assertTrue(DeepNullDockBlock.transferFluidContainerWithDockedDampNull(dock, new ItemStack(Items.BUCKET, 2), false) == null, "Stacked empty buckets rejected before draining");
+        helper.assertTrue(DeepNullDockBlock.transferFluidContainerWithDockedDampNull(dock, new ItemStack(Items.WATER_BUCKET, 2), false) == null, "Stacked filled containers rejected before filling");
+        helper.assertValueEqual(dock.createInventory().getFluidInSlot(0).getAmount(), 2000, "Rejected containers preserve fluid");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public void fabric_energy_lookup_commits_and_rolls_back(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.DIAMOND);
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENERGY.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENERGY));
+        player.setItemInHand(InteractionHand.MAIN_HAND, inventory.backingStack());
+        var context = net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext.ofPlayerHand(player, InteractionHand.MAIN_HAND);
+        var storage = context.find(team.reborn.energy.api.EnergyStorage.ITEM);
+        helper.assertTrue(storage != null, "Fabric chargers can find item energy");
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertValueEqual(storage.insert(100, transaction), 100L, "Item accepts energy");
+        }
+        helper.assertValueEqual(storage.getAmount(), 0L, "Aborted item insertion rolls back");
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            storage.insert(100, transaction);
+            transaction.commit();
+        }
+        helper.assertValueEqual(storage.getAmount(), 100L, "Committed item energy persists");
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.getLevel().setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get().defaultBlockState(), 3);
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(pos);
+        dock.setStoredDeepNull(player.getMainHandItem());
+        var dockStorage = team.reborn.energy.api.EnergyStorage.SIDED.find(helper.getLevel(), pos, net.minecraft.core.Direction.UP);
+        helper.assertTrue(dockStorage != null, "Fabric cables can find dock energy");
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            dockStorage.insert(100, transaction);
+        }
+        helper.assertValueEqual(dockStorage.getAmount(), 100L, "Aborted dock insertion rolls back");
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            dockStorage.insert(100, transaction);
+            transaction.commit();
+        }
+        helper.assertValueEqual(dockStorage.getAmount(), 200L, "Committed dock energy persists");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public void throw_from_bulk_storage_is_bounded(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().setItem(0, DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        DeepNullMenu menu = DeepNullMenu.forItem(0, player.getInventory(), 0, DeepNullTier.EMERALD);
+        menu.getDankInventory().setStackInSlot(0, new ItemStack(Items.CLAY, 500_000));
+        menu.clicked(0, 1, net.minecraft.world.inventory.ContainerInput.THROW, player);
+        helper.assertValueEqual(menu.getDankInventory().getStackInSlot(0).getCount(), 499_936, "Ctrl+Q removes only 64 items");
+        menu.clicked(0, 0, net.minecraft.world.inventory.ContainerInput.THROW, player);
+        helper.assertValueEqual(menu.getDankInventory().getStackInSlot(0).getCount(), 499_935, "Q removes one item");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public void bucket_pickups_use_source_fluid_identity(GameTestHelper helper) {
+        helper.assertTrue(new FluidStack(Fluids.FLOWING_WATER, 1000).getFluid() == Fluids.WATER, "Legacy flowing water is normalized on load");
+        helper.assertTrue(new FluidStack(Fluids.FLOWING_LAVA, 1000).getFluid() == Fluids.LAVA, "Legacy flowing lava is normalized on load");
+        for (var bucket : java.util.List.of(Items.WATER_BUCKET, Items.LAVA_BUCKET)) {
+            FluidStack fluid = dev.deepdaddyttv.deepnullreforged.compat.fluids.FluidUtil.getFluidContained(new ItemStack(bucket)).orElseThrow();
+            helper.assertTrue(fluid.getFluid() == (bucket == Items.WATER_BUCKET ? Fluids.WATER : Fluids.LAVA), "Bucket fluid must be the source variant");
+            DeepNullInventory inventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
+            for (int i = 0; i < 3; i++) {
+                inventory.fillFluid(inventory.findFluidInsertSlot(fluid), fluid, false);
+            }
+            helper.assertValueEqual(inventory.getFluidInSlot(0).getAmount(), 3000, "Repeated buckets fill the same tank");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public void destroyed_dock_preserves_attached_null(GameTestHelper helper) {
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.getLevel().setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get().defaultBlockState(), 3);
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(pos);
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.EMERALD);
+        inventory.setStackInSlot(0, new ItemStack(Items.CLAY, 500_000));
+        dock.setStoredDeepNull(inventory.backingStack());
+        helper.getLevel().destroyBlock(pos, true);
+        var drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(1),
+                entity -> entity.getItem().is(ModItems.EMERALD_DEEP_NULL.get()));
+        helper.assertValueEqual(drops.size(), 1, "Breaking a dock drops exactly one stored Null");
+        DeepNullInventory recovered = new DeepNullInventory(DeepNullTier.EMERALD, drops.getFirst().getItem(), helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(recovered.getStackInSlot(0).getCount(), 500_000, "Dock drop retains contents");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public void tier_support_matrix_and_defaults_stay_stable(GameTestHelper helper) {
         DeepNullInventory deepRedstone = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.REDSTONE);
         DeepNullInventory deepIron = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.IRON);
