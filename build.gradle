@@ -212,6 +212,11 @@ tasks.named('test', Test).configure {
     useJUnitPlatform()
 }
 
+// JAR names: deepnull-reforged-<mod version>-neoforge-<Minecraft version>.jar. The Maven version stays mod_version.
+tasks.withType(Jar).configureEach {
+    archiveVersion = "${mod_version}-neoforge-${minecraft_version}"
+}
+
 tasks.named('jar', Jar).configure {
     manifest {
         attributes(
