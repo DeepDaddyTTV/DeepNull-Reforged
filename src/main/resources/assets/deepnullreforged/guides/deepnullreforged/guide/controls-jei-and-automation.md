@@ -28,7 +28,7 @@ This page covers controls, transfer behavior, JEI integration, and docking autom
 
 - `Left Click`: select tank
 - `Shift + Left Click`: clear tank
-- `Shift + Right Click`: transfer with compatible tanks or chemicals when transfer is unlocked
+- `Shift + Right Click`: transfer with compatible tanks when transfer is unlocked
 
 ## Transfer Lock
 
@@ -36,7 +36,7 @@ When transfer is unlocked:
 
 - `Shift + Right Click` on a compatible inventory or tank tries to push contents into it
 - if nothing can be pushed, it tries to pull matching contents back in
-- an Applied Energistics 2 block, or any block on a Refined Storage network (cable, controller, disk drive, interface), counts as a target: the Null pushes into the network's storage, or refills the stacks and fluids it already holds from it
+- any block on a Refined Storage network (cable, controller, disk drive, interface), counts as a target: the Null pushes into the network's storage, or refills the stacks and fluids it already holds from it
 - if you are aiming at a normal block instead of a transfer target, normal placement still works
 - if you are not aiming at a reachable block, `Shift + Right Click` opens the GUI
 
@@ -62,7 +62,6 @@ The docking station exposes:
 - item storage
 - fluid storage
 - energy storage
-- chemical storage when the Chemical Upgrade is installed
 
 That makes it useful with pipes, storage buses, tanks, and other standard automation systems on Fabric.
 

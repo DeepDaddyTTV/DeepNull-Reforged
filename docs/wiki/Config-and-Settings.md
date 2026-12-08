@@ -17,7 +17,7 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `hudBackgroundOpacity` | Changes HUD background transparency. |
 | `hudDisplayMs` | Controls how long the HUD remains visible after changes. |
 | `enableShiftScrollSelection` | Allows `Shift + Scroll` to cycle selected DeepNull slots or DampNull tanks. |
-| `invertDampNullInteraction` | Makes DampNulls behave like Mekanism tanks: right click opens the GUI, while `Shift + Right Click` handles fluid interaction. |
+| `invertDampNullInteraction` | Swaps DampNull clicks: right click opens the GUI, while `Shift + Right Click` handles fluid interaction. |
 | `enableUpdateChecker` | Enables the release-check message that links to the mod download page. |
 | `showGuideMeHint` | Shows the GuideME tooltip hint when GuideME is installed. |
 | `animateDockedNulls` | Enables the dock hover and spin render animation. |
@@ -53,7 +53,6 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `enableSpongeUpgrade` | Enables or disables the DampNull Sponge Upgrade. |
 | `voidFullItemsOnPickup` | If enabled, DeepNull auto-pickup will still absorb and void matching items when the matching stored slot capacity is already full. |
 | `voidFullFluidsOnSponge` | If enabled, the Sponge Upgrade will still absorb and void matching fluids when the matching tank is already full. |
-| `enableChemicalStorage` | Enables or disables Mekanism chemical storage and transfer support. |
 | `dockGeneratorBufferSize` | Sets the hidden dock output buffer size used by generator DampNulls. |
 
 ## Tier Value Arrays

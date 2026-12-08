@@ -7,7 +7,6 @@ The Docking Station holds one DeepNull or DampNull and exposes it to automation.
 - Item automation for docked DeepNulls
 - Fluid automation for docked DampNulls
 - Energy automation for docked DeepNulls with an Energy or Deep Energy Upgrade. With Auto-Export on, the dock also pushes energy into touching blocks that accept it, up to the Null's transfer rate per block each tick. Other Docking Stations are skipped.
-- Chemical automation for docked DampNulls with Chemical Upgrade
 
 ## Notes
 

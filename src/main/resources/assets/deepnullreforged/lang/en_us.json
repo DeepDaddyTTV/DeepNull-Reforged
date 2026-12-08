@@ -232,7 +232,7 @@
   "upgrade.sponge_upgrade.desc": "Right-click a visible source block to absorb nearby visible fluid sources into the DampNull up to the tier limit.",
   "upgrade.sponge_upgrade.tiers": "Available on %s",
   "upgrade.sponge_upgrade.installed": "Sponge upgrade installed",
-  "upgrade.gas_upgrade.desc": "Adds Mekanism chemical transfer support to DampNull tanks when Mekanism is installed.",
+  "upgrade.gas_upgrade.desc": "Not used on Fabric 26.1.",
   "upgrade.gas_upgrade.tiers": "Available on %s",
   "upgrade.gas_upgrade.installed": "Chemical upgrade installed",
   "upgrade.ender_upgrade.desc": "Links this Null to a shared Ender channel. Every Null holding a card on the same channel sees the same storage, across dimensions.",

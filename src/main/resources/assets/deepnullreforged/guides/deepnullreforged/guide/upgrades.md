@@ -29,7 +29,6 @@ Upgrades add the specialized behavior that turns DeepNulls and DampNulls from st
 - [Stone Generator](stone-generator.md)
 - [Obsidian Generator](obsidian-generator.md)
 - [Sponge Upgrade](sponge-upgrade.md)
-- [Chemical Upgrade](chemical-upgrade.md)
 - [Ender Upgrade](ender-upgrade.md)
 
 ## Shared Notes
