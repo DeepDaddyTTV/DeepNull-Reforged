@@ -715,52 +715,6 @@ public final class DeepNullRegressionGameTests {
         helper.succeed();
     }
 
-    public static void linked_ender_install_drops_consolidated_overflow_at_the_dock(GameTestHelper helper) {
-        BlockPos relativeDockPos = new BlockPos(1, 1, 1);
-        BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
-        helper.setBlock(relativeDockPos, ModBlocks.DEEP_NULL_DOCK.get());
-        if (!(helper.getLevel().getBlockEntity(absoluteDockPos) instanceof DeepNullDockBlockEntity dock)) {
-            helper.fail("Expected DeepNull Dock block entity at " + relativeDockPos);
-            return;
-        }
-
-        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
-        DeepNullInventory dockInventory = dock.createInventory();
-        if (dockInventory == null) {
-            helper.fail("Docked DeepNull inventory was not created");
-            return;
-        }
-        ItemStack[] fullInventory = {
-                new ItemStack(Items.COBBLESTONE, DeepNullTier.REDSTONE.perSlotCapacity()),
-                new ItemStack(Items.DIRT, 1),
-                new ItemStack(Items.STONE, 1),
-                new ItemStack(Items.SAND, 1),
-                new ItemStack(Items.GRAVEL, 1),
-                new ItemStack(Items.ANDESITE, 1),
-                new ItemStack(Items.DIORITE, 1),
-                new ItemStack(Items.GRANITE, 1),
-                new ItemStack(Items.NETHERRACK, 1)
-        };
-        for (int slot = 0; slot < fullInventory.length; slot++) {
-            dockInventory.setStackInSlot(slot, fullInventory[slot]);
-        }
-
-        ItemStack heldDeepNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
-        DeepNullInventory heldInventory = new DeepNullInventory(DeepNullTier.REDSTONE, heldDeepNull, helper.getLevel().registryAccess(), null);
-        heldInventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 20));
-        ItemStack enderUpgrade = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
-        EnderUpgradeItem.setLink(enderUpgrade, helper.getLevel().dimension(), absoluteDockPos, false, DeepNullTier.REDSTONE);
-        heldInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), enderUpgrade);
-
-        helper.succeedWhen(() -> {
-            List<ItemEntity> drops = helper.getEntities(EntityType.ITEM, relativeDockPos.above(), 2.0D);
-            helper.assertValueEqual(drops.size(), 1, "Ender overflow should be emitted as one item entity");
-            helper.assertTrue(drops.getFirst().getItem().is(Items.COBBLESTONE), "Ender overflow should preserve the item type");
-            helper.assertValueEqual(drops.getFirst().getItem().getCount(), 20, "Ender overflow should preserve the full count in one stack");
-            helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), DeepNullTier.REDSTONE.perSlotCapacity(), "Overflow should not overfill the dock");
-        });
-    }
-
     public static void malformed_render_storage_returns_an_empty_preview(GameTestHelper helper) {
         ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
         CustomData.update(DataComponents.CUSTOM_DATA, dampNull, tag -> {
@@ -1197,8 +1151,8 @@ public final class DeepNullRegressionGameTests {
         helper.assertValueEqual(droppedInventory.getStackInSlot(0).getCount(), 1_307, "The dropped Null must preserve its large stored count");
         helper.assertValueEqual(droppedInventory.getStackInSlot(0).get(DataComponents.CUSTOM_NAME), Component.literal("Dock-preserved diamonds"), "The dropped Null must preserve stored item components");
         helper.assertValueEqual(droppedInventory.getSelectedSlot(), 0, "The dropped Null must preserve its selected slot");
-        EnderUpgradeItem.LinkData preservedLink = EnderUpgradeItem.getLink(droppedInventory.getUpgradeHandler().getStackInSlot(DeepNullUpgradeType.ENDER.slot()));
-        helper.assertTrue(preservedLink != null && preservedLink.pos().equals(preservedLinkPos), "The dropped Null must preserve its Ender link");
+        java.util.UUID preservedChannel = EnderUpgradeItem.getChannel(droppedInventory.getUpgradeHandler().getStackInSlot(DeepNullUpgradeType.ENDER.slot()));
+        helper.assertTrue(preservedChannel != null && preservedChannel.equals(linkedDock.createInventory().getEnderChannelId()), "The dropped Null must preserve its Ender channel");
         helper.succeed();
     }
 

@@ -129,7 +129,7 @@ These upgrades allow features like:
 - automatic `2x2` and `3x3` compression recipes
 - fluid and chemical transfer support
 - passive material generation and stone-processing automation
-- linked storage mirroring through the Ender Upgrade
+- shared storage across dimensions through Ender Upgrade channels
 
 ### Null Workbench and Synchronizer
 
