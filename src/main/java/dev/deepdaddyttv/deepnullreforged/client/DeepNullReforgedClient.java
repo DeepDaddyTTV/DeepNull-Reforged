@@ -19,6 +19,7 @@ public final class DeepNullReforgedClient implements ClientModInitializer {
         ScreenRegistry.register(ModContent.DEEP_NULL_MENU.get(), DeepNullScreen::new);
         ScreenRegistry.register(ModContent.NULL_WORKBENCH_MENU.get(), NullWorkbenchScreen::new);
         BlockEntityRendererRegistry.INSTANCE.register(ModContent.NULL_WORKBENCH_TILE.get(), NullWorkbenchRenderer::new);
+        BlockEntityRendererRegistry.INSTANCE.register(ModContent.DEEP_NULL_DOCK_TILE.get(), dev.deepdaddyttv.deepnullreforged.client.render.DeepNullDockRenderer::new);
         BlockRenderLayerMap.INSTANCE.putBlock(ModContent.NULL_WORKBENCH.get(), RenderType.translucent());
         DeepNullStyleClient.register();
         ClientKeys.register();

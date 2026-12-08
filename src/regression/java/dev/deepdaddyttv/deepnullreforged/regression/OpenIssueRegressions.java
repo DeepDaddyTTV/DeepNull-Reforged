@@ -79,6 +79,7 @@ public final class OpenIssueRegressions implements ModInitializer {
     public void onInitialize() {
         // Loading ModContent registers the mod's content even if this entrypoint runs first.
         ModContent.register();
+        dev.deepdaddyttv.deepnullreforged.platform.energy.RebornEnergyBridge.register();
         FluidStorage.SIDED.registerFallback((world, pos, state, entity, side) -> {
             final FluidTank tank = entity == null ? null : TEST_TANKS.get(entity);
             return tank == null ? null : new FluidHandlerStorage(() -> tank, tankState(tank));
@@ -123,6 +124,9 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "modes/extraction keeps back the slot amount and persists", this::extractionModes);
         check(failures, "modes/shift-click and dock automation keep the extraction amount", this::extractionPaths);
         check(failures, "modes/slot clicks cycle extraction and placement, placement gates use", this::modeClicks);
+        check(failures, "dock/Auto-Export gates items, fluids and energy, insertion stays open", this::dockAutoExport);
+        check(failures, "dock/Auto-Export pushes energy to neighbours at the Null's rate", this::dockEnergyPush);
+        check(failures, "dock/menu stays bound to the docked Null through aborted transfers", this::dockMenu);
         check(failures, "workbench/craft tab makes Nulls, panels and DampNulls", this::workbenchCraft);
         check(failures, "workbench/sync backs up and restores settings, keeps contents", this::workbenchSync);
         check(failures, "workbench/style applies colours and glass, reset clears them", this::workbenchStyle);
@@ -438,6 +442,12 @@ public final class OpenIssueRegressions implements ModInitializer {
         ((DeepNullItem) docked.getItem()).createHandler(docked).insertItem(0, new ItemStack(Items.CLAY, 5), false);
         require(dock.insertNull(docked), "dock refused Null");
         long automated;
+        try (Transaction transaction = Transaction.openOuter()) {
+            automated = dock.getItemStorage(Direction.UP).extract(ItemVariant.of(Items.CLAY), 64, transaction);
+            transaction.commit();
+        }
+        require(automated == 0, "dock gave items with Auto-Export off");
+        dock.setAutoExportEnabled(true);
         try (Transaction transaction = Transaction.openOuter()) {
             automated = dock.getItemStorage(Direction.UP).extract(ItemVariant.of(Items.CLAY), 64, transaction);
             transaction.commit();
@@ -793,5 +803,112 @@ public final class OpenIssueRegressions implements ModInitializer {
         try (Transaction tx = Transaction.openOuter()) {
             require(storage.extract(ItemVariant.of(ModContent.DEEP_NULLS[0].get()), 1, tx) == 0, "automation pulled the styled Null");
         }
+    }
+
+    // ---- Docking station ----
+    private void dockAutoExport() {
+        DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+        try (Transaction tx = Transaction.openOuter()) {
+            require(dock.getItemStorage(Direction.UP).insert(ItemVariant.of(ModContent.DEEP_NULLS[2].get()), 1, tx) == 1, "empty dock refused a Null from a hopper");
+            tx.commit();
+        }
+        require(dock.getNull().getItem() == ModContent.DEEP_NULLS[2].get(), "hopper did not dock the Null");
+        try (Transaction tx = Transaction.openOuter()) {
+            require(dock.getItemStorage(Direction.UP).insert(ItemVariant.of(Items.CLAY), 10, tx) == 10, "docked Null refused items");
+            tx.commit();
+        }
+        try (Transaction tx = Transaction.openOuter()) {
+            require(dock.getItemStorage(Direction.UP).extract(ItemVariant.of(Items.CLAY), 10, tx) == 0, "items left with Auto-Export off");
+        }
+        dock.setAutoExportEnabled(true);
+        try (Transaction tx = Transaction.openOuter()) {
+            require(dock.getItemStorage(Direction.UP).extract(ItemVariant.of(Items.CLAY), 10, tx) == 9, "Auto-Export ignored Keep 1");
+        }
+        CompoundTag saved = dock.save(new CompoundTag());
+        DeepNullDockBlockEntity loaded = new DeepNullDockBlockEntity();
+        loaded.load(ModContent.DEEP_NULL_DOCK.get().defaultBlockState(), saved);
+        require(loaded.isAutoExportEnabled(), "Auto-Export not saved");
+
+        DeepNullDockBlockEntity damp = new DeepNullDockBlockEntity();
+        ItemStack dampNull = new ItemStack(ModContent.DAMP_NULLS[2].get());
+        ((DampNullItem) dampNull.getItem()).createHandler(dampNull).fill(new FluidStack(Fluids.WATER, 5000), EXECUTE);
+        require(damp.insertNull(dampNull), "dock refused DampNull");
+        net.fabricmc.fabric.api.transfer.v1.storage.Storage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant> fluids = damp.getFluidStorage(Direction.UP);
+        require(fluids != null, "docked DampNull exposes no fluids");
+        try (Transaction tx = Transaction.openOuter()) {
+            require(fluids.extract(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(Fluids.WATER), 81000, tx) == 0, "fluid left with Auto-Export off");
+            require(fluids.insert(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(Fluids.WATER), 81000, tx) == 81000, "docked DampNull refused fluid");
+        }
+        damp.setAutoExportEnabled(true);
+        try (Transaction tx = Transaction.openOuter()) {
+            require(fluids.extract(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(Fluids.WATER), 81000, tx) == 81000, "Auto-Export did not drain fluid");
+        }
+
+        DeepNullDockBlockEntity energy = new DeepNullDockBlockEntity();
+        ItemStack charged = new ItemStack(ModContent.DEEP_NULLS[4].get());
+        DeepNullData.addUpgrade(charged, "energy_upgrade");
+        ((DeepNullItem) charged.getItem()).createEnergyStorage(charged).receiveEnergy(1000, false);
+        energy.insertNull(charged);
+        require(team.reborn.energy.Energy.valid(energy), "dock exposes no energy");
+        require(team.reborn.energy.Energy.of(energy).getMaxOutput() == 0, "energy left with Auto-Export off: out " + team.reborn.energy.Energy.of(energy).getMaxOutput() + " in " + team.reborn.energy.Energy.of(energy).getMaxInput());
+        energy.setAutoExportEnabled(true);
+        require(team.reborn.energy.Energy.of(energy).getMaxOutput() > 0, "Auto-Export did not open energy output: stored " + team.reborn.energy.Energy.of(energy).getEnergy() + " cap " + DeepNullConfig.getEnergyCapacity(DeepNullTier.GOLD) + " rate " + DeepNullConfig.getEnergyTransfer(DeepNullTier.GOLD));
+    }
+    private void dockEnergyPush() {
+        final double[] sink = {0.0D};
+        final BlockEntity target = mock(BlockEntity.class);
+        team.reborn.energy.Energy.registerHolder(holder -> holder == target, holder -> new team.reborn.energy.EnergyStorage() {
+            @Override public double getStored(team.reborn.energy.EnergySide side) { return sink[0]; }
+            @Override public void setStored(double amount) { sink[0] = amount; }
+            @Override public double getMaxStoredPower() { return 1000000.0D; }
+            @Override public team.reborn.energy.EnergyTier getTier() { return team.reborn.energy.EnergyTier.INFINITE; }
+        });
+        Level level = mock(Level.class);
+        DeepNullDockBlockEntity other = new DeepNullDockBlockEntity();
+        when(level.getBlockState(any(BlockPos.class))).thenReturn(ModContent.DEEP_NULL_DOCK.get().defaultBlockState());
+        when(level.getBlockEntity(any(BlockPos.class))).thenAnswer(invocation -> {
+            BlockPos pos = invocation.getArgument(0);
+            if (pos.equals(BlockPos.ZERO.above())) return target;
+            if (pos.equals(BlockPos.ZERO.below())) return other;
+            return null;
+        });
+        DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+        dock.setLevelAndPosition(level, BlockPos.ZERO);
+        ItemStack charged = new ItemStack(ModContent.DEEP_NULLS[4].get());
+        DeepNullData.addUpgrade(charged, "energy_upgrade");
+        DeepNullTier tier = DeepNullTier.DIAMOND;
+        int rate = DeepNullConfig.getEnergyTransfer(tier);
+        ((DeepNullItem) charged.getItem()).createEnergyStorage(charged).receiveEnergy(rate, false);
+        ((DeepNullItem) charged.getItem()).createEnergyStorage(charged).receiveEnergy(rate, false);
+        int stored = ((DeepNullItem) charged.getItem()).createEnergyStorage(charged).getEnergyStored();
+        dock.insertNull(charged);
+        dock.tick();
+        require(sink[0] == 0.0D, "energy pushed with Auto-Export off");
+        dock.setAutoExportEnabled(true);
+        dock.tick();
+        require(rate > 0 && stored > rate, "test Null holds too little energy");
+        int expected = Math.min(rate, stored);
+        require(sink[0] == expected, "pushed " + sink[0] + " instead of " + expected);
+        require(((DeepNullItem) dock.getNull().getItem()).createEnergyStorage(dock.getNull()).getEnergyStored() == stored - expected, "Null energy not reduced");
+    }
+    private void dockMenu() {
+        Player player = player();
+        Level level = mock(Level.class);
+        player.level = level;
+        DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+        when(level.getBlockEntity(BlockPos.ZERO)).thenReturn(dock);
+        ItemStack docked = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        dock.insertNull(docked);
+        DeepNullMenu menu = DeepNullMenu.forDock(1, player.inventory, dock.createNullHandler(), DeepNullTier.IRON, BlockPos.ZERO);
+        require(menu.stillValid(player), "dock menu invalid at the dock");
+        try (Transaction tx = Transaction.openOuter()) {
+            dock.getItemStorage(Direction.UP).insert(ItemVariant.of(Items.CLAY), 5, tx);
+        }
+        require(menu.stillValid(player), "aborted transfer closed the dock menu");
+        menu.getHandler().insertItem(0, new ItemStack(Items.DIRT, 3), false);
+        require(dock.createNullHandler().getStackInSlot(0).getCount() == 3, "menu edit missed the docked Null");
+        require(menu.slots.get(menu.slots.size() - 9).mayPickup(player), "dock menu locked the hotbar");
+        dock.removeNull();
+        require(!menu.stillValid(player), "menu stayed open after the Null left");
     }
 }

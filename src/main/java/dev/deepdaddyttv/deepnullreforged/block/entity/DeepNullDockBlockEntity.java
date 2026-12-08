@@ -1,31 +1,43 @@
 package dev.deepdaddyttv.deepnullreforged.block.entity;
 
+import dev.deepdaddyttv.deepnullreforged.capability.DeepNullEnergyStorage;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
-import dev.deepdaddyttv.deepnullreforged.registry.ModContent;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.core.Direction;
-import dev.deepdaddyttv.deepnullreforged.capability.DampNullFluidHandler;
+import dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidStack;
+import dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler;
+import dev.deepdaddyttv.deepnullreforged.platform.items.IItemHandlerModifiable;
+import dev.deepdaddyttv.deepnullreforged.platform.items.ItemStackHandler;
 import dev.deepdaddyttv.deepnullreforged.platform.transfer.FluidHandlerStorage;
 import dev.deepdaddyttv.deepnullreforged.platform.transfer.ItemHandlerStorage;
 import dev.deepdaddyttv.deepnullreforged.platform.transfer.StorageState;
+import dev.deepdaddyttv.deepnullreforged.registry.ModContent;
 import net.fabricmc.fabric.api.block.entity.BlockEntityClientSerializable;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
-import dev.deepdaddyttv.deepnullreforged.platform.items.IItemHandler;
-import dev.deepdaddyttv.deepnullreforged.platform.items.EmptyHandler;
-import dev.deepdaddyttv.deepnullreforged.platform.items.ItemStackHandler;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.TickableBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import team.reborn.energy.Energy;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityClientSerializable {
+/**
+ * Holds one Null. Hoppers and pipes always insert into a docked DeepNull; taking items, fluids or energy out
+ * needs Auto-Export (Shift + right-click with an empty hand), which also pushes energy into neighbours each tick.
+ */
+public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityClientSerializable, TickableBlockEntity {
+    private static final String AUTO_EXPORT_TAG = "AutoExport";
+
     private final ItemStackHandler holder = new ItemStackHandler(1) {
         @Override
         public boolean isItemValid(int slot, @Nonnull ItemStack stack) {
@@ -40,34 +52,10 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
             changed();
         }
     };
+    private boolean autoExportEnabled;
 
-    /** The docked DeepNull's own handler, so automation follows each slot's extraction setting. */
-    private IItemHandler dockItems() {
-        ItemStack nested = getNull();
-        return nested.getItem() instanceof DeepNullItem ? ((DeepNullItem) nested.getItem()).createHandler(nested) : EmptyHandler.INSTANCE;
-    }
-
-    /** Transactions snapshot the docked Null's NBT; the Null's handlers live entirely in that tag. */
-    private final StorageState nullState = new StorageState() {
-        @Override
-        public CompoundTag capture() {
-            CompoundTag snapshot = new CompoundTag();
-            CompoundTag tag = getNull().getTag();
-            if (tag != null) snapshot.put("Tag", tag.copy());
-            return snapshot;
-        }
-
-        @Override
-        public void restore(CompoundTag snapshot) {
-            getNull().setTag(snapshot.contains("Tag") ? snapshot.getCompound("Tag").copy() : null);
-        }
-
-        @Override
-        public void commit() {
-            setChanged();
-        }
-    };
-    private final StorageState holderState = new StorageState() {
+    /** Transactions snapshot the holder, which carries the docked Null and the whole tag its handlers live in. */
+    private final StorageState state = new StorageState() {
         @Override
         public CompoundTag capture() {
             return holder.serializeNBT();
@@ -75,7 +63,17 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
 
         @Override
         public void restore(CompoundTag snapshot) {
-            holder.deserializeNBT(snapshot);
+            // Keep the docked stack object when the same Null is still there: an open menu and handlers write to it.
+            ItemStack current = getNull();
+            ItemStackHandler saved = new ItemStackHandler(1);
+            saved.deserializeNBT(snapshot);
+            ItemStack previous = saved.getStackInSlot(0);
+            if (!current.isEmpty() && !previous.isEmpty() && current.getItem() == previous.getItem()) {
+                current.setTag(previous.getTag());
+                current.setCount(previous.getCount());
+            } else {
+                holder.deserializeNBT(snapshot);
+            }
         }
 
         @Override
@@ -83,41 +81,37 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
             changed();
         }
     };
-    private final Storage<ItemVariant> dockItemStorage = new ItemHandlerStorage(this::dockItems, nullState);
-    private final Storage<ItemVariant> holderStorage = new ItemHandlerStorage(() -> holder, holderState);
-    private final Storage<FluidVariant> dockFluidStorage = new FluidHandlerStorage(() -> {
-        ItemStack nested = getNull();
-        return ((DampNullItem) nested.getItem()).createHandler(nested);
-    }, nullState);
+    private final IItemHandlerModifiable automationItems = new DockAutomationHandler();
+    private final Storage<ItemVariant> itemStorage = new ItemHandlerStorage(() -> automationItems, state);
+    private final Storage<FluidVariant> fluidStorage = new FluidHandlerStorage(DockFluidHandler::new, state);
 
     /** Automation registration for the dock: hoppers, pipes and other mods' fluid transfer. */
     public static void registerStorages() {
         ItemStorage.SIDED.registerForBlockEntity((dock, side) -> dock.getItemStorage(side), ModContent.DEEP_NULL_DOCK_TILE.get());
-        FluidStorage.SIDED.registerForBlockEntity((dock, side) -> dock.fluidStorage(), ModContent.DEEP_NULL_DOCK_TILE.get());
-    }
-
-    public Storage<ItemVariant> getItemStorage(@Nullable Direction side) {
-        return getNull().getItem() instanceof DeepNullItem ? dockItemStorage : holderStorage;
-    }
-
-    @Nullable
-    private Storage<FluidVariant> fluidStorage() {
-        return getNull().getItem() instanceof DampNullItem ? dockFluidStorage : null;
-    }
-
-    private void changed() {
-        setChanged();
-        if (level != null && !level.isClientSide) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-            sync();
-        }
+        FluidStorage.SIDED.registerForBlockEntity((dock, side) -> dock.getFluidStorage(side), ModContent.DEEP_NULL_DOCK_TILE.get());
     }
 
     public DeepNullDockBlockEntity() {
         super(ModContent.DEEP_NULL_DOCK_TILE.get());
     }
 
+    public Storage<ItemVariant> getItemStorage(@Nullable Direction side) {
+        return itemStorage;
+    }
+
+    @Nullable
+    public Storage<FluidVariant> getFluidStorage(@Nullable Direction side) {
+        return getNull().getItem() instanceof DampNullItem ? fluidStorage : null;
+    }
+
     public ItemStack getNull() { return holder.getStackInSlot(0); }
+
+    /** A handler over the docked DeepNull's contents, or null when no DeepNull is docked. */
+    @Nullable
+    public DeepNullItemHandler createNullHandler() {
+        ItemStack nested = getNull();
+        return nested.getItem() instanceof DeepNullItem ? ((DeepNullItem) nested.getItem()).createHandler(nested) : null;
+    }
 
     public boolean insertNull(ItemStack stack) {
         if (!getNull().isEmpty() || !holder.isItemValid(0, stack)) return false;
@@ -132,17 +126,83 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
         return holder.extractItem(0, 1, false);
     }
 
+    public boolean isAutoExportEnabled() {
+        return autoExportEnabled;
+    }
+
+    public void setAutoExportEnabled(boolean enabled) {
+        if (autoExportEnabled == enabled) return;
+        autoExportEnabled = enabled;
+        setChanged();
+    }
+
+    public boolean toggleAutoExport() {
+        setAutoExportEnabled(!autoExportEnabled);
+        return autoExportEnabled;
+    }
+
+    /** Marks the dock for saving after something edited the docked Null's tag in place, such as an open menu. */
+    public void markNullChanged() {
+        setChanged();
+    }
+
+    @Override
+    public void tick() {
+        if (level == null || level.isClientSide || !autoExportEnabled) return;
+        ItemStack nested = getNull();
+        if (nested.getItem() instanceof DeepNullItem && DeepNullData.hasUpgrade(nested, "energy_upgrade")) pushEnergy();
+    }
+
+    /**
+     * Sends the docked Null's energy into neighbouring blocks that accept it, up to the Null's transfer rate per
+     * neighbour each tick. Other docks are skipped so two docks never pass energy back and forth.
+     *
+     * @return the energy sent
+     */
+    public int pushEnergy() {
+        if (level == null) return 0;
+        ItemStack nested = getNull();
+        if (!(nested.getItem() instanceof DeepNullItem)) return 0;
+        DeepNullEnergyStorage storage = ((DeepNullItem) nested.getItem()).createEnergyStorage(nested);
+        int sent = 0;
+        for (Direction direction : Direction.values()) {
+            int offer = storage.extractEnergy(Integer.MAX_VALUE, true);
+            if (offer <= 0) break;
+            BlockEntity target = level.getBlockEntity(worldPosition.relative(direction));
+            if (target == null || target instanceof DeepNullDockBlockEntity || !Energy.valid(target)) continue;
+            // simulate() switches a handler into simulation for good, so the real insert uses a fresh one.
+            int accepted = (int) Math.min(offer, Math.max(0.0D, Energy.of(target).side(direction.getOpposite()).simulate().insert(offer)));
+            if (accepted <= 0) continue;
+            Energy.of(target).side(direction.getOpposite()).insert(accepted);
+            storage.extractEnergy(accepted, false);
+            sent += accepted;
+        }
+        // Saved with the world; clients show nothing from a dock's energy.
+        if (sent > 0) setChanged();
+        return sent;
+    }
+
+    private void changed() {
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            if (level instanceof ServerLevel) sync();
+        }
+    }
+
     @Override
     public CompoundTag save(CompoundTag root) {
         super.save(root);
         root.put("Null", holder.serializeNBT());
+        root.putBoolean(AUTO_EXPORT_TAG, autoExportEnabled);
         return root;
     }
 
     @Override
-    public void load(BlockState state, CompoundTag root) {
-        super.load(state, root);
+    public void load(BlockState blockState, CompoundTag root) {
+        super.load(blockState, root);
         holder.deserializeNBT(root.getCompound("Null"));
+        autoExportEnabled = root.getBoolean(AUTO_EXPORT_TAG);
     }
 
     @Override
@@ -154,5 +214,93 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
     @Override
     public void fromClientTag(CompoundTag root) {
         holder.deserializeNBT(root.getCompound("Null"));
+    }
+
+    /**
+     * Item automation, as on the main line: an empty dock takes a Null into its one slot; a docked DeepNull takes
+     * items, and gives them only with Auto-Export on and as far as each slot's extraction setting allows.
+     * A docked DampNull has no item slots.
+     */
+    private final class DockAutomationHandler implements IItemHandlerModifiable {
+        @Override
+        public int getSlots() {
+            ItemStack nested = getNull();
+            if (nested.isEmpty()) return 1;
+            DeepNullItemHandler handler = createNullHandler();
+            return handler == null ? 0 : handler.getSlots();
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            DeepNullItemHandler handler = createNullHandler();
+            return handler == null ? ItemStack.EMPTY : handler.getStackInSlot(slot).copy();
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            if (getNull().isEmpty()) {
+                if (slot != 0 || !holder.isItemValid(0, stack)) return stack;
+                return holder.insertItem(0, stack, simulate);
+            }
+            DeepNullItemHandler handler = createNullHandler();
+            return handler == null ? stack : handler.insertItem(slot, stack, simulate);
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            if (!autoExportEnabled) return ItemStack.EMPTY;
+            DeepNullItemHandler handler = createNullHandler();
+            return handler == null ? ItemStack.EMPTY : handler.extractItem(slot, amount, simulate);
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            if (getNull().isEmpty()) return slot == 0 ? 1 : 0;
+            DeepNullItemHandler handler = createNullHandler();
+            return handler == null ? 0 : handler.getSlotLimit(slot);
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            if (getNull().isEmpty()) return slot == 0 && holder.isItemValid(0, stack);
+            DeepNullItemHandler handler = createNullHandler();
+            return handler != null && handler.isItemValid(slot, stack);
+        }
+
+        @Override
+        public void setStackInSlot(int slot, ItemStack stack) {
+            if (getNull().isEmpty()) {
+                if (slot == 0 && holder.isItemValid(0, stack)) holder.setStackInSlot(0, stack);
+                return;
+            }
+            DeepNullItemHandler handler = createNullHandler();
+            if (handler != null) handler.setStackInSlot(slot, stack);
+        }
+    }
+
+    /** The docked DampNull's tanks; draining needs Auto-Export. */
+    private final class DockFluidHandler implements IFluidHandler {
+        private final IFluidHandler tanks;
+
+        private DockFluidHandler() {
+            ItemStack nested = getNull();
+            this.tanks = ((DampNullItem) nested.getItem()).createHandler(nested);
+        }
+
+        @Override public int getTanks() { return tanks.getTanks(); }
+        @Override public FluidStack getFluidInTank(int tank) { return tanks.getFluidInTank(tank); }
+        @Override public int getTankCapacity(int tank) { return tanks.getTankCapacity(tank); }
+        @Override public boolean isFluidValid(int tank, FluidStack stack) { return tanks.isFluidValid(tank, stack); }
+        @Override public int fill(FluidStack resource, FluidAction action) { return tanks.fill(resource, action); }
+
+        @Override
+        public FluidStack drain(FluidStack resource, FluidAction action) {
+            return autoExportEnabled ? tanks.drain(resource, action) : FluidStack.EMPTY;
+        }
+
+        @Override
+        public FluidStack drain(int maxDrain, FluidAction action) {
+            return autoExportEnabled ? tanks.drain(maxDrain, action) : FluidStack.EMPTY;
+        }
     }
 }

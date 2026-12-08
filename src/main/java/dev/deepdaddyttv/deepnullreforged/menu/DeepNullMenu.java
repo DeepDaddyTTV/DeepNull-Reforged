@@ -1,5 +1,10 @@
 package dev.deepdaddyttv.deepnullreforged.menu;
 
+import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import javax.annotation.Nullable;
+
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
@@ -25,10 +30,22 @@ public class DeepNullMenu extends AbstractContainerMenu {
     private final InteractionHand hand;
     private final Player menuPlayer;
     private final NonNullList<ItemStack> lastExtended;
+    /** Opening-data source byte for a docked Null; 0 and 1 are the main hand and offhand. */
+    public static final int DOCK_SOURCE = 2;
+    @Nullable
+    private final BlockPos dockPos;
 
     public static DeepNullMenu fromNetwork(int id, Inventory inventory, FriendlyByteBuf buffer) {
-        InteractionHand hand = buffer.readUnsignedByte() == 0 ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+        int source = buffer.readUnsignedByte();
         DeepNullTier tier = DeepNullTier.byId(buffer.readUnsignedByte());
+        if (source == DOCK_SOURCE) {
+            BlockPos pos = buffer.readBlockPos();
+            BlockEntity tile = inventory.player.level.getBlockEntity(pos);
+            DeepNullItemHandler handler = tile instanceof DeepNullDockBlockEntity ? ((DeepNullDockBlockEntity) tile).createNullHandler() : null;
+            if (handler == null) handler = new DeepNullItemHandler(new ItemStack(ModContent.DEEP_NULLS[tier.id()].get()), tier);
+            return forDock(id, inventory, handler, tier, pos);
+        }
+        InteractionHand hand = source == 0 ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
         ItemStack held = inventory.player.getItemInHand(hand);
         DeepNullItemHandler handler;
         if (held.getItem() instanceof DeepNullItem) {
@@ -40,7 +57,12 @@ public class DeepNullMenu extends AbstractContainerMenu {
     }
 
     public DeepNullMenu(int id, Inventory inventory, DeepNullItemHandler handler, InteractionHand hand, DeepNullTier tier) {
+        this(id, inventory, handler, hand, tier, null);
+    }
+
+    private DeepNullMenu(int id, Inventory inventory, DeepNullItemHandler handler, InteractionHand hand, DeepNullTier tier, @Nullable BlockPos dockPos) {
         super(ModContent.DEEP_NULL_MENU.get(), id);
+        this.dockPos = dockPos;
         this.handler = handler;
         this.tier = tier;
         this.hand = hand;
@@ -70,10 +92,21 @@ public class DeepNullMenu extends AbstractContainerMenu {
             addSlot(new Slot(inventory, col, DeepNullLayout.x(col), DeepNullLayout.hotbarY(tier.rows())) {
                 @Override
                 public boolean mayPickup(Player player) {
-                    return !(hand == InteractionHand.MAIN_HAND && inventory.selected == playerSlot);
+                    return dockPos != null || !(hand == InteractionHand.MAIN_HAND && inventory.selected == playerSlot);
                 }
             });
         }
+    }
+
+    /** The same storage screen for a Null in a docking station: no hand is locked, and it stays open near the dock. */
+    public static DeepNullMenu forDock(int id, Inventory inventory, DeepNullItemHandler handler, DeepNullTier tier, BlockPos dockPos) {
+        DeepNullMenu menu = new DeepNullMenu(id, inventory, handler, InteractionHand.MAIN_HAND, tier, dockPos);
+        return menu;
+    }
+
+    @Nullable
+    public BlockPos getDockPos() {
+        return dockPos;
     }
 
     public DeepNullTier getTier() {
@@ -97,6 +130,10 @@ public class DeepNullMenu extends AbstractContainerMenu {
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
+        if (dockPos != null && !menuPlayer.level.isClientSide) {
+            BlockEntity dock = menuPlayer.level.getBlockEntity(dockPos);
+            if (dock instanceof DeepNullDockBlockEntity) ((DeepNullDockBlockEntity) dock).markNullChanged();
+        }
         if (menuPlayer instanceof ServerPlayer) syncExtended((ServerPlayer) menuPlayer, false);
     }
 
@@ -147,6 +184,12 @@ public class DeepNullMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
+        if (dockPos != null) {
+            BlockEntity tile = player.level.getBlockEntity(dockPos);
+            return tile instanceof DeepNullDockBlockEntity
+                    && ((DeepNullDockBlockEntity) tile).getNull() == handler.getOwner()
+                    && player.distanceToSqr(dockPos.getX() + 0.5D, dockPos.getY() + 0.5D, dockPos.getZ() + 0.5D) <= 64.0D;
+        }
         ItemStack held = player.getItemInHand(hand);
         return held.getItem() instanceof DeepNullItem && ((DeepNullItem) held.getItem()).getTier() == tier;
     }

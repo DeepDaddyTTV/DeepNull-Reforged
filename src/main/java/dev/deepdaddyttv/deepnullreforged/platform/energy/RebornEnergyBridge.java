@@ -15,13 +15,21 @@ import team.reborn.energy.EnergyTier;
  */
 public final class RebornEnergyBridge implements EnergyStorage {
     private final IEnergyStorage storage;
+    private final boolean canExtract;
 
-    private RebornEnergyBridge(IEnergyStorage storage) {
+    private RebornEnergyBridge(IEnergyStorage storage, boolean canExtract) {
         this.storage = storage;
+        this.canExtract = canExtract;
     }
 
-    public static void register() {
-        Energy.registerHolder(holder -> find(holder) != null, holder -> new RebornEnergyBridge(find(holder)));
+    private static boolean registered;
+
+    public static synchronized void register() {
+        if (registered) return;
+        registered = true;
+        // A dock gives energy only with Auto-Export on; it always accepts it.
+        Energy.registerHolder(holder -> find(holder) != null, holder -> new RebornEnergyBridge(find(holder),
+                !(holder instanceof DeepNullDockBlockEntity) || ((DeepNullDockBlockEntity) holder).isAutoExportEnabled()));
     }
 
     private static IEnergyStorage find(Object holder) {
@@ -41,7 +49,7 @@ public final class RebornEnergyBridge implements EnergyStorage {
     public void setStored(double amount) {
         long change = (long) amount - storage.getEnergyStored();
         if (change > 0) storage.receiveEnergy((int) Math.min(Integer.MAX_VALUE, change), false);
-        else if (change < 0) storage.extractEnergy((int) Math.min(Integer.MAX_VALUE, -change), false);
+        else if (change < 0 && canExtract) storage.extractEnergy((int) Math.min(Integer.MAX_VALUE, -change), false);
     }
 
     @Override
@@ -61,6 +69,6 @@ public final class RebornEnergyBridge implements EnergyStorage {
 
     @Override
     public double getMaxOutput(EnergySide side) {
-        return storage.extractEnergy(Integer.MAX_VALUE, true);
+        return canExtract ? storage.extractEnergy(Integer.MAX_VALUE, true) : 0;
     }
 }
