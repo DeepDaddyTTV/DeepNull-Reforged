@@ -52,7 +52,7 @@ Open the upgrade screen of a Null on the channel, right-click the Ender Upgrade 
 
 ## Warning: One Channel Per Card
 
-A card holds one channel at a time. Shift-right-clicking a different docked Null with a linked card moves the card to that Null's channel. The old channel is then only reachable through other cards still on it, or through its original Null.
+A card holds one channel at a time. Shift-right-clicking a different docked Null with a linked card moves the card to that Null's channel. If the old channel is empty, it is deleted and its other cards become blank. Otherwise it is only reachable through other cards still on it, or through its original Null.
 
 **If no other card and no original Null still holds the old channel, its contents are lost.** Unlink a channel before reusing its last card.
 
