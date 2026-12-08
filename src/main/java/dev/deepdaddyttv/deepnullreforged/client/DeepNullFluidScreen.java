@@ -195,7 +195,8 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     protected void renderLabels(PoseStack poseStack, int mouseX, int mouseY) {
         GuiGraphics graphics = GuiGraphics.of(poseStack);
         InfoPanelScroll.fittedText(graphics, font, title, titleLabelX, titleLabelY,
-                NullShortcutController.titleFitWidth(topPos, imageWidth, titleLabelX), 0xFFFFFFFF);
+                shortcutController.titleWidthClearOfRail(leftPos, topPos, imageWidth, imageHeight, SHORTCUT_ACTIONS,
+                        getInfoPanelArea(), titleLabelX, titleLabelY, font.lineHeight), 0xFFFFFFFF);
     }
 
     private static void blitTintedSprite(GuiGraphics graphics, net.minecraft.client.renderer.texture.TextureAtlasSprite sprite,
@@ -873,6 +874,11 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
 
     public Rect2i getShortcutRailArea() {
         return shortcutController.railArea(leftPos, topPos, imageWidth, imageHeight, SHORTCUT_ACTIONS, getInfoPanelArea());
+    }
+
+    /** The column of side tabs on the screen's right edge. */
+    public Rect2i getSideTabArea() {
+        return new Rect2i(infoButtonX(), topPos + 38, TAB_BUTTON_WIDTH, 101 + TAB_BUTTON_HEIGHT - 38);
     }
 
     private @Nullable StoneGeneratorVariant stoneVariantAt(double mouseX, double mouseY) {
