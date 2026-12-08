@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.network;
 
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
@@ -428,6 +429,9 @@ public final class DeepNullPayloads {
     }
 
     private static void handleCraftingTransfer(CraftingTransferPayload payload, ServerPlayer player) {
+        if (!DeepNullConfig.enableJeiCraftingTransfer()) {
+            return;
+        }
         RecipeHolder<?> recipeHolder = player.serverLevel().getRecipeManager().byKey(payload.recipeId()).orElse(null);
         if (!(recipeHolder instanceof RecipeHolder<?> rawHolder) || !(rawHolder.value() instanceof CraftingRecipe)) {
             return;

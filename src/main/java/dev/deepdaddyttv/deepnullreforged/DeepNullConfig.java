@@ -79,6 +79,7 @@ public final class DeepNullConfig {
     private static final ModConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_SMELTING_ENABLED;
     private static final ModConfigSpec.IntValue COMMON_DEFAULT_STONEWORKS_AMOUNT;
     private static final ModConfigSpec.BooleanValue COMMON_ENABLE_CRAFTINGTWEAKS_RETURN_INTEGRATION;
+    private static final ModConfigSpec.BooleanValue COMMON_ENABLE_JEI_CRAFTING_TRANSFER;
 
     private static final ModConfigSpec.BooleanValue SERVER_DISABLE_TAG_MATCHING;
     private static final ModConfigSpec.ConfigValue<List<? extends String>> SERVER_TAG_BLACKLIST;
@@ -125,6 +126,7 @@ public final class DeepNullConfig {
     private static volatile boolean defaultAutoSmeltingEnabled = true;
     private static volatile int defaultStoneworksAmount = 1;
     private static volatile boolean enableCraftingTweaksReturnIntegration = true;
+    private static volatile boolean enableJeiCraftingTransfer = true;
 
     private static volatile boolean tagMatchingDisabled;
     private static volatile Set<ResourceLocation> tagBlacklist = Set.of();
@@ -202,6 +204,11 @@ public final class DeepNullConfig {
                 .defineInRange("defaultStoneworksAmount", 1, 0, Integer.MAX_VALUE);
         COMMON_ENABLE_CRAFTINGTWEAKS_RETURN_INTEGRATION = COMMON_BUILDER.comment("Enable the Crafting Tweaks clear-grid integration that returns JEI-filled ingredients back into DeepNulls instead of normal player inventory.")
                 .define("enableCraftingTweaksReturnIntegration", true);
+        COMMON_ENABLE_JEI_CRAFTING_TRANSFER = COMMON_BUILDER.comment(
+                        "Let JEI's recipe transfer button pull ingredients out of carried DeepNulls into the inventory and Crafting Table grids.",
+                        "Set to false to leave crafting grids to JEI's own transfer, for example when it misbehaves with modded crafting tables.",
+                        "Takes effect the next time you join a world. The Null Workbench keeps its own JEI transfer either way.")
+                .define("enableJeiCraftingTransfer", true);
         COMMON_BUILDER.pop();
         COMMON_SPEC = COMMON_BUILDER.build();
 
@@ -359,6 +366,10 @@ public final class DeepNullConfig {
         return defaultStoneworksAmount;
     }
 
+    public static boolean enableJeiCraftingTransfer() {
+        return enableJeiCraftingTransfer;
+    }
+
     public static boolean enableCraftingTweaksReturnIntegration() {
         return enableCraftingTweaksReturnIntegration;
     }
@@ -506,6 +517,7 @@ public final class DeepNullConfig {
         defaultAutoSmeltingEnabled = COMMON_DEFAULT_AUTO_SMELTING_ENABLED.getAsBoolean();
         defaultStoneworksAmount = COMMON_DEFAULT_STONEWORKS_AMOUNT.getAsInt();
         enableCraftingTweaksReturnIntegration = COMMON_ENABLE_CRAFTINGTWEAKS_RETURN_INTEGRATION.getAsBoolean();
+        enableJeiCraftingTransfer = COMMON_ENABLE_JEI_CRAFTING_TRANSFER.getAsBoolean();
     }
 
     private static void bakeServer() {
