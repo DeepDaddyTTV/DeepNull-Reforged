@@ -41,6 +41,12 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
         super(DeepNullUpgradeType.ENDER, properties);
     }
 
+    /** A card that holds a channel glows like an enchanted item. */
+    @Override
+    public boolean isFoil(ItemStack stack) {
+        return isLinked(stack) || super.isFoil(stack);
+    }
+
     @Override
     public InteractionResult useOn(UseOnContext context) {
         if (context.getPlayer() == null || !context.getPlayer().isShiftKeyDown()) {
