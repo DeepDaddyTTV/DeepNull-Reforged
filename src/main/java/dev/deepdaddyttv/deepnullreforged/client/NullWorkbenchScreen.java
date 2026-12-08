@@ -121,6 +121,9 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     @Override
     protected void init() {
         super.init();
+        // The tabs sit above the panel. On short windows (GUI scale 3) the centred panel leaves no room for them,
+        // so move it down as far as the window allows.
+        topPos = Math.max(topPos, Math.min(TAB_Y_OFFSET, height - imageHeight));
         titleLabelX = 16;
         titleLabelY = 6;
 
