@@ -113,6 +113,20 @@ public class DeepNullEvents {
         return result;
     }
 
+    /**
+     * Sneaking with an item in hand normally skips a block's use(). Let it reach a dock that holds a Null, so
+     * Shift-right-click with any held item takes the Null back out (as the dock's JEI page says).
+     */
+    @SubscribeEvent
+    public void onSneakUseDock(PlayerInteractEvent.RightClickBlock event) {
+        if (!event.getPlayer().isShiftKeyDown() || event.getItemStack().isEmpty()) return;
+        net.minecraft.tileentity.TileEntity tile = event.getWorld().getBlockEntity(event.getPos());
+        if (tile instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity
+                && !((dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity) tile).getNull().isEmpty()) {
+            event.setUseBlock(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
+        }
+    }
+
     @SubscribeEvent
     public void onPlayerClone(net.minecraftforge.event.entity.player.PlayerEvent.Clone event) {
         DeepNullPlayerState.copyForClone(event.getOriginal(), event.getPlayer());
