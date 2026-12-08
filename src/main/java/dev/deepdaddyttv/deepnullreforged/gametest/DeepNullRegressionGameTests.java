@@ -1408,9 +1408,10 @@ public final class DeepNullRegressionGameTests {
         helper.assertTrue(dockHandler.extractItem(0, 64, false).isEmpty(), "Dock automation should not export while Auto-Export is off by default");
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 20, "Disabled Auto-Export should leave stored items untouched");
         dock.setAutoExportEnabled(true);
-        ItemStack fullyExtracted = dockHandler.extractItem(0, 64, false);
-        helper.assertValueEqual(fullyExtracted.getCount(), 20, "Dock automation should fully extract a default Keep 1 slot");
-        helper.assertTrue(dock.createInventory().getStackInSlot(0).isEmpty(), "Dock automation should leave the slot empty after full extraction from a default Keep 1 slot");
+        ItemStack keepOneExtracted = dockHandler.extractItem(0, 64, false);
+        helper.assertValueEqual(keepOneExtracted.getCount(), 19, "Dock automation respects a default Keep 1 slot");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 1, "Keep 1 leaves one item behind");
+        helper.assertTrue(dockHandler.extractItem(0, 64, false).isEmpty(), "Nothing more comes out of a Keep 1 slot holding one");
 
         DeepNullInventory limitedInventory = dock.createInventory();
         if (limitedInventory == null) {
@@ -1424,6 +1425,32 @@ public final class DeepNullRegressionGameTests {
         helper.assertValueEqual(partiallyExtracted.getCount(), 4, "Dock automation should still respect explicit Keep 16 extraction settings");
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 16, "Explicit Keep 16 extraction should leave the configured amount behind");
         helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 160)
+    public void hopper_under_an_auto_export_dock_respects_extraction_settings(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 2, 1);
+        BlockPos hopperPos = new BlockPos(1, 1, 1);
+        helper.setBlock(hopperPos, Blocks.HOPPER);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        DeepNullInventory docked = dock.createInventory();
+        docked.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 4));
+        docked.setStackInSlot(1, new ItemStack(Items.DIRT, 3));
+        docked.setStackInSlot(2, new ItemStack(Items.SAND, 2));
+        docked.setExtractionMode(2, ItemExtractionMode.KEEP_ALL);
+        dock.setAutoExportEnabled(true);
+
+        helper.runAfterDelay(120, () -> {
+            DeepNullInventory after = dock.createInventory();
+            helper.assertValueEqual(after.getStackInSlot(0).getCount(), 1, "Keep 1 leaves one cobblestone in the docked Null");
+            helper.assertValueEqual(after.getStackInSlot(1).getCount(), 1, "Keep 1 leaves one dirt in the docked Null");
+            helper.assertValueEqual(after.getStackInSlot(2).getCount(), 2, "Keep All gives the hopper nothing");
+            helper.assertContainerContains(hopperPos, Items.COBBLESTONE);
+            helper.assertContainerContains(hopperPos, Items.DIRT);
+            helper.succeed();
+        });
     }
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
