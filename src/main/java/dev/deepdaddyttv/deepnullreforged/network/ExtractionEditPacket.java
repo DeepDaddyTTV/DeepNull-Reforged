@@ -1,0 +1,108 @@
+package dev.deepdaddyttv.deepnullreforged.network;
+
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
+import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
+import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.FriendlyByteBuf;
+import dev.deepdaddyttv.deepnullreforged.platform.network.NetworkEvent;
+
+import java.util.function.Supplier;
+
+/** Custom extraction editor session: begin, set, undo and invalidate (main line). */
+public class ExtractionEditPacket {
+    public static final int BEGIN = 1;
+    public static final int SET = 2;
+    public static final int UNDO = 3;
+    public static final int INVALIDATE = 4;
+
+    final int containerId;
+    final long editId;
+    final int operation;
+    final int slot;
+    final boolean applyAll;
+    final int modeId;
+    final int customAmount;
+
+    public ExtractionEditPacket(int containerId, long editId, int operation, int slot, boolean applyAll, int modeId, int customAmount) {
+        this.containerId = containerId;
+        this.editId = editId;
+        this.operation = operation;
+        this.slot = slot;
+        this.applyAll = applyAll;
+        this.modeId = modeId;
+        this.customAmount = customAmount;
+    }
+
+    public static ExtractionEditPacket begin(int containerId, long editId, int slot, boolean applyAll) {
+        return new ExtractionEditPacket(containerId, editId, BEGIN, slot, applyAll, 0, 0);
+    }
+
+    public static ExtractionEditPacket set(int containerId, long editId, ItemExtractionMode mode, int amount) {
+        return new ExtractionEditPacket(containerId, editId, SET, 0, false, mode.protocolId(), amount);
+    }
+
+    public static ExtractionEditPacket simple(int containerId, long editId, int operation) {
+        return new ExtractionEditPacket(containerId, editId, operation, 0, false, 0, 0);
+    }
+
+    public static void encode(ExtractionEditPacket message, FriendlyByteBuf buffer) {
+        buffer.writeVarInt(message.containerId);
+        buffer.writeVarLong(message.editId);
+        buffer.writeVarInt(message.operation);
+        buffer.writeVarInt(message.slot);
+        buffer.writeBoolean(message.applyAll);
+        buffer.writeVarInt(message.modeId);
+        buffer.writeVarInt(message.customAmount);
+    }
+
+    public static ExtractionEditPacket decode(FriendlyByteBuf buffer) {
+        return new ExtractionEditPacket(buffer.readVarInt(), buffer.readVarLong(), buffer.readVarInt(), buffer.readVarInt(),
+                buffer.readBoolean(), buffer.readVarInt(), buffer.readVarInt());
+    }
+
+    public static void handle(final ExtractionEditPacket message, Supplier<NetworkEvent.Context> contextSupplier) {
+        NetworkEvent.Context context = contextSupplier.get();
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.getSender();
+            if (player == null) return;
+            ExtractionEditResultPacket result = apply(
+                    player.containerMenu instanceof DeepNullMenu ? (DeepNullMenu) player.containerMenu : null, message);
+            DeepNullNetwork.CHANNEL.sendTo(player, result);
+        });
+        context.setPacketHandled(true);
+    }
+
+    public static ExtractionEditResultPacket apply(DeepNullMenu menu, ExtractionEditPacket message) {
+        boolean valid = menu != null && menu.containerId == message.containerId;
+        boolean success = false;
+        int modeId = -1;
+        int minimum = 0;
+        switch (message.operation) {
+            case BEGIN:
+                success = valid && menu.beginExtractionEdit(message.editId, message.slot, message.applyAll);
+                if (success) {
+                    DeepNullItemHandler handler = menu.getHandler();
+                    ItemExtractionMode mode = handler.getExtractionMode(message.slot);
+                    modeId = mode.protocolId();
+                    minimum = mode == ItemExtractionMode.KEEP_ALL ? handler.getSlotLimit(message.slot) : handler.getExtractionMinimum(message.slot);
+                }
+                break;
+            case SET:
+                ItemExtractionMode mode = ItemExtractionMode.byProtocolId(message.modeId);
+                success = valid && mode != null && menu.setExtractionEdit(message.editId, mode, message.customAmount);
+                if (success) menu.broadcastChanges();
+                break;
+            case UNDO:
+                success = valid && menu.undoExtractionEdit(message.editId);
+                if (success) menu.broadcastChanges();
+                break;
+            case INVALIDATE:
+                success = valid && menu.invalidateExtractionEdit(message.editId);
+                break;
+            default:
+                break;
+        }
+        return new ExtractionEditResultPacket(message.containerId, message.editId, message.operation, success, modeId, minimum);
+    }
+}

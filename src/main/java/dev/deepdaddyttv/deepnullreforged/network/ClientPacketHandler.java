@@ -1,7 +1,9 @@
 package dev.deepdaddyttv.deepnullreforged.network;
 
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
+import dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.entity.player.Player;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -17,5 +19,15 @@ final class ClientPacketHandler {
         if (player.containerMenu.containerId != message.containerId) return;
         if (message.slot < 0 || message.slot >= player.containerMenu.slots.size()) return;
         player.containerMenu.getSlot(message.slot).set(message.stack);
+    }
+
+    static void apply(StorageActionResultPacket message) {
+        Screen screen = Minecraft.getInstance().screen;
+        if (screen instanceof DeepNullScreen) ((DeepNullScreen) screen).handleStorageActionResult(message);
+    }
+
+    static void apply(ExtractionEditResultPacket message) {
+        Screen screen = Minecraft.getInstance().screen;
+        if (screen instanceof DeepNullScreen) ((DeepNullScreen) screen).handleExtractionEditResult(message);
     }
 }
