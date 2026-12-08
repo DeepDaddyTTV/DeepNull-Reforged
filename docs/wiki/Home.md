@@ -2,7 +2,7 @@
 
 ![DeepNull Reforged](images/home.gif)
 
-DeepNull Reforged is a modern NeoForge rebuild and expansion of the classic portable void-style storage idea. It centers around two tools:
+DeepNull Reforged is a modern port and expansion of `/dank/null` by p455w0rd, for NeoForge, Forge and Fabric. It centers around two tools:
 
 - **DeepNulls** for item storage and direct item use
 - **DampNulls** for tank-based fluid storage
@@ -17,6 +17,9 @@ The mod is built around active use, automation, docking, upgrades, quality-of-li
 - [Items](Items): utility blocks and crafting components
 - [Controls, JEI, and Automation](Controls-JEI-and-Automation): controls, transfers, JEI, and docking behavior
 - [Config and Settings](Config-and-Settings): client, common, and server config reference
+- [Versions and Loaders](Versions-and-Loaders): which features each Minecraft version and loader has
+
+Use the switch at the top of each page to pick your loader and Minecraft version. Notes that don't apply to your version are hidden.
 
 ## Highlights
 

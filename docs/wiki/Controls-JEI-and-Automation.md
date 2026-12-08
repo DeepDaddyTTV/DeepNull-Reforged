@@ -1,67 +1,177 @@
 # Controls, JEI, and Automation
 
-This page covers controls, transfer behavior, JEI integration, and docking automation.
+This page covers the keys and clicks for DeepNulls and DampNulls, transfers into other storage, recipe viewers and Docking Station automation.
 
-## Hotkeys
+> [!edition 1.16.5]
+> Minecraft 1.16.5 doesn't have the shortcut rail, the extraction editor, DeepNull Sorting or the DampNull screen. See [Versions and Loaders](Versions-and-Loaders).
 
-- open or close a DeepNull or DampNull from the hotbar
-- cycle selected slot while held
-- toggle transfer lock for the held Null
+## Key Bindings
 
-## DeepNull Controls
+Every key below can be changed in **Options > Controls > Key Binds**, under **DeepNull Reforged**. The names in quotes are the names you'll see there.
 
-- `Shift + Scroll`: cycle selected slot
-- `Middle Click`: select a matching stored block when possible
-- `Alt + Click`: set selected slot in the GUI
-- `Alt + Arrow`: move items around in the GUI
-- `Ctrl + Click`: cycle extraction mode
-- `P + Click`: cycle placement mode
+| Action | Name in Key Binds | Default |
+| --- | --- | --- |
+| Swap two positions | "DeepNull Swap" | `Tab` |
+| Merge matching contents | "DeepNull Merge" | `` ` `` (grave) |
+| Clear a slot or tank | "DeepNull Clear" | `Delete` |
+| Select a slot or tank | "DeepNull Select" | `Left Alt` |
+| Cycle the extraction limit | "DeepNull Cycle Extract Limit" | `Left Ctrl` |
+| Sorting and the extraction editor | "DeepNull UI tertiary button" | `Middle Click` |
+| Open or close the DeepNull in your hotbar | "Open/close DeepNull in hotbar" | Not set |
+| Next or previous stored item | "Cycle to next item in DeepNull", "Cycle to previous item in DeepNull" | Not set |
+| Item output mode | "Cycle DeepNull output mode" | Not set |
+| Transfer direction | "Cycle DeepNull transfer direction" | Not set |
+| HUD, auto-pickup, auto-feeding, auto-smelting, sponge, stone type | "Toggle DeepNull HUD" and similar | Not set |
 
-## DampNull Controls
+Select and Cycle also work with either Alt or Ctrl key, not only the left ones.
 
-- `Left Click`: select tank
-- `Shift + Left Click`: clear tank
-- `Shift + Right Click`: transfer with compatible tanks or chemicals when transfer is unlocked
+## In Your Hand
+
+- `Shift + Scroll Wheel`: change the selected slot
+- `Middle Click` on a block: select a matching stored block when there is one
+- Right-click: place or use the selected item, as if it were in your hand
+
+## The Shortcut Rail
+
+The DeepNull and DampNull screens show a row of shortcut chips: **Swap**, **Merge**, **Clear**, **Select** and **Cycle**. DampNulls have no Cycle chip, because tanks have no extraction limit.
+
+There are two ways to use a shortcut:
+
+- **Hold** its key and click slots. The shortcut ends when you let go of the key.
+- **Arm** it by clicking its chip. It stays on until you click the chip again or press `Esc`. `Esc` also cancels anything half-done.
+
+The rail starts at the **Top** of the screen. The small arrow button at the end of the rail moves it to the Left, Top, Right or Gap position. That choice lasts until you close the screen.
+
+### Swap
+
+Click one slot, then another. The two swap places, along with their extraction, placement and tag settings. The second slot can be empty, which moves the first slot there.
+
+While Swap is held, the arrow keys move the active slot one step at a time. For example, select a slot, hold `Tab`, and press `Right` three times to move it three places to the right.
+
+### Merge
+
+Click the slot to take from, then the slot to fill. Both must hold the same item with the same data. As much as fits moves into the second slot, and anything left stays in the first.
+
+Example: slot 1 holds 100 Cobblestone and slot 5 holds 40. Merge from 1 into 5, and slot 5 now holds 140 while slot 1 is empty. If slot 5 only had room for 60 more, slot 1 would keep the other 40.
+
+### Clear
+
+Clear **voids** a slot or tank permanently. To stop accidents, it needs two clicks on the same target:
+
+1. With Clear held or armed, left-click the slot. It's now marked for clearing.
+2. Left-click the same slot again to void it.
+
+To cancel safely, right-click, click a different or empty slot, let go of the key, or press `Esc`. If the slot's contents change between the two clicks, the mark is dropped.
+
+On a DampNull, `Shift + Left Click` on a tank does the same thing: two clicks on the same tank clear it.
+
+### Select
+
+Click a slot or tank to make it the active one. Nothing moves. This is the same as `Alt + Click`.
+
+### Cycle
+
+Click a slot to step its extraction limit forward, or right-click to step it back. The scroll wheel works too: up goes forward, down goes back. This is the same as `Ctrl + Click`.
+
+## DeepNull Screen
+
+### Putting Items In
+
+- Left-click a slot while holding a stack to put the whole stack in.
+- Right-click to put in one item.
+- An occupied slot only takes the item it already holds, up to the tier's limit per slot.
+
+Example: you carry 64 Iron Ingots and the slot holds 10. Left-click, and the slot holds 74 while your cursor is empty.
+
+### Other Slot Clicks
+
+- `Alt + Click`: select the slot
+- `Ctrl + Click`: step the extraction limit forward (right-click steps back)
+- `P + Click`: change the placement mode
+- `O + Click`: turn tag matching on or off, where the slot supports it
+
+### DeepNull Sorting
+
+Middle-click an **empty** slot to sort. Sorting moves every stored entry up to fill the gaps, keeping their order and settings. It never merges entries, so two slots of the same item stay two slots. Use Merge to combine them.
+
+Example: slots 1, 4 and 7 hold Dirt, Sand and Dirt. After sorting, slots 1, 2 and 3 hold Dirt, Sand and Dirt.
+
+### Extraction Editor
+
+Middle-click an **occupied** slot to open its extraction editor. The extraction limit is how many items the slot keeps when you or automation take from it.
+
+- The slider has five stops: **0**, **1**, **16**, **64** and **Keep All** (the lock).
+- **0** lets everything out. **Keep All** lets nothing out.
+- Type any number into the box for a custom amount, such as 32 or 500.
+- **Undo** puts back the settings the slot had when you opened the editor.
+- `Enter` or `Esc` closes the editor and keeps your change.
+
+`Ctrl + Middle Click` opens the editor in **Apply All** mode. Your change then goes to every occupied slot in that Null at once, and Undo restores each of them.
+
+Example: Apply All with the slider on 64 makes every stored item keep at least 64.
+
+## DampNull Screen
+
+- Left-click a tank to select it. The whole tank is the target, not just its fluid line.
+- `Shift + Left Click` twice on the same tank clears it, as described under Clear.
+- The rail has Swap, Merge, Clear and Select. There is no Cycle.
+- When you fill a DampNull from filled containers such as buckets, you get the empty containers back.
+
+## Picking Items Up
+
+With auto-pickup on, a carried DeepNull takes matching items as you walk over them.
+
+When you drop an item that one of your Nulls would pick straight back up, it can't be picked up for 5 seconds. That gives you time to move away. Items you didn't drop, and items no Null would take, use the normal Minecraft pickup timing.
 
 ## Transfer Lock
 
 When transfer is unlocked:
 
-- `Shift + Right Click` on a compatible inventory or tank tries to push contents into it
-- if nothing can be pushed, it tries to pull matching contents back in
-- an Applied Energistics 2 block, or any block on a Refined Storage network (cable, controller, disk drive, interface), counts as a target: the Null pushes into the network's storage, or refills the stacks and fluids it already holds from it
-- if you are aiming at a normal block instead of a transfer target, normal placement still works
-- if you are not aiming at a reachable block, `Shift + Right Click` opens the GUI
+- `Shift + Right Click` on a compatible inventory or tank tries to push contents into it.
+- If nothing can be pushed, it tries to pull matching contents back in.
+- An Applied Energistics 2 block, or any block on a Refined Storage network (cable, controller, disk drive, interface), counts as a target. The Null pushes into the network's storage, or refills the stacks and fluids it already holds from it.
+- If you're aiming at a normal block instead of a transfer target, normal placement still works.
+- If you're not aiming at a reachable block, `Shift + Right Click` opens the GUI.
 
-## JEI Integration
+> [!edition fabric]
+> Applied Energistics 2 has no Fabric release for these Minecraft versions, so only Refined Storage and normal inventories are transfer targets.
 
-JEI crafting transfer can use:
+> [!edition forge-1.19.2 forge-1.18.2]
+> Refined Storage blocks count as normal inventories here. The Null can push into them and pull from them, but it doesn't refill stacks from the whole network.
 
-- the player inventory
-- carried DeepNull contents
+## Recipe Viewers
 
-Supported targets include:
+The crafting transfer button can fill a crafting grid from:
 
-- the player `2x2` crafting grid
-- vanilla crafting tables
-- compatible modded crafting menus with a normal crafting matrix
+- your inventory
+- the DeepNulls you carry
 
-If this causes trouble with a modded crafting table, set `enableJeiCraftingTransfer` to `false` in the common config. JEI then handles crafting grids on its own, and the Null Workbench keeps its JEI transfer.
+It works with the player `2x2` grid, crafting tables, and modded crafting menus that use a normal crafting grid. The Null Workbench has its own recipe category for its reduced-cost recipes.
 
-The Null Workbench also has its own JEI recipe category for reduced-cost workbench recipes.
+If this causes trouble with a modded crafting table, set `enableJeiCraftingTransfer` to `false` in the common config.
+
+> [!edition neoforge forge]
+> Crafting transfer works through JEI.
+
+> [!edition fabric-26.1]
+> Crafting transfer works through REI.
+
+> [!edition fabric-1.21.1]
+> Crafting transfer works through EMI or REI.
 
 ## Docking Station
 
-The Docking Station exposes:
+The Docking Station exposes the docked Null to pipes, storage buses and other automation:
 
 - item storage
 - fluid storage
 - energy storage
 - chemical storage when the Chemical Upgrade is installed
 
-That makes it useful with pipes, storage buses, tanks, and other standard NeoForge automation systems.
+Automation can always see what's stored and put things in. It can only take things out while **Auto-Export** is on. Auto-Export is off by default. Shift-right-click the dock with an empty hand to toggle it. See [Docking Station](Docking-Station).
 
 ## Related Pages
 
 - [Docking Station](Docking-Station)
 - [Config and Settings](Config-and-Settings)
+- [Versions and Loaders](Versions-and-Loaders)

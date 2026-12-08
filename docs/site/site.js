@@ -80,3 +80,62 @@
     heads.forEach(h => io.observe(h));
   }
 })();
+
+// Loader and Minecraft version switch. Shows only the version notes that apply to the chosen edition.
+(() => {
+  const editions = JSON.parse(document.body.dataset.editions || "[]");
+  if (!editions.length) return;
+  const names = { neoforge: "NeoForge", forge: "Forge", fabric: "Fabric" };
+  const KEY = "dn-edition";
+  let state;
+  try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
+  const valid = s => s && editions.some(([l, v]) => l === s.loader && v === s.mc);
+  if (!valid(state)) state = { loader: editions[0][0], mc: editions[0][1], all: false };
+
+  const matches = tokens => {
+    let positive = false, hit = false;
+    for (const raw of tokens) {
+      const neg = raw.startsWith("!");
+      const t = raw.replace(/^!/, "");
+      const m = t === state.loader || t === state.mc || t === `${state.loader}-${state.mc}`;
+      if (neg && m) return false;
+      if (!neg) { positive = true; hit = hit || m; }
+    }
+    return !positive || hit;
+  };
+
+  const ver = document.querySelector(".ver");
+  const baseVer = ver ? ver.textContent.split("·")[0].trim() : "";
+
+  function apply() {
+    document.querySelectorAll(".edswitch").forEach(sw => {
+      sw.querySelectorAll("[data-loader]").forEach(b => b.setAttribute("aria-pressed", b.dataset.loader === state.loader));
+      const sel = sw.querySelector("select");
+      sel.innerHTML = editions.filter(([l]) => l === state.loader).map(([, v]) => `<option value="${v}">Minecraft ${v}</option>`).join("");
+      sel.value = state.mc;
+      sw.querySelector(".all input").checked = state.all;
+      sw.classList.toggle("showing-all", state.all);
+    });
+    document.querySelectorAll(".ed").forEach(el => {
+      const ok = state.all || matches(el.dataset.ed.split(/\s+/));
+      el.hidden = !ok;
+    });
+    if (ver) ver.textContent = `${baseVer} · ${names[state.loader]} ${state.mc}`;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  document.addEventListener("click", e => {
+    const b = e.target.closest(".edswitch [data-loader]");
+    if (!b) return;
+    state.loader = b.dataset.loader;
+    if (!editions.some(([l, v]) => l === state.loader && v === state.mc)) {
+      state.mc = editions.find(([l]) => l === state.loader)[1];
+    }
+    apply();
+  });
+  document.addEventListener("change", e => {
+    if (e.target.matches(".edswitch select")) { state.mc = e.target.value; apply(); }
+    if (e.target.matches(".edswitch .all input")) { state.all = e.target.checked; apply(); }
+  });
+  apply();
+})();

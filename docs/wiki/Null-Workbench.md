@@ -2,6 +2,9 @@
 
 The Null Workbench is the dedicated block for special Null crafting, Synchronizer backup and restore, and style customization.
 
+> [!edition 1.16.5]
+> On 1.16.5 the Null Workbench works like a crafting table. The Craft, Sync and Style tabs aren't there.
+
 ## Tabs
 
 - **Craft**: reduced-cost workbench recipes, and copying a linked Ender Upgrade onto a blank one (see [Ender Upgrade](Ender-Upgrade))
