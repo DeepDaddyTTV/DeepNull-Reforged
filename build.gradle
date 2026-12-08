@@ -10,6 +10,11 @@ base {
     archivesName = artifact_name
 }
 
+// Ryan's naming rule: deepnull-reforged-<mod version>-<loader>-<Minecraft version>.jar
+tasks.withType(AbstractArchiveTask).configureEach {
+    archiveVersion = "${mod_version}-fabric-${minecraft_version}"
+}
+
 repositories {
     maven { url = 'https://maven.fabricmc.net/' }
     maven {

@@ -73,7 +73,7 @@ Stable builds are published on:
 
 1. Install Minecraft `1.16.5`.
 2. Install Fabric Loader `0.14` or newer and Fabric API.
-3. Place the downloaded `deepnull-reforged-fabric-1.16.5-*.jar` file in your `minecraft/mods/` folder.
+3. Place the downloaded `deepnull-reforged-*-fabric-1.16.5.jar` file in your `minecraft/mods/` folder.
 
 ## What It Does
 
