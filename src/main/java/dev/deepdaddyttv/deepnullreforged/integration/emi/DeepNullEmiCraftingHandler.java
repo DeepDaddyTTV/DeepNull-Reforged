@@ -86,7 +86,7 @@ final class DeepNullEmiCraftingHandler<T extends AbstractContainerMenu> implemen
             AbstractContainerMenu menu = context.getScreenHandler();
             ClientDeepNullJeiSession.markTransfer(menu);
             PacketDistributor.sendToServer(new DeepNullPayloads.CraftingTransferPayload(holder.id(), context.getAmount() > 1));
-            Minecraft.getInstance().setScreen(context.getScreen());
+            // EMI shows the crafting screen again itself once this returns true.
             return true;
         }
         EmiRecipeHandler<T> fallback = fallback(recipe);
@@ -109,7 +109,9 @@ final class DeepNullEmiCraftingHandler<T extends AbstractContainerMenu> implemen
 
     private EmiCraftContext<T> vanillaContext(EmiCraftContext<T> context) {
         Player player = Minecraft.getInstance().player;
-        return new EmiCraftContext<>(context.getScreen(), EmiPlayerInventory.of(player), context.getType(), context.getDestination(), context.getAmount());
+        // Not EmiPlayerInventory.of(player): that asks the screen's first handler, which is this one, so it would count
+        // the Nulls too and EMI's own handler would claim fills it cannot do.
+        return new EmiCraftContext<>(context.getScreen(), new EmiPlayerInventory(player), context.getType(), context.getDestination(), context.getAmount());
     }
 
     private @Nullable EmiRecipeHandler<T> fallback(EmiRecipe recipe) {
