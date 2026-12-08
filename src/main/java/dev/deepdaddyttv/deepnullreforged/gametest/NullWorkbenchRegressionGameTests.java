@@ -186,10 +186,13 @@ public final class NullWorkbenchRegressionGameTests implements FabricGameTest {
         helper.assertTrue(workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "No DampNull while a Fluid Upgrade is installed");
 
         // An empty Null with no upgrades makes a DampNull.
-        workbench.getItemHandler().setStackInSlot(nullSlot, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        ItemStack named = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        named.setHoverName(dev.deepdaddyttv.deepnullreforged.compat.Components.literal("Tank"));
+        workbench.getItemHandler().setStackInSlot(nullSlot, named);
         DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 80);
         ItemStack damp = workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT);
         helper.assertTrue(damp.is(ModItems.IRON_DAMP_NULL.get()), "An empty Null becomes a DampNull");
+        helper.assertValueEqual(damp.getHoverName().getString(), "Tank", "The DampNull keeps the Null's name");
         helper.assertTrue(workbench.getStackInSlot(nullSlot).isEmpty(), "The Null is used up");
         helper.assertTrue(workbench.getStackInSlot(upgradeSlot).isEmpty(), "The Fluid Upgrade is used up");
         helper.succeed();
