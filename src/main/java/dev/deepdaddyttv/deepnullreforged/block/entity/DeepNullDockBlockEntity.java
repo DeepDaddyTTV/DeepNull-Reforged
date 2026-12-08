@@ -25,6 +25,8 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -163,6 +165,28 @@ public class DeepNullDockBlockEntity extends BlockEntity {
      * The water is not used up.
      */
     public static boolean hasNearbyWaterDampNull(Level level, BlockPos pos) {
+        return nearbyWaterDampNull(level, pos, DeepNullInventory.STONEWORKS_CLAY_WATER) != null;
+    }
+
+    /** Water for Stoneworks clay, drawn from a docked water DampNull touching this dock (corners included). */
+    public static DeepNullInventory.StoneworksWater nearbyStoneworksWater(Level level, BlockPos pos) {
+        return new DeepNullInventory.StoneworksWater() {
+            @Override
+            public boolean has(int amount) {
+                return nearbyWaterDampNull(level, pos, amount) != null;
+            }
+
+            @Override
+            public void use(int amount) {
+                DeepNullInventory damp = nearbyWaterDampNull(level, pos, amount);
+                if (damp != null) {
+                    damp.drainFluid(new FluidStack(Fluids.WATER, amount), false);
+                }
+            }
+        };
+    }
+
+    private static @Nullable DeepNullInventory nearbyWaterDampNull(Level level, BlockPos pos, int amount) {
         for (BlockPos neighbor : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) {
             if (neighbor.equals(pos) || !level.isLoaded(neighbor)) {
                 continue;
@@ -170,12 +194,12 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (level.getBlockEntity(neighbor) instanceof DeepNullDockBlockEntity other
                     && other.getStoredDeepNull().getItem() instanceof DampNullItem) {
                 DeepNullInventory dampInventory = other.createInventory();
-                if (dampInventory != null && dampInventory.containsFluidAmountAtLeast(net.minecraft.world.level.material.Fluids.WATER, net.neoforged.neoforge.fluids.FluidType.BUCKET_VOLUME)) {
-                    return true;
+                if (dampInventory != null && dampInventory.containsFluidAmountAtLeast(Fluids.WATER, amount)) {
+                    return dampInventory;
                 }
             }
         }
-        return false;
+        return null;
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, DeepNullDockBlockEntity dock) {
@@ -200,7 +224,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
             DeepNullInventory inventory = dock.createInventory();
             if (inventory != null && inventory.hasStoneworksUpgrade()) {
-                inventory.runStoneworksCycle(hasNearbyWaterDampNull(level, pos));
+                inventory.runStoneworksCycle(nearbyStoneworksWater(level, pos));
             }
             return;
         }
@@ -379,17 +403,26 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         if (cachedEnergy <= 0 || cachedEnergyRate <= 0 || !(level instanceof ServerLevel serverLevel)) {
             return 0;
         }
+        int sides = Direction.values().length;
         if (energyTargets == null) {
-            energyTargets = new BlockCapabilityCache[Direction.values().length];
+            // One cache per side for the facing side, and one for the side-less lookup some energy mods expose instead.
+            energyTargets = new BlockCapabilityCache[sides * 2];
             for (Direction direction : Direction.values()) {
                 energyTargets[direction.ordinal()] = BlockCapabilityCache.create(
                         Capabilities.EnergyStorage.BLOCK, serverLevel, pos.relative(direction), direction.getOpposite());
+                energyTargets[sides + direction.ordinal()] = BlockCapabilityCache.create(
+                        Capabilities.EnergyStorage.BLOCK, serverLevel, pos.relative(direction), null);
             }
         }
         List<IEnergyStorage> targets = new ArrayList<>(6);
         for (Direction direction : Direction.values()) {
             @SuppressWarnings("unchecked")
             IEnergyStorage target = ((BlockCapabilityCache<IEnergyStorage, Direction>) energyTargets[direction.ordinal()]).getCapability();
+            if (target == null) {
+                @SuppressWarnings("unchecked")
+                IEnergyStorage sideless = ((BlockCapabilityCache<IEnergyStorage, Direction>) energyTargets[sides + direction.ordinal()]).getCapability();
+                target = sideless;
+            }
             if (target != null && !(level.getBlockEntity(pos.relative(direction)) instanceof DeepNullDockBlockEntity)) {
                 targets.add(target);
             }

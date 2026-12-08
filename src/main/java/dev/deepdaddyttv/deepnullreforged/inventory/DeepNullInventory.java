@@ -1487,7 +1487,28 @@ public class DeepNullInventory extends ItemStackHandler {
         };
     }
 
-    public boolean runStoneworksCycle(boolean hasWaterSupport) {
+    /** Water, in mB, that Stoneworks draws from a water DampNull for each block of clay. */
+    public static final int STONEWORKS_CLAY_WATER = 250;
+
+    /** Where Stoneworks gets the water for clay: a carried DampNull, or a docked one touching the dock. */
+    public interface StoneworksWater {
+        StoneworksWater NONE = new StoneworksWater() {
+            @Override
+            public boolean has(int amount) {
+                return false;
+            }
+
+            @Override
+            public void use(int amount) {
+            }
+        };
+
+        boolean has(int amount);
+
+        void use(int amount);
+    }
+
+    public boolean runStoneworksCycle(StoneworksWater water) {
         if (fluidOnly || !hasStoneworksUpgrade() || !DeepNullConfig.isStoneworksEnabled()) {
             return false;
         }
@@ -1500,6 +1521,7 @@ public class DeepNullInventory extends ItemStackHandler {
         int nextCursor = stoneworksCursor;
         for (int operations = 0; operations < 64; operations++) {
             boolean progressed = false;
+            boolean hasWaterSupport = water.has(STONEWORKS_CLAY_WATER);
             for (int offset = 0; offset < order.length; offset++) {
                 int index = (nextCursor + offset) % order.length;
                 StoneworksMaterial material = order[index];
@@ -1508,6 +1530,9 @@ public class DeepNullInventory extends ItemStackHandler {
                 }
 
                 if (runStoneworksFor(material, hasWaterSupport, 1) > 0) {
+                    if (material == StoneworksMaterial.CLAY) {
+                        water.use(STONEWORKS_CLAY_WATER);
+                    }
                     nextCursor = (index + 1) % order.length;
                     changed = true;
                     progressed = true;
