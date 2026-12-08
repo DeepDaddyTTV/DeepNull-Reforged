@@ -54,6 +54,15 @@ public final class DockTransferStorages {
         return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, value));
     }
 
+    // A Null on an Ender channel keeps its storage in the channel, so the channel joins the transaction too.
+    private void snapshot(TransactionContext transaction) {
+        journal.updateSnapshots(transaction);
+        dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory inventory = dock.createInventory();
+        if (inventory != null) {
+            inventory.snapshotLinkedStorage(transaction);
+        }
+    }
+
     private final class Journal extends SnapshotParticipant<DeepNullDockBlockEntity.DockState> {
         @Override
         protected DeepNullDockBlockEntity.DockState createSnapshot() {
@@ -140,7 +149,7 @@ public final class DockTransferStorages {
             if (accepted <= 0) {
                 return 0;
             }
-            journal.updateSnapshots(transaction);
+            snapshot(transaction);
             ItemStack remainder = handler().insertItem(slot, offered.copyWithCount(accepted), false);
             return accepted - remainder.getCount();
         }
@@ -154,7 +163,7 @@ public final class DockTransferStorages {
             if (simulated.isEmpty() || !resource.matches(simulated)) {
                 return 0;
             }
-            journal.updateSnapshots(transaction);
+            snapshot(transaction);
             return handler().extractItem(slot, simulated.getCount(), false).getCount();
         }
 
@@ -253,7 +262,7 @@ public final class DockTransferStorages {
             if (accepted <= 0) {
                 return 0;
             }
-            journal.updateSnapshots(transaction);
+            snapshot(transaction);
             DeepNullInventory live = inventory();
             return live == null ? 0 : (long) live.fillFluid(slot, offered.copyWithAmount(accepted), false) * DROPLETS_PER_MB;
         }
@@ -273,7 +282,7 @@ public final class DockTransferStorages {
             if (simulated.isEmpty()) {
                 return 0;
             }
-            journal.updateSnapshots(transaction);
+            snapshot(transaction);
             DeepNullInventory live = inventory();
             return live == null ? 0 : (long) live.drainFluid(slot, simulated.getAmount(), false).getAmount() * DROPLETS_PER_MB;
         }
@@ -319,7 +328,7 @@ public final class DockTransferStorages {
             if (accepted <= 0) {
                 return 0;
             }
-            journal.updateSnapshots(transaction);
+            snapshot(transaction);
             DeepNullInventory live = inventory();
             return live == null ? 0 : live.receiveEnergy(accepted, false);
         }
@@ -334,7 +343,7 @@ public final class DockTransferStorages {
             if (available <= 0) {
                 return 0;
             }
-            journal.updateSnapshots(transaction);
+            snapshot(transaction);
             DeepNullInventory live = inventory();
             return live == null ? 0 : live.extractEnergy(available, false);
         }

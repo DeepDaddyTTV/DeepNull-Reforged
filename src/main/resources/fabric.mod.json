@@ -14,6 +14,7 @@
     ],
     "fabric-gametest": [
       "dev.deepdaddyttv.deepnullreforged.gametest.DeepNullRegressionGameTests",
+      "dev.deepdaddyttv.deepnullreforged.gametest.EnderChannelGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.NullWorkbenchRegressionGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.CraftingTransferRegressionGameTests"
     ],
