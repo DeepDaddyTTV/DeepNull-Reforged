@@ -271,8 +271,15 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         if (!menu.supportsUpgrade(type)) {
             tooltip.add(Component.translatable("dn.upgrade_unavailable.desc").withStyle(ChatFormatting.RED));
         }
-        graphics.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);
+        // Wrapped to a fixed width: unwrapped, the description ran off the window at GUI scales 2 and 3.
+        List<net.minecraft.util.FormattedCharSequence> lines = new ArrayList<>();
+        for (Component line : tooltip) {
+            lines.addAll(font.split(line, UPGRADE_TOOLTIP_WIDTH));
+        }
+        graphics.setTooltipForNextFrame(font, lines, mouseX, mouseY);
     }
+
+    private static final int UPGRADE_TOOLTIP_WIDTH = 200;
 
     private void renderEnergyFill(GuiGraphicsExtractor graphics) {
         if (!integratedEnergyGui || menu.getDisplayedEnergyCapacity() <= 0 || menu.getDisplayedEnergyStored() <= 0) {
