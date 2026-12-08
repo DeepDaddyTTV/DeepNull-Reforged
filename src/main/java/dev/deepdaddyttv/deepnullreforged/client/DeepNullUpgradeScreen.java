@@ -253,6 +253,8 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         }
     }
 
+    private static final int UPGRADE_HINT_WIDTH = 200;
+
     private void renderUpgradeTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         Slot hovered = hoveredSlot;
         if (!(hovered instanceof DeepNullMenu.UpgradeSlot) || hovered.hasItem()) {
@@ -268,7 +270,12 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         if (!menu.supportsUpgrade(type)) {
             tooltip.add(Component.translatable("dn.upgrade_unavailable.desc").withStyle(ChatFormatting.RED));
         }
-        graphics.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);
+        // Wrap the hint so long descriptions stay on screen at large GUI scales.
+        List<net.minecraft.util.FormattedCharSequence> lines = new ArrayList<>();
+        for (Component line : tooltip) {
+            lines.addAll(font.split(line, UPGRADE_HINT_WIDTH));
+        }
+        graphics.setTooltipForNextFrame(font, lines, mouseX, mouseY);
     }
 
     private void renderEnergyFill(GuiGraphicsExtractor graphics) {
