@@ -27,15 +27,17 @@ import org.jetbrains.annotations.Nullable;
 public class DeepNullDockBlockEntity extends BlockEntity {
     private static final String STORED_DANK_TAG = "StoredDeepNull";
     private static final String GENERATOR_BUFFER_TAG = "GeneratorBuffer";
+    private static final String AUTO_EXPORT_TAG = "AutoExport";
     private static final int EMPTY_DOCK_SLOT = 0;
     private static final int GENERATOR_BUFFER_SLOT = 0;
 
     private ItemStack storedDeepNull = ItemStack.EMPTY;
     private ItemStack generatorBuffer = ItemStack.EMPTY;
+    private boolean autoExportEnabled;
     private final IItemHandler automationHandler = new DockAutomationHandler(this);
     private final DockTransferStorages transferStorages = new DockTransferStorages(this);
 
-    public record DockState(ItemStack storedDeepNull, ItemStack generatorBuffer) {
+    public record DockState(ItemStack storedDeepNull, ItemStack generatorBuffer, boolean autoExportEnabled) {
     }
 
     public DeepNullDockBlockEntity(BlockPos pos, BlockState blockState) {
@@ -99,13 +101,31 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return transferStorages;
     }
 
+    public boolean isAutoExportEnabled() {
+        return autoExportEnabled;
+    }
+
+    public void setAutoExportEnabled(boolean enabled) {
+        if (autoExportEnabled == enabled) {
+            return;
+        }
+        autoExportEnabled = enabled;
+        setChangedAndSync(true);
+    }
+
+    public boolean toggleAutoExport() {
+        setAutoExportEnabled(!autoExportEnabled);
+        return autoExportEnabled;
+    }
+
     public DockState snapshotState() {
-        return new DockState(storedDeepNull.copy(), generatorBuffer.copy());
+        return new DockState(storedDeepNull.copy(), generatorBuffer.copy(), autoExportEnabled);
     }
 
     public void restoreState(DockState state) {
         storedDeepNull = state.storedDeepNull().copy();
         generatorBuffer = state.generatorBuffer().copy();
+        autoExportEnabled = state.autoExportEnabled();
         setChangedAndSync(false);
     }
 
@@ -186,6 +206,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         if (!generatorBuffer.isEmpty()) {
             tag.put(GENERATOR_BUFFER_TAG, generatorBuffer.saveOptional(registries));
         }
+        tag.putBoolean(AUTO_EXPORT_TAG, autoExportEnabled);
     }
 
     @Override
@@ -201,6 +222,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         } else {
             generatorBuffer = ItemStack.EMPTY;
         }
+        autoExportEnabled = tag.getBoolean(AUTO_EXPORT_TAG);
     }
 
     @Override
@@ -298,7 +320,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     private void pushGeneratorBuffer(Level level, BlockPos pos) {
-        if (!exposesGeneratorBuffer() || generatorBuffer.isEmpty()) {
+        if (!autoExportEnabled || !exposesGeneratorBuffer() || generatorBuffer.isEmpty()) {
             return;
         }
 
@@ -394,6 +416,10 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            // Automation may only pull from a dock once Auto-Export is turned on.
+            if (!dock.autoExportEnabled) {
+                return ItemStack.EMPTY;
+            }
             DeepNullInventory inventory = dock.createInventory();
             if (inventory == null) {
                 return ItemStack.EMPTY;
