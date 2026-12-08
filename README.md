@@ -2,7 +2,7 @@
   <img src="./deepnull_media_logo_just_text.png" alt="DeepNull Reforged" width="960">
 </p>
 
-A modern NeoForge port and expansion of `/dank/null` by p455w0rd, rebuilt for Minecraft `1.21.1`.
+A modern Fabric port and expansion of `/dank/null` by p455w0rd, rebuilt for Minecraft `1.18.2`.
 
 DeepNull Reforged keeps the original fast-access storage concept, then pushes it further with modern automation support, fluid handling, JEI integration, upgrades, configuration, in-game documentation, and a full companion fluid variant called the DampNull.
 
@@ -29,10 +29,10 @@ DeepNull Reforged adds two core storage tools:
 The mod is built around:
 
 - fast collection and direct use from your hotbar
-- strong automation support through NeoForge capabilities
+- strong automation support through the Fabric Transfer API
 - dock-based integration for item, fluid, and energy systems
 - upgrade-driven customization for storage, filtering, feeding, smelting, compression, transfer behavior, generation, and styling
-- companion documentation through both the GitHub wiki and optional GuideME integration
+- companion documentation through the GitHub wiki
 
 ## Project Links
 
@@ -52,9 +52,10 @@ Stable builds are published on:
 
 ## Installation
 
-1. Install Minecraft `1.21.1`.
-2. Install NeoForge `21.1.219` or newer within the supported `1.21.1` range.
-3. Place the downloaded `deepnull-reforged-*.jar` file in your `minecraft/mods/` folder.
+1. Install Minecraft `1.18.2`.
+2. Install Fabric Loader `0.18.5` or newer and Fabric API for `1.18.2`.
+3. Install Forge Config API Port for `1.18.2` (Fabric).
+4. Place the downloaded `deepnull-reforged-*.jar` file in your `minecraft/mods/` folder.
 
 ## What It Does
 
@@ -92,10 +93,10 @@ Tier notes:
 ### Docking Station
 
 - Adds a Docking Station that can hold either a DeepNull or DampNull.
-- Supports standard NeoForge capability-based automation for:
+- Supports Fabric Transfer API automation for:
   - item transfer
   - fluid transfer
-  - FE transfer
+  - energy transfer (Team Reborn Energy)
 - Works with universal piping and storage systems that respect standard handlers.
 
 ### Upgrades
@@ -143,8 +144,9 @@ These upgrades allow features like:
 - Recipe transfer can use ingredients from carried DeepNulls
 - `Shift + Right Click` transfer can push to and pull from compatible inventories and tanks
 - Includes configurable transfer locking, hotkeys, and multiple client/common/server config options
-- Refined Storage aware transfer support
-- Optional GuideME support for in-game documentation
+- AE2 support: `Shift + Right Click` on an ME Interface or ME Chest moves items and fluids, and storage buses read docked Nulls
+- EMI and REI crafting transfer from carried DeepNulls
+- Nulls can be worn in Trinkets belt and back slots
 
 ## Issues and Support
 
@@ -171,9 +173,9 @@ The full user-facing documentation is available on the GitHub wiki:
 
 This project targets:
 
-- Minecraft `1.21.1`
-- NeoForge `21.1.219`
-- Java `21`
+- Minecraft `1.18.2`
+- Fabric Loader and Fabric API `0.77.0+1.18.2`
+- Java `17`
 
 Build with:
 
