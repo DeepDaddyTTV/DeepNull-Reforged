@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.block;
 
+import net.minecraft.network.chat.TranslatableComponent;
 import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
 
 import dev.deepdaddyttv.deepnullreforged.capability.DeepNullFluidHandler;
@@ -35,7 +36,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.common.ToolActions;
 import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.fluids.FluidAttributes;
 import net.minecraftforge.fluids.FluidUtil;
 import net.minecraftforge.fluids.capability.IFluidHandlerItem;
 import org.jetbrains.annotations.Nullable;
@@ -164,13 +165,13 @@ public class DeepNullDockBlock extends BaseEntityBlock {
         if (player.isShiftKeyDown()) {
             if (!level.isClientSide) {
                 boolean enabled = dock.toggleAutoExport();
-                Component message = Component.translatable(
+                Component message = new TranslatableComponent(
                         enabled ? "message.deepnullreforged.auto_export_on" : "message.deepnullreforged.auto_export_off"
                 );
                 if (player instanceof ServerPlayer serverPlayer) {
                     serverPlayer.displayClientMessage(message, true);
                 } else {
-                    player.sendSystemMessage(message);
+                    player.sendMessage(message, net.minecraft.Util.NIL_UUID);
                 }
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
@@ -225,7 +226,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
                 : FluidUtil.getFluidContained(working).orElseGet(() -> firstFluidIn(itemHandler));
         boolean rawBucket = false;
         if (contained.isEmpty() && working.getItem() instanceof BucketItem bucketItem && bucketItem.getFluid() != Fluids.EMPTY) {
-            contained = new FluidStack(bucketItem.getFluid(), FluidType.BUCKET_VOLUME);
+            contained = new FluidStack(bucketItem.getFluid(), FluidAttributes.BUCKET_VOLUME);
             rawBucket = true;
         }
 
@@ -267,7 +268,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
 
         DeepNullFluidHandler sourceHandler = new DeepNullFluidHandler(inventory, ItemStack.EMPTY, sourceSlot);
         FluidStack selectedFluid = inventory.getFluidInSlot(sourceSlot);
-        FluidStack transferred = FluidUtil.tryFluidTransfer(itemHandler, sourceHandler, Math.min(selectedFluid.getAmount(), FluidType.BUCKET_VOLUME), !simulate);
+        FluidStack transferred = FluidUtil.tryFluidTransfer(itemHandler, sourceHandler, Math.min(selectedFluid.getAmount(), FluidAttributes.BUCKET_VOLUME), !simulate);
         if (transferred.isEmpty()) {
             return null;
         }

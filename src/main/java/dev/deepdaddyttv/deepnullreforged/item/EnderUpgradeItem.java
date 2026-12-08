@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
+import net.minecraft.network.chat.TranslatableComponent;
 import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
@@ -66,11 +67,11 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
             }
             EnderChannels channels = EnderChannels.get();
             if (previous != null && !previous.equals(channel) && channels != null && channels.channel(previous) != null) {
-                context.getPlayer().sendSystemMessage(
-                        Component.translatable("upgrade.ender_upgrade.relink_warning").withStyle(ChatFormatting.GOLD));
+                context.getPlayer().sendMessage(
+                        new TranslatableComponent("upgrade.ender_upgrade.relink_warning").withStyle(ChatFormatting.GOLD), net.minecraft.Util.NIL_UUID);
             }
             context.getPlayer().displayClientMessage(
-                    Component.translatable(
+                    new TranslatableComponent(
                             "upgrade.ender_upgrade.linked_message",
                             linkedTargetName(storedNullItem instanceof DampNullItem, storedNullItem.tier()),
                             dock.getBlockPos().getX(),
@@ -89,11 +90,11 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
         UUID channel = getChannel(stack);
         LinkData legacy = getLink(stack);
         if (channel == null && legacy == null) {
-            tooltipComponents.add(Component.translatable("upgrade.ender_upgrade.unlinked").withStyle(ChatFormatting.DARK_GRAY));
+            tooltipComponents.add(new TranslatableComponent("upgrade.ender_upgrade.unlinked").withStyle(ChatFormatting.DARK_GRAY));
             return;
         }
         if (channel == null) {
-            tooltipComponents.add(Component.translatable(
+            tooltipComponents.add(new TranslatableComponent(
                     "upgrade.ender_upgrade.linked",
                     linkedTargetName(legacy.fluidOnly(), legacy.tier()),
                     legacy.pos().getX(),
@@ -102,12 +103,12 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
             ).withStyle(ChatFormatting.DARK_AQUA));
             return;
         }
-        tooltipComponents.add(Component.translatable(
+        tooltipComponents.add(new TranslatableComponent(
                 "upgrade.ender_upgrade.channel",
                 linkedTargetName(linkedFluidOnly(stack), linkedTier(stack))
         ).withStyle(ChatFormatting.DARK_AQUA));
         if (tooltipFlag.isAdvanced()) {
-            tooltipComponents.add(Component.translatable("upgrade.ender_upgrade.channel_id", shortChannelCode(channel))
+            tooltipComponents.add(new TranslatableComponent("upgrade.ender_upgrade.channel_id", shortChannelCode(channel))
                     .withStyle(ChatFormatting.DARK_GRAY));
         }
     }
@@ -116,8 +117,8 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
     protected MutableComponent upgradeKindLabel(ItemStack stack) {
         if (isLinked(stack)) {
             return linkedFluidOnly(stack)
-                    ? Component.translatable("upgrade.kind.dampnull")
-                    : Component.translatable("upgrade.kind.deepnull");
+                    ? new TranslatableComponent("upgrade.kind.dampnull")
+                    : new TranslatableComponent("upgrade.kind.deepnull");
         }
         return super.upgradeKindLabel(stack);
     }
@@ -233,8 +234,8 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
 
     private static Component linkedTargetName(boolean fluidOnly, DeepNullTier tier) {
         return fluidOnly
-                ? Component.translatable(tier.dampNullTranslationKey())
-                : Component.translatable(tier.displayTranslationKey());
+                ? new TranslatableComponent(tier.dampNullTranslationKey())
+                : new TranslatableComponent(tier.displayTranslationKey());
     }
 
     /** An old dock-position link from before channels. It converts to a channel on first server-side use. */

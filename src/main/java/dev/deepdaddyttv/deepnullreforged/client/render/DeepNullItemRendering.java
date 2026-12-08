@@ -36,16 +36,17 @@ import net.minecraft.client.renderer.block.model.ItemTransforms.TransformType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.TorchBlock;
-import net.minecraftforge.client.event.ModelEvent;
-import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import net.minecraftforge.client.event.ModelRegistryEvent;
+import net.minecraftforge.client.model.ForgeModelBakery;
+import dev.deepdaddyttv.deepnullreforged.compat.IClientFluidTypeExtensions;
+import net.minecraftforge.client.IItemRenderProperties;
 import dev.deepdaddyttv.deepnullreforged.compat.FluidSpriteCache;
 import net.minecraftforge.fluids.FluidStack;
 
 public final class DeepNullItemRendering {
-    private static final IClientItemExtensions EXTENSIONS = new IClientItemExtensions() {
+    private static final IItemRenderProperties EXTENSIONS = new IItemRenderProperties() {
         @Override
-        public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+        public BlockEntityWithoutLevelRenderer getItemStackRenderer() {
             return RendererHolder.get();
         }
     };
@@ -54,25 +55,25 @@ public final class DeepNullItemRendering {
     }
 
     /** Client extensions shared by every DeepNull and DampNull item. */
-    public static IClientItemExtensions extensions() {
+    public static IItemRenderProperties extensions() {
         return EXTENSIONS;
     }
 
-    public static void registerAdditionalModels(ModelEvent.RegisterAdditional event) {
+    public static void registerAdditionalModels(ModelRegistryEvent event) {
         for (DeepNullTier tier : DeepNullTier.values()) {
-            event.register(baseModelLocation(tier));
-            event.register(dampBaseModelLocation(tier));
-            event.register(variantBaseModelLocation(tier, false, StyleGlassVariant.CREEPER));
-            event.register(variantBaseModelLocation(tier, false, StyleGlassVariant.PICKAXE));
-            event.register(variantBaseModelLocation(tier, true, StyleGlassVariant.FISH));
-            event.register(variantBaseModelLocation(tier, true, StyleGlassVariant.FISHING_ROD));
+            ForgeModelBakery.addSpecialModel(baseModelLocation(tier));
+            ForgeModelBakery.addSpecialModel(dampBaseModelLocation(tier));
+            ForgeModelBakery.addSpecialModel(variantBaseModelLocation(tier, false, StyleGlassVariant.CREEPER));
+            ForgeModelBakery.addSpecialModel(variantBaseModelLocation(tier, false, StyleGlassVariant.PICKAXE));
+            ForgeModelBakery.addSpecialModel(variantBaseModelLocation(tier, true, StyleGlassVariant.FISH));
+            ForgeModelBakery.addSpecialModel(variantBaseModelLocation(tier, true, StyleGlassVariant.FISHING_ROD));
         }
-        event.register(styledBaseModelLocation());
-        event.register(styledDampBaseModelLocation());
-        event.register(styledVariantModelLocation(false, StyleGlassVariant.CREEPER));
-        event.register(styledVariantModelLocation(false, StyleGlassVariant.PICKAXE));
-        event.register(styledVariantModelLocation(true, StyleGlassVariant.FISH));
-        event.register(styledVariantModelLocation(true, StyleGlassVariant.FISHING_ROD));
+        ForgeModelBakery.addSpecialModel(styledBaseModelLocation());
+        ForgeModelBakery.addSpecialModel(styledDampBaseModelLocation());
+        ForgeModelBakery.addSpecialModel(styledVariantModelLocation(false, StyleGlassVariant.CREEPER));
+        ForgeModelBakery.addSpecialModel(styledVariantModelLocation(false, StyleGlassVariant.PICKAXE));
+        ForgeModelBakery.addSpecialModel(styledVariantModelLocation(true, StyleGlassVariant.FISH));
+        ForgeModelBakery.addSpecialModel(styledVariantModelLocation(true, StyleGlassVariant.FISHING_ROD));
     }
 
     private static RenderContents getRenderContents(ItemStack deepNullStack) {
@@ -183,11 +184,9 @@ public final class DeepNullItemRendering {
                 int packedLight,
                 int packedOverlay
         ) {
-            for (BakedModel renderPass : baseModel.getRenderPasses(stack, true)) {
-                for (RenderType renderType : renderPass.getRenderTypes(stack, true)) {
-                    VertexConsumer vertexConsumer = ItemRenderer.getFoilBufferDirect(buffer, renderType, true, stack.hasFoil());
-                    itemRenderer.renderModelLists(renderPass, stack, packedLight, packedOverlay, poseStack, vertexConsumer);
-                }
+            for (com.mojang.datafixers.util.Pair<BakedModel, RenderType> layer : baseModel.getLayerModels(stack, true)) {
+                VertexConsumer vertexConsumer = ItemRenderer.getFoilBufferDirect(buffer, layer.getSecond(), true, stack.hasFoil());
+                itemRenderer.renderModelLists(layer.getFirst(), stack, packedLight, packedOverlay, poseStack, vertexConsumer);
             }
         }
 
@@ -215,11 +214,9 @@ public final class DeepNullItemRendering {
                 return;
             }
 
-            for (BakedModel renderPass : selectedModel.getRenderPasses(renderStack, true)) {
-                for (RenderType renderType : renderPass.getRenderTypes(renderStack, true)) {
-                    VertexConsumer vertexConsumer = ItemRenderer.getFoilBufferDirect(buffer, renderType, true, renderStack.hasFoil());
-                    itemRenderer.renderModelLists(renderPass, renderStack, packedLight, packedOverlay, poseStack, vertexConsumer);
-                }
+            for (com.mojang.datafixers.util.Pair<BakedModel, RenderType> layer : selectedModel.getLayerModels(renderStack, true)) {
+                VertexConsumer vertexConsumer = ItemRenderer.getFoilBufferDirect(buffer, layer.getSecond(), true, renderStack.hasFoil());
+                itemRenderer.renderModelLists(layer.getFirst(), renderStack, packedLight, packedOverlay, poseStack, vertexConsumer);
             }
         }
 

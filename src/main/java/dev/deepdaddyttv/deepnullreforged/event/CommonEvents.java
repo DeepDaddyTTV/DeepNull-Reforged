@@ -20,7 +20,7 @@ public final class CommonEvents {
 
     @SubscribeEvent
     public void onItemToss(ItemTossEvent event) {
-        ItemEntity itemEntity = event.getEntity();
+        ItemEntity itemEntity = event.getEntityItem();
         Player player = event.getPlayer();
         if (!canDeepNullAutoPickup(player, itemEntity.getItem())) {
             return;
@@ -31,7 +31,7 @@ public final class CommonEvents {
 
     @SubscribeEvent
     public void onItemPickup(EntityItemPickupEvent event) {
-        Player player = event.getEntity();
+        Player player = event.getPlayer();
         if (!DeepNullPlayerState.isGlobalAutoPickupEnabled(player)) {
             return;
         }
@@ -112,7 +112,7 @@ public final class CommonEvents {
 
     @SubscribeEvent
     public void onContainerClose(PlayerContainerEvent.Close event) {
-        Player player = event.getEntity();
+        Player player = event.getPlayer();
         if (!ServerDeepNullJeiSession.shouldReturn(player, event.getContainer())) {
             return;
         }
@@ -124,6 +124,6 @@ public final class CommonEvents {
 
     @SubscribeEvent
     public void onPlayerClone(PlayerEvent.Clone event) {
-        DeepNullPlayerState.copyForClone(event.getOriginal(), event.getEntity());
+        DeepNullPlayerState.copyForClone(event.getOriginal(), event.getPlayer());
     }
 }

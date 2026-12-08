@@ -2,7 +2,7 @@
   <img src="./deepnull_media_logo_just_text.png" alt="DeepNull Reforged" width="960">
 </p>
 
-A modern Forge port and expansion of `/dank/null` by p455w0rd. This branch is the Minecraft `1.19.2` Forge build.
+A modern Forge port and expansion of `/dank/null` by p455w0rd. This branch is the Minecraft `1.18.2` Forge build.
 
 DeepNull Reforged keeps the original fast-access storage concept, then pushes it further with modern automation support, fluid handling, JEI integration, upgrades, configuration, and a full companion fluid variant called the DampNull.
 
@@ -52,8 +52,8 @@ Stable builds are published on:
 
 ## Installation
 
-1. Install Minecraft `1.19.2`.
-2. Install Forge `43.5.2` or newer for `1.19.2`.
+1. Install Minecraft `1.18.2`.
+2. Install Forge `40.3.12` or newer for `1.18.2`.
 3. Place the downloaded `deepnull-reforged-*.jar` file in your `minecraft/mods/` folder.
 
 ## What It Does
@@ -173,8 +173,8 @@ The full user-facing documentation is available on the GitHub wiki:
 
 This project targets:
 
-- Minecraft `1.19.2`
-- Forge `43.5.2`
+- Minecraft `1.18.2`
+- Forge `40.3.12`
 - Java `17`
 
 Build with:

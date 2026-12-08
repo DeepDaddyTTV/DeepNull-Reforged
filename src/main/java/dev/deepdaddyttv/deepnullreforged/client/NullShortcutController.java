@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -183,7 +184,7 @@ final class NullShortcutController {
             graphics.fill(bound.x(), bound.y(), bound.x() + bound.width(), bound.y() + bound.height(), background);
             graphics.renderOutline(bound.x(), bound.y(), bound.width(), bound.height(), blend(0xFF607080, 0xFFFFFFFF, frame.active()));
             String key = ClientUiText.shortcutKeyToken(action.keyMapping());
-            String label = Component.translatable(action.shortLabelKey()).getString();
+            String label = new TranslatableComponent(action.shortLabelKey()).getString();
             if (frame.keyVisibility() > 0.0F) {
                 drawCentered(graphics, font, key, bound, withAlpha(0xFFFFFFFF, Math.round(frame.keyVisibility() * 255.0F)));
             }
@@ -203,13 +204,13 @@ final class NullShortcutController {
         for (Action action : actions) {
             Bounds bound = bounds.get(action);
             if (bound != null && bound.contains(mouseX, mouseY)) {
-                graphics.renderComponentTooltip(font, List.of(Component.translatable(action.tooltipKey())), mouseX, mouseY);
+                graphics.renderComponentTooltip(font, List.of(new TranslatableComponent(action.tooltipKey())), mouseX, mouseY);
                 return;
             }
         }
         Bounds anchorBound = anchorBounds(actions);
         if (anchorBound != null && anchorBound.contains(mouseX, mouseY)) {
-            graphics.renderTooltip(font, Component.translatable("dn.shortcut_anchor.tooltip"), mouseX, mouseY);
+            graphics.renderTooltip(font, new TranslatableComponent("dn.shortcut_anchor.tooltip"), mouseX, mouseY);
         }
     }
 

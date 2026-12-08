@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import org.jetbrains.annotations.Nullable;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -37,7 +39,7 @@ public class SynchronizerItem extends Item {
         }
         if (!level.isClientSide) {
             clearConfiguration(stack);
-            player.displayClientMessage(Component.translatable("item.deepnullreforged.synchronizer.cleared").withStyle(ChatFormatting.GRAY), true);
+            player.displayClientMessage(new TranslatableComponent("item.deepnullreforged.synchronizer.cleared").withStyle(ChatFormatting.GRAY), true);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
@@ -46,19 +48,19 @@ public class SynchronizerItem extends Item {
     public void appendHoverText(ItemStack stack, @Nullable net.minecraft.world.level.Level level, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         CompoundTag root = getRootTag(stack);
         if (!root.contains(CONFIGURATION_TAG, Tag.TAG_COMPOUND)) {
-            tooltipComponents.add(Component.translatable("item.deepnullreforged.synchronizer.empty").withStyle(ChatFormatting.GRAY));
+            tooltipComponents.add(new TranslatableComponent("item.deepnullreforged.synchronizer.empty").withStyle(ChatFormatting.GRAY));
             return;
         }
 
         boolean fluidOnly = root.getBoolean(FLUID_ONLY_TAG);
         DeepNullTier tier = parseTier(root.getString(SOURCE_TIER_TAG));
         Component kind = fluidOnly
-                ? Component.translatable("item.deepnullreforged.dampnull")
-                : Component.translatable("item.deepnullreforged.deepnull");
+                ? new TranslatableComponent("item.deepnullreforged.dampnull")
+                : new TranslatableComponent("item.deepnullreforged.deepnull");
         if (tier == null) {
-            tooltipComponents.add(Component.translatable("item.deepnullreforged.synchronizer.stored_generic", kind).withStyle(ChatFormatting.AQUA));
+            tooltipComponents.add(new TranslatableComponent("item.deepnullreforged.synchronizer.stored_generic", kind).withStyle(ChatFormatting.AQUA));
         } else {
-            tooltipComponents.add(Component.translatable("item.deepnullreforged.synchronizer.stored_tiered", kind, formatTierName(tier)).withStyle(ChatFormatting.AQUA));
+            tooltipComponents.add(new TranslatableComponent("item.deepnullreforged.synchronizer.stored_tiered", kind, formatTierName(tier)).withStyle(ChatFormatting.AQUA));
         }
     }
 
@@ -108,6 +110,6 @@ public class SynchronizerItem extends Item {
 
     private static Component formatTierName(DeepNullTier tier) {
         String lower = tier.name().toLowerCase(Locale.ROOT);
-        return Component.literal(Character.toUpperCase(lower.charAt(0)) + lower.substring(1));
+        return new TextComponent(Character.toUpperCase(lower.charAt(0)) + lower.substring(1));
     }
 }

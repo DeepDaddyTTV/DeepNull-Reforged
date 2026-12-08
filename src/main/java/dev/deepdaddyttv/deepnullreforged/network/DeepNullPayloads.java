@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.network;
 
+import net.minecraft.network.chat.TranslatableComponent;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode;
@@ -569,7 +570,7 @@ public final class DeepNullPayloads {
 
     private static void handleToggleGlobalAutoPickup(ServerPlayer player) {
         boolean next = DeepNullPlayerState.toggleGlobalAutoPickup(player);
-        player.displayClientMessage(Component.translatable(next
+        player.displayClientMessage(new TranslatableComponent(next
                 ? "dn.global_auto_pickup_enabled.desc"
                 : "dn.global_auto_pickup_disabled.desc"), true);
     }

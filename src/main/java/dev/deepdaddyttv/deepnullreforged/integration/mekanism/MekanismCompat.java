@@ -26,7 +26,7 @@ public final class MekanismCompat {
 
     /** Gas handler for DampNull stacks, or null for any other capability. */
     public static @Nullable Object itemCapability(ItemStack stack, Capability<?> capability) {
-        if (capability != Capabilities.GAS_HANDLER || !(stack.getItem() instanceof DampNullItem)) {
+        if (capability != Capabilities.GAS_HANDLER_CAPABILITY || !(stack.getItem() instanceof DampNullItem)) {
             return null;
         }
         return createItemChemicalHandler(stack);
@@ -34,7 +34,7 @@ public final class MekanismCompat {
 
     /** Gas handler for a docking station holding a DampNull with the Gas Upgrade. */
     public static @Nullable Object dockCapability(DeepNullDockBlockEntity dock, Capability<?> capability, @Nullable Direction side) {
-        if (capability != Capabilities.GAS_HANDLER) {
+        if (capability != Capabilities.GAS_HANDLER_CAPABILITY) {
             return null;
         }
         return createDockEntityChemicalHandler(dock, side);
@@ -45,8 +45,8 @@ public final class MekanismCompat {
         if (blockEntity == null) {
             return null;
         }
-        return blockEntity.getCapability(Capabilities.GAS_HANDLER, context.getClickedFace()).resolve()
-                .or(() -> blockEntity.getCapability(Capabilities.GAS_HANDLER, null).resolve())
+        return blockEntity.getCapability(Capabilities.GAS_HANDLER_CAPABILITY, context.getClickedFace()).resolve()
+                .or(() -> blockEntity.getCapability(Capabilities.GAS_HANDLER_CAPABILITY, null).resolve())
                 .orElse(null);
     }
 

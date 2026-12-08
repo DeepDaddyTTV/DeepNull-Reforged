@@ -24,7 +24,9 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.compat.CapabilityHolder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.items.CapabilityItemHandler;
+import net.minecraftforge.fluids.capability.CapabilityFluidHandler;
+import net.minecraftforge.energy.CapabilityEnergy;
 import net.minecraftforge.common.capabilities.ICapabilityProvider;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.event.AttachCapabilitiesEvent;
@@ -59,11 +61,11 @@ public final class ModCapabilities {
 
     public static <T> LazyOptional<T> itemCapability(ItemStack stack, Capability<T> capability) {
         Object value = null;
-        if (capability == ForgeCapabilities.ITEM_HANDLER) {
+        if (capability == CapabilityItemHandler.ITEM_HANDLER_CAPABILITY) {
             value = createItemHandler(stack);
-        } else if (capability == ForgeCapabilities.FLUID_HANDLER_ITEM || capability == ForgeCapabilities.FLUID_HANDLER) {
+        } else if (capability == CapabilityFluidHandler.FLUID_HANDLER_ITEM_CAPABILITY || capability == CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY) {
             value = createFluidHandler(stack);
-        } else if (capability == ForgeCapabilities.ENERGY) {
+        } else if (capability == CapabilityEnergy.ENERGY) {
             value = createEnergyStorage(stack);
         } else if (ModList.get().isLoaded("mekanism")) {
             value = MekanismCompat.itemCapability(stack, capability);
@@ -73,13 +75,13 @@ public final class ModCapabilities {
 
     /** Capabilities exposed by a docking station. */
     public static <T> LazyOptional<T> dockCapability(DeepNullDockBlockEntity dock, CapabilityHolder holder, Capability<T> capability, @Nullable Direction side) {
-        if (capability == ForgeCapabilities.ITEM_HANDLER) {
+        if (capability == CapabilityItemHandler.ITEM_HANDLER_CAPABILITY) {
             return holder.get(capability, side, () -> cast(createDockEntityHandler(dock, side)));
         }
-        if (capability == ForgeCapabilities.FLUID_HANDLER) {
+        if (capability == CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY) {
             return holder.get(capability, side, () -> cast(createDockEntityFluidHandler(dock, side)));
         }
-        if (capability == ForgeCapabilities.ENERGY) {
+        if (capability == CapabilityEnergy.ENERGY) {
             return holder.get(capability, side, () -> cast(createDockEntityEnergyStorage(dock, side)));
         }
         if (ModList.get().isLoaded("mekanism")) {
@@ -90,7 +92,7 @@ public final class ModCapabilities {
 
     /** Capabilities exposed by the Null Workbench (main half). */
     public static <T> LazyOptional<T> workbenchCapability(NullWorkbenchBlockEntity workbench, CapabilityHolder holder, Capability<T> capability, @Nullable Direction side) {
-        if (capability == ForgeCapabilities.ITEM_HANDLER) {
+        if (capability == CapabilityItemHandler.ITEM_HANDLER_CAPABILITY) {
             return holder.get(capability, side, () -> cast(workbench.getAutomationHandler()));
         }
         return LazyOptional.empty();

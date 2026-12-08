@@ -10,7 +10,7 @@ import net.minecraftforge.registries.RegistryObject;
 import net.minecraftforge.registries.DeferredRegister;
 
 public final class ModMenus {
-    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(ForgeRegistries.MENU_TYPES, DeepNullReforged.MODID);
+    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(ForgeRegistries.CONTAINERS, DeepNullReforged.MODID);
 
     public static final RegistryObject<MenuType<DeepNullMenu>> DEEP_NULL_MENU = MENUS.register(
             "deep_null",

@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import dev.deepdaddyttv.deepnullreforged.compat.ButtonBuilder;
 
 import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
@@ -57,7 +59,7 @@ public class DeepNullFilterScreen extends CompatContainerScreen<DeepNullMenu> {
     protected void init() {
         super.init();
 
-        addRenderableWidget(ButtonBuilder.builder(Component.translatable("dn.back.desc"), button ->
+        addRenderableWidget(ButtonBuilder.builder(new TranslatableComponent("dn.back.desc"), button ->
                         PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.UPGRADES.ordinal())))
                 .bounds(leftPos, topPos - 20, 50, 18)
                 .build());
@@ -103,9 +105,9 @@ public class DeepNullFilterScreen extends CompatContainerScreen<DeepNullMenu> {
 
     @Override
     protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        guiGraphics.drawString(font, Component.translatable(isAutoSmeltView() ? "dn.auto_smelt_filter_screen.desc" : "dn.filter_screen.desc"), titleLabelX, titleLabelY, 0xFFFFFFFF, false);
+        guiGraphics.drawString(font, new TranslatableComponent(isAutoSmeltView() ? "dn.auto_smelt_filter_screen.desc" : "dn.filter_screen.desc"), titleLabelX, titleLabelY, 0xFFFFFFFF, false);
         guiGraphics.drawString(font, playerInventory.getDisplayName(), inventoryLabelX, inventoryLabelY, 0xFFFFFFFF, false);
-        guiGraphics.drawString(font, Component.translatable(isAutoSmeltView() ? "dn.auto_smelt_mode_label.desc" : "dn.filter_mode_label.desc"), 118, 6, 0xFFE8EDF5, false);
+        guiGraphics.drawString(font, new TranslatableComponent(isAutoSmeltView() ? "dn.auto_smelt_mode_label.desc" : "dn.filter_mode_label.desc"), 118, 6, 0xFFE8EDF5, false);
     }
 
     @Override
@@ -181,7 +183,7 @@ public class DeepNullFilterScreen extends CompatContainerScreen<DeepNullMenu> {
     }
 
     private Component filterModeLabel() {
-        return Component.translatable("dn.filter_mode_cycle.desc", displayedFilterMode().displayName());
+        return new TranslatableComponent("dn.filter_mode_cycle.desc", displayedFilterMode().displayName());
     }
 
     private int getFilterSlotAt(double mouseX, double mouseY) {
@@ -243,8 +245,8 @@ public class DeepNullFilterScreen extends CompatContainerScreen<DeepNullMenu> {
         guiGraphics.renderTooltip(
                 font,
                 java.util.List.of(
-                        Component.translatable("dn.energy.desc"),
-                        Component.literal(menu.getDisplayedEnergyStored() + " / " + menu.getDisplayedEnergyCapacity() + " FE")
+                        new TranslatableComponent("dn.energy.desc"),
+                        new TextComponent(menu.getDisplayedEnergyStored() + " / " + menu.getDisplayedEnergyCapacity() + " FE")
                 ),
                 java.util.Optional.empty(),
                 mouseX,

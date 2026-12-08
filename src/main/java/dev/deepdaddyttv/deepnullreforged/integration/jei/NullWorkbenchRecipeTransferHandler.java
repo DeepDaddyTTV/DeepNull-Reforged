@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.integration.jei;
 
+import net.minecraft.network.chat.TranslatableComponent;
 import dev.deepdaddyttv.deepnullreforged.network.NullWorkbenchPayloads;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
@@ -23,18 +24,13 @@ public final class NullWorkbenchRecipeTransferHandler implements IRecipeTransfer
     }
 
     @Override
-    public Class<? extends dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu> getContainerClass() {
+    public Class<dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu> getContainerClass() {
         return dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu.class;
     }
 
     @Override
-    public Optional<MenuType<dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu>> getMenuType() {
-        return Optional.of(dev.deepdaddyttv.deepnullreforged.registry.ModMenus.NULL_WORKBENCH_MENU.get());
-    }
-
-    @Override
-    public RecipeType<NullWorkbenchRecipes.CraftRecipe> getRecipeType() {
-        return NullWorkbenchRecipeCategory.RECIPE_TYPE;
+    public Class<NullWorkbenchRecipes.CraftRecipe> getRecipeClass() {
+        return NullWorkbenchRecipes.CraftRecipe.class;
     }
 
     @Override
@@ -47,7 +43,7 @@ public final class NullWorkbenchRecipeTransferHandler implements IRecipeTransfer
             boolean doTransfer
     ) {
         if (!NullWorkbenchTransferSupport.canTransfer(container, player, recipe)) {
-            return transferHelper.createUserErrorWithTooltip(Component.translatable("jei.deepnullreforged.transfer.missing"));
+            return transferHelper.createUserErrorWithTooltip(new TranslatableComponent("jei.deepnullreforged.transfer.missing"));
         }
 
         if (doTransfer) {

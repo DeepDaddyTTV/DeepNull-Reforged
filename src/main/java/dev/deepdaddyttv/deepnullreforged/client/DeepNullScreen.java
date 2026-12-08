@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import dev.deepdaddyttv.deepnullreforged.compat.ButtonBuilder;
 
 import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
@@ -32,7 +34,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
+import dev.deepdaddyttv.deepnullreforged.compat.IClientFluidTypeExtensions;
 import dev.deepdaddyttv.deepnullreforged.compat.FluidSpriteCache;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.items.SlotItemHandler;
@@ -174,7 +176,7 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
         super.init();
         latchedReorderSlot = -1;
         clearShiftQuickMoveState();
-        stoneworksAmountBox = new EditBox(font, 0, 0, DIALOGUE_WIDTH - (DIALOGUE_TEXT_PADDING_X * 2), DIALOGUE_TEXTBOX_HEIGHT, Component.translatable("dn.stoneworks_amount.desc"));
+        stoneworksAmountBox = new EditBox(font, 0, 0, DIALOGUE_WIDTH - (DIALOGUE_TEXT_PADDING_X * 2), DIALOGUE_TEXTBOX_HEIGHT, new TranslatableComponent("dn.stoneworks_amount.desc"));
         stoneworksAmountBox.setMaxLength(10);
         stoneworksAmountBox.setBordered(false);
         stoneworksAmountBox.setTextColor(0xFFFFFFFF);
@@ -182,7 +184,7 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
         stoneworksAmountBox.setFilter(value -> value.chars().allMatch(Character::isDigit));
         stoneworksAmountBox.setResponder(this::onStoneworksAmountChanged);
         addWidget(stoneworksAmountBox);
-        customExtractionBox = new EditBox(font, 0, 0, EXTRACT_FIELD_WIDTH - 2 * EXTRACT_FIELD_INSET, font.lineHeight, Component.translatable("dn.custom_extract_amount.desc"));
+        customExtractionBox = new EditBox(font, 0, 0, EXTRACT_FIELD_WIDTH - 2 * EXTRACT_FIELD_INSET, font.lineHeight, new TranslatableComponent("dn.custom_extract_amount.desc"));
         customExtractionBox.setMaxLength(10);
         customExtractionBox.setBordered(false);
         customExtractionBox.setTextColor(0xFFFFFFFF);
@@ -275,7 +277,7 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
             return tooltip;
         }
 
-        Component countLine = Component.literal("")
+        Component countLine = new TextComponent("")
                 .append(label("dn.count.desc", countText(stack)))
                 .withStyle(ChatFormatting.GRAY);
 
@@ -606,9 +608,9 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
         }
 
         List<Component> tooltip = List.of(
-                Component.translatable("dn.energy.desc"),
-                Component.literal(menu.getDisplayedEnergyStored() + " / " + menu.getDisplayedEnergyCapacity() + " FE"),
-                Component.translatable("dn.charging.desc").append(": ").append(Component.translatable(menu.isChargingEnabledDisplayed() ? "dn.enabled.desc" : "dn.disabled.desc"))
+                new TranslatableComponent("dn.energy.desc"),
+                new TextComponent(menu.getDisplayedEnergyStored() + " / " + menu.getDisplayedEnergyCapacity() + " FE"),
+                new TranslatableComponent("dn.charging.desc").append(": ").append(new TranslatableComponent(menu.isChargingEnabledDisplayed() ? "dn.enabled.desc" : "dn.disabled.desc"))
         );
         guiGraphics.renderTooltip(font, tooltip, Optional.empty(), mouseX, mouseY);
     }
@@ -713,15 +715,15 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
         }
 
         if (slot == null || !slot.hasItem() || !(slot instanceof SlotItemHandler)) {
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.hover_for_details.desc"), textX, lineY, textWidth, 0xFFC9D0DB);
+            lineY = drawWrapped(guiGraphics, new TranslatableComponent("dn.hover_for_details.desc"), textX, lineY, textWidth, 0xFFC9D0DB);
             lineY += 4;
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.alt_click_set.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.alt_arrow_move.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.middle_click_custom_extract.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.ctrl_click_change.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.p_click_toggle.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(guiGraphics, new TranslatableComponent("dn.alt_click_set.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(guiGraphics, new TranslatableComponent("dn.alt_arrow_move.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(guiGraphics, new TranslatableComponent("dn.middle_click_custom_extract.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(guiGraphics, new TranslatableComponent("dn.ctrl_click_change.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(guiGraphics, new TranslatableComponent("dn.p_click_toggle.desc"), textX, lineY, textWidth, 0xFF99A5B5);
             lineY += 4;
-            return drawWrapped(guiGraphics, Component.translatable("dn.upgrades_hint.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            return drawWrapped(guiGraphics, new TranslatableComponent("dn.upgrades_hint.desc"), textX, lineY, textWidth, 0xFF99A5B5);
         }
 
         int storageSlot = slot.index;
@@ -731,7 +733,7 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
         textX += 20;
         int besideIconWidth = Math.max(1, textWidth - 16);
         guiGraphics.renderItem(Stacks.copyWithCount(stack, 1), itemX, lineY);
-        lineY = drawWrapped(guiGraphics, Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(storageSlot + 1)), textX, lineY, besideIconWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(guiGraphics, new TranslatableComponent("dn.slot.desc").append(" ").append(Integer.toString(storageSlot + 1)), textX, lineY, besideIconWidth, 0xFFE8EDF5);
         lineY = drawWrapped(guiGraphics, stack.getHoverName(), textX, lineY, besideIconWidth, 0xFFFFFFFF);
         lineY = Math.max(lineY, itemY + 16) + 4;
         lineY = drawWrapped(guiGraphics, label("dn.count.desc", countText(stack)), textX - 20, lineY, textWidth, 0xFFE8EDF5);
@@ -749,17 +751,17 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
 
         int bodyWidth = Math.max(1, panelWidth - (INFO_PANEL_PADDING * 2));
         int lineY = startY;
-        lineY = drawWrapped(guiGraphics, Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(Math.max(1, slotIndex + 1))), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(guiGraphics, new TranslatableComponent("dn.slot.desc").append(" ").append(Integer.toString(Math.max(1, slotIndex + 1))), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFE8EDF5);
         if (fluidStack.isEmpty()) {
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.empty.desc"), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFFFFFFF);
+            lineY = drawWrapped(guiGraphics, new TranslatableComponent("dn.empty.desc"), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFFFFFFF);
             lineY += 4;
-            return drawWrapped(guiGraphics, Component.translatable("dn.fluid_empty_hint.desc"), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFF99A5B5);
+            return drawWrapped(guiGraphics, new TranslatableComponent("dn.fluid_empty_hint.desc"), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFF99A5B5);
         }
 
         lineY = drawWrapped(guiGraphics, fluidStack.getDisplayName(), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFFFFFFF);
         lineY += 4;
-        lineY = drawWrapped(guiGraphics, label("dn.amount.desc", Component.literal(fluidStack.getAmount() + " mB")), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFE8EDF5);
-        lineY = drawWrapped(guiGraphics, label("dn.capacity.desc", Component.literal(fluidCapacityText())), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(guiGraphics, label("dn.amount.desc", new TextComponent(fluidStack.getAmount() + " mB")), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(guiGraphics, label("dn.capacity.desc", new TextComponent(fluidCapacityText())), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFE8EDF5);
         return renderUpgradeSummary(guiGraphics, panelX, startY + INFO_TAB_HEIGHT - 30 - INFO_PANEL_PADDING, lineY, panelWidth);
     }
 
@@ -780,30 +782,30 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
         String key = menu.getDankInventory().isFluidOnly()
                 ? "item.deepnullreforged.damp_null_"
                 : "item.deepnullreforged.deep_null_";
-        return Component.translatable(key + menu.getTier().ordinalId());
+        return new TranslatableComponent(key + menu.getTier().ordinalId());
     }
 
     private Component label(String key, Component value) {
-        return Component.translatable(key).append(": ").append(value);
+        return new TranslatableComponent(key).append(": ").append(value);
     }
 
     private Component countText(ItemStack stack) {
         if (menu.getDankInventory().supportsLocking() && menu.getDankInventory().isLocked()) {
-            return Component.translatable("dn.infinite.desc");
+            return new TranslatableComponent("dn.infinite.desc");
         }
-        return Component.literal(DeepNullConfig.showFullDeepNullCounts()
+        return new TextComponent(DeepNullConfig.showFullDeepNullCounts()
                 ? DeepNullCountFormatter.formatExact(stack.getCount())
                 : DeepNullCountFormatter.formatCompact(stack.getCount()));
     }
 
     private Component tagText(int slotIndex) {
         if (!DeepNullConfig.isTagMatchingEnabled()) {
-            return Component.translatable("dn.disabled_by_config.desc");
+            return new TranslatableComponent("dn.disabled_by_config.desc");
         }
         if (!menu.getDankInventory().supportsTagMatching(slotIndex)) {
-            return Component.translatable("dn.not_oredicted.desc");
+            return new TranslatableComponent("dn.not_oredicted.desc");
         }
-        return Component.translatable(menu.getDankInventory().isTagMatchingEnabled(slotIndex) ? "dn.enabled.desc" : "dn.disabled.desc");
+        return new TranslatableComponent(menu.getDankInventory().isTagMatchingEnabled(slotIndex) ? "dn.enabled.desc" : "dn.disabled.desc");
     }
 
     private boolean isStorageItemSlot(Slot slot) {
@@ -840,21 +842,21 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
     }
 
     private Component trim(Component component, int maxWidth) {
-        return Component.literal(font.plainSubstrByWidth(component.getString(), maxWidth));
+        return new TextComponent(font.plainSubstrByWidth(component.getString(), maxWidth));
     }
 
     private Component lockLabel() {
-        return Component.translatable(menu.getDankInventory().isLocked() ? "dn.unlock.desc" : "dn.lock.desc");
+        return new TranslatableComponent(menu.getDankInventory().isLocked() ? "dn.unlock.desc" : "dn.lock.desc");
     }
 
     private Component chargingLabel() {
-        return Component.translatable(menu.isChargingEnabledDisplayed() ? "dn.charging_on.desc" : "dn.charging_off.desc");
+        return new TranslatableComponent(menu.isChargingEnabledDisplayed() ? "dn.charging_on.desc" : "dn.charging_off.desc");
     }
 
     private Component transferLockLabel() {
-        return Component.translatable("dn.item_output_mode.desc")
+        return new TranslatableComponent("dn.item_output_mode.desc")
                 .append(": ")
-                .append(Component.translatable(menu.getDankInventory().getTransferOutputMode().translationKey()));
+                .append(new TranslatableComponent(menu.getDankInventory().getTransferOutputMode().translationKey()));
     }
 
     public dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode toggleTransferOutputMode() {
@@ -888,9 +890,9 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
             guiGraphics.renderTooltip(
                     font,
                     List.of(
-                            Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(hovered.index + 1)),
-                            Component.translatable("dn.empty.desc"),
-                            Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText()))
+                            new TranslatableComponent("dn.slot.desc").append(" ").append(Integer.toString(hovered.index + 1)),
+                            new TranslatableComponent("dn.empty.desc"),
+                            new TranslatableComponent("dn.capacity.desc").append(": ").append(new TextComponent(fluidCapacityText()))
                     ),
                     java.util.Optional.empty(),
                     mouseX,
@@ -903,9 +905,9 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
                 font,
                 List.of(
                         fluidStack.getDisplayName(),
-                        Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(hovered.index + 1)),
-                        Component.translatable("dn.amount.desc").append(": ").append(Component.literal(fluidStack.getAmount() + " mB")),
-                        Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText()))
+                        new TranslatableComponent("dn.slot.desc").append(" ").append(Integer.toString(hovered.index + 1)),
+                        new TranslatableComponent("dn.amount.desc").append(": ").append(new TextComponent(fluidStack.getAmount() + " mB")),
+                        new TranslatableComponent("dn.capacity.desc").append(": ").append(new TextComponent(fluidCapacityText()))
                 ),
                 java.util.Optional.empty(),
                 mouseX,
@@ -1096,10 +1098,10 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
         int textX = panelX + 14;
 
         guiGraphics.blit(INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
-        InfoPanelScroll.fittedText(guiGraphics, font, Component.translatable("upgrade.stoneworks_upgrade.installed"), textX, panelY + 12, INFO_TAB_WIDTH - 24, 0xFFFFFFFF);
-        guiGraphics.drawString(font, Component.translatable("dn.stoneworks_amount.desc"), textX, panelY + 30, 0xFFC9D0DB, false);
+        InfoPanelScroll.fittedText(guiGraphics, font, new TranslatableComponent("upgrade.stoneworks_upgrade.installed"), textX, panelY + 12, INFO_TAB_WIDTH - 24, 0xFFFFFFFF);
+        guiGraphics.drawString(font, new TranslatableComponent("dn.stoneworks_amount.desc"), textX, panelY + 30, 0xFFC9D0DB, false);
         renderStoneworksAmountEditor(guiGraphics, mouseX, mouseY, partialTick);
-        guiGraphics.drawString(font, Component.translatable("dn.stoneworks_outputs.desc"), textX, panelY + 64, 0xFFC9D0DB, false);
+        guiGraphics.drawString(font, new TranslatableComponent("dn.stoneworks_outputs.desc"), textX, panelY + 64, 0xFFC9D0DB, false);
         List<StoneworksMaterial> materials = menu.getVisibleStoneworksMaterials();
         int startX = textX;
         int startY = panelY + STONEWORKS_GRID_START_Y;
@@ -1127,8 +1129,8 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
 
         ItemStack displayStack = menu.getStoneworksDisplayStack(material);
         List<Component> tooltip = new ArrayList<>();
-        tooltip.add(displayStack.isEmpty() ? Component.literal(material.name()) : displayStack.getHoverName());
-        tooltip.add(Component.translatable(menu.isStoneworksMonitoring(material) ? "dn.monitoring_on.desc" : "dn.monitoring_off.desc"));
+        tooltip.add(displayStack.isEmpty() ? new TextComponent(material.name()) : displayStack.getHoverName());
+        tooltip.add(new TranslatableComponent(menu.isStoneworksMonitoring(material) ? "dn.monitoring_on.desc" : "dn.monitoring_off.desc"));
         guiGraphics.renderTooltip(font, tooltip, Optional.empty(), mouseX, mouseY);
     }
 
@@ -1293,11 +1295,11 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
         Rect2i dialog = customExtractionDialogBounds();
         guiGraphics.fill(popup.getX(), popup.getY(), popup.getX() + popup.getWidth(), popup.getY() + popup.getHeight(), 0xF0121820);
         guiGraphics.renderOutline(popup.getX(), popup.getY(), popup.getWidth(), popup.getHeight(), selectedPaletteColor(0xFF));
-        Component heading = Component.translatable("dn.custom_extract_limit.desc");
+        Component heading = new TranslatableComponent("dn.custom_extract_limit.desc");
         guiGraphics.drawString(font, heading, popup.getX() + 8, popup.getY() + 6, 0xFFFFFFFF, false);
         if (customExtractionApplyAll) {
             // Sits on the heading row, right-aligned, so it never collides with the number field below.
-            Component applyAll = Component.translatable("dn.apply_all.desc");
+            Component applyAll = new TranslatableComponent("dn.apply_all.desc");
             int labelX = popup.getX() + 8 + font.width(heading) + 6;
             int labelWidth = popup.getX() + popup.getWidth() - 8 - labelX;
             int drawnWidth = Math.min(labelWidth, font.width(applyAll));
@@ -1317,13 +1319,13 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
         int selectedIndex = NullExtractionPresets.indexOf(customExtractionMode, parseCustomExtractionAmount());
         int selectedX = extractionStopX(slider, selectedIndex);
         guiGraphics.fill(selectedX - 3, centerY - 3, selectedX + 4, centerY + 4, selectedPaletteColor(0xFF));
-        guiGraphics.drawString(font, Component.literal("\uD83D\uDD12"), extractionStopX(slider, NullExtractionPresets.stopCount() - 1) - 3, slider.getY() - 10, 0xFFFFFFFF, false);
+        guiGraphics.drawString(font, new TextComponent("\uD83D\uDD12"), extractionStopX(slider, NullExtractionPresets.stopCount() - 1) - 3, slider.getY() - 10, 0xFFFFFFFF, false);
 
         guiGraphics.fill(dialog.getX(), dialog.getY(), dialog.getX() + dialog.getWidth(), dialog.getY() + dialog.getHeight(), 0xFF1B222A);
         guiGraphics.renderOutline(dialog.getX(), dialog.getY(), dialog.getWidth(), dialog.getHeight(),
                 extractionEditReady && customExtractionBox.isFocused() ? selectedPaletteColor(0xFF) : EXTRACT_TRACK_COLOR);
-        drawEditorButton(guiGraphics, customExtractionUndoButtonBounds(), Component.translatable("dn.undo.desc"), extractionEditReady);
-        drawEditorButton(guiGraphics, customExtractionApplyButtonBounds(), Component.translatable("dn.apply.desc"), extractionEditReady);
+        drawEditorButton(guiGraphics, customExtractionUndoButtonBounds(), new TranslatableComponent("dn.undo.desc"), extractionEditReady);
+        drawEditorButton(guiGraphics, customExtractionApplyButtonBounds(), new TranslatableComponent("dn.apply.desc"), extractionEditReady);
         customExtractionBox.render(guiGraphics.pose(), mouseX, mouseY, partialTick);
         guiGraphics.pose().popPose();
     }
@@ -1877,7 +1879,7 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
 
     private String fluidCapacityText() {
         int capacity = menu.getDankInventory().getFluidCapacity();
-        return capacity == Integer.MAX_VALUE ? Component.translatable("dn.infinite.desc").getString() : capacity + " mB";
+        return capacity == Integer.MAX_VALUE ? new TranslatableComponent("dn.infinite.desc").getString() : capacity + " mB";
     }
 
     private int getReorderTargetSlot(int sourceSlot, int keyCode) {

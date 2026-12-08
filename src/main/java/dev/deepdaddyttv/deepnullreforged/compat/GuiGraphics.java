@@ -104,7 +104,21 @@ public class GuiGraphics extends GuiComponent {
     // ---- scissor ----
 
     public void enableScissor(int minX, int minY, int maxX, int maxY, boolean unused) {
-        GuiComponent.enableScissor(minX, minY, maxX, maxY);
+        enableScissor(minX, minY, maxX, maxY);
+    }
+
+    /** GUI-space scissor; 1.18.2 has no GuiComponent helper, so scale to window pixels here. */
+    public void enableScissor(int minX, int minY, int maxX, int maxY) {
+        com.mojang.blaze3d.platform.Window window = net.minecraft.client.Minecraft.getInstance().getWindow();
+        double scale = window.getGuiScale();
+        int width = Math.max(0, maxX - minX);
+        int height = Math.max(0, maxY - minY);
+        RenderSystem.enableScissor((int) (minX * scale), (int) (window.getHeight() - maxY * scale),
+                (int) (width * scale), (int) (height * scale));
+    }
+
+    public void disableScissor() {
+        RenderSystem.disableScissor();
     }
 
     // ---- textures ----

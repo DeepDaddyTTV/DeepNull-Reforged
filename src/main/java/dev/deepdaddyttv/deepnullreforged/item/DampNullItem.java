@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import org.jetbrains.annotations.Nullable;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
@@ -20,41 +22,41 @@ public class DampNullItem extends DeepNullItem {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable net.minecraft.world.level.Level level, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         DeepNullInventory inventory = new DeepNullInventory(tier(), stack, (level == null ? null : level.registryAccess()), null);
-        tooltipComponents.add(Component.translatable("dn.number_of_tanks.desc")
-                .append(Component.literal(": " + tier().dampNullTankCount()).withStyle(ChatFormatting.GRAY)));
-        String capacity = tier().creative() ? Component.translatable("dn.infinite.desc").getString() : Integer.toString(tier().fluidCapacity() / 1000);
-        tooltipComponents.add(Component.literal(capacity + " ")
-                .append(Component.translatable("dn.buckets_per_tank.desc"))
+        tooltipComponents.add(new TranslatableComponent("dn.number_of_tanks.desc")
+                .append(new TextComponent(": " + tier().dampNullTankCount()).withStyle(ChatFormatting.GRAY)));
+        String capacity = tier().creative() ? new TranslatableComponent("dn.infinite.desc").getString() : Integer.toString(tier().fluidCapacity() / 1000);
+        tooltipComponents.add(new TextComponent(capacity + " ")
+                .append(new TranslatableComponent("dn.buckets_per_tank.desc"))
                 .withStyle(ChatFormatting.GRAY));
         if (inventory.hasAnyFluid()) {
-            tooltipComponents.add(Component.translatable("dn.fluid.desc")
+            tooltipComponents.add(new TranslatableComponent("dn.fluid.desc")
                     .append(": ")
                     .append(inventory.getSelectedFluid().getDisplayName())
                     .withStyle(ChatFormatting.GRAY));
         } else if (inventory.hasAnyChemical()) {
             StoredChemical selectedChemical = inventory.getSelectedChemical();
             if (!selectedChemical.isEmpty()) {
-                tooltipComponents.add(Component.translatable("dn.chemical.desc")
+                tooltipComponents.add(new TranslatableComponent("dn.chemical.desc")
                         .append(": ")
                         .append(selectedChemical.getHoverName())
                         .withStyle(ChatFormatting.GRAY));
             }
         }
         if (inventory.hasStoneGeneratorUpgrade()) {
-            tooltipComponents.add(Component.translatable("item.deepnullreforged.stone_generator_upgrade")
+            tooltipComponents.add(new TranslatableComponent("item.deepnullreforged.stone_generator_upgrade")
                     .append(": ")
                     .append(inventory.getStoneGeneratorVariant().displayName())
                     .withStyle(ChatFormatting.GRAY));
         } else if (inventory.hasObsidianGeneratorUpgrade()) {
-            tooltipComponents.add(Component.translatable("item.deepnullreforged.obsidian_generator_upgrade")
+            tooltipComponents.add(new TranslatableComponent("item.deepnullreforged.obsidian_generator_upgrade")
                     .withStyle(ChatFormatting.GRAY));
         }
         if (inventory.hasSpongeUpgrade()) {
-            tooltipComponents.add(Component.translatable("item.deepnullreforged.sponge_upgrade")
+            tooltipComponents.add(new TranslatableComponent("item.deepnullreforged.sponge_upgrade")
                     .withStyle(ChatFormatting.GRAY));
         }
         if (inventory.hasGasUpgrade()) {
-            tooltipComponents.add(Component.translatable("item.deepnullreforged.gas_upgrade")
+            tooltipComponents.add(new TranslatableComponent("item.deepnullreforged.gas_upgrade")
                     .withStyle(ChatFormatting.GRAY));
         }
     }

@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.block.entity;
 
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.core.Direction;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.common.capabilities.Capability;
@@ -173,9 +175,9 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
 
     public Component getSyncStatus() {
         return switch (syncAction) {
-            case BACKUP -> Component.translatable("container.deepnullreforged.null_workbench.backup");
-            case RESTORE -> Component.translatable("container.deepnullreforged.null_workbench.restore");
-            case NONE -> Component.empty();
+            case BACKUP -> new TranslatableComponent("container.deepnullreforged.null_workbench.backup");
+            case RESTORE -> new TranslatableComponent("container.deepnullreforged.null_workbench.restore");
+            case NONE -> TextComponent.EMPTY.copy();
         };
     }
 

@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
+import net.minecraft.network.chat.TranslatableComponent;
 import org.jetbrains.annotations.Nullable;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -27,26 +28,26 @@ public class DeepNullUpgradeItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable net.minecraft.world.level.Level level, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        tooltipComponents.add(Component.translatable("upgrade." + type.itemId() + ".desc").withStyle(ChatFormatting.GRAY));
+        tooltipComponents.add(new TranslatableComponent("upgrade." + type.itemId() + ".desc").withStyle(ChatFormatting.GRAY));
         tooltipComponents.add(upgradeKindLabel(stack).withStyle(ChatFormatting.GRAY));
-        tooltipComponents.add(Component.translatable("upgrade." + type.itemId() + ".tiers", supportedTierLabel()).withStyle(ChatFormatting.DARK_GRAY));
+        tooltipComponents.add(new TranslatableComponent("upgrade." + type.itemId() + ".tiers", supportedTierLabel()).withStyle(ChatFormatting.DARK_GRAY));
     }
 
     protected MutableComponent upgradeKindLabel(ItemStack stack) {
         return switch (type) {
-            case STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS -> Component.translatable("upgrade.kind.dampnull");
-            case ENDER -> Component.translatable("upgrade.kind.anynull");
-            default -> Component.translatable("upgrade.kind.deepnull");
+            case STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS -> new TranslatableComponent("upgrade.kind.dampnull");
+            case ENDER -> new TranslatableComponent("upgrade.kind.anynull");
+            default -> new TranslatableComponent("upgrade.kind.deepnull");
         };
     }
 
     protected Component supportedTierLabel() {
         return switch (type) {
-            case FILTER -> Component.translatable("upgrade.tiers.iron_plus");
-            case FLUID -> Component.translatable("upgrade.tiers.every_tier");
-            case ENERGY -> Component.translatable("upgrade.tiers.diamond_plus");
-            case DEEP_ENERGY -> Component.translatable("upgrade.tiers.emerald_only");
-            case AUTO_FEEDING, AUTO_SMELTING, BASIC_COMPRESSION, ADVANCED_COMPRESSION, STONEWORKS, STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS, ENDER -> Component.translatable("upgrade.tiers.every_tier");
+            case FILTER -> new TranslatableComponent("upgrade.tiers.iron_plus");
+            case FLUID -> new TranslatableComponent("upgrade.tiers.every_tier");
+            case ENERGY -> new TranslatableComponent("upgrade.tiers.diamond_plus");
+            case DEEP_ENERGY -> new TranslatableComponent("upgrade.tiers.emerald_only");
+            case AUTO_FEEDING, AUTO_SMELTING, BASIC_COMPRESSION, ADVANCED_COMPRESSION, STONEWORKS, STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS, ENDER -> new TranslatableComponent("upgrade.tiers.every_tier");
         };
     }
 }

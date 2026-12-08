@@ -21,9 +21,9 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraftforge.client.event.EntityRenderersEvent;
-import net.minecraftforge.client.event.ModelEvent;
-import net.minecraftforge.client.event.RegisterColorHandlersEvent;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.event.ModelRegistryEvent;
+import net.minecraftforge.client.event.ColorHandlerEvent;
+import net.minecraftforge.client.ClientRegistry;
 import org.lwjgl.glfw.GLFW;
 
 @Mod.EventBusSubscriber(modid = DeepNullReforged.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -61,27 +61,27 @@ public final class ClientModEvents {
     }
 
     @SubscribeEvent
-    public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
-        event.register(NEXT_ITEM);
-        event.register(PREVIOUS_ITEM);
-        event.register(OPEN_DEEP_NULL);
-        event.register(TOGGLE_TRANSFER_LOCK);
-        event.register(TOGGLE_TRANSFER_DIRECTION);
-        event.register(TOGGLE_SPONGE);
-        event.register(TOGGLE_HUD);
-        event.register(TOGGLE_AUTO_PICKUP);
-        event.register(TOGGLE_GLOBAL_AUTO_PICKUP);
-        event.register(TOGGLE_AUTO_FEEDING);
-        event.register(TOGGLE_AUTO_SMELTING);
-        event.register(CYCLE_STONE_GENERATOR);
-        event.register(GUI_PRIMARY_ACTION);
-        event.register(GUI_SECONDARY_ACTION);
-        event.register(GUI_TERTIARY_ACTION);
-        event.register(NULL_SHORTCUT_SWAP);
-        event.register(NULL_SHORTCUT_MERGE);
-        event.register(NULL_SHORTCUT_CLEAR);
-        event.register(NULL_SHORTCUT_SELECT);
-        event.register(NULL_SHORTCUT_CYCLE);
+    public static void registerKeyMappings(FMLClientSetupEvent event) {
+        ClientRegistry.registerKeyBinding(NEXT_ITEM);
+        ClientRegistry.registerKeyBinding(PREVIOUS_ITEM);
+        ClientRegistry.registerKeyBinding(OPEN_DEEP_NULL);
+        ClientRegistry.registerKeyBinding(TOGGLE_TRANSFER_LOCK);
+        ClientRegistry.registerKeyBinding(TOGGLE_TRANSFER_DIRECTION);
+        ClientRegistry.registerKeyBinding(TOGGLE_SPONGE);
+        ClientRegistry.registerKeyBinding(TOGGLE_HUD);
+        ClientRegistry.registerKeyBinding(TOGGLE_AUTO_PICKUP);
+        ClientRegistry.registerKeyBinding(TOGGLE_GLOBAL_AUTO_PICKUP);
+        ClientRegistry.registerKeyBinding(TOGGLE_AUTO_FEEDING);
+        ClientRegistry.registerKeyBinding(TOGGLE_AUTO_SMELTING);
+        ClientRegistry.registerKeyBinding(CYCLE_STONE_GENERATOR);
+        ClientRegistry.registerKeyBinding(GUI_PRIMARY_ACTION);
+        ClientRegistry.registerKeyBinding(GUI_SECONDARY_ACTION);
+        ClientRegistry.registerKeyBinding(GUI_TERTIARY_ACTION);
+        ClientRegistry.registerKeyBinding(NULL_SHORTCUT_SWAP);
+        ClientRegistry.registerKeyBinding(NULL_SHORTCUT_MERGE);
+        ClientRegistry.registerKeyBinding(NULL_SHORTCUT_CLEAR);
+        ClientRegistry.registerKeyBinding(NULL_SHORTCUT_SELECT);
+        ClientRegistry.registerKeyBinding(NULL_SHORTCUT_CYCLE);
     }
 
     public static boolean isPrimaryGuiButton(int button) {
@@ -97,7 +97,7 @@ public final class ClientModEvents {
     }
 
     @SubscribeEvent
-    public static void registerAdditionalModels(ModelEvent.RegisterAdditional event) {
+    public static void registerAdditionalModels(ModelRegistryEvent event) {
         DeepNullItemRendering.registerAdditionalModels(event);
     }
 
@@ -107,8 +107,8 @@ public final class ClientModEvents {
     }
 
     @SubscribeEvent
-    public static void registerItemColors(RegisterColorHandlersEvent.Item event) {
-        event.register((stack, tintIndex) -> {
+    public static void registerItemColors(ColorHandlerEvent.Item event) {
+        event.getItemColors().register((stack, tintIndex) -> {
                     if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || tintIndex < 0 || tintIndex > 1) {
                         return 0xFFFFFF;
                     }

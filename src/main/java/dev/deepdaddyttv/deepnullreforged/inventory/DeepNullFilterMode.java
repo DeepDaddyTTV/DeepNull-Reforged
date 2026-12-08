@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.inventory;
 
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -33,7 +34,7 @@ public enum DeepNullFilterMode {
     }
 
     public Component displayName() {
-        return Component.translatable("filter.mode." + id);
+        return new TranslatableComponent("filter.mode." + id);
     }
 
     public boolean usesGhostSlots() {

@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
 
 import com.mojang.blaze3d.platform.NativeImage;
@@ -28,7 +30,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fml.ModList;
-import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
+import dev.deepdaddyttv.deepnullreforged.compat.IClientFluidTypeExtensions;
 import dev.deepdaddyttv.deepnullreforged.compat.FluidSpriteCache;
 import net.minecraftforge.fluids.FluidStack;
 import dev.deepdaddyttv.deepnullreforged.compat.PacketDistributor;
@@ -678,10 +680,10 @@ public class DeepNullFluidScreen extends CompatContainerScreen<DeepNullMenu> imp
             guiGraphics.renderTooltip(
                     font,
                     List.of(
-                            Component.translatable("dn.empty.desc"),
-                            Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText())),
-                            Component.translatable(chemicalTransferHintKey()),
-                            Component.translatable("dn.shift_click_clear_tank.desc")
+                            new TranslatableComponent("dn.empty.desc"),
+                            new TranslatableComponent("dn.capacity.desc").append(": ").append(new TextComponent(fluidCapacityText())),
+                            new TranslatableComponent(chemicalTransferHintKey()),
+                            new TranslatableComponent("dn.shift_click_clear_tank.desc")
                     ),
                     Optional.empty(),
                     mouseX,
@@ -694,9 +696,9 @@ public class DeepNullFluidScreen extends CompatContainerScreen<DeepNullMenu> imp
                 font,
                 List.of(
                         fluidStack.isEmpty() ? chemicalStack.getHoverName() : fluidStack.getDisplayName(),
-                        Component.translatable("dn.amount.desc").append(": ").append(Component.literal(fluidAmountText(fluidStack, chemicalStack))),
-                        Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText())),
-                        Component.translatable("dn.shift_click_clear_tank.desc")
+                        new TranslatableComponent("dn.amount.desc").append(": ").append(new TextComponent(fluidAmountText(fluidStack, chemicalStack))),
+                        new TranslatableComponent("dn.capacity.desc").append(": ").append(new TextComponent(fluidCapacityText())),
+                        new TranslatableComponent("dn.shift_click_clear_tank.desc")
                 ),
                 Optional.empty(),
                 mouseX,
@@ -768,20 +770,20 @@ public class DeepNullFluidScreen extends CompatContainerScreen<DeepNullMenu> imp
                 : StoredChemical.EMPTY;
 
         if (fluidStack.isEmpty() && chemicalStack.isEmpty()) {
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.fluid_hover_for_details.desc"), textX, lineY, textWidth, 0xFFC9D0DB);
+            lineY = drawWrapped(guiGraphics, new TranslatableComponent("dn.fluid_hover_for_details.desc"), textX, lineY, textWidth, 0xFFC9D0DB);
             lineY += 4;
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.left_click_select_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            return drawWrapped(guiGraphics, Component.translatable(chemicalTransferHintKey()), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(guiGraphics, new TranslatableComponent("dn.left_click_select_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(guiGraphics, new TranslatableComponent("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            return drawWrapped(guiGraphics, new TranslatableComponent(chemicalTransferHintKey()), textX, lineY, textWidth, 0xFF99A5B5);
         }
 
         lineY = drawWrapped(guiGraphics, fluidStack.isEmpty() ? chemicalStack.getHoverName() : fluidStack.getDisplayName(), textX, lineY, textWidth, 0xFFFFFFFF);
         lineY += 4;
-        lineY = drawWrapped(guiGraphics, Component.translatable("dn.amount.desc").append(": ").append(Component.literal(fluidAmountText(fluidStack, chemicalStack))), textX, lineY, textWidth, 0xFFE8EDF5);
-        lineY = drawWrapped(guiGraphics, Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText())), textX, lineY, textWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(guiGraphics, new TranslatableComponent("dn.amount.desc").append(": ").append(new TextComponent(fluidAmountText(fluidStack, chemicalStack))), textX, lineY, textWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(guiGraphics, new TranslatableComponent("dn.capacity.desc").append(": ").append(new TextComponent(fluidCapacityText())), textX, lineY, textWidth, 0xFFE8EDF5);
         lineY += 4;
-        lineY = drawWrapped(guiGraphics, Component.translatable("dn.left_click_select_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-        return drawWrapped(guiGraphics, Component.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+        lineY = drawWrapped(guiGraphics, new TranslatableComponent("dn.left_click_select_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+        return drawWrapped(guiGraphics, new TranslatableComponent("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
     }
 
     private void renderStoneGeneratorPanel(GuiGraphics guiGraphics) {
@@ -791,8 +793,8 @@ public class DeepNullFluidScreen extends CompatContainerScreen<DeepNullMenu> imp
         int lineY = panelY + 12;
 
         guiGraphics.blit(INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
-        guiGraphics.drawString(font, Component.translatable("upgrade.stone_generator_upgrade.installed"), textX, lineY, 0xFFFFFFFF, false);
-        guiGraphics.drawString(font, Component.translatable("dn.stone_generator_select.desc"), textX, panelY + STONE_PANEL_LABEL_Y, 0xFFC9D0DB, false);
+        guiGraphics.drawString(font, new TranslatableComponent("upgrade.stone_generator_upgrade.installed"), textX, lineY, 0xFFFFFFFF, false);
+        guiGraphics.drawString(font, new TranslatableComponent("dn.stone_generator_select.desc"), textX, panelY + STONE_PANEL_LABEL_Y, 0xFFC9D0DB, false);
 
         StoneGeneratorVariant selected = menu.getStoneGeneratorVariant();
         int startX = textX;
@@ -808,11 +810,11 @@ public class DeepNullFluidScreen extends CompatContainerScreen<DeepNullMenu> imp
         }
 
         int detailY = startY + 54;
-        drawWrapped(guiGraphics, Component.translatable("dn.stone_generator_rate.desc", menu.getDankInventory().getStoneGenerationRate()), textX, detailY, INFO_PANEL_WIDTH - 24, 0xFFE8EDF5);
+        drawWrapped(guiGraphics, new TranslatableComponent("dn.stone_generator_rate.desc", menu.getDankInventory().getStoneGenerationRate()), textX, detailY, INFO_PANEL_WIDTH - 24, 0xFFE8EDF5);
     }
 
     private Component infoPanelTitle() {
-        return Component.translatable("item.deepnullreforged.damp_null_" + menu.getTier().ordinalId());
+        return new TranslatableComponent("item.deepnullreforged.damp_null_" + menu.getTier().ordinalId());
     }
 
     public Rect2i getInfoPanelArea() {
@@ -837,12 +839,12 @@ public class DeepNullFluidScreen extends CompatContainerScreen<DeepNullMenu> imp
 
     private String fluidCapacityText() {
         int capacity = menu.getDankInventory().getFluidCapacity();
-        return capacity == Integer.MAX_VALUE ? Component.translatable("dn.infinite.desc").getString() : capacity + " mB";
+        return capacity == Integer.MAX_VALUE ? new TranslatableComponent("dn.infinite.desc").getString() : capacity + " mB";
     }
 
     private String fluidAmountText(FluidStack fluidStack, StoredChemical chemicalStack) {
         return menu.getTier().creative()
-                ? Component.translatable("dn.infinite.desc").getString()
+                ? new TranslatableComponent("dn.infinite.desc").getString()
                 : (!fluidStack.isEmpty() ? fluidStack.getAmount() : chemicalStack.amount()) + " mB";
     }
 
@@ -906,12 +908,12 @@ public class DeepNullFluidScreen extends CompatContainerScreen<DeepNullMenu> imp
             return List.of();
         }
 
-        Optional<Resource> resource = minecraft.getResourceManager().getResource(texture);
-        if (resource.isEmpty()) {
+        if (!minecraft.getResourceManager().hasResource(texture)) {
             return List.of();
         }
 
-        try (var stream = resource.get().open();
+        try (Resource resource = minecraft.getResourceManager().getResource(texture);
+             var stream = resource.getInputStream();
              NativeImage image = NativeImage.read(stream)) {
             return measureTankWindows(image);
         } catch (IOException exception) {
@@ -1016,9 +1018,9 @@ public class DeepNullFluidScreen extends CompatContainerScreen<DeepNullMenu> imp
     }
 
     private Component transferLockLabel() {
-        return Component.translatable("dn.fluid_output_mode.desc")
+        return new TranslatableComponent("dn.fluid_output_mode.desc")
                 .append(": ")
-                .append(Component.translatable(menu.getDankInventory().getTransferOutputMode().translationKey()));
+                .append(new TranslatableComponent(menu.getDankInventory().getTransferOutputMode().translationKey()));
     }
 
     public dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode toggleTransferOutputMode() {

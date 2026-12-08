@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.inventory;
 
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.network.chat.Component;
 
 public enum ItemExtractionMode {
@@ -50,14 +51,14 @@ public enum ItemExtractionMode {
     }
 
     public Component tooltip(int amountOverride) {
-        Component base = Component.translatable(translationKey);
+        Component base = new TranslatableComponent(translationKey);
         if (this == CUSTOM) {
             return base.copy().append(" ").append(Integer.toString(Math.max(0, amountOverride)));
         }
         if (numericSuffix != null) {
             return base.copy().append(" ").append(Integer.toString(numericSuffix));
         }
-        return KEEP_ALL == this ? Component.translatable("dn.do.desc").append(" ").append(base) : base;
+        return KEEP_ALL == this ? new TranslatableComponent("dn.do.desc").append(" ").append(base) : base;
     }
 
     public ItemExtractionMode cycle(boolean forward) {
