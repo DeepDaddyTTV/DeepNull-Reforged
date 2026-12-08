@@ -385,7 +385,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             return remainder(stack, inserted);
         }
 
-        if (!ItemStack.isSameItemSameComponents(generatorBuffer, stack)) {
+        if (!ItemStack.isSameItemSameTags(generatorBuffer, stack)) {
             return stack;
         }
 

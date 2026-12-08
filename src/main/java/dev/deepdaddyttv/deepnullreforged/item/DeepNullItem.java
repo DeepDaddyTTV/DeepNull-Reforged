@@ -3,7 +3,6 @@ package dev.deepdaddyttv.deepnullreforged.item;
 import dev.deepdaddyttv.deepnullreforged.capability.DeepNullFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.integration.ae2.Ae2TransferCompat;
-import dev.deepdaddyttv.deepnullreforged.integration.refinedstorage.RefinedStorageTransferCompat;
 import dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismTransferCompat;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -224,7 +223,7 @@ public class DeepNullItem extends Item {
         int used = before - workingCopy.getCount();
         if (used > 0) {
             inventory.extractItem(selectedSlot, used, false);
-        } else if (!ItemStack.isSameItemSameComponents(selectedStack, workingCopy)) {
+        } else if (!ItemStack.isSameItemSameTags(selectedStack, workingCopy)) {
             inventory.extractItem(selectedSlot, 1, false);
             if (!workingCopy.isEmpty()) {
                 player.getInventory().placeItemBackInInventory(workingCopy);
@@ -235,7 +234,7 @@ public class DeepNullItem extends Item {
 
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity interactionTarget, InteractionHand usedHand) {
-        DeepNullInventory inventory = new DeepNullInventory(tier, stack, player.level().registryAccess(), null);
+        DeepNullInventory inventory = new DeepNullInventory(tier, stack, player.getLevel().registryAccess(), null);
         if (inventory.isFluidOnly()) {
             return InteractionResult.PASS;
         }
@@ -246,7 +245,7 @@ public class DeepNullItem extends Item {
         }
 
         InteractionResultHolder<ItemStack> result = proxyStoredItemUse(
-                player.level(),
+                player.getLevel(),
                 player,
                 usedHand,
                 stack,
@@ -315,7 +314,7 @@ public class DeepNullItem extends Item {
         ItemStack beforeRefresh = stack.copy();
         DeepNullInventory inventory = new DeepNullInventory(tier, stack, level.registryAccess(), null);
         // Opening the inventory can refresh an Ender mirror; push the new contents to open menus.
-        if (!ItemStack.isSameItemSameComponents(beforeRefresh, stack)) {
+        if (!ItemStack.isSameItemSameTags(beforeRefresh, stack)) {
             player.getInventory().setChanged();
             if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
                 serverPlayer.inventoryMenu.broadcastChanges();
@@ -416,7 +415,7 @@ public class DeepNullItem extends Item {
             if (candidate.isEmpty() || !(candidate.getItem() instanceof DampNullItem dampNullItem)) {
                 continue;
             }
-            DeepNullInventory dampInventory = new DeepNullInventory(dampNullItem.tier(), candidate, player.level().registryAccess(), null);
+            DeepNullInventory dampInventory = new DeepNullInventory(dampNullItem.tier(), candidate, player.getLevel().registryAccess(), null);
             if (dampInventory.containsFluidAmountAtLeast(Fluids.WATER, FluidType.BUCKET_VOLUME)) {
                 return true;
             }
@@ -425,7 +424,7 @@ public class DeepNullItem extends Item {
             if (candidate.isEmpty() || !(candidate.getItem() instanceof DampNullItem dampNullItem)) {
                 continue;
             }
-            DeepNullInventory dampInventory = new DeepNullInventory(dampNullItem.tier(), candidate, player.level().registryAccess(), null);
+            DeepNullInventory dampInventory = new DeepNullInventory(dampNullItem.tier(), candidate, player.getLevel().registryAccess(), null);
             if (dampInventory.containsFluidAmountAtLeast(Fluids.WATER, FluidType.BUCKET_VOLUME)) {
                 return true;
             }
@@ -551,7 +550,7 @@ public class DeepNullItem extends Item {
             ItemStack resultStack
     ) {
         ItemStack originalSingle = originalSelected.copyWithCount(1);
-        if (ItemStack.isSameItemSameComponents(originalSingle, resultStack)
+        if (ItemStack.isSameItemSameTags(originalSingle, resultStack)
                 && resultStack.getCount() == originalSingle.getCount()) {
             return;
         }
@@ -674,7 +673,7 @@ public class DeepNullItem extends Item {
                 continue;
             }
 
-            ItemStack resultStack = candidate.copyWithCount(1).finishUsingItem(player.level(), player);
+            ItemStack resultStack = candidate.copyWithCount(1).finishUsingItem(player.getLevel(), player);
             applyStoredUseResult(player, inventory, slot, candidate, resultStack);
             return;
         }
@@ -708,7 +707,7 @@ public class DeepNullItem extends Item {
                 continue;
             }
 
-            DeepNullInventory targetInventory = new DeepNullInventory(deepNullItem.tier(), candidateStack, player.level().registryAccess(), null);
+            DeepNullInventory targetInventory = new DeepNullInventory(deepNullItem.tier(), candidateStack, player.getLevel().registryAccess(), null);
             boolean matchesPreference = preferExistingMatch
                     ? targetInventory.containsGeneratorSeedStack(generated)
                     : !targetInventory.containsGeneratorSeedStack(generated) && targetInventory.allowsGeneratedOutput(generated);
@@ -737,12 +736,6 @@ public class DeepNullItem extends Item {
             }
         }
 
-        if (ModList.get().isLoaded("refinedstorage")) {
-            InteractionResult refinedStorageResult = RefinedStorageTransferCompat.tryShiftItemTransfer(context, inventory);
-            if (refinedStorageResult != null) {
-                return refinedStorageResult;
-            }
-        }
 
         IItemHandler target = getBlockItemHandler(context);
         if (target == null) {
@@ -781,12 +774,6 @@ public class DeepNullItem extends Item {
             }
         }
 
-        if (ModList.get().isLoaded("refinedstorage")) {
-            InteractionResult refinedStorageResult = RefinedStorageTransferCompat.tryShiftFluidTransfer(context, inventory);
-            if (refinedStorageResult != null) {
-                return refinedStorageResult;
-            }
-        }
 
         IFluidHandler target = getBlockFluidHandler(context);
         if (target == null) {

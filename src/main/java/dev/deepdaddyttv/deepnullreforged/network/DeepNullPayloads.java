@@ -261,7 +261,7 @@ public final class DeepNullPayloads {
             return;
         }
 
-        if (menu.getDockPos() != null && player.level().getBlockEntity(menu.getDockPos()) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
+        if (menu.getDockPos() != null && player.getLevel().getBlockEntity(menu.getDockPos()) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
             syncDockContentMode(dock, viewMode);
             DeepNullMenuOpener.openDock(player, dock, viewMode);
         }
@@ -272,7 +272,7 @@ public final class DeepNullPayloads {
             return;
         }
 
-        DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), stack, player.level().registryAccess(), null);
+        DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), stack, player.getLevel().registryAccess(), null);
         if (inventory.isFluidOnly()) {
             inventory.setContentMode(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullContentMode.FLUIDS);
             return;
@@ -296,7 +296,7 @@ public final class DeepNullPayloads {
             return;
         }
 
-        DeepNullInventory dankInventory = new DeepNullInventory(deepNullItem.tier(), stack, player.level().registryAccess(), null);
+        DeepNullInventory dankInventory = new DeepNullInventory(deepNullItem.tier(), stack, player.getLevel().registryAccess(), null);
         dankInventory.setSelectedSlot(payload.selectedSlot());
     }
 
@@ -589,7 +589,7 @@ public final class DeepNullPayloads {
             return;
         }
 
-        DeepNullInventory deepNullInventory = new DeepNullInventory(deepNullItem.tier(), stack, player.level().registryAccess(), null);
+        DeepNullInventory deepNullInventory = new DeepNullInventory(deepNullItem.tier(), stack, player.getLevel().registryAccess(), null);
         action.accept(deepNullInventory);
     }
 
@@ -597,7 +597,7 @@ public final class DeepNullPayloads {
         if (!DeepNullConfig.enableJeiCraftingTransfer()) {
             return;
         }
-        RecipeHolder<?> recipeHolder = player.serverLevel().getRecipeManager().byKey(payload.recipeId()).orElse(null);
+        RecipeHolder<?> recipeHolder = player.getLevel().getRecipeManager().byKey(payload.recipeId()).orElse(null);
         if (!(recipeHolder instanceof RecipeHolder<?> rawHolder) || !(rawHolder.value() instanceof CraftingRecipe)) {
             return;
         }

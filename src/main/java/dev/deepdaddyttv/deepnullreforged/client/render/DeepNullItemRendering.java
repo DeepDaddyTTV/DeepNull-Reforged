@@ -2,7 +2,7 @@ package dev.deepdaddyttv.deepnullreforged.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
+import com.mojang.math.Vector3f;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.client.ClientFluidRendering;
 import dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismClientCompat;
@@ -15,8 +15,8 @@ import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullPanelItem;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
-import net.fabricmc.fabric.api.client.model.loading.v1.FabricBakedModelManager;
-import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
+import net.fabricmc.fabric.api.client.model.BakedModelManagerHelper;
+import net.fabricmc.fabric.api.client.model.ModelLoadingRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -37,12 +37,11 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.BannerItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.client.renderer.block.model.ItemTransforms.TransformType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.TorchBlock;
 import net.neoforged.neoforge.fluids.FluidStack;
-import org.joml.Vector3f;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -59,13 +58,20 @@ public final class DeepNullItemRendering {
     private DeepNullItemRendering() {
     }
 
+    /** Matches 1.19.3+ Axis.of(vector), which normalizes the rotation axis. */
+    static Vector3f unitAxis(float x, float y, float z) {
+        Vector3f axis = new Vector3f(x, y, z);
+        axis.normalize();
+        return axis;
+    }
+
     public static void initialize() {
         if (initialized) {
             return;
         }
         initialized = true;
 
-        ModelLoadingPlugin.register(context -> context.addModels(ADDITIONAL_MODELS));
+        ModelLoadingRegistry.INSTANCE.registerModelProvider((manager, out) -> java.util.Arrays.stream(ADDITIONAL_MODELS).forEach(out));
 
         registerBuiltinRenderer(ModItems.REDSTONE_DEEP_NULL.get());
         registerBuiltinRenderer(ModItems.LAPIS_DEEP_NULL.get());
@@ -165,7 +171,7 @@ public final class DeepNullItemRendering {
     private static BakedModel loadAdditionalModel(ResourceLocation modelId) {
         Minecraft minecraft = Minecraft.getInstance();
         ModelManager modelManager = minecraft.getModelManager();
-        BakedModel model = ((FabricBakedModelManager) modelManager).getModel(modelId);
+        BakedModel model = BakedModelManagerHelper.getModel(modelManager, modelId);
         return model == null ? modelManager.getMissingModel() : model;
     }
 
@@ -208,17 +214,16 @@ public final class DeepNullItemRendering {
                 color = itemColors.getColor(itemStack, bakedQuad.getTintIndex());
             }
 
-            float alpha = (float) FastColor.ARGB32.alpha(color) / 255.0F;
             float red = (float) FastColor.ARGB32.red(color) / 255.0F;
             float green = (float) FastColor.ARGB32.green(color) / 255.0F;
             float blue = (float) FastColor.ARGB32.blue(color) / 255.0F;
-            buffer.putBulkData(pose, bakedQuad, red, green, blue, alpha, packedLight, packedOverlay);
+            buffer.putBulkData(pose, bakedQuad, red, green, blue, packedLight, packedOverlay);
         }
     }
 
     private static final class DeepNullItemRenderer implements BuiltinItemRendererRegistry.DynamicItemRenderer {
         @Override
-        public void render(ItemStack stack, ItemDisplayContext displayContext, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        public void render(ItemStack stack, TransformType displayContext, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
             Minecraft minecraft = Minecraft.getInstance();
             ItemRenderer itemRenderer = minecraft.getItemRenderer();
             BakedModel baseModel = getBaseModel(stack);
@@ -230,20 +235,20 @@ public final class DeepNullItemRendering {
             }
 
             if (renderContents.contentMode() == DeepNullContentMode.FLUIDS) {
-                if (!renderContents.storedFluid().isEmpty() && displayContext != ItemDisplayContext.GUI) {
+                if (!renderContents.storedFluid().isEmpty() && displayContext != TransformType.GUI) {
                     poseStack.pushPose();
                     applyContainedFluidTransform(poseStack, displayContext);
                     applyContainedFluidSpin(poseStack);
                     renderStoredFluid(renderContents.storedFluid(), poseStack, buffer, packedLight, packedOverlay);
                     poseStack.popPose();
-                } else if (!renderContents.storedChemical().isEmpty() && displayContext != ItemDisplayContext.GUI) {
+                } else if (!renderContents.storedChemical().isEmpty() && displayContext != TransformType.GUI) {
                     poseStack.pushPose();
                     applyContainedFluidTransform(poseStack, displayContext);
                     applyContainedFluidSpin(poseStack);
                     renderStoredChemical(renderContents.storedChemical(), poseStack, buffer, packedLight, packedOverlay);
                     poseStack.popPose();
                 }
-            } else if (!renderContents.selectedStack().isEmpty() && displayContext != ItemDisplayContext.GUI) {
+            } else if (!renderContents.selectedStack().isEmpty() && displayContext != TransformType.GUI) {
                 ItemStack selectedStack = renderContents.selectedStack();
                 BakedModel selectedModel = itemRenderer.getModel(selectedStack, minecraft.level, minecraft.player, 0);
                 poseStack.pushPose();
@@ -318,7 +323,7 @@ public final class DeepNullItemRendering {
             if (selectedModel.isCustomRenderer()) {
                 itemRenderer.render(
                         renderStack,
-                        ItemDisplayContext.NONE,
+                        TransformType.NONE,
                         false,
                         poseStack,
                         buffer,
@@ -342,7 +347,7 @@ public final class DeepNullItemRendering {
                 PoseStack poseStack,
                 ItemStack selectedStack,
                 BakedModel selectedModel,
-                ItemDisplayContext displayContext,
+                TransformType displayContext,
                 boolean blockLike
         ) {
             boolean firstPerson = displayContext.firstPerson();
@@ -395,9 +400,9 @@ public final class DeepNullItemRendering {
                 poseStack.translate(0.5D, 0.5D, 0.5D);
             }
 
-            Axis rotationAxis = customRendered
-                    ? Axis.of(new Vector3f(1.0F, Math.max(rotation, 1.0F), 1.0F))
-                    : Axis.of(new Vector3f(1.0F, 1.0F, 1.0F));
+            Vector3f rotationAxis = customRendered
+                    ? unitAxis(1.0F, Math.max(rotation, 1.0F), 1.0F)
+                    : unitAxis(1.0F, 1.0F, 1.0F);
             poseStack.mulPose(rotationAxis.rotationDegrees(rotation));
 
             if (blockLike) {
@@ -405,7 +410,7 @@ public final class DeepNullItemRendering {
             }
         }
 
-        private static void applyContainedFluidTransform(PoseStack poseStack, ItemDisplayContext displayContext) {
+        private static void applyContainedFluidTransform(PoseStack poseStack, TransformType displayContext) {
             boolean firstPerson = displayContext.firstPerson();
             poseStack.scale(firstPerson ? 0.55F : 0.5F, firstPerson ? 0.55F : 0.5F, firstPerson ? 0.55F : 0.5F);
             poseStack.translate(0.9D, firstPerson ? 1.18D : 0.9D, 0.9D);
@@ -413,7 +418,7 @@ public final class DeepNullItemRendering {
 
         private static void applyContainedFluidSpin(PoseStack poseStack) {
             float rotation = (Util.getMillis() % 24_000L) * 0.015F;
-            poseStack.mulPose(Axis.YP.rotationDegrees(rotation));
+            poseStack.mulPose(Vector3f.YP.rotationDegrees(rotation));
         }
 
         private static void renderStoredFluid(
@@ -429,7 +434,7 @@ public final class DeepNullItemRendering {
             }
 
             int tint = ClientFluidRendering.getTint(storedFluid);
-            VertexConsumer vertexConsumer = buffer.getBuffer(RenderType.entityTranslucent(sprite.atlasLocation()));
+            VertexConsumer vertexConsumer = buffer.getBuffer(RenderType.entityTranslucent(sprite.atlas().location()));
             renderFluidCube(poseStack, vertexConsumer, sprite, tint, packedLight, packedOverlay);
         }
 
@@ -450,7 +455,7 @@ public final class DeepNullItemRendering {
                 tint |= 0xFF000000;
             }
 
-            VertexConsumer vertexConsumer = buffer.getBuffer(RenderType.entityTranslucent(sprite.atlasLocation()));
+            VertexConsumer vertexConsumer = buffer.getBuffer(RenderType.entityTranslucent(sprite.atlas().location()));
             renderChemicalCube(poseStack, vertexConsumer, sprite, tint, packedLight, packedOverlay);
         }
 
@@ -563,12 +568,13 @@ public final class DeepNullItemRendering {
                 float normalY,
                 float normalZ
         ) {
-            vertexConsumer.addVertex(pose.pose(), x, y, z)
-                    .setColor(tint)
-                    .setUv(u, v)
-                    .setOverlay(packedOverlay)
-                    .setLight(packedLight)
-                    .setNormal(pose, normalX, normalY, normalZ);
+            vertexConsumer.vertex(pose.pose(), x, y, z)
+                    .color((tint >> 16) & 0xFF, (tint >> 8) & 0xFF, tint & 0xFF, (tint >>> 24) & 0xFF)
+                    .uv(u, v)
+                    .overlayCoords(packedOverlay)
+                    .uv2(packedLight)
+                    .normal(pose.normal(), normalX, normalY, normalZ)
+                    .endVertex();
         }
 
         private static boolean isFullBlockItem(ItemStack stack) {

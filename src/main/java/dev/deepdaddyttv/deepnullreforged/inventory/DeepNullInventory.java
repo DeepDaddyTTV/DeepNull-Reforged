@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.inventory;
 
+import net.minecraft.core.Registry;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
@@ -9,7 +10,6 @@ import dev.deepdaddyttv.deepnullreforged.item.DeepNullUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -2008,7 +2008,7 @@ public class DeepNullInventory extends ItemStackHandler {
         int previousSelectedSlot = selectedSlot;
         ItemStack fromStack = stacks.get(fromSlot);
         ItemStack toStack = stacks.get(toSlot);
-        if (fromStack.isEmpty() || toStack.isEmpty() || !ItemStack.isSameItemSameComponents(fromStack, toStack)) {
+        if (fromStack.isEmpty() || toStack.isEmpty() || !ItemStack.isSameItemSameTags(fromStack, toStack)) {
             return false;
         }
 
@@ -2110,7 +2110,7 @@ public class DeepNullInventory extends ItemStackHandler {
         }
 
         for (int slot = 0; slot < getSlots(); slot++) {
-            if (ItemStack.isSameItemSameComponents(getStackInSlot(slot), stack)) {
+            if (ItemStack.isSameItemSameTags(getStackInSlot(slot), stack)) {
                 return slot;
             }
         }
@@ -2144,7 +2144,7 @@ public class DeepNullInventory extends ItemStackHandler {
             }
 
             ItemStack stored = getStackInSlot(slot);
-            if (ItemStack.isSameItemSameComponents(stored, stack) || ItemStack.isSameItem(stored, stack)) {
+            if (ItemStack.isSameItemSameTags(stored, stack) || ItemStack.isSameItem(stored, stack)) {
                 return true;
             }
         }
@@ -2163,7 +2163,7 @@ public class DeepNullInventory extends ItemStackHandler {
             }
 
             ItemStack stored = getStackInSlot(slot);
-            if (ItemStack.isSameItemSameComponents(stored, stack) || ItemStack.isSameItem(stored, stack)) {
+            if (ItemStack.isSameItemSameTags(stored, stack) || ItemStack.isSameItem(stored, stack)) {
                 return true;
             }
         }
@@ -2177,7 +2177,7 @@ public class DeepNullInventory extends ItemStackHandler {
         if (storedStack.isEmpty() || incomingStack.isEmpty()) {
             return false;
         }
-        if (ItemStack.isSameItemSameComponents(storedStack, incomingStack)) {
+        if (ItemStack.isSameItemSameTags(storedStack, incomingStack)) {
             return true;
         }
         return isTagMatchingEnabled(slot) && DeepNullTagDictionary.canMatch(storedStack, incomingStack);
@@ -2367,7 +2367,7 @@ public class DeepNullInventory extends ItemStackHandler {
             if (existing.isEmpty()) {
                 continue;
             }
-            boolean exactMatch = ItemStack.isSameItemSameComponents(existing, remaining);
+            boolean exactMatch = ItemStack.isSameItemSameTags(existing, remaining);
             if (exactMatchOnly != exactMatch) {
                 continue;
             }
@@ -2511,7 +2511,7 @@ public class DeepNullInventory extends ItemStackHandler {
             if (existing.isEmpty()) {
                 continue;
             }
-            boolean exactMatch = ItemStack.isSameItemSameComponents(existing, remaining);
+            boolean exactMatch = ItemStack.isSameItemSameTags(existing, remaining);
             if (exactMatchOnly != exactMatch) {
                 continue;
             }
@@ -2667,7 +2667,7 @@ public class DeepNullInventory extends ItemStackHandler {
                 for (int targetSlot = 0; targetSlot < target.getSlots() && !remaining.isEmpty(); targetSlot++) {
                     ItemStack targetStack = target.getStackInSlot(targetSlot);
                     if (!targetStack.isEmpty()
-                            && !ItemStack.isSameItemSameComponents(targetStack, extractable)
+                            && !ItemStack.isSameItemSameTags(targetStack, extractable)
                             && !ItemStack.isSameItem(targetStack, extractable)) {
                         continue;
                     }
@@ -2693,7 +2693,7 @@ public class DeepNullInventory extends ItemStackHandler {
             if (targetStack.isEmpty()) {
                 continue;
             }
-            if (ItemStack.isSameItemSameComponents(targetStack, candidate) || ItemStack.isSameItem(targetStack, candidate)) {
+            if (ItemStack.isSameItemSameTags(targetStack, candidate) || ItemStack.isSameItem(targetStack, candidate)) {
                 return true;
             }
         }
@@ -2805,7 +2805,7 @@ public class DeepNullInventory extends ItemStackHandler {
         if (existing.isEmpty()) {
             return incomingStack;
         }
-        if (ItemStack.isSameItemSameComponents(existing, incomingStack)) {
+        if (ItemStack.isSameItemSameTags(existing, incomingStack)) {
             return incomingStack;
         }
         if (isTagMatchingEnabled(slot) && DeepNullTagDictionary.canMatch(existing, incomingStack)) {
@@ -3524,7 +3524,7 @@ public class DeepNullInventory extends ItemStackHandler {
             stacks.set(slot, stack.copyWithCount(moved));
             return stack.copyWithCount(stack.getCount() - moved);
         }
-        if (!ItemStack.isSameItemSameComponents(existing, stack)) {
+        if (!ItemStack.isSameItemSameTags(existing, stack)) {
             return stack;
         }
         int moved = Math.min(limit - existing.getCount(), stack.getCount());
@@ -3680,7 +3680,7 @@ public class DeepNullInventory extends ItemStackHandler {
         if (filterStack.isEmpty() || incomingStack.isEmpty()) {
             return false;
         }
-        return ItemStack.isSameItemSameComponents(filterStack, incomingStack) || ItemStack.isSameItem(filterStack, incomingStack);
+        return ItemStack.isSameItemSameTags(filterStack, incomingStack) || ItemStack.isSameItem(filterStack, incomingStack);
     }
 
     private static int sanitizeStyleColor(int color) {
@@ -3876,7 +3876,7 @@ public class DeepNullInventory extends ItemStackHandler {
         HolderLookup.Provider registries = registriesSupplier.get();
         HolderLookup.Provider resultRegistries = registries == null ? server.registryAccess() : registries;
         ItemStack result = recipe.value().assemble(input, resultRegistries);
-        if (result.isEmpty() || ItemStack.isSameItemSameComponents(result, stack) || !containsCompressionSeed(result)) {
+        if (result.isEmpty() || ItemStack.isSameItemSameTags(result, stack) || !containsCompressionSeed(result)) {
             return null;
         }
         return new CompressionConversion(result.copyWithCount(result.getCount()), gridSize * gridSize);
@@ -3887,7 +3887,7 @@ public class DeepNullInventory extends ItemStackHandler {
             return false;
         }
 
-        ResourceLocation itemKey = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        ResourceLocation itemKey = Registry.ITEM.getKey(stack.getItem());
         String itemPath = itemKey.getPath().toLowerCase(Locale.ROOT);
         if (itemPath.contains("_ore") || itemPath.startsWith("ore_") || itemPath.endsWith("_ore")) {
             return true;
@@ -3912,7 +3912,7 @@ public class DeepNullInventory extends ItemStackHandler {
             if (stored.isEmpty()) {
                 continue;
             }
-            if (ItemStack.isSameItemSameComponents(stored, input) || ItemStack.isSameItemSameComponents(stored, output)) {
+            if (ItemStack.isSameItemSameTags(stored, input) || ItemStack.isSameItemSameTags(stored, output)) {
                 return true;
             }
             if (ItemStack.isSameItem(stored, input) || ItemStack.isSameItem(stored, output)) {
@@ -3928,7 +3928,7 @@ public class DeepNullInventory extends ItemStackHandler {
             if (stored.isEmpty()) {
                 continue;
             }
-            if (ItemStack.isSameItemSameComponents(stored, output) || ItemStack.isSameItem(stored, output)) {
+            if (ItemStack.isSameItemSameTags(stored, output) || ItemStack.isSameItem(stored, output)) {
                 return true;
             }
         }
@@ -4018,7 +4018,7 @@ public class DeepNullInventory extends ItemStackHandler {
         if (transientOutput.isEmpty() || input.isEmpty()) {
             return false;
         }
-        return ItemStack.isSameItemSameComponents(transientOutput, input) || ItemStack.isSameItem(transientOutput, input);
+        return ItemStack.isSameItemSameTags(transientOutput, input) || ItemStack.isSameItem(transientOutput, input);
     }
 
     private boolean canInsertStoneworksOutput(ItemStack stack) {
@@ -4063,7 +4063,7 @@ public class DeepNullInventory extends ItemStackHandler {
             if (stored.isEmpty()) {
                 continue;
             }
-            if (ItemStack.isSameItemSameComponents(stored, sample) || ItemStack.isSameItem(stored, sample)) {
+            if (ItemStack.isSameItemSameTags(stored, sample) || ItemStack.isSameItem(stored, sample)) {
                 total += stored.getCount();
             }
         }
@@ -4081,7 +4081,7 @@ public class DeepNullInventory extends ItemStackHandler {
             if (stored.isEmpty()) {
                 continue;
             }
-            if (ItemStack.isSameItemSameComponents(stored, sample) || ItemStack.isSameItem(stored, sample)) {
+            if (ItemStack.isSameItemSameTags(stored, sample) || ItemStack.isSameItem(stored, sample)) {
                 total += getExtractableAmount(slot);
             }
         }
@@ -4095,7 +4095,7 @@ public class DeepNullInventory extends ItemStackHandler {
             if (stored.isEmpty()) {
                 continue;
             }
-            if (!ItemStack.isSameItemSameComponents(stored, sample) && !ItemStack.isSameItem(stored, sample)) {
+            if (!ItemStack.isSameItemSameTags(stored, sample) && !ItemStack.isSameItem(stored, sample)) {
                 continue;
             }
             ItemStack extracted = extractItem(slot, remaining, simulate);
@@ -4124,8 +4124,8 @@ public class DeepNullInventory extends ItemStackHandler {
                 return filterStack.copyWithCount(1);
             }
         }
-        for (var item : BuiltInRegistries.ITEM) {
-            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
+        for (var item : Registry.ITEM) {
+            ResourceLocation itemId = Registry.ITEM.getKey(item);
             if (isStoneworksDustCandidate(itemId, item)) {
                 return new ItemStack(item);
             }
@@ -4138,7 +4138,7 @@ public class DeepNullInventory extends ItemStackHandler {
             return false;
         }
 
-        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        ResourceLocation itemId = Registry.ITEM.getKey(stack.getItem());
         return isStoneworksDustCandidate(itemId, stack.getItem());
     }
 
@@ -4624,7 +4624,7 @@ public class DeepNullInventory extends ItemStackHandler {
 
     private static void mergeOverflowStack(List<ItemStack> overflow, ItemStack remainder) {
         for (ItemStack existing : overflow) {
-            if (ItemStack.isSameItemSameComponents(existing, remainder)) {
+            if (ItemStack.isSameItemSameTags(existing, remainder)) {
                 existing.grow(remainder.getCount());
                 return;
             }

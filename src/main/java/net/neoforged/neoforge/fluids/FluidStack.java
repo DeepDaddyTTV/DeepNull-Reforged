@@ -1,7 +1,7 @@
 package net.neoforged.neoforge.fluids;
 
+import net.minecraft.core.Registry;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -24,14 +24,14 @@ public final class FluidStack {
                     return;
                 }
                 buffer.writeVarInt(stack.getAmount());
-                buffer.writeResourceLocation(BuiltInRegistries.FLUID.getKey(stack.getFluid()));
+                buffer.writeResourceLocation(Registry.FLUID.getKey(stack.getFluid()));
             },
             buffer -> {
                 int amount = buffer.readVarInt();
                 if (amount <= 0) {
                     return EMPTY;
                 }
-                Fluid fluid = BuiltInRegistries.FLUID.get(buffer.readResourceLocation());
+                Fluid fluid = Registry.FLUID.get(buffer.readResourceLocation());
                 return fluid == null || fluid == Fluids.EMPTY ? EMPTY : new FluidStack(fluid, amount);
             }
     );
@@ -90,7 +90,7 @@ public final class FluidStack {
         if (isEmpty()) {
             return tag;
         }
-        tag.putString(FLUID_TAG, BuiltInRegistries.FLUID.getKey(fluid).toString());
+        tag.putString(FLUID_TAG, Registry.FLUID.getKey(fluid).toString());
         tag.putInt(AMOUNT_TAG, amount);
         return tag;
     }
@@ -109,7 +109,7 @@ public final class FluidStack {
             return EMPTY;
         }
 
-        Fluid fluid = BuiltInRegistries.FLUID.getOptional(id).orElse(Fluids.EMPTY);
+        Fluid fluid = Registry.FLUID.getOptional(id).orElse(Fluids.EMPTY);
         // Repair tanks written by the old bucket lookup, which could store flowing variants.
         if (fluid instanceof net.minecraft.world.level.material.FlowingFluid flowing) {
             fluid = flowing.getSource(false).getType();

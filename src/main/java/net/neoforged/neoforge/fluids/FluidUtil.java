@@ -1,9 +1,9 @@
 package net.neoforged.neoforge.fluids;
 
+import net.minecraft.core.Registry;
 import dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BucketItem;
@@ -215,7 +215,7 @@ public final class FluidUtil {
             if (!(stack.getItem() instanceof BucketItem bucketItem)) {
                 return FluidStack.EMPTY;
             }
-            for (Fluid fluid : BuiltInRegistries.FLUID) {
+            for (Fluid fluid : Registry.FLUID) {
                 if (fluid != Fluids.EMPTY && fluid.getBucket() == bucketItem) {
                     if (fluid instanceof FlowingFluid flowing) {
                         fluid = flowing.getSource(false).getType();

@@ -22,7 +22,7 @@ public final class DeepNullMenuOpener {
             return;
         }
 
-        DeepNullInventory deepNullInventory = new DeepNullInventory(deepNullItem.tier(), stack, player.level().registryAccess(), null);
+        DeepNullInventory deepNullInventory = new DeepNullInventory(deepNullItem.tier(), stack, player.getLevel().registryAccess(), null);
         openHeldItem(player, inventory, inventorySlot, preferredView(deepNullInventory));
     }
 
@@ -33,7 +33,7 @@ public final class DeepNullMenuOpener {
         }
 
         DeepNullTier tier = deepNullItem.tier();
-        DeepNullInventory deepNullInventory = new DeepNullInventory(tier, stack, player.level().registryAccess(), null);
+        DeepNullInventory deepNullInventory = new DeepNullInventory(tier, stack, player.getLevel().registryAccess(), null);
         DeepNullMenu.ViewMode normalizedView = normalizeView(viewMode, deepNullInventory);
         player.openMenu(new ExtendedScreenHandlerFactory<DeepNullMenu.OpenData>() {
             @Override

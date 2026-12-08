@@ -1,12 +1,14 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.client.compat.Widgets;
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import dev.deepdaddyttv.deepnullreforged.client.compat.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -53,12 +55,12 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
     protected void init() {
         super.init();
 
-        addRenderableWidget(Button.builder(Component.translatable("dn.back.desc"), button ->
+        addRenderableWidget(Widgets.button(Component.translatable("dn.back.desc"), button ->
                         PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.UPGRADES.ordinal())))
                 .bounds(leftPos, topPos - 20, 50, 18)
                 .build());
 
-        modeButton = Button.builder(filterModeLabel(), button -> cycleFilterMode())
+        modeButton = Widgets.button(filterModeLabel(), button -> cycleFilterMode())
                 .bounds(leftPos + 55, topPos - 20, 146, 18)
                 .build();
         addRenderableWidget(modeButton);
@@ -78,7 +80,8 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
     }
 
     @Override
-    protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
+    protected void renderBg(PoseStack poseStack, float partialTick, int mouseX, int mouseY) {
+        GuiGraphics guiGraphics = GuiGraphics.of(poseStack);
         guiGraphics.blit(backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
         renderEnergyFill(guiGraphics);
 
@@ -98,20 +101,22 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
     }
 
     @Override
-    protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    protected void renderLabels(PoseStack poseStack, int mouseX, int mouseY) {
+        GuiGraphics guiGraphics = GuiGraphics.of(poseStack);
         guiGraphics.drawString(font, Component.translatable(isAutoSmeltView() ? "dn.auto_smelt_filter_screen.desc" : "dn.filter_screen.desc"), titleLabelX, titleLabelY, 0xFFFFFFFF, false);
         guiGraphics.drawString(font, playerInventory.getDisplayName(), inventoryLabelX, inventoryLabelY, 0xFFFFFFFF, false);
         guiGraphics.drawString(font, Component.translatable(isAutoSmeltView() ? "dn.auto_smelt_mode_label.desc" : "dn.filter_mode_label.desc"), 118, 6, 0xFFE8EDF5, false);
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
+        GuiGraphics guiGraphics = GuiGraphics.of(poseStack);
         if (modeButton != null) {
             modeButton.setMessage(filterModeLabel());
         }
-        renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-        renderTooltip(guiGraphics, mouseX, mouseY);
+        renderBackground(guiGraphics.pose());
+        super.render(guiGraphics.pose(), mouseX, mouseY, partialTick);
+        renderTooltip(guiGraphics.pose(), mouseX, mouseY);
         renderEnergyTooltip(guiGraphics, mouseX, mouseY);
 
         int hovered = getFilterSlotAt(mouseX, mouseY);

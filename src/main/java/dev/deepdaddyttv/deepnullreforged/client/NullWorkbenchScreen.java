@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.client.compat.Widgets;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
@@ -8,7 +9,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
 import dev.deepdaddyttv.deepnullreforged.network.NullWorkbenchPayloads;
-import net.minecraft.client.gui.GuiGraphics;
+import dev.deepdaddyttv.deepnullreforged.client.compat.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -139,13 +140,13 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         glassColorBox.setTextColorUneditable(0xFFFFFFFF);
         addRenderableWidget(glassColorBox);
 
-        backupButton = addRenderableWidget(Button.builder(Component.translatable("container.deepnullreforged.null_workbench.backup"), button -> {
+        backupButton = addRenderableWidget(Widgets.button(Component.translatable("container.deepnullreforged.null_workbench.backup"), button -> {
             if (minecraft != null && minecraft.gameMode != null) {
                 minecraft.gameMode.handleInventoryButtonClick(menu.containerId, NullWorkbenchMenu.BUTTON_BACKUP);
             }
         }).bounds(leftPos + SYNC_BACKUP_BUTTON_X, topPos + SYNC_BACKUP_BUTTON_Y, SYNC_BACKUP_BUTTON_WIDTH, SYNC_BACKUP_BUTTON_HEIGHT).build());
 
-        restoreButton = addRenderableWidget(Button.builder(Component.translatable("container.deepnullreforged.null_workbench.restore"), button -> {
+        restoreButton = addRenderableWidget(Widgets.button(Component.translatable("container.deepnullreforged.null_workbench.restore"), button -> {
             if (minecraft != null && minecraft.gameMode != null) {
                 minecraft.gameMode.handleInventoryButtonClick(menu.containerId, NullWorkbenchMenu.BUTTON_RESTORE);
             }
@@ -231,7 +232,8 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+    protected void renderBg(PoseStack poseStack, float partialTick, int mouseX, int mouseY) {
+        GuiGraphics graphics = GuiGraphics.of(poseStack);
         renderTabs(graphics);
         ResourceLocation background = switch (activeTab) {
             case CRAFT -> CRAFT_TEXTURE;
@@ -272,33 +274,32 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
+        GuiGraphics graphics = GuiGraphics.of(poseStack);
         updateMachineSlotLayout();
-        renderBackground(graphics, mouseX, mouseY, partialTick);
-        super.render(graphics, mouseX, mouseY, partialTick);
-        renderTooltip(graphics, mouseX, mouseY);
+        renderBackground(graphics.pose());
+        super.render(graphics.pose(), mouseX, mouseY, partialTick);
+        renderTooltip(graphics.pose(), mouseX, mouseY);
     }
 
-    @Override
-    protected void renderSlot(GuiGraphics graphics, Slot slot) {
+    /** Called from AbstractContainerScreenMixin, since renderSlot is private in 1.19.2. */
+    public boolean shouldSkipSlotRender(Slot slot) {
         if (slot.index == NullWorkbenchBlockEntity.NULL_SLOT
                 || slot.index == NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT
                 || slot.index == NullWorkbenchBlockEntity.SYNC_NULL_OUTPUT_SLOT
                 || slot.index == NullWorkbenchBlockEntity.SYNC_SYNCHRONIZER_OUTPUT_SLOT
                 || slot.index == NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT) {
-            return;
+            return true;
         }
         if (slot.index >= NullWorkbenchBlockEntity.INPUT_SLOT_START && slot.index < NullWorkbenchBlockEntity.OUTPUT_SLOT && activeTab != WorkbenchTab.CRAFT) {
-            return;
+            return true;
         }
-        if (slot.index == NullWorkbenchBlockEntity.OUTPUT_SLOT && activeTab != WorkbenchTab.CRAFT) {
-            return;
-        }
-        super.renderSlot(graphics, slot);
+        return slot.index == NullWorkbenchBlockEntity.OUTPUT_SLOT && activeTab != WorkbenchTab.CRAFT;
     }
 
     @Override
-    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+    protected void renderLabels(PoseStack poseStack, int mouseX, int mouseY) {
+        GuiGraphics graphics = GuiGraphics.of(poseStack);
         graphics.drawString(font, title, titleLabelX, titleLabelY, 0xFFFFFF, false);
     }
 
@@ -409,14 +410,14 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
 
         if (inside(localX, localY, STYLE_FRAME_BOX_X - STYLE_CLICK_PADDING, STYLE_FRAME_BOX_Y - STYLE_CLICK_PADDING, STYLE_BOX_WIDTH + (STYLE_CLICK_PADDING * 2), STYLE_BOX_HEIGHT + (STYLE_CLICK_PADDING * 2))) {
             selectedStyleTarget = StyleTarget.FRAME;
-            frameColorBox.setFocused(true);
-            glassColorBox.setFocused(false);
+            frameColorBox.setFocus(true);
+            glassColorBox.setFocus(false);
             return false;
         }
         if (inside(localX, localY, STYLE_GLASS_BOX_X - STYLE_CLICK_PADDING, STYLE_GLASS_BOX_Y - STYLE_CLICK_PADDING, STYLE_BOX_WIDTH + (STYLE_CLICK_PADDING * 2), STYLE_BOX_HEIGHT + (STYLE_CLICK_PADDING * 2))) {
             selectedStyleTarget = StyleTarget.GLASS;
-            glassColorBox.setFocused(true);
-            frameColorBox.setFocused(false);
+            glassColorBox.setFocus(true);
+            frameColorBox.setFocus(false);
             return false;
         }
         if (inside(localX, localY, STYLE_PICKER_X, STYLE_PICKER_Y, STYLE_PICKER_SIZE, STYLE_PICKER_SIZE)) {
@@ -660,10 +661,10 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     }
 
     private void updateStyleControlPositions() {
-        frameColorBox.setX(leftPos + STYLE_FRAME_BOX_X + 1);
-        frameColorBox.setY(topPos + STYLE_FRAME_BOX_Y + 1);
-        glassColorBox.setX(leftPos + STYLE_GLASS_BOX_X + 1);
-        glassColorBox.setY(topPos + STYLE_GLASS_BOX_Y + 1);
+        frameColorBox.x = leftPos + STYLE_FRAME_BOX_X + 1;
+        frameColorBox.y = topPos + STYLE_FRAME_BOX_Y + 1;
+        glassColorBox.x = leftPos + STYLE_GLASS_BOX_X + 1;
+        glassColorBox.y = topPos + STYLE_GLASS_BOX_Y + 1;
     }
 
     private void updateMachineSlotLayout() {

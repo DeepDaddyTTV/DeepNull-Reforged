@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
+import net.minecraft.core.Registry;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -8,7 +9,6 @@ import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -195,7 +195,7 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
         if (dimensionId == null || !tag.contains(LINK_X_TAG, Tag.TAG_INT) || !tag.contains(LINK_Y_TAG, Tag.TAG_INT) || !tag.contains(LINK_Z_TAG, Tag.TAG_INT)) {
             return null;
         }
-        ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, dimensionId);
+        ResourceKey<Level> dimension = ResourceKey.create(Registry.DIMENSION_REGISTRY, dimensionId);
         return new LinkData(
                 dimension,
                 new BlockPos(tag.getInt(LINK_X_TAG), tag.getInt(LINK_Y_TAG), tag.getInt(LINK_Z_TAG)),

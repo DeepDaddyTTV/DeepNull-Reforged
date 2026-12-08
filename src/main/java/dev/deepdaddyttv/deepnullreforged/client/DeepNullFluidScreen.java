@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismClientCompat;
@@ -13,7 +14,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import dev.deepdaddyttv.deepnullreforged.client.compat.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import dev.deepdaddyttv.deepnullreforged.client.input.KeyEvent;
@@ -137,7 +138,8 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+    protected void renderBg(PoseStack poseStack, float partialTick, int mouseX, int mouseY) {
+        GuiGraphics graphics = GuiGraphics.of(poseStack);
         graphics.blit(backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
         renderSelectedTank(graphics);
         renderTankContents(graphics);
@@ -152,9 +154,10 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
+        GuiGraphics graphics = GuiGraphics.of(poseStack);
+        renderBackground(graphics.pose());
+        super.render(graphics.pose(), mouseX, mouseY, partialTick);
 
         // Panels draw above slot items, which render at z 100-300.
         graphics.pose().pushPose();
@@ -180,14 +183,15 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         );
         graphics.pose().popPose();
 
-        renderTooltip(graphics, mouseX, mouseY);
+        renderTooltip(graphics.pose(), mouseX, mouseY);
         renderTankTooltip(graphics, mouseX, mouseY);
         renderSideButtonTooltip(graphics, mouseX, mouseY);
         shortcutController.renderTooltip(graphics, font, mouseX, mouseY, SHORTCUT_ACTIONS);
     }
 
     @Override
-    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+    protected void renderLabels(PoseStack poseStack, int mouseX, int mouseY) {
+        GuiGraphics graphics = GuiGraphics.of(poseStack);
         InfoPanelScroll.fittedText(graphics, font, title, titleLabelX, titleLabelY,
                 NullShortcutController.titleFitWidth(topPos, imageWidth, titleLabelX), 0xFFFFFFFF);
     }
@@ -735,13 +739,14 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        double scrollX = 0.0D;
         Rect2i area = getInfoPanelArea();
         if (scrollY != 0 && infoPanelOpen && isWithin(mouseX, mouseY, area.getX(), area.getY(), area.getWidth(), area.getHeight())) {
             infoScroll.wheel(scrollY);
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     private void renderInfoPanel(GuiGraphics graphics) {
@@ -996,10 +1001,11 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     private boolean isTankInterior(int pixel) {
-        int alpha = FastColor.ABGR32.alpha(pixel);
-        int red = FastColor.ABGR32.red(pixel);
-        int green = FastColor.ABGR32.green(pixel);
-        int blue = FastColor.ABGR32.blue(pixel);
+        // NativeImage pixels are ABGR.
+        int alpha = (pixel >>> 24) & 0xFF;
+        int red = pixel & 0xFF;
+        int green = (pixel >> 8) & 0xFF;
+        int blue = (pixel >> 16) & 0xFF;
         return alpha > 240 && Math.max(red, Math.max(green, blue)) <= TANK_INTERIOR_THRESHOLD;
     }
 

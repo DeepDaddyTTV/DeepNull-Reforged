@@ -3,8 +3,6 @@ package dev.deepdaddyttv.deepnullreforged.fabric.client;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.fabric.DeepNullCiSmoke;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
-import net.minecraft.client.gui.screens.NoticeWithLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 
@@ -50,8 +48,6 @@ public final class DeepNullCiSmokeClient {
     }
 
     private static boolean isSmokeSuccessScreen(Screen screen) {
-        return screen instanceof TitleScreen
-                || screen instanceof AccessibilityOnboardingScreen
-                || screen instanceof NoticeWithLinkScreen;
+        return screen instanceof TitleScreen;
     }
 }

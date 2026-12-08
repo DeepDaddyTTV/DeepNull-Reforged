@@ -1,7 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
+import com.mojang.math.Vector3f;
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock;
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
@@ -12,7 +12,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.client.renderer.block.model.ItemTransforms.TransformType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -49,10 +49,10 @@ public final class NullWorkbenchRenderer implements BlockEntityRenderer<NullWork
                 TABLETOP_Y + 0.01D - FIXED_MODEL_MIN_Y * DISPLAY_SCALE,
                 0.5D + extensionDirection.getStepZ()
         );
-        poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - facing.toYRot()));
+        poseStack.mulPose(Vector3f.YP.rotationDegrees(180.0F - facing.toYRot()));
         poseStack.scale(DISPLAY_SCALE, DISPLAY_SCALE, DISPLAY_SCALE);
         Minecraft.getInstance().getItemRenderer().renderStatic(
-                stack, ItemDisplayContext.FIXED, light, packedOverlay, poseStack, buffer, workbench.getLevel(), workbench.getBlockPos().hashCode());
+                stack, TransformType.FIXED, light, packedOverlay, poseStack, buffer, workbench.getBlockPos().hashCode());
         poseStack.popPose();
     }
 

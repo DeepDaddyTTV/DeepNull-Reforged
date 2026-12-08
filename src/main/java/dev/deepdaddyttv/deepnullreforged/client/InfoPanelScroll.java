@@ -1,6 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
-import net.minecraft.client.gui.GuiGraphics;
+import dev.deepdaddyttv.deepnullreforged.client.compat.GuiGraphics;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
@@ -16,7 +16,7 @@ final class InfoPanelScroll {
         int leftEnd = left - 4;
         if (rightSpace >= width) return new Rect2i(rightX, top, width, height);
         if (leftEnd - 4 < rightSpace) return new Rect2i(rightX, top, rightSpace, height);
-        int available = Math.clamp(leftEnd - 4, 1, width);
+        int available = net.minecraft.util.Mth.clamp(leftEnd - 4, 1, width);
         return new Rect2i(Math.max(0, leftEnd - available), top, available, height);
     }
 
@@ -89,7 +89,7 @@ final class InfoPanelScroll {
     }
 
     void wheel(double delta) {
-        offset = Math.clamp(offset - delta * 14, 0, maximum);
+        offset = net.minecraft.util.Mth.clamp(offset - delta * 14, 0, maximum);
     }
 
     int offset() {

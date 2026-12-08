@@ -1,13 +1,13 @@
 package dev.deepdaddyttv.deepnullreforged;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
-import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.NeoForgeConfigRegistry;
-import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.NeoForgeModConfigEvents;
+import net.minecraftforge.api.ModLoadingContext;
+import net.minecraftforge.api.fml.event.config.ModConfigEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.fml.ModList;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -18,16 +18,16 @@ import java.util.Set;
 public final class DeepNullConfig {
     private static final int TIER_COUNT = DeepNullTier.values().length;
 
-    private static final ModConfigSpec.Builder CLIENT_BUILDER = new ModConfigSpec.Builder();
-    private static final ModConfigSpec.Builder COMMON_BUILDER = new ModConfigSpec.Builder();
-    private static final ModConfigSpec.Builder SERVER_BUILDER = new ModConfigSpec.Builder();
+    private static final ForgeConfigSpec.Builder CLIENT_BUILDER = new ForgeConfigSpec.Builder();
+    private static final ForgeConfigSpec.Builder COMMON_BUILDER = new ForgeConfigSpec.Builder();
+    private static final ForgeConfigSpec.Builder SERVER_BUILDER = new ForgeConfigSpec.Builder();
 
-    public static final ModConfigSpec CLIENT_SPEC;
-    private static final ModConfigSpec.EnumValue<UiTheme> CLIENT_UI_THEME;
+    public static final ForgeConfigSpec CLIENT_SPEC;
+    private static final ForgeConfigSpec.EnumValue<UiTheme> CLIENT_UI_THEME;
     private static volatile boolean legacyThemeMigrationPending;
     private static volatile UiTheme clientUiTheme = UiTheme.VANILLA;
-    public static final ModConfigSpec COMMON_SPEC;
-    public static final ModConfigSpec SERVER_SPEC;
+    public static final ForgeConfigSpec COMMON_SPEC;
+    public static final ForgeConfigSpec SERVER_SPEC;
 
     private static final int[] DEFAULT_ITEM_CAPACITY_BY_TIER = {
             128, 512, 1152, 2048, 3200, Integer.MAX_VALUE, Integer.MAX_VALUE
@@ -66,52 +66,52 @@ public final class DeepNullConfig {
             4, 6, 6, 8, 10, 12, 12
     };
 
-    private static final ModConfigSpec.BooleanValue CLIENT_SHOW_HUD;
-    private static final ModConfigSpec.IntValue CLIENT_HUD_OFFSET_X;
-    private static final ModConfigSpec.IntValue CLIENT_HUD_OFFSET_Y;
-    private static final ModConfigSpec.DoubleValue CLIENT_HUD_BACKGROUND_OPACITY;
-    private static final ModConfigSpec.IntValue CLIENT_HUD_DISPLAY_MS;
-    private static final ModConfigSpec.BooleanValue CLIENT_ENABLE_SHIFT_SCROLL_SELECTION;
-    private static final ModConfigSpec.BooleanValue CLIENT_ENABLE_UPDATE_CHECKER;
-    private static final ModConfigSpec.BooleanValue CLIENT_SHOW_GUIDEME_HINT;
-    private static final ModConfigSpec.BooleanValue CLIENT_INVERT_DAMPNULL_INTERACTION;
-    private static final ModConfigSpec.BooleanValue CLIENT_ANIMATE_DOCKED_NULLS;
-    private static final ModConfigSpec.BooleanValue CLIENT_SHOW_FULL_DEEPNULL_COUNTS;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_SHOW_HUD;
+    private static final ForgeConfigSpec.IntValue CLIENT_HUD_OFFSET_X;
+    private static final ForgeConfigSpec.IntValue CLIENT_HUD_OFFSET_Y;
+    private static final ForgeConfigSpec.DoubleValue CLIENT_HUD_BACKGROUND_OPACITY;
+    private static final ForgeConfigSpec.IntValue CLIENT_HUD_DISPLAY_MS;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_ENABLE_SHIFT_SCROLL_SELECTION;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_ENABLE_UPDATE_CHECKER;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_SHOW_GUIDEME_HINT;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_INVERT_DAMPNULL_INTERACTION;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_ANIMATE_DOCKED_NULLS;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_SHOW_FULL_DEEPNULL_COUNTS;
 
-    private static final ModConfigSpec.BooleanValue COMMON_DEFAULT_TRANSFER_LOCKED;
-    private static final ModConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_PICKUP_ENABLED;
-    private static final ModConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_FEEDING_ENABLED;
-    private static final ModConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_SMELTING_ENABLED;
-    private static final ModConfigSpec.IntValue COMMON_DEFAULT_STONEWORKS_AMOUNT;
-    private static final ModConfigSpec.BooleanValue COMMON_ENABLE_CRAFTINGTWEAKS_RETURN_INTEGRATION;
-    private static final ModConfigSpec.BooleanValue COMMON_ENABLE_JEI_CRAFTING_TRANSFER;
+    private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_TRANSFER_LOCKED;
+    private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_PICKUP_ENABLED;
+    private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_FEEDING_ENABLED;
+    private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_SMELTING_ENABLED;
+    private static final ForgeConfigSpec.IntValue COMMON_DEFAULT_STONEWORKS_AMOUNT;
+    private static final ForgeConfigSpec.BooleanValue COMMON_ENABLE_CRAFTINGTWEAKS_RETURN_INTEGRATION;
+    private static final ForgeConfigSpec.BooleanValue COMMON_ENABLE_JEI_CRAFTING_TRANSFER;
 
-    private static final ModConfigSpec.BooleanValue SERVER_DISABLE_TAG_MATCHING;
-    private static final ModConfigSpec.ConfigValue<List<? extends String>> SERVER_TAG_BLACKLIST;
-    private static final ModConfigSpec.ConfigValue<List<? extends String>> SERVER_TAG_WHITELIST;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_AUTO_PICKUP;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_AUTO_FEEDING;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_AUTO_SMELTING;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_COMPRESSION;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_STONEWORKS;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_STONE_GENERATOR;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_OBSIDIAN_GENERATOR;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_SPONGE_UPGRADE;
-    private static final ModConfigSpec.BooleanValue SERVER_VOID_FULL_ITEMS_ON_PICKUP;
-    private static final ModConfigSpec.BooleanValue SERVER_VOID_FULL_FLUIDS_ON_SPONGE;
-    private static final ModConfigSpec.BooleanValue SERVER_ENABLE_CHEMICAL_STORAGE;
-    private static final ModConfigSpec.IntValue SERVER_DOCK_GENERATOR_BUFFER_SIZE;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ITEM_CAPACITY_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_FLUID_CAPACITY_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ENERGY_CAPACITY_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_DEEP_ENERGY_CAPACITY_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ENERGY_TRANSFER_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_DEEP_ENERGY_TRANSFER_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_DAMPNULL_TANK_COUNT_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_STONE_GENERATION_RATE_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_SPONGE_ABSORB_LIMIT_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_SPONGE_RANGE_WIDTH_BY_TIER;
-    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_SPONGE_RANGE_HEIGHT_BY_TIER;
+    private static final ForgeConfigSpec.BooleanValue SERVER_DISABLE_TAG_MATCHING;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends String>> SERVER_TAG_BLACKLIST;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends String>> SERVER_TAG_WHITELIST;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_AUTO_PICKUP;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_AUTO_FEEDING;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_AUTO_SMELTING;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_COMPRESSION;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_STONEWORKS;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_STONE_GENERATOR;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_OBSIDIAN_GENERATOR;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_SPONGE_UPGRADE;
+    private static final ForgeConfigSpec.BooleanValue SERVER_VOID_FULL_ITEMS_ON_PICKUP;
+    private static final ForgeConfigSpec.BooleanValue SERVER_VOID_FULL_FLUIDS_ON_SPONGE;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_CHEMICAL_STORAGE;
+    private static final ForgeConfigSpec.IntValue SERVER_DOCK_GENERATOR_BUFFER_SIZE;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ITEM_CAPACITY_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_FLUID_CAPACITY_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ENERGY_CAPACITY_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_DEEP_ENERGY_CAPACITY_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ENERGY_TRANSFER_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_DEEP_ENERGY_TRANSFER_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_DAMPNULL_TANK_COUNT_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_STONE_GENERATION_RATE_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_SPONGE_ABSORB_LIMIT_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_SPONGE_RANGE_WIDTH_BY_TIER;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_SPONGE_RANGE_HEIGHT_BY_TIER;
 
     private static volatile boolean clientShowHud = true;
     private static volatile int clientHudOffsetX;
@@ -228,10 +228,10 @@ public final class DeepNullConfig {
                 .define("disableTagMatching", false);
         SERVER_TAG_BLACKLIST = SERVER_BUILDER
                 .comment("Dictionary-style item tags that will not be allowed for tag matching unless explicitly whitelisted. Example: c:storage_blocks/coal")
-                .defineListAllowEmpty("tagBlacklist", List.of(), () -> "", DeepNullConfig::validateTagName);
+                .defineListAllowEmpty(List.of("tagBlacklist"), () -> List.of(), DeepNullConfig::validateTagName);
         SERVER_TAG_WHITELIST = SERVER_BUILDER
                 .comment("If non-empty, only these dictionary-style item tags will be allowed for tag matching. Example: c:ingots/copper")
-                .defineListAllowEmpty("tagWhitelist", List.of(), () -> "", DeepNullConfig::validateTagName);
+                .defineListAllowEmpty(List.of("tagWhitelist"), () -> List.of(), DeepNullConfig::validateTagName);
         SERVER_BUILDER.pop();
 
         SERVER_BUILDER.push("features");
@@ -298,12 +298,12 @@ public final class DeepNullConfig {
     }
 
     public static void registerFabricConfigs(String modId) {
-        NeoForgeModConfigEvents.loading(modId).register(DeepNullConfig::bakeFabricConfig);
-        NeoForgeModConfigEvents.reloading(modId).register(DeepNullConfig::bakeFabricConfig);
+        ModConfigEvents.loading(modId).register(DeepNullConfig::bakeFabricConfig);
+        ModConfigEvents.reloading(modId).register(DeepNullConfig::bakeFabricConfig);
         detectExistingClientConfig(FabricLoader.getInstance().getConfigDir().resolve(modId + "-client.toml"));
-        NeoForgeConfigRegistry.INSTANCE.register(modId, ModConfig.Type.CLIENT, CLIENT_SPEC);
-        NeoForgeConfigRegistry.INSTANCE.register(modId, ModConfig.Type.COMMON, COMMON_SPEC);
-        NeoForgeConfigRegistry.INSTANCE.register(modId, ModConfig.Type.SERVER, SERVER_SPEC);
+        ModLoadingContext.registerConfig(modId, ModConfig.Type.CLIENT, CLIENT_SPEC);
+        ModLoadingContext.registerConfig(modId, ModConfig.Type.COMMON, COMMON_SPEC);
+        ModLoadingContext.registerConfig(modId, ModConfig.Type.SERVER, SERVER_SPEC);
     }
 
     /**
@@ -593,14 +593,14 @@ public final class DeepNullConfig {
         return configuredValues.length == 0 ? fallback : configuredValues[index];
     }
 
-    private static ModConfigSpec.ConfigValue<List<? extends Integer>> integerListConfig(
-            ModConfigSpec.Builder builder,
+    private static ForgeConfigSpec.ConfigValue<List<? extends Integer>> integerListConfig(
+            ForgeConfigSpec.Builder builder,
             String name,
             int[] defaults,
             String comment
     ) {
         return builder.comment(comment)
-                .defineListAllowEmpty(name, intList(defaults), () -> 0, DeepNullConfig::validateIntegerValue);
+                .defineListAllowEmpty(List.of(name), () -> intList(defaults), DeepNullConfig::validateIntegerValue);
     }
 
     private static List<Integer> intList(int[] values) {

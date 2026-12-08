@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.integration.jei;
 
+import net.minecraft.core.Registry;
 import dev.deepdaddyttv.deepnullreforged.network.NullWorkbenchPayloads;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
@@ -7,7 +8,6 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.transfer.IRecipeTransferError;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandler;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
@@ -53,7 +53,7 @@ public final class NullWorkbenchRecipeTransferHandler implements IRecipeTransfer
         if (doTransfer) {
             PacketDistributor.sendToServer(new NullWorkbenchPayloads.TransferRecipePayload(
                     container.getBlockPos(),
-                    BuiltInRegistries.ITEM.getKey(recipe.result().getItem()),
+                    Registry.ITEM.getKey(recipe.result().getItem()),
                     maxTransfer
             ));
         }

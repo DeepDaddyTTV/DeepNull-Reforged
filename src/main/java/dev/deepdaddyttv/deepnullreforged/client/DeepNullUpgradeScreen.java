@@ -1,11 +1,13 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.client.compat.Widgets;
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import dev.deepdaddyttv.deepnullreforged.client.compat.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.ChatFormatting;
@@ -56,18 +58,18 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     protected void init() {
         super.init();
 
-        addRenderableWidget(Button.builder(Component.translatable("dn.back.desc"), button ->
+        addRenderableWidget(Widgets.button(Component.translatable("dn.back.desc"), button ->
                         PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.MAIN.ordinal())))
                 .bounds(leftPos, topPos - 20, 50, 18)
                 .build());
 
-        filterButton = Button.builder(Component.translatable("dn.configure_filter.desc"), button ->
+        filterButton = Widgets.button(Component.translatable("dn.configure_filter.desc"), button ->
                         PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.FILTER.ordinal())))
                 .bounds(leftPos + 55, topPos - 20, 146, 18)
                 .build();
         addRenderableWidget(filterButton);
 
-        autoSmeltButton = Button.builder(Component.translatable("dn.configure_auto_smelt.desc"), button ->
+        autoSmeltButton = Widgets.button(Component.translatable("dn.configure_auto_smelt.desc"), button ->
                         PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.AUTO_SMELT_FILTER.ordinal())))
                 .bounds(leftPos + 55, topPos - 20, 146, 18)
                 .build();
@@ -84,7 +86,8 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     }
 
     @Override
-    protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
+    protected void renderBg(PoseStack poseStack, float partialTick, int mouseX, int mouseY) {
+        GuiGraphics guiGraphics = GuiGraphics.of(poseStack);
         guiGraphics.blit(backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
         renderEnergyFill(guiGraphics);
         boolean fluidOnly = menu.getDankInventory().isFluidOnly();
@@ -105,7 +108,8 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     }
 
     @Override
-    protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    protected void renderLabels(PoseStack poseStack, int mouseX, int mouseY) {
+        GuiGraphics guiGraphics = GuiGraphics.of(poseStack);
         Component screenTitle = ClientUiText.upgradeScreenTitle(menu.getDankInventory().isFluidOnly());
         guiGraphics.drawString(font, screenTitle, titleLabelX, titleLabelY, 0xFFFFFFFF, false);
     }
@@ -138,10 +142,11 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-        renderTooltip(guiGraphics, mouseX, mouseY);
+    public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
+        GuiGraphics guiGraphics = GuiGraphics.of(poseStack);
+        renderBackground(guiGraphics.pose());
+        super.render(guiGraphics.pose(), mouseX, mouseY, partialTick);
+        renderTooltip(guiGraphics.pose(), mouseX, mouseY);
         renderUnlinkOption(guiGraphics, mouseX, mouseY);
         renderUpgradeTooltip(guiGraphics, mouseX, mouseY);
         renderEnergyTooltip(guiGraphics, mouseX, mouseY);
@@ -243,20 +248,20 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         autoSmeltButton.active = hasAutoSmelt;
 
         if (hasFilter && hasAutoSmelt) {
-            filterButton.setPosition(leftPos + 55, topPos - 20);
+            Widgets.setPosition(filterButton, leftPos + 55, topPos - 20);
             filterButton.setWidth(71);
-            autoSmeltButton.setPosition(leftPos + 130, topPos - 20);
+            Widgets.setPosition(autoSmeltButton, leftPos + 130, topPos - 20);
             autoSmeltButton.setWidth(71);
             return;
         }
 
         if (hasFilter) {
-            filterButton.setPosition(leftPos + 55, topPos - 20);
+            Widgets.setPosition(filterButton, leftPos + 55, topPos - 20);
             filterButton.setWidth(146);
         }
 
         if (hasAutoSmelt) {
-            autoSmeltButton.setPosition(leftPos + 55, topPos - 20);
+            Widgets.setPosition(autoSmeltButton, leftPos + 55, topPos - 20);
             autoSmeltButton.setWidth(146);
         }
     }
