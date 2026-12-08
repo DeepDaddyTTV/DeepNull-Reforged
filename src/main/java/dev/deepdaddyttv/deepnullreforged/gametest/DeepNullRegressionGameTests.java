@@ -310,6 +310,30 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void player_tossed_unmatched_items_do_not_get_a_pickup_delay(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        player.getInventory().setItem(0, deepNullStack);
+
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 8));
+
+        ItemEntity tossed = new ItemEntity(helper.getLevel(), 1.5D, 1.5D, 1.5D, new ItemStack(Items.DIRT, 2));
+        tossed.setPickUpDelay(0);
+        helper.getLevel().addFreshEntity(tossed);
+
+        CommonEvents.markPlayerTossedItem(player, tossed);
+        boolean handled = CommonEvents.handleItemPickup(player, tossed);
+
+        helper.assertFalse(tossed.hasPickUpDelay(), "Unmatched tossed items should not receive a DeepNull pickup delay");
+        helper.assertFalse(handled, "Unmatched tossed items should not be intercepted by DeepNull pickup handling");
+        helper.assertFalse(tossed.isRemoved(), "Unmatched tossed item entity should remain untouched");
+        helper.assertValueEqual(tossed.getItem().getCount(), 2, "Unmatched tossed stack should remain unchanged");
+        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 8, "Stored DeepNull contents should not change for unmatched tossed items");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void global_auto_pickup_toggle_blocks_item_absorption_for_that_player(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
