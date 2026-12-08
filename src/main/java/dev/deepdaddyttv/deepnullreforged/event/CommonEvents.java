@@ -3,7 +3,6 @@ package dev.deepdaddyttv.deepnullreforged.event;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
-import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -16,24 +15,6 @@ public final class CommonEvents {
     }
 
     public static void register() {
-    }
-
-    /** The anvil result for a card copy (see {@link EnderUpgradeItem#anvilCopy}), or empty when it is not one. */
-    public static ItemStack enderCardAnvilCopy(ItemStack left, ItemStack right) {
-        return EnderUpgradeItem.anvilCopy(left, right);
-    }
-
-    // The anvil uses up the left input, so hand the original card back after a copy.
-    public static void returnCopiedEnderCard(Player player, ItemStack left, ItemStack right, ItemStack output) {
-        if (player.level().isClientSide()
-                || EnderUpgradeItem.anvilCopy(left, right).isEmpty()
-                || !EnderUpgradeItem.sameChannel(left, output)) {
-            return;
-        }
-        ItemStack original = left.copyWithCount(1);
-        if (!player.getInventory().add(original)) {
-            player.drop(original, false);
-        }
     }
 
     public static void markPlayerTossedItem(Player player, ItemEntity itemEntity) {
