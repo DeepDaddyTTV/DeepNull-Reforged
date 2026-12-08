@@ -62,6 +62,16 @@ public final class ModCapabilities {
                 ModItems.EMERALD_DEEP_NULL.get(),
                 ModItems.CREATIVE_DEEP_NULL.get()
         );
+        FluidStorage.ITEM.registerForItems(
+                (stack, context) -> new HeldDampNullFluidStorage(context, stack.getItem()),
+                ModItems.REDSTONE_DAMP_NULL.get(),
+                ModItems.LAPIS_DAMP_NULL.get(),
+                ModItems.IRON_DAMP_NULL.get(),
+                ModItems.GOLD_DAMP_NULL.get(),
+                ModItems.DIAMOND_DAMP_NULL.get(),
+                ModItems.EMERALD_DAMP_NULL.get(),
+                ModItems.CREATIVE_DAMP_NULL.get()
+        );
         // Expose docks to other mods' pipes, hoppers and storage networks through the Fabric Transfer API.
         ItemStorage.SIDED.registerForBlockEntity(
                 (dock, side) -> dock.getTransferStorages().items(), ModBlockEntities.DEEP_NULL_DOCK.get());
@@ -101,6 +111,101 @@ public final class ModCapabilities {
         @Override public long extract(long amount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) { return transfer(amount, false, transaction); }
         @Override public long getAmount() { DeepNullInventory inventory = inventory(); return inventory == null ? 0 : inventory.getEnergyStored(); }
         @Override public long getCapacity() { DeepNullInventory inventory = inventory(); return inventory == null ? 0 : inventory.getEnergyCapacity(); }
+    }
+
+    /**
+     * A held DampNull shows its selected tank, like a bucket. Every change is made on a copy of the DampNull and
+     * exchanged back into the caller's context inside the caller's transaction, so the DampNull in the slot is what
+     * changes, and an aborted transfer leaves it untouched (an Ender channel rolls back with it).
+     */
+    private static final class HeldDampNullFluidStorage implements SingleSlotStorage<FluidVariant> {
+        private static final long DROPLETS_PER_MB = FluidConstants.BUCKET / FluidType.BUCKET_VOLUME;
+        private final ContainerItemContext context;
+        private final net.minecraft.world.item.Item item;
+
+        private HeldDampNullFluidStorage(ContainerItemContext context, net.minecraft.world.item.Item item) {
+            this.context = context;
+            this.item = item;
+        }
+
+        private ItemStack current() {
+            ItemVariant variant = context.getItemVariant();
+            return context.getAmount() == 1 && variant.isOf(item) ? variant.toStack(1) : ItemStack.EMPTY;
+        }
+
+        private static int selectedTank(@Nullable DeepNullInventory inventory) {
+            if (inventory == null || !inventory.supportsFluidStorage() || inventory.getFluidSlotCount() <= 0) {
+                return -1;
+            }
+            int selected = inventory.getSelectedSlot();
+            return selected >= 0 && selected < inventory.getFluidSlotCount() ? selected : 0;
+        }
+
+        private static boolean representable(FluidVariant resource) {
+            return !resource.isBlank() && resource.equals(FluidVariant.of(resource.getFluid()));
+        }
+
+        private FluidStack stored() {
+            ItemStack stack = current();
+            DeepNullInventory inventory = stack.isEmpty() ? null : createInventory(stack);
+            int tank = selectedTank(inventory);
+            return tank < 0 ? FluidStack.EMPTY : inventory.getFluidInSlot(tank);
+        }
+
+        @Override
+        public long insert(FluidVariant resource, long maxAmount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) {
+            return representable(resource) ? move(resource, maxAmount, transaction, true) : 0;
+        }
+
+        @Override
+        public long extract(FluidVariant resource, long maxAmount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) {
+            return representable(resource) ? move(resource, maxAmount, transaction, false) : 0;
+        }
+
+        private long move(FluidVariant resource, long maxAmount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction, boolean insert) {
+            int millibuckets = toInt(maxAmount / DROPLETS_PER_MB);
+            if (millibuckets <= 0) return 0;
+            ItemStack working = current();
+            DeepNullInventory inventory = working.isEmpty() ? null : createInventory(working);
+            int tank = selectedTank(inventory);
+            if (tank < 0) return 0;
+            if (!insert) {
+                FluidStack existing = inventory.getFluidInSlot(tank);
+                if (existing.isEmpty() || existing.getFluid() != resource.getFluid()) return 0;
+            }
+            try (Transaction nested = transaction.openNested()) {
+                inventory.snapshotLinkedStorage(nested);
+                int moved = insert
+                        ? inventory.fillFluid(tank, new FluidStack(resource.getFluid(), millibuckets), false)
+                        : inventory.drainFluid(tank, millibuckets, false).getAmount();
+                if (moved <= 0 || context.exchange(ItemVariant.of(inventory.backingStack()), 1, nested) != 1) return 0;
+                nested.commit();
+                return (long) moved * DROPLETS_PER_MB;
+            }
+        }
+
+        @Override
+        public boolean isResourceBlank() {
+            return stored().isEmpty();
+        }
+
+        @Override
+        public FluidVariant getResource() {
+            FluidStack stack = stored();
+            return stack.isEmpty() ? FluidVariant.blank() : FluidVariant.of(stack.getFluid());
+        }
+
+        @Override
+        public long getAmount() {
+            return (long) stored().getAmount() * DROPLETS_PER_MB;
+        }
+
+        @Override
+        public long getCapacity() {
+            ItemStack stack = current();
+            DeepNullInventory inventory = stack.isEmpty() ? null : createInventory(stack);
+            return selectedTank(inventory) < 0 ? 0 : (long) inventory.getFluidCapacity() * DROPLETS_PER_MB;
+        }
     }
 
     /**
