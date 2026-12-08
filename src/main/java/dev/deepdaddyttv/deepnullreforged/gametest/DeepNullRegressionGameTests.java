@@ -334,6 +334,128 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void visible_item_handler_round_trip_preserves_large_stored_counts(GameTestHelper helper) {
+        ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 250));
+
+        IItemHandler visibleHandler = dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities.getItemHandler(deepNullStack);
+        helper.assertTrue(visibleHandler != null, "DeepNull should expose a visible item handler");
+        helper.assertValueEqual(visibleHandler.getStackInSlot(0).getCount(), 250, "Visible item handler should expose the full stored stack count");
+
+        ItemStack roundTripped = visibleHandler.getStackInSlot(0).copy();
+        ((net.neoforged.neoforge.items.IItemHandlerModifiable) visibleHandler).setStackInSlot(0, roundTripped);
+
+        DeepNullInventory reloaded = new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(reloaded.getStackInSlot(0).getCount(), 250, "Round-tripping a visible stored stack should not collapse it to one vanilla stack");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dock_fluid_storage_side_queries_share_live_state(GameTestHelper helper) {
+        BlockPos relativeDockPos = new BlockPos(1, 1, 1);
+        BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
+        helper.setBlock(relativeDockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        if (!(helper.getLevel().getBlockEntity(absoluteDockPos) instanceof DeepNullDockBlockEntity dock)) {
+            helper.fail("Expected DeepNull Dock block entity at " + relativeDockPos);
+            return;
+        }
+
+        dock.setStoredDeepNull(DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE));
+        DeepNullInventory inventory = dock.createInventory();
+        if (inventory == null) {
+            helper.fail("Docked DampNull inventory was not created");
+            return;
+        }
+        inventory.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME * 2), false);
+
+        var water = net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(Fluids.WATER);
+        long bucket = net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET;
+        var north = net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.find(helper.getLevel(), absoluteDockPos, net.minecraft.core.Direction.NORTH);
+        var south = net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.find(helper.getLevel(), absoluteDockPos, net.minecraft.core.Direction.SOUTH);
+        helper.assertTrue(north != null, "Dock should expose fluid storage for the stored DampNull");
+        helper.assertTrue(south != null, "Dock should expose fluid storage on multiple sides");
+
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertValueEqual(north.extract(water, bucket, transaction), bucket, "Dock fluid storage should extract one bucket");
+            transaction.abort();
+        }
+        helper.assertValueEqual(dock.createInventory().getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME * 2, "Aborted extraction must restore the docked fluid");
+
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertValueEqual(north.extract(water, bucket, transaction), bucket, "Dock fluid storage should extract one bucket");
+            transaction.commit();
+        }
+
+        long southAmount = 0;
+        for (var view : south) {
+            southAmount += view.getAmount();
+        }
+        helper.assertValueEqual(southAmount, bucket, "Storage queried from another side should reflect the committed drain");
+        helper.assertValueEqual(dock.createInventory().getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME, "Docked DampNull should persist the drained amount");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dock_item_storage_extracts_generator_buffer(GameTestHelper helper) {
+        BlockPos relativeDockPos = new BlockPos(1, 1, 1);
+        BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
+        helper.setBlock(relativeDockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        if (!(helper.getLevel().getBlockEntity(absoluteDockPos) instanceof DeepNullDockBlockEntity dock)) {
+            helper.fail("Expected DeepNull Dock block entity at " + relativeDockPos);
+            return;
+        }
+
+        dock.setStoredDeepNull(DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE));
+        DeepNullInventory inventory = dock.createInventory();
+        if (inventory == null) {
+            helper.fail("Docked DampNull inventory was not created");
+            return;
+        }
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.STONE_GENERATOR.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.STONE_GENERATOR));
+        dock.restoreState(new DeepNullDockBlockEntity.DockState(dock.getStoredDeepNull().copy(), new ItemStack(Items.COBBLESTONE, 20)));
+
+        var storage = net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(helper.getLevel(), absoluteDockPos, net.minecraft.core.Direction.NORTH);
+        helper.assertTrue(storage != null, "Dock should expose item storage while the generator buffer is visible");
+        var cobble = net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(Items.COBBLESTONE);
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertValueEqual(storage.extract(cobble, 64, transaction), 20L, "Item storage should extract the full generator buffer");
+            transaction.commit();
+        }
+        helper.assertTrue(dock.getGeneratorBuffer().isEmpty(), "Generator buffer should be empty after extraction");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dock_item_storage_reports_full_slot_capacity_and_large_counts(GameTestHelper helper) {
+        BlockPos relativeDockPos = new BlockPos(1, 1, 1);
+        BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
+        helper.setBlock(relativeDockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        if (!(helper.getLevel().getBlockEntity(absoluteDockPos) instanceof DeepNullDockBlockEntity dock)) {
+            helper.fail("Expected DeepNull Dock block entity at " + relativeDockPos);
+            return;
+        }
+
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        DeepNullInventory inventory = dock.createInventory();
+        inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 250));
+
+        var storage = net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(helper.getLevel(), absoluteDockPos, net.minecraft.core.Direction.UP);
+        helper.assertTrue(storage instanceof net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<?>, "Dock item storage should be slotted");
+        var slot = ((net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>) storage).getSlot(0);
+        helper.assertValueEqual(slot.getAmount(), 250L, "Dock item storage should expose the full stored count");
+        helper.assertValueEqual(slot.getCapacity(), (long) inventory.getSlotLimit(0), "Dock item storage should report the DeepNull slot limit");
+
+        var cobble = net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(Items.COBBLESTONE);
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertValueEqual(storage.insert(cobble, 100, transaction), 100L, "Dock item storage should accept matching items");
+            transaction.abort();
+        }
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 250, "Aborted insertion must leave the docked count unchanged");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void global_auto_pickup_toggle_blocks_item_absorption_for_that_player(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);

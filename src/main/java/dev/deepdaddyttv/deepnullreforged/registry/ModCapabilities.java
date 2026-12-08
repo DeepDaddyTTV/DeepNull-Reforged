@@ -43,6 +43,13 @@ public final class ModCapabilities {
     }
 
     public static void register() {
+        // Expose docks to other mods' pipes, hoppers and storage networks through the Fabric Transfer API.
+        ItemStorage.SIDED.registerForBlockEntity(
+                (dock, side) -> dock.getTransferStorages().items(), ModBlockEntities.DEEP_NULL_DOCK.get());
+        FluidStorage.SIDED.registerForBlockEntity(
+                (dock, side) -> dock.getTransferStorages().fluids(), ModBlockEntities.DEEP_NULL_DOCK.get());
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (dock, side) -> dock.getTransferStorages().energy(), ModBlockEntities.DEEP_NULL_DOCK.get());
     }
 
     public static @Nullable IItemHandler getItemHandler(ItemStack stack) {
@@ -248,7 +255,8 @@ public final class ModCapabilities {
             if (stack.isEmpty()) {
                 return ItemStack.EMPTY;
             }
-            return stack.copyWithCount(Math.min(stack.getCount(), stack.getMaxStackSize()));
+            // Expose the full stored count so automation round-trips cannot collapse it to one vanilla stack.
+            return stack.copy();
         }
 
         @Override
