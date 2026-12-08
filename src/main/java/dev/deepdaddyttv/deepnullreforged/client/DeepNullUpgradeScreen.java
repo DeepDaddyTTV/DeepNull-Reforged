@@ -38,6 +38,7 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     private @org.jetbrains.annotations.Nullable Slot unlinkSlot;
     private static final int UNLINK_WIDTH = 44;
     private static final int UNLINK_HEIGHT = 14;
+    private static final int UPGRADE_TOOLTIP_WIDTH = 200;
 
     public DeepNullUpgradeScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -287,7 +288,12 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         if (!menu.supportsUpgrade(type)) {
             tooltip.add(Component.translatable("dn.upgrade_unavailable.desc").withStyle(ChatFormatting.RED));
         }
-        guiGraphics.renderTooltip(font, tooltip, Optional.empty(), mouseX, mouseY);
+        // Long descriptions wrap so the hint stays on screen at GUI scales 2 and 3.
+        List<net.minecraft.util.FormattedCharSequence> lines = new ArrayList<>();
+        for (Component line : tooltip) {
+            lines.addAll(font.split(line, UPGRADE_TOOLTIP_WIDTH));
+        }
+        guiGraphics.renderTooltip(font, lines, mouseX, mouseY);
     }
 
     private void renderEnergyFill(GuiGraphics guiGraphics) {
