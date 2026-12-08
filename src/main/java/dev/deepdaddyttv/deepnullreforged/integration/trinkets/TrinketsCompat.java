@@ -37,7 +37,7 @@ public final class TrinketsCompat {
             public void tick(ItemStack stack, SlotReference slot, LivingEntity entity) {
                 if (entity instanceof Player player) {
                     int index = equippedDeepNulls(player).indexOf(stack);
-                    stack.inventoryTick(player.level(), player, CarriedDeepNulls.EQUIPPED_SLOT_BASE + Math.max(index, 0), false);
+                    stack.inventoryTick(player.getLevel(), player, CarriedDeepNulls.EQUIPPED_SLOT_BASE + Math.max(index, 0), false);
                 }
             }
         });

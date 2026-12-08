@@ -1,5 +1,8 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Components;
+
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismClientCompat;
@@ -13,7 +16,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import dev.deepdaddyttv.deepnullreforged.client.compat.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import dev.deepdaddyttv.deepnullreforged.client.input.KeyEvent;
@@ -137,7 +140,8 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+    protected void renderBg(PoseStack poseStack, float partialTick, int mouseX, int mouseY) {
+        GuiGraphics graphics = GuiGraphics.of(poseStack);
         graphics.blit(backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
         renderSelectedTank(graphics);
         renderTankContents(graphics);
@@ -152,9 +156,10 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
+        GuiGraphics graphics = GuiGraphics.of(poseStack);
+        renderBackground(graphics.pose());
+        super.render(graphics.pose(), mouseX, mouseY, partialTick);
 
         // Panels draw above slot items, which render at z 100-300.
         graphics.pose().pushPose();
@@ -180,14 +185,15 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         );
         graphics.pose().popPose();
 
-        renderTooltip(graphics, mouseX, mouseY);
+        renderTooltip(graphics.pose(), mouseX, mouseY);
         renderTankTooltip(graphics, mouseX, mouseY);
         renderSideButtonTooltip(graphics, mouseX, mouseY);
         shortcutController.renderTooltip(graphics, font, mouseX, mouseY, SHORTCUT_ACTIONS);
     }
 
     @Override
-    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+    protected void renderLabels(PoseStack poseStack, int mouseX, int mouseY) {
+        GuiGraphics graphics = GuiGraphics.of(poseStack);
         InfoPanelScroll.fittedText(graphics, font, title, titleLabelX, titleLabelY,
                 NullShortcutController.titleFitWidth(topPos, imageWidth, titleLabelX), 0xFFFFFFFF);
     }
@@ -678,10 +684,10 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             graphics.renderComponentTooltip(
                     font,
                     List.of(
-                            Component.translatable("dn.empty.desc"),
-                            Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText())),
-                            Component.translatable(chemicalTransferHintKey()),
-                            Component.translatable("dn.shift_click_clear_tank.desc")
+                            Components.translatable("dn.empty.desc"),
+                            Components.translatable("dn.capacity.desc").append(": ").append(Components.literal(fluidCapacityText())),
+                            Components.translatable(chemicalTransferHintKey()),
+                            Components.translatable("dn.shift_click_clear_tank.desc")
                     ),
                     mouseX,
                     mouseY
@@ -693,9 +699,9 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
                 font,
                 List.of(
                         fluidStack.isEmpty() ? chemicalStack.getHoverName() : fluidStack.getHoverName(),
-                        Component.translatable("dn.amount.desc").append(": ").append(Component.literal(fluidAmountText(fluidStack, chemicalStack))),
-                        Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText())),
-                        Component.translatable("dn.shift_click_clear_tank.desc")
+                        Components.translatable("dn.amount.desc").append(": ").append(Components.literal(fluidAmountText(fluidStack, chemicalStack))),
+                        Components.translatable("dn.capacity.desc").append(": ").append(Components.literal(fluidCapacityText())),
+                        Components.translatable("dn.shift_click_clear_tank.desc")
                 ),
                 mouseX,
                 mouseY
@@ -723,25 +729,26 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
 
     private void renderSideButtonTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (isWithin(mouseX, mouseY, infoButtonX(), topPos + 38, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
-            graphics.renderTooltip(font, Component.translatable("dn.info.desc"), mouseX, mouseY);
+            graphics.renderTooltip(font, Components.translatable("dn.info.desc"), mouseX, mouseY);
         } else if (isWithin(mouseX, mouseY, infoButtonX(), topPos + 59, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
             graphics.renderTooltip(font, transferLockLabel(), mouseX, mouseY);
         } else if (isWithin(mouseX, mouseY, infoButtonX(), topPos + 80, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
-            graphics.renderTooltip(font, Component.translatable("dn.upgrades_screen.desc"), mouseX, mouseY);
+            graphics.renderTooltip(font, Components.translatable("dn.upgrades_screen.desc"), mouseX, mouseY);
         } else if (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR)
                 && isWithin(mouseX, mouseY, infoButtonX(), topPos + 101, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
-            graphics.renderTooltip(font, Component.translatable("upgrade.stone_generator_upgrade.installed"), mouseX, mouseY);
+            graphics.renderTooltip(font, Components.translatable("upgrade.stone_generator_upgrade.installed"), mouseX, mouseY);
         }
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        double scrollX = 0.0D;
         Rect2i area = getInfoPanelArea();
         if (scrollY != 0 && infoPanelOpen && isWithin(mouseX, mouseY, area.getX(), area.getY(), area.getWidth(), area.getHeight())) {
             infoScroll.wheel(scrollY);
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     private void renderInfoPanel(GuiGraphics graphics) {
@@ -772,20 +779,20 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
                 : StoredChemical.EMPTY;
 
         if (fluidStack.isEmpty() && chemicalStack.isEmpty()) {
-            lineY = drawWrapped(graphics, Component.translatable("dn.fluid_hover_for_details.desc"), textX, lineY, textWidth, 0xFFC9D0DB);
+            lineY = drawWrapped(graphics, Components.translatable("dn.fluid_hover_for_details.desc"), textX, lineY, textWidth, 0xFFC9D0DB);
             lineY += 4;
-            lineY = drawWrapped(graphics, Component.translatable("dn.left_click_select_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(graphics, Component.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            return drawWrapped(graphics, Component.translatable(chemicalTransferHintKey()), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(graphics, Components.translatable("dn.left_click_select_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(graphics, Components.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            return drawWrapped(graphics, Components.translatable(chemicalTransferHintKey()), textX, lineY, textWidth, 0xFF99A5B5);
         }
 
         lineY = drawWrapped(graphics, fluidStack.isEmpty() ? chemicalStack.getHoverName() : fluidStack.getHoverName(), textX, lineY, textWidth, 0xFFFFFFFF);
         lineY += 4;
-        lineY = drawWrapped(graphics, Component.translatable("dn.amount.desc").append(": ").append(Component.literal(fluidAmountText(fluidStack, chemicalStack))), textX, lineY, textWidth, 0xFFE8EDF5);
-        lineY = drawWrapped(graphics, Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText())), textX, lineY, textWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(graphics, Components.translatable("dn.amount.desc").append(": ").append(Components.literal(fluidAmountText(fluidStack, chemicalStack))), textX, lineY, textWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(graphics, Components.translatable("dn.capacity.desc").append(": ").append(Components.literal(fluidCapacityText())), textX, lineY, textWidth, 0xFFE8EDF5);
         lineY += 4;
-        lineY = drawWrapped(graphics, Component.translatable("dn.left_click_select_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-        return drawWrapped(graphics, Component.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+        lineY = drawWrapped(graphics, Components.translatable("dn.left_click_select_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+        return drawWrapped(graphics, Components.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
     }
 
     private void renderStoneGeneratorPanel(GuiGraphics graphics) {
@@ -795,8 +802,8 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         int lineY = panelY + 12;
 
         graphics.blit(INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
-        graphics.drawString(font, Component.translatable("upgrade.stone_generator_upgrade.installed"), textX, lineY, 0xFFFFFFFF, false);
-        graphics.drawString(font, Component.translatable("dn.stone_generator_select.desc"), textX, panelY + STONE_PANEL_LABEL_Y, 0xFFC9D0DB, false);
+        graphics.drawString(font, Components.translatable("upgrade.stone_generator_upgrade.installed"), textX, lineY, 0xFFFFFFFF, false);
+        graphics.drawString(font, Components.translatable("dn.stone_generator_select.desc"), textX, panelY + STONE_PANEL_LABEL_Y, 0xFFC9D0DB, false);
 
         StoneGeneratorVariant selected = menu.getStoneGeneratorVariant();
         int startX = textX;
@@ -812,11 +819,11 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         }
 
         int detailY = startY + 54;
-        drawWrapped(graphics, Component.translatable("dn.stone_generator_rate.desc", menu.getDankInventory().getStoneGenerationRate()), textX, detailY, INFO_PANEL_WIDTH - 24, 0xFFE8EDF5);
+        drawWrapped(graphics, Components.translatable("dn.stone_generator_rate.desc", menu.getDankInventory().getStoneGenerationRate()), textX, detailY, INFO_PANEL_WIDTH - 24, 0xFFE8EDF5);
     }
 
     private Component infoPanelTitle() {
-        return Component.translatable("item.deepnullreforged.damp_null_" + menu.getTier().ordinalId());
+        return Components.translatable("item.deepnullreforged.damp_null_" + menu.getTier().ordinalId());
     }
 
     private int getContextTankIndex() {
@@ -829,12 +836,12 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
 
     private String fluidCapacityText() {
         int capacity = menu.getDankInventory().getFluidCapacity();
-        return capacity == Integer.MAX_VALUE ? Component.translatable("dn.infinite.desc").getString() : capacity + " mB";
+        return capacity == Integer.MAX_VALUE ? Components.translatable("dn.infinite.desc").getString() : capacity + " mB";
     }
 
     private String fluidAmountText(FluidStack fluidStack, StoredChemical chemicalStack) {
         return menu.getTier().creative()
-                ? Component.translatable("dn.infinite.desc").getString()
+                ? Components.translatable("dn.infinite.desc").getString()
                 : (!fluidStack.isEmpty() ? fluidStack.getAmount() : chemicalStack.amount()) + " mB";
     }
 
@@ -910,12 +917,12 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             return List.of();
         }
 
-        Optional<Resource> resource = minecraft.getResourceManager().getResource(texture);
-        if (resource.isEmpty()) {
+        if (!minecraft.getResourceManager().hasResource(texture)) {
             return List.of();
         }
 
-        try (var stream = resource.get().open();
+        try (Resource resource = minecraft.getResourceManager().getResource(texture);
+             var stream = resource.getInputStream();
              NativeImage image = NativeImage.read(stream)) {
             return measureTankWindows(image);
         } catch (IOException exception) {
@@ -996,10 +1003,11 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     private boolean isTankInterior(int pixel) {
-        int alpha = FastColor.ABGR32.alpha(pixel);
-        int red = FastColor.ABGR32.red(pixel);
-        int green = FastColor.ABGR32.green(pixel);
-        int blue = FastColor.ABGR32.blue(pixel);
+        // NativeImage pixels are ABGR.
+        int alpha = (pixel >>> 24) & 0xFF;
+        int red = pixel & 0xFF;
+        int green = (pixel >> 8) & 0xFF;
+        int blue = (pixel >> 16) & 0xFF;
         return alpha > 240 && Math.max(red, Math.max(green, blue)) <= TANK_INTERIOR_THRESHOLD;
     }
 

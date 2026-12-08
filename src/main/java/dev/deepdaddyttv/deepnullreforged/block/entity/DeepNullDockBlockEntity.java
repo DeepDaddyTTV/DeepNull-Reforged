@@ -11,11 +11,11 @@ import dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities;
 import net.minecraft.core.Direction;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.item.component.CustomData;
+import dev.deepdaddyttv.deepnullreforged.compat.component.DataComponents;
+import dev.deepdaddyttv.deepnullreforged.compat.component.CustomData;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -29,9 +29,9 @@ import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.fabricmc.fabric.api.lookup.v1.block.BlockApiCache;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
-import net.minecraft.core.component.DataComponents;
+import dev.deepdaddyttv.deepnullreforged.compat.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.component.CustomData;
+import dev.deepdaddyttv.deepnullreforged.compat.component.CustomData;
 import org.jetbrains.annotations.Nullable;
 import team.reborn.energy.api.EnergyStorage;
 
@@ -49,7 +49,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private @Nullable BlockApiCache<EnergyStorage, Direction>[] energyTargets;
     private @Nullable DeepNullInventory cachedInventory;
     private @Nullable ItemStack cachedStack;
-    private @Nullable CustomData cachedData;
+    private @Nullable net.minecraft.nbt.CompoundTag cachedData;
     private @Nullable ItemStack energyCacheStack;
     private @Nullable CustomData energyCacheData;
     private int cachedEnergy;
@@ -156,14 +156,16 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     // data changes. CustomData is replaced on every persisted edit, so an identity check is enough. A Null on an
     // Ender channel can change remotely without a local write, so it is never cached.
     private @Nullable DeepNullInventory automationInventory() {
-        CustomData data = storedDeepNull.get(DataComponents.CUSTOM_DATA);
+        // On 1.18.2 custom data lives in the stack's root tag, and every persisted edit replaces that tag object.
+        // Reading it as CustomData would copy the whole tag on every automation call.
+        net.minecraft.nbt.CompoundTag data = storedDeepNull.getTag();
         if (cachedInventory != null && cachedStack == storedDeepNull && cachedData == data) {
             return cachedInventory;
         }
         DeepNullInventory inventory = createInventory();
         cachedInventory = inventory != null && !inventory.isOnEnderChannel() ? inventory : null;
         cachedStack = storedDeepNull;
-        cachedData = storedDeepNull.get(DataComponents.CUSTOM_DATA);
+        cachedData = storedDeepNull.getTag();
         return inventory;
     }
 
@@ -261,8 +263,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        RegistryAccess registries = level == null ? null : level.registryAccess();
         if (hasStoredDeepNull()) {
             tag.put(STORED_DANK_TAG, storedDeepNull.saveOptional(registries));
         }
@@ -273,15 +276,16 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        RegistryAccess registries = level == null ? null : level.registryAccess();
         if (tag.contains(STORED_DANK_TAG, Tag.TAG_COMPOUND)) {
-            storedDeepNull = ItemStack.parseOptional(registries, tag.getCompound(STORED_DANK_TAG));
+            storedDeepNull = dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.parseOptional(registries, tag.getCompound(STORED_DANK_TAG));
         } else {
             storedDeepNull = ItemStack.EMPTY;
         }
         if (tag.contains(GENERATOR_BUFFER_TAG, Tag.TAG_COMPOUND)) {
-            generatorBuffer = ItemStack.parseOptional(registries, tag.getCompound(GENERATOR_BUFFER_TAG));
+            generatorBuffer = dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.parseOptional(registries, tag.getCompound(GENERATOR_BUFFER_TAG));
         } else {
             generatorBuffer = ItemStack.EMPTY;
         }
@@ -289,8 +293,8 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
+    public CompoundTag getUpdateTag() {
+        return saveWithoutMetadata();
     }
 
     @Override
@@ -385,7 +389,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             return remainder(stack, inserted);
         }
 
-        if (!ItemStack.isSameItemSameComponents(generatorBuffer, stack)) {
+        if (!ItemStack.isSameItemSameTags(generatorBuffer, stack)) {
             return stack;
         }
 

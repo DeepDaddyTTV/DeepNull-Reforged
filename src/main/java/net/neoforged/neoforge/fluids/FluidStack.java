@@ -1,12 +1,14 @@
 package net.neoforged.neoforge.fluids;
 
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.registries.BuiltInRegistries;
+import dev.deepdaddyttv.deepnullreforged.compat.Components;
+
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.network.codec.StreamCodec;
+import dev.deepdaddyttv.deepnullreforged.compat.network.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
@@ -17,21 +19,21 @@ public final class FluidStack {
 
     public static final FluidStack EMPTY = new FluidStack(Fluids.EMPTY, 0);
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, FluidStack> OPTIONAL_STREAM_CODEC = StreamCodec.of(
+    public static final StreamCodec<FriendlyByteBuf, FluidStack> OPTIONAL_STREAM_CODEC = StreamCodec.of(
             (buffer, stack) -> {
                 if (stack == null || stack.isEmpty()) {
                     buffer.writeVarInt(0);
                     return;
                 }
                 buffer.writeVarInt(stack.getAmount());
-                buffer.writeResourceLocation(BuiltInRegistries.FLUID.getKey(stack.getFluid()));
+                buffer.writeResourceLocation(Registry.FLUID.getKey(stack.getFluid()));
             },
             buffer -> {
                 int amount = buffer.readVarInt();
                 if (amount <= 0) {
                     return EMPTY;
                 }
-                Fluid fluid = BuiltInRegistries.FLUID.get(buffer.readResourceLocation());
+                Fluid fluid = Registry.FLUID.get(buffer.readResourceLocation());
                 return fluid == null || fluid == Fluids.EMPTY ? EMPTY : new FluidStack(fluid, amount);
             }
     );
@@ -78,7 +80,7 @@ public final class FluidStack {
 
     public Component getHoverName() {
         if (isEmpty()) {
-            return Component.empty();
+            return Components.empty();
         }
         // The fluid's own name ("Water"), not its bucket item's ("Water Bucket").
         return net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes.getName(
@@ -90,16 +92,16 @@ public final class FluidStack {
         if (isEmpty()) {
             return tag;
         }
-        tag.putString(FLUID_TAG, BuiltInRegistries.FLUID.getKey(fluid).toString());
+        tag.putString(FLUID_TAG, Registry.FLUID.getKey(fluid).toString());
         tag.putInt(AMOUNT_TAG, amount);
         return tag;
     }
 
-    public CompoundTag saveOptional(HolderLookup.Provider registries) {
+    public CompoundTag saveOptional(RegistryAccess registries) {
         return save();
     }
 
-    public static FluidStack parseOptional(HolderLookup.Provider registries, CompoundTag tag) {
+    public static FluidStack parseOptional(RegistryAccess registries, CompoundTag tag) {
         if (tag == null || !tag.contains(FLUID_TAG) || !tag.contains(AMOUNT_TAG)) {
             return EMPTY;
         }
@@ -109,7 +111,7 @@ public final class FluidStack {
             return EMPTY;
         }
 
-        Fluid fluid = BuiltInRegistries.FLUID.getOptional(id).orElse(Fluids.EMPTY);
+        Fluid fluid = Registry.FLUID.getOptional(id).orElse(Fluids.EMPTY);
         // Repair tanks written by the old bucket lookup, which could store flowing variants.
         if (fluid instanceof net.minecraft.world.level.material.FlowingFluid flowing) {
             fluid = flowing.getSource(false).getType();

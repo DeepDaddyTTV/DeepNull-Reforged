@@ -1,11 +1,8 @@
 package net.neoforged.neoforge.registries;
 
 import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.inventory.MenuType;
@@ -57,7 +54,7 @@ public class DeferredRegister<T> {
     }
 
     protected final ResourceLocation id(String name) {
-        return ResourceLocation.fromNamespaceAndPath(namespace, name);
+        return new ResourceLocation(namespace, name);
     }
 
     protected final <H extends DeferredHolder<T, ? extends T>> H add(H holder) {
@@ -67,23 +64,20 @@ public class DeferredRegister<T> {
 
     @SuppressWarnings("unchecked")
     private Registry<T> resolveRegistry() {
-        if (Registries.ITEM.equals(registryKey)) {
-            return (Registry<T>) BuiltInRegistries.ITEM;
+        if (Registry.ITEM_REGISTRY.equals(registryKey)) {
+            return (Registry<T>) Registry.ITEM;
         }
-        if (Registries.BLOCK.equals(registryKey)) {
-            return (Registry<T>) BuiltInRegistries.BLOCK;
+        if (Registry.BLOCK_REGISTRY.equals(registryKey)) {
+            return (Registry<T>) Registry.BLOCK;
         }
-        if (Registries.BLOCK_ENTITY_TYPE.equals(registryKey)) {
-            return (Registry<T>) BuiltInRegistries.BLOCK_ENTITY_TYPE;
+        if (Registry.BLOCK_ENTITY_TYPE_REGISTRY.equals(registryKey)) {
+            return (Registry<T>) Registry.BLOCK_ENTITY_TYPE;
         }
-        if (Registries.MENU.equals(registryKey)) {
-            return (Registry<T>) BuiltInRegistries.MENU;
+        if (Registry.MENU_REGISTRY.equals(registryKey)) {
+            return (Registry<T>) Registry.MENU;
         }
-        if (Registries.RECIPE_SERIALIZER.equals(registryKey)) {
-            return (Registry<T>) BuiltInRegistries.RECIPE_SERIALIZER;
-        }
-        if (Registries.CREATIVE_MODE_TAB.equals(registryKey)) {
-            return (Registry<T>) BuiltInRegistries.CREATIVE_MODE_TAB;
+        if (Registry.RECIPE_SERIALIZER_REGISTRY.equals(registryKey)) {
+            return (Registry<T>) Registry.RECIPE_SERIALIZER;
         }
 
         throw new IllegalStateException("Unsupported registry key: " + registryKey.location());
@@ -91,7 +85,7 @@ public class DeferredRegister<T> {
 
     public static final class Items extends DeferredRegister<Item> {
         private Items(String namespace) {
-            super(Registries.ITEM, namespace);
+            super(Registry.ITEM_REGISTRY, namespace);
         }
 
         public <I extends Item> DeferredItem<I> register(String name, Supplier<? extends I> supplier) {
@@ -101,7 +95,7 @@ public class DeferredRegister<T> {
 
     public static final class Blocks extends DeferredRegister<Block> {
         private Blocks(String namespace) {
-            super(Registries.BLOCK, namespace);
+            super(Registry.BLOCK_REGISTRY, namespace);
         }
 
         public <B extends Block> DeferredBlock<B> register(String name, Supplier<? extends B> supplier) {

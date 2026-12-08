@@ -46,7 +46,6 @@ public class SlotItemHandler extends Slot {
         setChanged();
     }
 
-    @Override
     public void setByPlayer(ItemStack newStack, ItemStack oldStack) {
         set(newStack);
     }

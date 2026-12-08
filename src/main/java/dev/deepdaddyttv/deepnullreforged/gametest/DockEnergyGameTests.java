@@ -1,5 +1,8 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Components;
+
+import net.minecraft.core.Registry;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -153,7 +156,7 @@ public final class DockEnergyGameTests {
         var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(pos));
         dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
         fillWithNamedStacks(dock.createInventory());
-        var storage = (net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>) dock.getTransferStorages().items();
+        var storage = (dev.deepdaddyttv.deepnullreforged.compat.transfer.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>) dock.getTransferStorages().items();
         int iterations = 2_000;
         long checksum = 0;
         long start = System.nanoTime();
@@ -173,13 +176,13 @@ public final class DockEnergyGameTests {
     }
 
     private static void fillWithNamedStacks(DeepNullInventory inventory) {
-        var items = net.minecraft.core.registries.BuiltInRegistries.ITEM.stream()
+        var items = net.minecraft.core.Registry.ITEM.stream()
                 .filter(item -> item != net.minecraft.world.item.Items.AIR && !(item instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem))
                 .limit(inventory.getSlots())
                 .toList();
         for (int slot = 0; slot < inventory.getSlots() && slot < items.size(); slot++) {
             net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(items.get(slot), 1_000);
-            stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Benchmark stack " + slot));
+            stack.set(dev.deepdaddyttv.deepnullreforged.compat.component.DataComponents.CUSTOM_NAME, dev.deepdaddyttv.deepnullreforged.compat.Components.literal("Benchmark stack " + slot));
             inventory.setStackInSlot(slot, stack);
         }
     }

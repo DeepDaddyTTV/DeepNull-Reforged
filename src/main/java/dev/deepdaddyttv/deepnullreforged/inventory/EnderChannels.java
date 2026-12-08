@@ -1,11 +1,11 @@
 package dev.deepdaddyttv.deepnullreforged.inventory;
 
+import net.minecraft.core.Registry;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
@@ -38,11 +38,6 @@ public final class EnderChannels extends SavedData {
     private static final String DOCK_TAG = "Dock";
 
     private static final String DATA_NAME = DeepNullReforged.MODID + "_ender_channels";
-    public static final SavedData.Factory<EnderChannels> FACTORY = new SavedData.Factory<>(
-            EnderChannels::new,
-            (tag, registries) -> load(tag),
-            null
-    );
 
     private final Map<UUID, Channel> channels = new HashMap<>();
     private final Map<String, UUID> legacyDocks = new HashMap<>();
@@ -56,7 +51,7 @@ public final class EnderChannels extends SavedData {
         if (server == null || !server.isSameThread()) {
             return null;
         }
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_NAME);
+        return server.overworld().getDataStorage().computeIfAbsent(EnderChannels::load, EnderChannels::new, DATA_NAME);
     }
 
     public @Nullable Channel channel(@Nullable UUID id) {
@@ -114,7 +109,7 @@ public final class EnderChannels extends SavedData {
             BlockPos originPos = null;
             ResourceLocation dimensionId = ResourceLocation.tryParse(entry.getString(ORIGIN_DIMENSION_TAG));
             if (dimensionId != null && entry.contains(ORIGIN_POS_TAG)) {
-                originDimension = ResourceKey.create(Registries.DIMENSION, dimensionId);
+                originDimension = ResourceKey.create(Registry.DIMENSION_REGISTRY, dimensionId);
                 originPos = BlockPos.of(entry.getLong(ORIGIN_POS_TAG));
             }
             data.channels.put(id, data.new Channel(
@@ -139,7 +134,7 @@ public final class EnderChannels extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         ListTag list = new ListTag();
         for (Channel channel : channels.values()) {
             CompoundTag entry = new CompoundTag();

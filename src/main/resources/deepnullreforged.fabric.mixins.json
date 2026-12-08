@@ -1,9 +1,12 @@
 {
   "required": true,
   "package": "dev.deepdaddyttv.deepnullreforged.fabric.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_17",
   "mixins": [
+    "GameTestHelperCompatMixin",
+    "ItemAccessor",
     "ItemEntityMixin",
+    "ItemStackCompatMixin",
     "PlayerMixin"
   ],
   "client": [

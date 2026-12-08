@@ -1,6 +1,6 @@
 package net.neoforged.neoforge.items;
 
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -60,7 +60,7 @@ public class ItemStackHandler implements IItemHandlerModifiable {
         ItemStack existing = stacks.get(slot);
         int limit = Math.min(getSlotLimit(slot), stack.getMaxStackSize());
         if (!existing.isEmpty()) {
-            if (!ItemStack.isSameItemSameComponents(existing, stack)) {
+            if (!ItemStack.isSameItemSameTags(existing, stack)) {
                 return stack;
             }
             limit -= existing.getCount();
@@ -134,7 +134,7 @@ public class ItemStackHandler implements IItemHandlerModifiable {
     protected void onLoad() {
     }
 
-    public CompoundTag serializeNBT(HolderLookup.Provider provider) {
+    public CompoundTag serializeNBT(RegistryAccess provider) {
         CompoundTag tag = new CompoundTag();
         ListTag items = new ListTag();
         for (int slot = 0; slot < stacks.size(); slot++) {
@@ -144,16 +144,14 @@ public class ItemStackHandler implements IItemHandlerModifiable {
             }
             CompoundTag stackTag = new CompoundTag();
             stackTag.putInt("Slot", slot);
-            if (stack.saveOptional(provider) instanceof CompoundTag savedTag) {
-                stackTag.merge(savedTag);
-            }
+            stackTag.merge(stack.saveOptional(provider));
             items.add(stackTag);
         }
         tag.put("Items", items);
         return tag;
     }
 
-    public void deserializeNBT(HolderLookup.Provider provider, CompoundTag nbt) {
+    public void deserializeNBT(RegistryAccess provider, CompoundTag nbt) {
         ListTag items = nbt.getList("Items", Tag.TAG_COMPOUND);
         for (int slot = 0; slot < stacks.size(); slot++) {
             stacks.set(slot, ItemStack.EMPTY);
@@ -162,7 +160,7 @@ public class ItemStackHandler implements IItemHandlerModifiable {
             CompoundTag stackTag = items.getCompound(i);
             int slot = stackTag.getInt("Slot");
             if (slot >= 0 && slot < stacks.size()) {
-                stacks.set(slot, ItemStack.parseOptional(provider, stackTag));
+                stacks.set(slot, dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.parseOptional(provider, stackTag));
             }
         }
         onLoad();

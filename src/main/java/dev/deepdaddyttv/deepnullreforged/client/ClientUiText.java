@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Components;
+
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.inventory.TransferDirectionMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode;
@@ -14,43 +16,43 @@ final class ClientUiText {
     }
 
     static Component transferOutputModeMessage(boolean fluidOnly, TransferOutputMode mode) {
-        return Component.translatable(fluidOnly ? "dn.fluid_output_mode.desc" : "dn.item_output_mode.desc")
+        return Components.translatable(fluidOnly ? "dn.fluid_output_mode.desc" : "dn.item_output_mode.desc")
                 .append(": ")
-                .append(Component.translatable(mode.translationKey()));
+                .append(Components.translatable(mode.translationKey()));
     }
 
     static Component transferDirectionModeMessage(boolean fluidOnly, TransferDirectionMode mode) {
-        return Component.translatable(fluidOnly ? "dn.fluid_transfer_direction.desc" : "dn.item_transfer_direction.desc")
+        return Components.translatable(fluidOnly ? "dn.fluid_transfer_direction.desc" : "dn.item_transfer_direction.desc")
                 .append(": ")
-                .append(Component.translatable(mode.translationKey()));
+                .append(Components.translatable(mode.translationKey()));
     }
 
     static Component upgradeScreenTitle(boolean fluidOnly) {
         return fluidOnly
-                ? Component.translatable("dn.dampnull_upgrades_screen.desc")
-                : Component.translatable("dn.upgrades_screen.desc");
+                ? Components.translatable("dn.dampnull_upgrades_screen.desc")
+                : Components.translatable("dn.upgrades_screen.desc");
     }
 
     static MutableComponent upgradeKindText(boolean fluidOnly, DeepNullUpgradeType type) {
         if (fluidOnly) {
             return type == DeepNullUpgradeType.ENDER
-                    ? Component.translatable("upgrade.kind.anynull")
-                    : Component.translatable("upgrade.kind.dampnull");
+                    ? Components.translatable("upgrade.kind.anynull")
+                    : Components.translatable("upgrade.kind.dampnull");
         }
         return switch (type) {
-            case STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS -> Component.translatable("upgrade.kind.dampnull");
-            case ENDER -> Component.translatable("upgrade.kind.anynull");
-            default -> Component.translatable("upgrade.kind.deepnull");
+            case STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS -> Components.translatable("upgrade.kind.dampnull");
+            case ENDER -> Components.translatable("upgrade.kind.anynull");
+            default -> Components.translatable("upgrade.kind.deepnull");
         };
     }
 
     static Component supportedTierText(DeepNullUpgradeType type) {
         return switch (type) {
-            case FILTER -> Component.translatable("upgrade.tiers.iron_plus");
+            case FILTER -> Components.translatable("upgrade.tiers.iron_plus");
             case FLUID, AUTO_FEEDING, AUTO_SMELTING, BASIC_COMPRESSION, ADVANCED_COMPRESSION, STONEWORKS, STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS, ENDER ->
-                    Component.translatable("upgrade.tiers.every_tier");
-            case ENERGY -> Component.translatable("upgrade.tiers.diamond_plus");
-            case DEEP_ENERGY -> Component.translatable("upgrade.tiers.emerald_only");
+                    Components.translatable("upgrade.tiers.every_tier");
+            case ENERGY -> Components.translatable("upgrade.tiers.diamond_plus");
+            case DEEP_ENERGY -> Components.translatable("upgrade.tiers.emerald_only");
         };
     }
 

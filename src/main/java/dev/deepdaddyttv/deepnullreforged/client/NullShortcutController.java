@@ -1,9 +1,11 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Components;
+
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import dev.deepdaddyttv.deepnullreforged.client.compat.GuiGraphics;
 import dev.deepdaddyttv.deepnullreforged.client.input.KeyEvent;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
@@ -184,7 +186,7 @@ final class NullShortcutController {
             graphics.fill(bound.x(), bound.y(), bound.x() + bound.width(), bound.y() + bound.height(), background);
             graphics.renderOutline(bound.x(), bound.y(), bound.width(), bound.height(), blend(0xFF607080, 0xFFFFFFFF, frame.active()));
             String key = ClientUiText.shortcutKeyToken(action.keyMapping());
-            String label = Component.translatable(action.shortLabelKey()).getString();
+            String label = Components.translatable(action.shortLabelKey()).getString();
             if (frame.keyVisibility() > 0.0F) {
                 drawCentered(graphics, font, key, bound, withAlpha(0xFFFFFFFF, Math.round(frame.keyVisibility() * 255.0F)));
             }
@@ -204,13 +206,13 @@ final class NullShortcutController {
         for (Action action : actions) {
             Bounds bound = bounds.get(action);
             if (bound != null && bound.contains(mouseX, mouseY)) {
-                graphics.renderComponentTooltip(font, List.of(Component.translatable(action.tooltipKey())), mouseX, mouseY);
+                graphics.renderComponentTooltip(font, List.of(Components.translatable(action.tooltipKey())), mouseX, mouseY);
                 return;
             }
         }
         Bounds anchorBound = anchorBounds(actions);
         if (anchorBound != null && anchorBound.contains(mouseX, mouseY)) {
-            graphics.renderTooltip(font, Component.translatable("dn.shortcut_anchor.tooltip"), mouseX, mouseY);
+            graphics.renderTooltip(font, Components.translatable("dn.shortcut_anchor.tooltip"), mouseX, mouseY);
         }
     }
 
@@ -282,7 +284,7 @@ final class NullShortcutController {
         if (actions.isEmpty() || !bounds.containsKey(actions.get(actions.size() - 1))) {
             return null;
         }
-        return anchorButton(displayedAnchor, bounds.get(actions.getLast()));
+        return anchorButton(displayedAnchor, bounds.get(actions.get(actions.size() - 1)));
     }
 
     private static Bounds anchorButton(Anchor anchor, Bounds last) {

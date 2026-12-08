@@ -197,7 +197,7 @@ public final class NullWorkbenchRegressionGameTests implements FabricGameTest {
 
     private static NullWorkbenchRecipes.CraftRecipe findRecipeByResult(ItemStack result, List<NullWorkbenchRecipes.CraftRecipe> recipes) {
         return recipes.stream()
-                .filter(recipe -> ItemStack.isSameItemSameComponents(recipe.result(), result) && recipe.result().getCount() == result.getCount())
+                .filter(recipe -> ItemStack.isSameItemSameTags(recipe.result(), result) && recipe.result().getCount() == result.getCount())
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Missing workbench recipe for " + result));
     }

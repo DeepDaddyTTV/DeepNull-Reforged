@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Components;
+
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullHudState;
@@ -277,7 +279,7 @@ public final class ClientGameEvents {
         boolean next = !held.inventory().isSpongeEnabled();
         held.inventory().setSpongeEnabled(next);
         PacketDistributor.sendToServer(new DeepNullPayloads.HeldSpongeTogglePayload(held.inventorySlot(), next));
-        player.displayClientMessage(Component.translatable(next ? "dn.sponge_enabled.desc" : "dn.sponge_disabled.desc"), true);
+        player.displayClientMessage(Components.translatable(next ? "dn.sponge_enabled.desc" : "dn.sponge_disabled.desc"), true);
         return true;
     }
 
@@ -313,7 +315,7 @@ public final class ClientGameEvents {
         boolean next = !held.inventory().isAutoPickupEnabled();
         held.inventory().setAutoPickupEnabled(next);
         PacketDistributor.sendToServer(new DeepNullPayloads.HeldAutoPickupPayload(held.inventorySlot(), next));
-        player.displayClientMessage(Component.translatable(next ? "dn.auto_pickup_enabled.desc" : "dn.auto_pickup_disabled.desc"), true);
+        player.displayClientMessage(Components.translatable(next ? "dn.auto_pickup_enabled.desc" : "dn.auto_pickup_disabled.desc"), true);
     }
 
     private static void handleAutoFeedingHotkey(Player player, ClientDeepNullAccess.HeldDeepNull held) {
@@ -323,7 +325,7 @@ public final class ClientGameEvents {
         boolean next = !held.inventory().isAutoFeedingEnabled();
         held.inventory().setAutoFeedingEnabled(next);
         PacketDistributor.sendToServer(new DeepNullPayloads.HeldAutoFeedingPayload(held.inventorySlot(), next));
-        player.displayClientMessage(Component.translatable(next ? "dn.auto_feeding_enabled.desc" : "dn.auto_feeding_disabled.desc"), true);
+        player.displayClientMessage(Components.translatable(next ? "dn.auto_feeding_enabled.desc" : "dn.auto_feeding_disabled.desc"), true);
     }
 
     private static void handleAutoSmeltingHotkey(Player player, ClientDeepNullAccess.HeldDeepNull held) {
@@ -333,7 +335,7 @@ public final class ClientGameEvents {
         boolean next = !held.inventory().isAutoSmeltingEnabled();
         held.inventory().setAutoSmeltingEnabled(next);
         PacketDistributor.sendToServer(new DeepNullPayloads.HeldAutoSmeltingPayload(held.inventorySlot(), next));
-        player.displayClientMessage(Component.translatable(next ? "dn.auto_smelting_enabled.desc" : "dn.auto_smelting_disabled.desc"), true);
+        player.displayClientMessage(Components.translatable(next ? "dn.auto_smelting_enabled.desc" : "dn.auto_smelting_disabled.desc"), true);
     }
 
     private static void handleStoneGeneratorHotkey(Player player, ClientDeepNullAccess.HeldDeepNull held) {
@@ -343,7 +345,7 @@ public final class ClientGameEvents {
         StoneGeneratorVariant next = held.inventory().getStoneGeneratorVariant().cycle(true);
         held.inventory().setStoneGeneratorVariant(next);
         PacketDistributor.sendToServer(new DeepNullPayloads.HeldStoneVariantPayload(held.inventorySlot(), next.ordinal()));
-        player.displayClientMessage(Component.translatable("dn.stone_type.desc").append(": ").append(next.displayName()), true);
+        player.displayClientMessage(Components.translatable("dn.stone_type.desc").append(": ").append(next.displayName()), true);
     }
 
     private static boolean isDeepNullScreen(net.minecraft.client.gui.screens.Screen screen) {
@@ -354,7 +356,7 @@ public final class ClientGameEvents {
     }
 
     private static Component hudMessage(boolean enabled) {
-        return Component.translatable(enabled ? "dn.hud_enabled.desc" : "dn.hud_disabled.desc");
+        return Components.translatable(enabled ? "dn.hud_enabled.desc" : "dn.hud_disabled.desc");
     }
 
     public static double scaledMouseX(Minecraft mc) {

@@ -4,7 +4,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.inventory.TransferDirectionMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.chat.TranslatableComponent;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -56,6 +56,6 @@ class ClientUiTextTest {
     }
 
     private static String translationKey(Component component) {
-        return assertInstanceOf(TranslatableContents.class, component.getContents()).getKey();
+        return assertInstanceOf(TranslatableComponent.class, component).getKey();
     }
 }

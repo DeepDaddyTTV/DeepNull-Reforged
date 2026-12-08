@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.inventory;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Components;
+
 import net.minecraft.network.chat.Component;
 
 public enum ItemPlacementMode {
@@ -28,9 +30,9 @@ public enum ItemPlacementMode {
     }
 
     public Component tooltip() {
-        Component base = Component.translatable(translationKey);
+        Component base = Components.translatable(translationKey);
         if (numericSuffix == null) {
-            return KEEP_ALL == this ? Component.translatable("dn.do.desc").append(" ").append(base) : base;
+            return KEEP_ALL == this ? Components.translatable("dn.do.desc").append(" ").append(base) : base;
         }
         return base.copy().append(" ").append(Integer.toString(numericSuffix));
     }

@@ -3,7 +3,6 @@ plugins {
     id 'maven-publish'
 }
 
-// Jar names follow deepnull-reforged-<mod version>-<loader>-<Minecraft version>.jar on every branch.
 version = "${mod_version}-fabric-${minecraft_version}"
 group = mod_group_id
 
@@ -14,9 +13,11 @@ base {
 java.toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
 
 repositories {
-    mavenCentral()
     maven { url = 'https://maven.fabricmc.net/' }
-    maven { url = 'https://maven.blamejared.com' }
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.blamejared.com' } }
+        filter { includeGroup 'mezz.jei' }
+    }
     exclusiveContent {
         forRepository { maven { url = 'https://api.modrinth.com/maven' } }
         filter { includeGroup 'maven.modrinth' }
@@ -27,26 +28,13 @@ repositories {
     }
     exclusiveContent {
         forRepository { maven { url = 'https://maven.ladysnake.org/releases' } }
-        filter { includeGroup 'org.ladysnake.cardinal-components-api' }
+        filter { includeGroup 'dev.onyxstudios.cardinal-components-api' }
     }
-    exclusiveContent {
-        forRepository { maven { url = 'https://maven.creeperhost.net/' } }
-        filter { includeGroup 'com.refinedmods.refinedstorage' }
-    }
+    mavenCentral()
 }
 
-def includeRefinedStorageRuntime = providers.gradleProperty("includeRefinedStorageRuntime").map(Boolean.&parseBoolean).orElse(false)
 def includeEmiRuntime = providers.gradleProperty("includeEmiRuntime").map(Boolean.&parseBoolean).orElse(false)
 def includeTrinketsRuntime = providers.gradleProperty("includeTrinketsRuntime").map(Boolean.&parseBoolean).orElse(false)
-if (includeRefinedStorageRuntime.get()) {
-    // Runtime dependencies of the Refined Storage Fabric jar.
-    repositories {
-        exclusiveContent {
-            forRepository { maven { url = 'https://maven.terraformersmc.com/releases/' } }
-            filter { includeGroup 'com.terraformersmc' }
-        }
-    }
-}
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
@@ -71,12 +59,28 @@ loom {
 
 def cleanDeepNullGameTestConfig = tasks.register("cleanDeepNullGameTestConfig", Delete) {
     delete gameTestConfigFiles
+    // The 1.18.2 GameTest server reuses its world, so saved Ender channels would leak between runs.
+    delete layout.projectDirectory.dir("run/gametest/world")
 }
 
 tasks.named("runGameTestServer").configure {
     dependsOn(cleanDeepNullGameTestConfig)
     doFirst {
         gameTestConfigDir.mkdirs()
+        file("$buildDir/test-results/gametest").mkdirs()
+    }
+}
+
+// Loom strips nested jars from mod dependencies in dev, so Forge Config API Port 3.x on 1.18.2 can't find the
+// night-config library mods it bundles. Night-config is on the dev classpath already; drop that check in dev runs only.
+def devDependencyOverrides = '{"version":1,"overrides":{"forgeconfigapiport":{"-depends":{"com_electronwill_night-config_core":"*","com_electronwill_night-config_toml":"*"}}}}'
+["runClient": "run", "runServer": "run", "runGameTestServer": "run/gametest"].each { runTask, runDir ->
+    tasks.named(runTask).configure { task ->
+        task.doFirst {
+            def configDir = layout.projectDirectory.dir("${runDir}/config").asFile
+            configDir.mkdirs()
+            new File(configDir, "fabric_loader_dependencies.json").text = devDependencyOverrides
+        }
     }
 }
 
@@ -97,27 +101,28 @@ dependencies {
     testImplementation "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
     testImplementation "mezz.jei:jei-${minecraft_version}-fabric-api:${jei_version}"
 
-    modCompileOnly "com.refinedmods.refinedstorage:refinedstorage-common-api:${refinedstorage_version}"
-    // ItemResource and FluidResource are not in the API jar.
-    modCompileOnly("com.refinedmods.refinedstorage:refinedstorage-common:${refinedstorage_version}") { transitive = false }
     modCompileOnly "maven.modrinth:emi:${emi_version}"
     modCompileOnly("me.shedaniel:RoughlyEnoughItems-api-fabric:${rei_version}") { transitive = false }
     modCompileOnly("me.shedaniel:RoughlyEnoughItems-default-plugin-fabric:${rei_version}") { transitive = false }
     modCompileOnly "maven.modrinth:trinkets:${trinkets_version}"
     // Trinkets bundles Cardinal Components; its API types are needed to compile against TrinketComponent.
-    modCompileOnly("org.ladysnake.cardinal-components-api:cardinal-components-base:${cardinal_components_version}") { transitive = false }
-    modCompileOnly("org.ladysnake.cardinal-components-api:cardinal-components-entity:${cardinal_components_version}") { transitive = false }
+    modCompileOnly("dev.onyxstudios.cardinal-components-api:cardinal-components-base:${cardinal_components_version}") { transitive = false }
+    modCompileOnly("dev.onyxstudios.cardinal-components-api:cardinal-components-entity:${cardinal_components_version}") { transitive = false }
     if (includeEmiRuntime.get()) {
         modLocalRuntime "maven.modrinth:emi:${emi_version}"
     }
     if (includeTrinketsRuntime.get()) {
         modLocalRuntime "maven.modrinth:trinkets:${trinkets_version}"
-        modLocalRuntime("org.ladysnake.cardinal-components-api:cardinal-components-base:${cardinal_components_version}") { transitive = false }
-        modLocalRuntime("org.ladysnake.cardinal-components-api:cardinal-components-entity:${cardinal_components_version}") { transitive = false }
+        modLocalRuntime("dev.onyxstudios.cardinal-components-api:cardinal-components-base:${cardinal_components_version}") { transitive = false }
+        modLocalRuntime("dev.onyxstudios.cardinal-components-api:cardinal-components-entity:${cardinal_components_version}") { transitive = false }
     }
-    if (includeRefinedStorageRuntime.get()) {
-        modLocalRuntime "com.refinedmods.refinedstorage:refinedstorage-fabric:${refinedstorage_version}"
-    }
+
+    // On 1.18.2, InputConstants loads GLFW when key mappings are created, so unit tests touching them need LWJGL's natives.
+    def lwjglNatives = org.gradle.internal.os.OperatingSystem.current().isWindows() ? "natives-windows"
+            : (org.gradle.internal.os.OperatingSystem.current().isMacOsX() ? (System.getProperty("os.arch") == "aarch64" ? "natives-macos-arm64" : "natives-macos")
+            : "natives-linux")
+    testRuntimeOnly "org.lwjgl:lwjgl:3.3.2:${lwjglNatives}"
+    testRuntimeOnly "org.lwjgl:lwjgl-glfw:3.3.2:${lwjglNatives}"
 
     testImplementation platform("org.junit:junit-bom:5.12.1")
     testImplementation "org.junit.jupiter:junit-jupiter"

@@ -17,7 +17,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import dev.deepdaddyttv.deepnullreforged.compat.RecipeHolder;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -50,7 +50,7 @@ final class DeepNullEmiCraftingHandler<T extends AbstractContainerMenu> implemen
             }
             stacks.add(EmiStack.of(stack));
             if (stack.getItem() instanceof DeepNullItem deepNullItem) {
-                DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), stack, player.level().registryAccess(), null);
+                DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), stack, player.getLevel().registryAccess(), null);
                 if (inventory.isFluidOnly()) {
                     continue;
                 }
@@ -121,12 +121,16 @@ final class DeepNullEmiCraftingHandler<T extends AbstractContainerMenu> implemen
         return null;
     }
 
-    @SuppressWarnings("unchecked")
     private static @Nullable RecipeHolder<CraftingRecipe> craftingRecipe(EmiRecipe recipe) {
         if (recipe.getCategory() != VanillaEmiRecipeCategories.CRAFTING) {
             return null;
         }
-        RecipeHolder<?> holder = recipe.getBackingRecipe();
-        return holder != null && holder.value() instanceof CraftingRecipe ? (RecipeHolder<CraftingRecipe>) holder : null;
+        // EMI 0.7 has no backing-recipe accessor; its vanilla crafting recipes share the recipe id.
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        if (recipe.getId() == null || minecraft.level == null) {
+            return null;
+        }
+        Object backing = minecraft.level.getRecipeManager().byKey(recipe.getId()).orElse(null);
+        return backing instanceof CraftingRecipe craftingRecipe ? RecipeHolder.of(craftingRecipe) : null;
     }
 }

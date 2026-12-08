@@ -25,7 +25,7 @@ public final class CommonEvents {
         if (!applyDeepNullAutoPickup(player, itemEntity.getItem(), true).handled()) {
             return;
         }
-        itemEntity.setThrower(player);
+        itemEntity.setThrower(player.getUUID());
         itemEntity.setPickUpDelay(THROWN_ITEM_PICKUP_DELAY_TICKS);
     }
 
@@ -65,7 +65,7 @@ public final class CommonEvents {
                 continue;
             }
 
-            DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), candidate, player.level().registryAccess(), null);
+            DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), candidate, player.getLevel().registryAccess(), null);
             if (!inventory.isAutoPickupEnabled()) {
                 continue;
             }
