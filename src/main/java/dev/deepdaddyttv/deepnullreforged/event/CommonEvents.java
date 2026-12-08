@@ -57,8 +57,10 @@ public final class CommonEvents {
         boolean insertedAny = false;
         boolean voidOverflow = false;
 
-        for (int slot = 0; slot < player.getInventory().getContainerSize() && !remaining.isEmpty(); slot++) {
-            ItemStack candidate = player.getInventory().getItem(slot);
+        for (ItemStack candidate : dev.deepdaddyttv.deepnullreforged.inventory.CarriedDeepNulls.all(player)) {
+            if (remaining.isEmpty()) {
+                break;
+            }
             if (!(candidate.getItem() instanceof DeepNullItem deepNullItem)) {
                 continue;
             }

@@ -59,6 +59,9 @@ public final class ClientGameEvents {
                 ((LocalPlayer) player).closeContainer();
             } else if (minecraft.screen == null) {
                 int inventorySlot = ClientDeepNullAccess.findHotbarDeepNullSlot(player.getInventory());
+                if (inventorySlot < 0) {
+                    inventorySlot = dev.deepdaddyttv.deepnullreforged.inventory.CarriedDeepNulls.firstEquippedSlot(player);
+                }
                 if (inventorySlot >= 0) {
                     PacketDistributor.sendToServer(new DeepNullPayloads.OpenItemMenuPayload(inventorySlot));
                 }
@@ -109,7 +112,7 @@ public final class ClientGameEvents {
             return;
         }
 
-        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldDeepNull(player);
+        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldOrWornDeepNull(player);
         if (held == null) {
             return;
         }
@@ -224,7 +227,7 @@ public final class ClientGameEvents {
             return false;
         }
 
-        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldDeepNull(player);
+        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldOrWornDeepNull(player);
         if (held == null) {
             return false;
         }
@@ -250,7 +253,7 @@ public final class ClientGameEvents {
             return false;
         }
 
-        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldDeepNull(player);
+        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldOrWornDeepNull(player);
         if (held == null) {
             return false;
         }
@@ -266,7 +269,7 @@ public final class ClientGameEvents {
             return false;
         }
 
-        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldDeepNull(player);
+        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldOrWornDeepNull(player);
         if (held == null || !held.inventory().isFluidOnly() || !held.inventory().hasSpongeUpgrade()) {
             return false;
         }

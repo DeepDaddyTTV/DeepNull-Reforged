@@ -17,11 +17,7 @@ public final class DeepNullMenuOpener {
     }
 
     public static void openHeldItem(ServerPlayer player, Inventory inventory, int inventorySlot) {
-        if (inventorySlot < 0 || inventorySlot >= inventory.getContainerSize()) {
-            return;
-        }
-
-        ItemStack stack = inventory.getItem(inventorySlot);
+        ItemStack stack = dev.deepdaddyttv.deepnullreforged.inventory.CarriedDeepNulls.stackAt(player, inventorySlot);
         if (!(stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem deepNullItem)) {
             return;
         }
@@ -31,11 +27,7 @@ public final class DeepNullMenuOpener {
     }
 
     public static void openHeldItem(ServerPlayer player, Inventory inventory, int inventorySlot, DeepNullMenu.ViewMode viewMode) {
-        if (inventorySlot < 0 || inventorySlot >= inventory.getContainerSize()) {
-            return;
-        }
-
-        ItemStack stack = inventory.getItem(inventorySlot);
+        ItemStack stack = dev.deepdaddyttv.deepnullreforged.inventory.CarriedDeepNulls.stackAt(player, inventorySlot);
         if (!(stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem deepNullItem)) {
             return;
         }

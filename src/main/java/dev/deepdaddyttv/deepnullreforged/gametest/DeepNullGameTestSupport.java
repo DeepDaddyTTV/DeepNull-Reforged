@@ -7,12 +7,21 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.neoforged.fml.ModList;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+
+import java.util.UUID;
 
 final class DeepNullGameTestSupport {
     static final String EMPTY_TEMPLATE_NAMESPACE = "fabric-gametest-api-v1";
@@ -98,7 +107,7 @@ final class DeepNullGameTestSupport {
     }
 
     static ServerPlayer fakePlayer(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = ModList.get().isLoaded("cardinal-components-base") ? detachedPlayer(helper) : helper.makeMockServerPlayerInLevel();
         player.getInventory().clearContent();
         player.containerMenu = player.inventoryMenu;
         player.moveTo(
@@ -106,6 +115,21 @@ final class DeepNullGameTestSupport {
                 helper.absolutePos(new BlockPos(1, 1, 1)).getY(),
                 helper.absolutePos(new BlockPos(1, 1, 1)).getZ() + 0.5D
         );
+        return player;
+    }
+
+    /**
+     * A player with a test connection that never joins the player list. The usual mock player joins, and Cardinal
+     * Components (bundled with Trinkets) disconnects it at once because the mock client does not announce the
+     * component sync channel; a real client does.
+     */
+    private static ServerPlayer detachedPlayer(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "test-mock-player"), false);
+        ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        new ServerGamePacketListenerImpl(level.getServer(), connection, player, cookie);
         return player;
     }
 

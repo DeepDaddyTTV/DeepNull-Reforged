@@ -155,7 +155,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
     }
 
     public static DeepNullMenu forItem(int containerId, Inventory playerInventory, int inventorySlot, DeepNullTier tier, ViewMode viewMode) {
-        ItemStack stack = playerInventory.getItem(inventorySlot);
+        ItemStack stack = dev.deepdaddyttv.deepnullreforged.inventory.CarriedDeepNulls.stackAt(playerInventory.player, inventorySlot);
         DeepNullInventory inventory = new DeepNullInventory(tier, stack, playerInventory.player.level().registryAccess(), null);
         return new DeepNullMenu(
                 containerId,
@@ -354,9 +354,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
             return true;
         }
         if (sourceType == SourceType.ITEM) {
-            return inventorySlot >= 0
-                    && inventorySlot < serverPlayer.getInventory().getContainerSize()
-                    && serverPlayer.getInventory().getItem(inventorySlot) == dankInventory.backingStack();
+            return dev.deepdaddyttv.deepnullreforged.inventory.CarriedDeepNulls.stackAt(serverPlayer, inventorySlot) == dankInventory.backingStack();
         }
         return dockPos != null
                 && serverPlayer.level().getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock
@@ -849,10 +847,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
         }
 
         if (sourceType == SourceType.ITEM) {
-            if (inventorySlot < 0 || inventorySlot >= player.getInventory().getContainerSize()) {
-                return false;
-            }
-            return player.getInventory().getItem(inventorySlot).getItem() instanceof DeepNullItem;
+            return dev.deepdaddyttv.deepnullreforged.inventory.CarriedDeepNulls.stackAt(player, inventorySlot).getItem() instanceof DeepNullItem;
         }
 
         if (dockPos == null) {
@@ -1291,8 +1286,8 @@ public class DeepNullMenu extends AbstractContainerMenu {
             @Nullable BlockPos dockPos, ItemStack expectedItem
     ) {
         ItemStack local = ItemStack.EMPTY;
-        if (sourceType == SourceType.ITEM && inventorySlot >= 0 && inventorySlot < playerInventory.getContainerSize()) {
-            local = playerInventory.getItem(inventorySlot);
+        if (sourceType == SourceType.ITEM) {
+            local = dev.deepdaddyttv.deepnullreforged.inventory.CarriedDeepNulls.stackAt(playerInventory.player, inventorySlot);
         } else if (sourceType == SourceType.DOCK && dockPos != null
                 && playerInventory.player.level().getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock
                 && dock.getStoredDeepNull().is(expectedItem.getItem())) {

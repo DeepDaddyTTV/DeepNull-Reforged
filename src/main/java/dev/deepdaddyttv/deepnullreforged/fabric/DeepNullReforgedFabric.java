@@ -4,6 +4,10 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.event.CommonEvents;
 import dev.deepdaddyttv.deepnullreforged.integration.craftingtweaks.CraftingTweaksCompat;
+import dev.deepdaddyttv.deepnullreforged.integration.trinkets.TrinketsCompat;
+import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 import dev.deepdaddyttv.deepnullreforged.network.NullWorkbenchPayloads;
 import dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState;
@@ -30,6 +34,13 @@ public final class DeepNullReforgedFabric implements ModInitializer {
         NullWorkbenchPayloads.register(payloadHandlersEvent);
         if (classPresent("net.blay09.mods.craftingtweaks.api.CraftingTweaksAPI")) {
             CraftingTweaksCompat.initialize();
+        }
+        if (FabricLoader.getInstance().isModLoaded("trinkets")) {
+            for (Item item : BuiltInRegistries.ITEM) {
+                if (item instanceof DeepNullItem) {
+                    TrinketsCompat.registerDeepNull(item);
+                }
+            }
         }
     }
 

@@ -256,7 +256,7 @@ public final class DeepNullPayloads {
 
         DeepNullMenu.ViewMode viewMode = DeepNullMenu.ViewMode.values()[Math.max(0, Math.min(payload.viewId(), DeepNullMenu.ViewMode.values().length - 1))];
         if (menu.getSourceType() == DeepNullMenu.SourceType.ITEM) {
-            syncContentMode(player.getInventory().getItem(menu.getInventorySlot()), player, viewMode);
+            syncContentMode(dev.deepdaddyttv.deepnullreforged.inventory.CarriedDeepNulls.stackAt(player, menu.getInventorySlot()), player, viewMode);
             DeepNullMenuOpener.openHeldItem(player, player.getInventory(), menu.getInventorySlot(), viewMode);
             return;
         }
@@ -291,12 +291,7 @@ public final class DeepNullPayloads {
     }
 
     private static void handleSetSelected(SetSelectedSlotPayload payload, ServerPlayer player) {
-        Inventory inventory = player.getInventory();
-        if (payload.inventorySlot() < 0 || payload.inventorySlot() >= inventory.getContainerSize()) {
-            return;
-        }
-
-        ItemStack stack = inventory.getItem(payload.inventorySlot());
+        ItemStack stack = dev.deepdaddyttv.deepnullreforged.inventory.CarriedDeepNulls.stackAt(player, payload.inventorySlot());
         if (!(stack.getItem() instanceof DeepNullItem deepNullItem)) {
             return;
         }
@@ -589,12 +584,7 @@ public final class DeepNullPayloads {
     }
 
     private static void withHeldInventory(ServerPlayer player, int inventorySlot, java.util.function.Consumer<DeepNullInventory> action) {
-        Inventory inventory = player.getInventory();
-        if (inventorySlot < 0 || inventorySlot >= inventory.getContainerSize()) {
-            return;
-        }
-
-        ItemStack stack = inventory.getItem(inventorySlot);
+        ItemStack stack = dev.deepdaddyttv.deepnullreforged.inventory.CarriedDeepNulls.stackAt(player, inventorySlot);
         if (!(stack.getItem() instanceof DeepNullItem deepNullItem)) {
             return;
         }

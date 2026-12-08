@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.inventory.CarriedDeepNulls;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
@@ -57,6 +58,28 @@ public final class ClientDeepNullAccess {
         return null;
     }
 
+    /**
+     * The held Null, or else the first Null worn in an accessory slot. For the HUD and the toggle and cycle hotkeys;
+     * shift-scroll and pick-block stay on held Nulls so a worn one does not take over vanilla controls.
+     */
+    public static @Nullable HeldDeepNull findHeldOrWornDeepNull(Player player) {
+        HeldDeepNull held = findHeldDeepNull(player);
+        if (held != null) {
+            return held;
+        }
+        int wornSlot = CarriedDeepNulls.firstEquippedSlot(player);
+        ItemStack wornStack = CarriedDeepNulls.stackAt(player, wornSlot);
+        if (wornStack.getItem() instanceof DeepNullItem deepNullItem) {
+            return new HeldDeepNull(
+                    wornSlot,
+                    wornStack,
+                    new DeepNullInventory(deepNullItem.tier(), wornStack, player.level().registryAccess(), null)
+            );
+        }
+
+        return null;
+    }
+
     public record HeldDeepNull(int inventorySlot, ItemStack stack, DeepNullInventory inventory) {
     }
 
@@ -82,6 +105,20 @@ public final class ClientDeepNullAccess {
                     offhandStack,
                     DeepNullInventory.peekSelectedForRender(
                             offhandStack,
+                            deepNullItem instanceof DampNullItem,
+                            player.level().registryAccess()
+                    )
+            );
+        }
+
+        int wornSlot = CarriedDeepNulls.firstEquippedSlot(player);
+        ItemStack wornStack = CarriedDeepNulls.stackAt(player, wornSlot);
+        if (wornStack.getItem() instanceof DeepNullItem deepNullItem) {
+            return new HeldDeepNullPreview(
+                    wornSlot,
+                    wornStack,
+                    DeepNullInventory.peekSelectedForRender(
+                            wornStack,
                             deepNullItem instanceof DampNullItem,
                             player.level().registryAccess()
                     )
