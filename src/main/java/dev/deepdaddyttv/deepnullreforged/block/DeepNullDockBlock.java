@@ -7,6 +7,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenuOpener;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -121,23 +122,21 @@ public class DeepNullDockBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
-        if (!(level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock) || !dock.hasStoredDeepNull()) {
+        if (!(level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock)) {
             return InteractionResult.PASS;
         }
 
         if (player.isShiftKeyDown()) {
-            if (level.isClientSide) {
-                dock.setStoredDeepNullClient(ItemStack.EMPTY);
-            } else {
-                ItemStack stored = dock.removeStoredDeepNull();
-                if (!player.addItem(stored)) {
-                    player.drop(stored, false);
-                }
+            if (!level.isClientSide) {
+                boolean enabled = dock.toggleAutoExport();
+                player.displayClientMessage(Component.translatable(
+                        enabled ? "message.deepnullreforged.auto_export_on" : "message.deepnullreforged.auto_export_off"
+                ), true);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
-        if (player instanceof ServerPlayer serverPlayer) {
+        if (dock.hasStoredDeepNull() && player instanceof ServerPlayer serverPlayer) {
             DeepNullMenuOpener.openDock(serverPlayer, dock);
             return InteractionResult.sidedSuccess(level.isClientSide);
         }

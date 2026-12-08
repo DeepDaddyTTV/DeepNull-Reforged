@@ -21,6 +21,13 @@ import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import java.util.List;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.BlockHitResult;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode;
 import net.minecraft.world.item.component.CustomData;
@@ -375,6 +382,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
             return;
         }
         inventory.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME * 2), false);
+        dock.setAutoExportEnabled(true);
 
         var water = net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(Fluids.WATER);
         long bucket = net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET;
@@ -420,7 +428,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
             return;
         }
         inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.STONE_GENERATOR.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.STONE_GENERATOR));
-        dock.restoreState(new DeepNullDockBlockEntity.DockState(dock.getStoredDeepNull().copy(), new ItemStack(Items.COBBLESTONE, 20)));
+        dock.restoreState(new DeepNullDockBlockEntity.DockState(dock.getStoredDeepNull().copy(), new ItemStack(Items.COBBLESTONE, 20), true));
 
         var storage = net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(helper.getLevel(), absoluteDockPos, net.minecraft.core.Direction.NORTH);
         helper.assertTrue(storage != null, "Dock should expose item storage while the generator buffer is visible");
@@ -694,6 +702,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
             return;
         }
         defaultInventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 20));
+        dock.setAutoExportEnabled(true);
 
         IItemHandler dockHandler = dock.getAutomationHandler(null);
         ItemStack fullyExtracted = dockHandler.extractItem(0, 64, false);
@@ -950,5 +959,64 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
             root.put(key, entries);
             tag.put("DeepNull", root);
         });
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dock_empty_hand_crouch_click_toggles_empty_dock(GameTestHelper helper) {
+        assertDockEmptyHandToggle(helper, false);
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dock_empty_hand_crouch_click_preserves_docked_null(GameTestHelper helper) {
+        assertDockEmptyHandToggle(helper, true);
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dock_automation_extraction_requires_auto_export(GameTestHelper helper) {
+        BlockPos relativeDockPos = new BlockPos(1, 1, 1);
+        BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
+        helper.setBlock(relativeDockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(absoluteDockPos);
+        dock.setStoredDeepNull(DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE));
+        dock.createInventory().fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+
+        var water = net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(Fluids.WATER);
+        var storage = net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.find(helper.getLevel(), absoluteDockPos, Direction.NORTH);
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertValueEqual(storage.extract(water, net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET, transaction), 0L,
+                    "Automation must not drain a dock while Auto-Export is off");
+            helper.assertTrue(storage.insert(water, net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET, transaction) > 0,
+                    "Automation may still fill a dock while Auto-Export is off");
+        }
+        helper.succeed();
+    }
+
+    private static void assertDockEmptyHandToggle(GameTestHelper helper, boolean filled) {
+        BlockPos relativePos = new BlockPos(1, 1, 1);
+        helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
+        BlockPos pos = helper.absolutePos(relativePos);
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(pos);
+        ItemStack stored = filled ? DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE) : ItemStack.EMPTY;
+        if (filled) {
+            dock.setStoredDeepNull(stored.copy());
+        }
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        player.setShiftKeyDown(true);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        try {
+            helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export must start off");
+            helper.assertTrue(player.gameMode.useItemOn(player, helper.getLevel(), ItemStack.EMPTY,
+                    InteractionHand.MAIN_HAND, hit).consumesAction(), "Empty-hand toggle must consume the actual block interaction");
+            helper.assertTrue(dock.isAutoExportEnabled(), "First crouch click must enable Auto-Export");
+            player.gameMode.useItemOn(player, helper.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
+            helper.assertFalse(dock.isAutoExportEnabled(), "Second crouch click must disable Auto-Export");
+            helper.assertValueEqual(dock.hasStoredDeepNull(), filled, "Toggle must not eject the docked Null");
+            helper.assertTrue(player.getInventory().isEmpty(), "Toggle must not move the docked Null to the player");
+        } finally {
+            player.setShiftKeyDown(false);
+        }
+        helper.succeed();
     }
 }
