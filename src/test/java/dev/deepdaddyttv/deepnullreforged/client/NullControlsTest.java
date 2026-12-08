@@ -10,6 +10,77 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NullControlsTest {
     @Test
+    void scaleThreeLayoutLeavesRoomForTitleAndStorageGrid() {
+        var rail = NullShortcutController.railArea(NullShortcutController.Anchor.TOP, 69, 5, 202, 246, 5, 8);
+        assertTrue(rail.getX() >= 69 + 80);
+        assertTrue(rail.getY() + rail.getHeight() <= 5 + 19);
+        var panel = InfoPanelScroll.bounds(341, 69, 202, 9, 146, 170, 13);
+        assertTrue(panel.getX() >= 0);
+        assertTrue(panel.getX() + panel.getWidth() <= 69);
+        assertTrue(panel.getWidth() >= 50);
+    }
+
+    @Test
+    void railStartsAtTopAndPanelScrollStopsAtItsContents() {
+        assertEquals(NullShortcutController.Anchor.TOP, NullShortcutController.DEFAULT_ANCHOR);
+        var scroll = new InfoPanelScroll();
+        scroll.setExtent(190, 130);
+        scroll.wheel(-1);
+        assertEquals(14, scroll.offset());
+        scroll.wheel(-10);
+        assertEquals(60, scroll.offset());
+        scroll.wheel(10);
+        assertEquals(0, scroll.offset());
+        scroll.wheel(-1);
+        scroll.setExtent(75, 130);
+        assertEquals(0, scroll.offset());
+    }
+
+    @Test
+    void tankHitboxesUseTheFullArtworkNotTheItemSlotSquare() {
+        var first = new Rect2i(9, 19, 16, 32);
+        var second = new Rect2i(30, 19, 16, 32);
+        var hits = new TankHitboxes(java.util.List.of(first, second));
+        hits.bind(0, 8, 18);
+        hits.bind(1, 29, 18);
+        for (double y : new double[]{19, 35, 50.9}) {
+            assertEquals(0, hits.indexAt(24.9, y));
+            assertTrue(TankHitboxes.contains(hits.forSlot(8, 18), 24.9, y));
+            assertEquals(1, hits.indexAt(30, y));
+        }
+        assertEquals(-1, hits.indexAt(25, 50));
+        assertEquals(-1, hits.indexAt(9, 51));
+        org.junit.jupiter.api.Assertions.assertNull(hits.forSlot(8, 99));
+    }
+
+    @Test
+    void fullscreenRecoveryRequiresTheActualOldWindowSize() {
+        assertTrue(FullscreenTransition.stale(1024, 768, 2560, 1440, 1024, 768, 1024, 768));
+        assertTrue(FullscreenTransition.stale(1024, 768, 2560, 1440, 2560, 1440, 1024, 768));
+        assertFalse(FullscreenTransition.stale(1024, 768, 2560, 1440, 2560, 1440, 2560, 1440));
+        assertFalse(FullscreenTransition.stale(1024, 768, 2560, 1440, 2560, 1440, 1280, 720));
+        assertFalse(FullscreenTransition.stale(1024, 768, 0, 0, 1024, 768, 1024, 768));
+    }
+
+    @Test
+    void jeiExclusionIncludesTheAnchorButtonForBothNullFamilies() {
+        for (int count : new int[]{4, 5}) {
+            for (var anchor : NullShortcutController.Anchor.values()) {
+                int rightTabClearance = count == 5 ? 8 : 0;
+                var area = NullShortcutController.railArea(anchor, 150, 80, 202, 180, count, rightTabClearance);
+                if (anchor == NullShortcutController.Anchor.TOP) {
+                    assertTrue(area.getX() >= 150 && area.getX() + area.getWidth() <= 352);
+                    assertEquals(count * (Math.min(42, (202 - 18) / count - 3) + 3) + 18, area.getWidth());
+                    assertEquals(15, area.getHeight());
+                } else {
+                    assertEquals(42, area.getWidth());
+                    assertEquals(count * 18 + 12, area.getHeight());
+                    assertEquals(anchor == NullShortcutController.Anchor.LEFT ? 97 : 363 + rightTabClearance, area.getX());
+                }
+            }
+        }
+    }
+    @Test
     void shortcutStateKeepsPendingAndArmedActionsVisibleWithoutActivatingPendingInput() {
         NullShortcutLegendState state = new NullShortcutLegendState();
         NullShortcutLegendState.Frame pending = state.advance(false, false, false, true, 0.5F);

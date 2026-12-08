@@ -49,7 +49,7 @@ public final class DeepNullPayloads {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("2");
+        var registrar = event.registrar("4");
         registrar.playToClient(FluidContentsPayload.TYPE, FluidContentsPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> handleClientFluidContents(payload)));
         registrar.playToClient(StorageActionResultPayload.TYPE, StorageActionResultPayload.STREAM_CODEC, (payload, context) ->
@@ -423,10 +423,16 @@ public final class DeepNullPayloads {
     }
 
     private static void handleExtractionEditBegin(ExtractionEditBeginPayload payload, ServerPlayer player) {
-        boolean success = player.containerMenu instanceof DeepNullMenu menu
-                && menu.containerId == payload.containerId()
-                && menu.beginExtractionEdit(payload.editId(), payload.slot(), payload.applyAll());
-        sendExtractionEditResult(player, payload.containerId(), payload.editId(), ExtractionEditOperation.BEGIN, success);
+        if (player.containerMenu instanceof DeepNullMenu menu && menu.containerId == payload.containerId()
+                && menu.beginExtractionEdit(payload.editId(), payload.slot(), payload.applyAll())) {
+            var inventory = menu.getDankInventory();
+            var mode = inventory.getExtractionMode(payload.slot());
+            int minimum = mode == ItemExtractionMode.KEEP_ALL ? inventory.getSlotLimit(payload.slot()) : inventory.getExtractionMinimum(payload.slot());
+            PacketDistributor.sendToPlayer(player, new ExtractionEditResultPayload(menu.containerId, payload.editId(),
+                    ExtractionEditOperation.BEGIN.id(), true, mode.protocolId(), minimum));
+        } else {
+            sendExtractionEditResult(player, payload.containerId(), payload.editId(), ExtractionEditOperation.BEGIN, false);
+        }
     }
 
     private static void handleExtractionEditSet(ExtractionEditSetPayload payload, ServerPlayer player) {
@@ -466,7 +472,7 @@ public final class DeepNullPayloads {
             ExtractionEditOperation operation,
             boolean success
     ) {
-        PacketDistributor.sendToPlayer(player, new ExtractionEditResultPayload(containerId, editId, operation.id(), success));
+        PacketDistributor.sendToPlayer(player, new ExtractionEditResultPayload(containerId, editId, operation.id(), success, -1, 0));
     }
 
     private static void handleClientExtractionEditResult(ExtractionEditResultPayload payload) {
@@ -977,7 +983,7 @@ public final class DeepNullPayloads {
         }
     }
 
-    public record ExtractionEditResultPayload(int containerId, long editId, int operationId, boolean success) implements CustomPacketPayload {
+    public record ExtractionEditResultPayload(int containerId, long editId, int operationId, boolean success, int modeId, int minimum) implements CustomPacketPayload {
         public static final Type<ExtractionEditResultPayload> TYPE = payloadType("extraction_edit_result");
         public static final StreamCodec<RegistryFriendlyByteBuf, ExtractionEditResultPayload> STREAM_CODEC =
                 StreamCodec.composite(
@@ -985,6 +991,8 @@ public final class DeepNullPayloads {
                         ByteBufCodecs.VAR_LONG, ExtractionEditResultPayload::editId,
                         ByteBufCodecs.VAR_INT, ExtractionEditResultPayload::operationId,
                         ByteBufCodecs.BOOL, ExtractionEditResultPayload::success,
+                        ByteBufCodecs.VAR_INT, ExtractionEditResultPayload::modeId,
+                        ByteBufCodecs.VAR_INT, ExtractionEditResultPayload::minimum,
                         ExtractionEditResultPayload::new
                 );
 

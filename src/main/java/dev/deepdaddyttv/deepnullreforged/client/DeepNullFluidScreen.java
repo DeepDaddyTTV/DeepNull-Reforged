@@ -19,6 +19,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.renderer.RenderPipelines;
+import dev.deepdaddyttv.deepnullreforged.client.render.StoredFluidVisual;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -87,10 +88,12 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     private final Identifier backgroundTexture;
     private final Identifier tankOverlayTexture;
     private final List<Rect2i> tankWindows;
+    private final TankHitboxes tankHitboxes;
     private boolean infoPanelOpen;
     private boolean stonePanelOpen;
     private int hoveredTankIndex = -1;
-    private final NullShortcutController shortcutController = new NullShortcutController();
+    private final NullShortcutController shortcutController = new NullShortcutController(0);
+    private final InfoPanelScroll infoScroll = new InfoPanelScroll();
     private final NullShortcutActionAnimations shortcutAnimations = new NullShortcutActionAnimations();
     private final Map<Long, PendingTankAction> pendingTankActions = new HashMap<>();
     private final List<TankVisualAnimation> tankAnimations = new ArrayList<>();
@@ -109,6 +112,11 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         this.backgroundTexture = DeepNullReforged.id("textures/gui/dampnullscreen" + menu.getTier().ordinalId() + ".png");
         this.tankOverlayTexture = DeepNullReforged.id("textures/gui/dampnullscreen" + menu.getTier().ordinalId() + "_tank.png");
         this.tankWindows = resolveTankWindows(backgroundTexture, menu.getStorageSlotCount());
+        this.tankHitboxes = new TankHitboxes(tankWindows);
+        for (int i = 0; i < tankWindows.size(); i++) {
+            var slot = menu.getSlot(i);
+            tankHitboxes.bind(i, slot.x, slot.y);
+        }
     }
 
     @Override
@@ -133,6 +141,11 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         renderTankContents(graphics);
         renderTankActionContents(graphics);
         graphics.blit(RenderPipelines.GUI_TEXTURED, tankOverlayTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        hoveredTankIndex = getTankIndexAt(mouseX, mouseY);
+        if (hoveredTankIndex >= 0) {
+            Rect2i bounds = tankBounds(hoveredTankIndex);
+            graphics.fill(bounds.getX(), bounds.getY(), bounds.getX() + bounds.getWidth(), bounds.getY() + bounds.getHeight(), 0x40FFFFFF);
+        }
         renderSideButtons(graphics);
 
         super.extractContents(graphics, mouseX, mouseY, partialTick);
@@ -156,19 +169,20 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
                 imageWidth,
                 imageHeight,
                 SHORTCUT_ACTIONS,
+                getInfoPanelArea(),
                 this::hasPendingAction
         );
     }
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        graphics.text(font, title, titleLabelX, titleLabelY, 0xFFFFFFFF, false);
+        InfoPanelScroll.fittedText(graphics, font, title, titleLabelX, titleLabelY,
+                topPos < NullShortcutController.CHIP_HEIGHT + 4 ? imageWidth * 2 / 5 - titleLabelX - 2 : imageWidth - titleLabelX, 0xFFFFFFFF);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        hoveredTankIndex = getTankIndexAt(mouseX, mouseY);
         renderTankTooltip(graphics, mouseX, mouseY);
         renderSideButtonTooltip(graphics, mouseX, mouseY);
         shortcutController.renderTooltip(graphics, font, mouseX, mouseY, SHORTCUT_ACTIONS);
@@ -198,6 +212,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), topPos + 38, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
             cancelAllPendingActions();
             infoPanelOpen = !infoPanelOpen;
+            infoScroll.reset();
             if (infoPanelOpen) {
                 stonePanelOpen = false;
             }
@@ -577,8 +592,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     private void renderFluidInTank(GuiGraphicsExtractor graphics, Rect2i tankWindow, FluidStack fluidStack, int capacity) {
-        TextureAtlasSprite sprite = ClientFluidRendering.getStillSprite(fluidStack);
-        int tint = ensureOpaque(ClientFluidRendering.getTint(fluidStack));
+        StoredFluidVisual visual = StoredFluidVisual.of(fluidStack);
         Rect2i fillWindow = visibleFillWindow(tankWindow);
         int tankWidth = fillWindow.getWidth();
         int tankHeight = fillWindow.getHeight();
@@ -586,14 +600,13 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         int drawX = leftPos + fillWindow.getX();
         int drawY = topPos + fillWindow.getY() + (tankHeight - fillHeight);
 
-        if (sprite == null) {
-            graphics.fill(drawX, drawY, drawX + tankWidth, topPos + fillWindow.getY() + tankHeight, tint == 0 ? 0xFF3AA7FF : tint);
+        if (visual.sprite() == null) {
+            graphics.fill(drawX, drawY, drawX + tankWidth, topPos + fillWindow.getY() + tankHeight, visual.tint());
             return;
         }
-        int color = tint == 0 ? 0xFFFFFFFF : tint;
         for (int offsetY = 0; offsetY < fillHeight; offsetY += 16) {
             int drawHeight = Math.min(16, fillHeight - offsetY);
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, drawX, drawY + offsetY, tankWidth, drawHeight, color);
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, visual.sprite(), drawX, drawY + offsetY, tankWidth, drawHeight, visual.tint());
         }
     }
 
@@ -699,13 +712,30 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         }
     }
 
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        Rect2i area = getInfoPanelArea();
+        if (scrollY != 0 && infoPanelOpen && isWithin(mouseX, mouseY, area.getX(), area.getY(), area.getWidth(), area.getHeight())) {
+            infoScroll.wheel(scrollY);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
     private void renderInfoPanel(GuiGraphicsExtractor graphics) {
-        int panelX = infoPanelX();
+        Rect2i area = getInfoPanelArea();
+        int panelX = area.getX();
+        int panelWidth = area.getWidth();
         int panelY = topPos + 4;
-        int textX = panelX + 14;
-        int lineY = panelY + 12;
-        int textWidth = INFO_PANEL_WIDTH - 24;
         int tankIndex = getContextTankIndex();
+        graphics.blit(RenderPipelines.GUI_TEXTURED, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, panelWidth, INFO_TAB_HEIGHT, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
+        InfoPanelScroll.fittedText(graphics, font, infoPanelTitle(), panelX + 14, panelY + 12, panelWidth - 22, 0xFFFFFFFF);
+        infoScroll.draw(graphics, tankIndex, panelX + INFO_PANEL_PADDING, panelY + 30, panelX + panelWidth - INFO_PANEL_PADDING,
+                panelY + INFO_TAB_HEIGHT - INFO_PANEL_PADDING, y -> renderInfoBody(graphics, tankIndex, panelX + 14, y, panelWidth));
+    }
+
+    private int renderInfoBody(GuiGraphicsExtractor graphics, int tankIndex, int textX, int lineY, int panelWidth) {
+        int textWidth = Math.max(1, panelWidth - 24);
         FluidStack fluidStack = tankIndex >= 0 && tankIndex < menu.getStorageSlotCount()
                 ? menu.getDankInventory().getFluidInSlot(tankIndex)
                 : FluidStack.EMPTY;
@@ -713,17 +743,12 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
                 ? menu.getDankInventory().getChemicalInSlot(tankIndex)
                 : StoredChemical.EMPTY;
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
-        graphics.text(font, infoPanelTitle(), textX, lineY, 0xFFFFFFFF, false);
-        lineY += 18;
-
         if (fluidStack.isEmpty() && chemicalStack.isEmpty()) {
             lineY = drawWrapped(graphics, Component.translatable("dn.fluid_hover_for_details.desc"), textX, lineY, textWidth, 0xFFC9D0DB);
             lineY += 4;
             lineY = drawWrapped(graphics, Component.translatable("dn.left_click_select_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
             lineY = drawWrapped(graphics, Component.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            drawWrapped(graphics, Component.translatable(chemicalTransferHintKey()), textX, lineY, textWidth, 0xFF99A5B5);
-            return;
+            return drawWrapped(graphics, Component.translatable(chemicalTransferHintKey()), textX, lineY, textWidth, 0xFF99A5B5);
         }
 
         lineY = drawWrapped(graphics, fluidStack.isEmpty() ? chemicalStack.getHoverName() : fluidStack.getHoverName(), textX, lineY, textWidth, 0xFFFFFFFF);
@@ -732,7 +757,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         lineY = drawWrapped(graphics, Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText())), textX, lineY, textWidth, 0xFFE8EDF5);
         lineY += 4;
         lineY = drawWrapped(graphics, Component.translatable("dn.left_click_select_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-        drawWrapped(graphics, Component.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+        return drawWrapped(graphics, Component.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
     }
 
     private void renderStoneGeneratorPanel(GuiGraphicsExtractor graphics) {
@@ -807,7 +832,12 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         if (!infoPanelOpen && !stonePanelOpen) {
             return null;
         }
+        if (infoPanelOpen) return InfoPanelScroll.bounds(width, leftPos, imageWidth, topPos + 4, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, TAB_BUTTON_WIDTH);
         return new Rect2i(infoPanelX(), topPos + 4, INFO_TAB_WIDTH, INFO_TAB_HEIGHT);
+    }
+
+    public Rect2i getShortcutRailArea() {
+        return shortcutController.railArea(leftPos, topPos, imageWidth, imageHeight, SHORTCUT_ACTIONS, getInfoPanelArea());
     }
 
     private @Nullable StoneGeneratorVariant stoneVariantAt(double mouseX, double mouseY) {
@@ -826,16 +856,14 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     private int getTankIndexAt(double mouseX, double mouseY) {
-        int relativeX = (int) mouseX - leftPos;
-        int relativeY = (int) mouseY - topPos;
-        for (int slotIndex = 0; slotIndex < tankWindows.size() && slotIndex < menu.getStorageSlotCount(); slotIndex++) {
-            Rect2i tankWindow = tankWindows.get(slotIndex);
-            if (relativeX >= tankWindow.getX() && relativeX < tankWindow.getX() + tankWindow.getWidth()
-                    && relativeY >= tankWindow.getY() && relativeY < tankWindow.getY() + tankWindow.getHeight()) {
-                return slotIndex;
-            }
-        }
-        return -1;
+        return tankHitboxes.indexAt(mouseX - leftPos, mouseY - topPos);
+    }
+
+    @Override
+    protected boolean isHovering(int left, int top, int width, int height, double mouseX, double mouseY) {
+        Rect2i tank = width == 16 && height == 16 ? tankHitboxes.forSlot(left, top) : null;
+        return tank == null ? super.isHovering(left, top, width, height, mouseX, mouseY)
+                : TankHitboxes.contains(tank, mouseX - leftPos, mouseY - topPos);
     }
 
     private List<Rect2i> resolveTankWindows(Identifier texture, int expectedCount) {
@@ -951,6 +979,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         return (tint >>> 24) == 0 ? tint | 0xFF000000 : tint;
     }
 
+
     private List<Rect2i> fallbackTankWindows() {
         ArrayList<Rect2i> fallback = new ArrayList<>(menu.getStorageSlotCount());
         for (int slotIndex = 0; slotIndex < menu.getStorageSlotCount(); slotIndex++) {
@@ -1035,7 +1064,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
 
         int tint() {
             if (!fluid.isEmpty()) {
-                return ensureOpaque(ClientFluidRendering.getTint(fluid));
+                return StoredFluidVisual.of(fluid).tint();
             }
             return ensureOpaque(chemical.tint());
         }
