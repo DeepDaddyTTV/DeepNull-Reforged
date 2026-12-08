@@ -40,6 +40,7 @@
   "item.deepnullreforged.synchronizer": "Synchronizer",
   "block.deepnullreforged.deepnull_dock": "DeepNull Docking Station",
   "block.deepnullreforged.null_workbench": "Null Workbench",
+  "item.deepnullreforged.null_workbench": "Null Workbench",
   "key.categories.deepnullreforged": "DeepNull",
   "key.next_item.desc": "Cycle to next item in DeepNull",
   "key.previous_item.desc": "Cycle to previous item in DeepNull",
