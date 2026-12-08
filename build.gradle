@@ -163,6 +163,8 @@ tasks.named('check').configure {
 }
 
 tasks.named('jar', Jar).configure {
+    // Release naming: deepnull-reforged-<mod version>-<loader>-<Minecraft version>.jar
+    archiveFileName = "deepnull-reforged-${mod_version}-forge-${minecraft_version}.jar"
     manifest {
         attributes(
                 'Specification-Title': artifact_name,
