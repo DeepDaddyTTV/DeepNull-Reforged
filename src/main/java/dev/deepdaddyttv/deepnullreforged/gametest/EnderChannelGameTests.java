@@ -261,4 +261,25 @@ public final class EnderChannelGameTests {
         helper.assertValueEqual(cobble(bInv), 8, "The converted channel holds the dock's items once");
         helper.succeed();
     }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void relinking_a_card_deletes_its_old_channel_only_when_empty(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        ItemStack card = linkedCard(helper, dock);
+        UUID empty = EnderUpgradeItem.getChannel(card);
+        BlockPos second = new BlockPos(3, 1, 1);
+        helper.setBlock(second, ModBlocks.DEEP_NULL_DOCK.get());
+        var otherDock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(second));
+        otherDock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        otherDock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 5));
+
+        UUID full = DeepNullInventory.linkDockedNull(otherDock, card);
+        helper.assertTrue(EnderChannels.get().channel(empty) == null, "An empty old channel is deleted on relink");
+        helper.assertFalse(dock.createInventory().isOnEnderChannel(), "Its original Null drops back to its own storage");
+
+        DeepNullInventory.linkDockedNull(dock, card);
+        helper.assertTrue(EnderChannels.get().channel(full) != null, "A channel that holds items is kept on relink");
+        helper.assertValueEqual(cobble(otherDock.createInventory()), 5, "Its original Null still reaches the items");
+        helper.succeed();
+    }
 }
