@@ -309,6 +309,9 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.drawString(font, title, titleLabelX, titleLabelY, 0xFFFFFF, false);
+        if (activeTab != WorkbenchTab.STYLE) {
+            graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFFFFFFFF, false);
+        }
     }
 
     private void renderTabs(GuiGraphics graphics) {
