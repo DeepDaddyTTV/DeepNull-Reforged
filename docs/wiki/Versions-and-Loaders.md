@@ -2,11 +2,11 @@
 
 DeepNull Reforged is made for several Minecraft versions and mod loaders. They share the same items, blocks and recipes, but a few features depend on the loader, the Minecraft version or which other mods exist for that version. This page lists those differences. Pages across the wiki point here with a **Version note** wherever something works differently.
 
-The wiki describes **4.3.0-beta**, which is in testing and not released yet. Download pages show which versions are out now.
+The wiki describes **4.3.0**, which is in testing and not released yet. Download pages show which versions are out now.
 
 ## Game Versions
 
-| Minecraft | Loader | Latest release | 4.3.0-beta |
+| Minecraft | Loader | Latest release | 4.3.0 |
 | --- | --- | --- | --- |
 | 26.1 | NeoForge | 4.2.1-beta | In testing |
 | 26.1 | Fabric | 4.2.0-beta | In testing |
