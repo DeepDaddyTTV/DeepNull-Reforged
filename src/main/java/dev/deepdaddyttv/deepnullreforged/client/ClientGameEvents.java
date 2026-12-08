@@ -106,33 +106,47 @@ public final class ClientGameEvents {
             PacketDistributor.sendToServer(DeepNullPayloads.ToggleGlobalAutoPickupPayload.INSTANCE);
         }
 
+        // consumeClick() resets each key's click counter, so poll every key every tick, but only
+        // decode the held DeepNull once at least one hotkey actually fired.
+        boolean autoPickupClicked = ClientModEvents.TOGGLE_AUTO_PICKUP.consumeClick();
+        boolean autoFeedingClicked = ClientModEvents.TOGGLE_AUTO_FEEDING.consumeClick();
+        boolean autoSmeltingClicked = ClientModEvents.TOGGLE_AUTO_SMELTING.consumeClick();
+        boolean stoneGeneratorClicked = ClientModEvents.CYCLE_STONE_GENERATOR.consumeClick();
+        boolean nextItemClicked = ClientModEvents.NEXT_ITEM.consumeClick();
+        boolean previousItemClicked = ClientModEvents.PREVIOUS_ITEM.consumeClick();
+
+        if (!autoPickupClicked && !autoFeedingClicked && !autoSmeltingClicked
+                && !stoneGeneratorClicked && !nextItemClicked && !previousItemClicked) {
+            return;
+        }
+
         ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldDeepNull(player);
         if (held == null) {
             return;
         }
 
-        if (ClientModEvents.TOGGLE_AUTO_PICKUP.consumeClick()) {
+        if (autoPickupClicked) {
             handleAutoPickupHotkey(player, held);
         }
 
-        if (ClientModEvents.TOGGLE_AUTO_FEEDING.consumeClick()) {
+        if (autoFeedingClicked) {
             handleAutoFeedingHotkey(player, held);
         }
 
-        if (ClientModEvents.TOGGLE_AUTO_SMELTING.consumeClick()) {
+        if (autoSmeltingClicked) {
             handleAutoSmeltingHotkey(player, held);
         }
 
-        if (ClientModEvents.CYCLE_STONE_GENERATOR.consumeClick()) {
+        if (stoneGeneratorClicked) {
             handleStoneGeneratorHotkey(player, held);
         }
 
-        if (ClientModEvents.NEXT_ITEM.consumeClick()) {
+        if (nextItemClicked) {
             int selectedSlot = ClientInteractionLogic.cycleSelected(held.inventory(), true);
             PacketDistributor.sendToServer(new DeepNullPayloads.SetSelectedSlotPayload(held.inventorySlot(), selectedSlot));
         }
 
-        if (ClientModEvents.PREVIOUS_ITEM.consumeClick()) {
+        if (previousItemClicked) {
             int selectedSlot = ClientInteractionLogic.cycleSelected(held.inventory(), false);
             PacketDistributor.sendToServer(new DeepNullPayloads.SetSelectedSlotPayload(held.inventorySlot(), selectedSlot));
         }

@@ -7,6 +7,8 @@ import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.capability.DeepNullEnergyStorage;
 import dev.deepdaddyttv.deepnullreforged.capability.DeepNullFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
@@ -58,6 +60,9 @@ public final class ModCapabilities {
     }
 
     public static @Nullable IFluidHandlerItem getFluidHandler(ItemStack stack) {
+        if (!(stack.getItem() instanceof DampNullItem)) {
+            return null;
+        }
         DeepNullInventory inventory = createInventory(stack);
         if (inventory == null || !inventory.supportsFluidStorage()) {
             return null;
@@ -66,9 +71,13 @@ public final class ModCapabilities {
     }
 
     public static @Nullable IEnergyStorage getEnergyStorage(ItemStack stack) {
-        DeepNullInventory inventory = createInventory(stack);
-        if (inventory != null && inventory.hasEnergyUpgrade()) {
-            return new DeepNullEnergyStorage(inventory);
+        if (stack.getItem() instanceof DeepNullItem) {
+            // Gate on a cheap upgrade peek; full decodes are expensive and this is probed constantly.
+            if (!DeepNullInventory.peekHasAnyUpgrade(stack, DeepNullUpgradeType.ENERGY, DeepNullUpgradeType.DEEP_ENERGY)) {
+                return null;
+            }
+            DeepNullInventory inventory = createInventory(stack);
+            return inventory != null && inventory.hasEnergyUpgrade() ? new DeepNullEnergyStorage(inventory) : null;
         }
 
         EnergyStorage fabricStorage = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
