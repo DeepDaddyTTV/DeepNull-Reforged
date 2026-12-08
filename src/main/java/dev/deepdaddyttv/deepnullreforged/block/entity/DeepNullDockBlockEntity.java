@@ -16,6 +16,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -232,8 +233,15 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        if (level != null && hasStoredDeepNull()) {
-            Block.popResource(level, pos, storedDeepNull.copy());
+        if (level != null) {
+            if (!storedDeepNull.isEmpty()) {
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), storedDeepNull.copy());
+                storedDeepNull = ItemStack.EMPTY;
+            }
+            if (!generatorBuffer.isEmpty()) {
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), generatorBuffer.copy());
+                generatorBuffer = ItemStack.EMPTY;
+            }
         }
     }
 

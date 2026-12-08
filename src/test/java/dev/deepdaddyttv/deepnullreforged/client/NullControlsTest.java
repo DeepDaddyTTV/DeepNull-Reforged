@@ -31,6 +31,13 @@ class NullControlsTest {
     }
 
     @Test
+    void storedCountsUseCompactThousandsInTheDefaultUi() {
+        assertEquals("999", DeepNullCountFormatter.formatCompact(999));
+        assertEquals("1K", DeepNullCountFormatter.formatCompact(1_000));
+        assertEquals("1.3K", DeepNullCountFormatter.formatCompact(1_307));
+    }
+
+    @Test
     void extractionStopsUseTrueKeepAllAndPreserveCustomValues() {
         assertEquals(ItemExtractionMode.KEEP_NONE, NullExtractionPresets.modeAt(0));
         assertEquals(ItemExtractionMode.KEEP_1, NullExtractionPresets.modeAt(1));

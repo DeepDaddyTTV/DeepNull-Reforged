@@ -498,12 +498,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         }
 
         Component countLine = Component.literal("")
-                .append(label(
-                        "dn.count.desc",
-                        menu.getDankInventory().supportsLocking() && menu.getDankInventory().isLocked()
-                                ? Component.translatable("dn.infinite.desc")
-                                : Component.literal(DeepNullCountFormatter.formatExact(stack.getCount()))
-                ))
+                .append(label("dn.count.desc", countText(stack)))
                 .withStyle(ChatFormatting.GRAY);
 
         if (tooltip.isEmpty()) {
