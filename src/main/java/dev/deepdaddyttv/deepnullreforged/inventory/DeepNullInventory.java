@@ -3694,6 +3694,30 @@ public class DeepNullInventory extends ItemStackHandler {
         return tag.getCompound(ROOT_TAG).orElse(null);
     }
 
+    /** The item used up to give this Null its glass variant, kept so a style Reset can hand it back. */
+    private static final String STYLE_MODIFIER_TAG = "DeepNullStyleModifier";
+
+    public static void rememberStyleModifier(ItemStack nullStack, ItemStack modifier) {
+        CustomData.update(DataComponents.CUSTOM_DATA, nullStack, tag -> {
+            if (modifier.isEmpty()) {
+                tag.remove(STYLE_MODIFIER_TAG);
+            } else {
+                storeItemValue(tag, STYLE_MODIFIER_TAG, modifier.copyWithCount(1));
+            }
+        });
+    }
+
+    /** Removes and returns the remembered style item, or EMPTY when none was kept (such as a Null styled before 4.3.0). */
+    public static ItemStack takeStyleModifier(ItemStack nullStack) {
+        CustomData data = nullStack.get(DataComponents.CUSTOM_DATA);
+        if (data == null || !data.copyTag().contains(STYLE_MODIFIER_TAG)) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack modifier = readItemValue(data.copyTag(), STYLE_MODIFIER_TAG);
+        CustomData.update(DataComponents.CUSTOM_DATA, nullStack, tag -> tag.remove(STYLE_MODIFIER_TAG));
+        return modifier;
+    }
+
     private static int defaultFrameColor(DeepNullTier tier, boolean fluidOnly) {
         return DEFAULT_STYLE_COLOR;
     }
@@ -4268,6 +4292,15 @@ public class DeepNullInventory extends ItemStackHandler {
         return tag.getCompound(key)
                 .map(stackTag -> NbtCodecs.decodeItemStack(registries, stackTag))
                 .orElse(ItemStack.EMPTY);
+    }
+
+    private static void storeItemValue(CompoundTag tag, String key, ItemStack stack) {
+        HolderLookup.Provider registries = dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities.currentRegistries();
+        if (registries == null || stack.isEmpty()) {
+            tag.remove(key);
+            return;
+        }
+        tag.put(key, NbtCodecs.encodeItemStack(registries, stack));
     }
 
     private static FluidStack readFluidValue(CompoundTag tag, String key) {

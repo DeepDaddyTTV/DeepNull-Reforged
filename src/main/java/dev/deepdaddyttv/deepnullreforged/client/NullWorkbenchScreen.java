@@ -402,6 +402,8 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         }
         if (activeTab != target) {
             activeTab = target;
+            menu.setActiveTab(target.ordinal());
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, NullWorkbenchMenu.BUTTON_TAB_BASE + target.ordinal());
             refreshStyleFields();
             updateWidgetVisibility();
             updateMachineSlotState();
