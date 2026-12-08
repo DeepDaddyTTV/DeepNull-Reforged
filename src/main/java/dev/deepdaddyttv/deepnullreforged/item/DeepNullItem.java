@@ -3,6 +3,7 @@ package dev.deepdaddyttv.deepnullreforged.item;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.capability.DeepNullFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.integration.ae2.Ae2TransferCompat;
+import dev.deepdaddyttv.deepnullreforged.integration.refinedstorage.RefinedStorageTransferCompat;
 import dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismTransferCompat;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -732,6 +733,12 @@ public class DeepNullItem extends Item {
                 return ae2Result;
             }
         }
+        if (ModList.get().isLoaded("refinedstorage")) {
+            InteractionResult refinedStorageResult = RefinedStorageTransferCompat.tryShiftItemTransfer(context, inventory);
+            if (refinedStorageResult != null) {
+                return refinedStorageResult;
+            }
+        }
 
         IItemHandler target = getBlockItemHandler(context);
         if (target == null) {
@@ -767,6 +774,12 @@ public class DeepNullItem extends Item {
             InteractionResult ae2Result = Ae2TransferCompat.tryShiftFluidTransfer(context, inventory);
             if (ae2Result != null) {
                 return ae2Result;
+            }
+        }
+        if (ModList.get().isLoaded("refinedstorage")) {
+            InteractionResult refinedStorageResult = RefinedStorageTransferCompat.tryShiftFluidTransfer(context, inventory);
+            if (refinedStorageResult != null) {
+                return refinedStorageResult;
             }
         }
 
