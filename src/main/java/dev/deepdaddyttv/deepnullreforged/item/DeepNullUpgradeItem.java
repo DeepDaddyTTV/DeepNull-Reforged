@@ -26,7 +26,7 @@ public class DeepNullUpgradeItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag tooltipFlag) {
-        builder.accept(Component.translatable("upgrade." + type.itemId() + ".desc").withStyle(ChatFormatting.GRAY));
+        acceptWrapped(builder, Component.translatable("upgrade." + type.itemId() + ".desc"), ChatFormatting.GRAY);
         builder.accept(upgradeKindLabel(stack).withStyle(ChatFormatting.GRAY));
         builder.accept(Component.translatable("upgrade." + type.itemId() + ".tiers", supportedTierLabel()).withStyle(ChatFormatting.DARK_GRAY));
     }
@@ -47,5 +47,37 @@ public class DeepNullUpgradeItem extends Item {
             case DEEP_ENERGY -> Component.translatable("upgrade.tiers.emerald_only");
             case AUTO_FEEDING, AUTO_SMELTING, BASIC_COMPRESSION, ADVANCED_COMPRESSION, STONEWORKS, STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS, ENDER -> Component.translatable("upgrade.tiers.every_tier");
         };
+    }
+
+    /** Longest tooltip line, in characters, before it wraps. Unwrapped descriptions ran off narrow screens. */
+    static final int TOOLTIP_WRAP = 40;
+
+    /** Adds a long description as several tooltip lines, broken between words. */
+    protected static void acceptWrapped(Consumer<Component> builder, Component text, ChatFormatting style) {
+        for (String line : wrapWords(text.getString(), TOOLTIP_WRAP)) {
+            builder.accept(Component.literal(line).withStyle(style));
+        }
+    }
+
+    static java.util.List<String> wrapWords(String text, int width) {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            if (word.isEmpty()) {
+                continue;
+            }
+            if (line.length() > 0 && line.length() + 1 + word.length() > width) {
+                lines.add(line.toString());
+                line.setLength(0);
+            }
+            if (line.length() > 0) {
+                line.append(' ');
+            }
+            line.append(word);
+        }
+        if (line.length() > 0 || lines.isEmpty()) {
+            lines.add(line.toString());
+        }
+        return lines;
     }
 }
