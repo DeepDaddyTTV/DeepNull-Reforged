@@ -41,6 +41,34 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 
 public final class DeepNullRegressionGameTests implements FabricGameTest {
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void fabric_fluid_adapter_preserves_fractional_amounts(GameTestHelper helper) throws Exception {
+        var storage = new net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant>() {
+            protected net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant getBlankVariant() {
+                return net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.blank();
+            }
+            protected long getCapacity(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant variant) {
+                return 161;
+            }
+        };
+        storage.variant = net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(Fluids.WATER);
+        storage.amount = 80;
+        var constructor = Class.forName("dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities$FabricFluidHandler")
+                .getDeclaredConstructor(net.fabricmc.fabric.api.transfer.v1.storage.Storage.class);
+        constructor.setAccessible(true);
+        var handler = (net.neoforged.neoforge.fluids.capability.IFluidHandler) constructor.newInstance(storage);
+        var execute = net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE;
+        helper.assertTrue(handler.drain(1000, execute).isEmpty(), "Sub-mB drain must be a no-op");
+        helper.assertTrue(storage.amount == 80, "Sub-mB fluid must not disappear");
+        storage.amount = 161;
+        helper.assertValueEqual(handler.drain(1000, execute).getAmount(), 1, "Drain must report whole mB");
+        helper.assertTrue(storage.amount == 80, "Fractional remainder must remain in source");
+        helper.assertValueEqual(handler.fill(new FluidStack(Fluids.WATER, 2), execute), 1, "Fill must accept only whole mB");
+        helper.assertTrue(storage.amount == 161, "Fill must conserve exact Fabric units");
+        helper.assertValueEqual(handler.fill(new FluidStack(Fluids.WATER, 1), execute), 0, "Full storage must reject insertion");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void tier_support_matrix_and_defaults_stay_stable(GameTestHelper helper) {
         DeepNullInventory deepRedstone = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.REDSTONE);
         DeepNullInventory deepIron = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.IRON);

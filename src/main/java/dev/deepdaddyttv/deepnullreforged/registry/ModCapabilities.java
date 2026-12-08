@@ -398,7 +398,7 @@ public final class ModCapabilities {
             }
 
             try (Transaction transaction = Transaction.openOuter()) {
-                long inserted = storage.insert(FluidVariant.of(resource.getFluid()), toFabricAmount(resource.getAmount()), transaction);
+                long inserted = transferWholeAmount(FluidVariant.of(resource.getFluid()), toFabricAmount(resource.getAmount()), true, transaction);
                 if (!action.simulate()) {
                     transaction.commit();
                 }
@@ -414,7 +414,7 @@ public final class ModCapabilities {
             }
 
             try (Transaction transaction = Transaction.openOuter()) {
-                long extracted = storage.extract(FluidVariant.of(resource.getFluid()), toFabricAmount(resource.getAmount()), transaction);
+                long extracted = transferWholeAmount(FluidVariant.of(resource.getFluid()), toFabricAmount(resource.getAmount()), false, transaction);
                 if (!action.simulate()) {
                     transaction.commit();
                 }
@@ -438,7 +438,7 @@ public final class ModCapabilities {
 
             FluidVariant resource = view.getResource();
             try (Transaction transaction = Transaction.openOuter()) {
-                long extracted = storage.extract(resource, toFabricAmount(maxDrain), transaction);
+                long extracted = transferWholeAmount(resource, toFabricAmount(maxDrain), false, transaction);
                 if (!action.simulate()) {
                     transaction.commit();
                 }
@@ -446,6 +446,29 @@ public final class ModCapabilities {
                 return extracted <= 0
                         ? FluidStack.EMPTY
                         : new FluidStack(resource.getFluid(), fromFabricAmount(extracted));
+            }
+        }
+
+        private long transferWholeAmount(FluidVariant resource, long maximum, boolean insert, Transaction transaction) {
+            // The legacy facade cannot represent fractional mB or component-bearing variants.
+            if (!resource.equals(FluidVariant.of(resource.getFluid()))) {
+                return 0;
+            }
+            long available;
+            try (Transaction preview = transaction.openNested()) {
+                available = insert ? storage.insert(resource, maximum, preview) : storage.extract(resource, maximum, preview);
+            }
+            long whole = toFabricAmount(fromFabricAmount(available));
+            if (whole <= 0) {
+                return 0;
+            }
+            try (Transaction transfer = transaction.openNested()) {
+                long moved = insert ? storage.insert(resource, whole, transfer) : storage.extract(resource, whole, transfer);
+                if (moved != whole) {
+                    return 0;
+                }
+                transfer.commit();
+                return moved;
             }
         }
     }
