@@ -59,6 +59,7 @@ public final class DeepNullConfig {
     private static final ForgeConfigSpec.DoubleValue CLIENT_HUD_BACKGROUND_OPACITY;
     private static final ForgeConfigSpec.IntValue CLIENT_HUD_DISPLAY_MS;
     private static final ForgeConfigSpec.BooleanValue CLIENT_ENABLE_SHIFT_SCROLL_SELECTION;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_ANIMATE_DOCKED_NULLS;
 
     private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_PICKUP_ENABLED;
     private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_FEEDING_ENABLED;
@@ -89,6 +90,7 @@ public final class DeepNullConfig {
     private static volatile float clientHudBackgroundOpacity = 0.82F;
     private static volatile int clientHudDisplayMs = 5_000;
     private static volatile boolean clientEnableShiftScrollSelection = true;
+    private static volatile boolean clientAnimateDockedNulls = true;
 
     private static volatile boolean defaultAutoPickupEnabled = true;
     private static volatile boolean defaultAutoFeedingEnabled = true;
@@ -131,6 +133,11 @@ public final class DeepNullConfig {
         client.push("controls");
         CLIENT_ENABLE_SHIFT_SCROLL_SELECTION = client.comment("Allow Shift + Scroll Wheel to cycle the selected slot.")
                 .define("enableShiftScrollSelection", true);
+        client.pop();
+
+        client.push("visuals");
+        CLIENT_ANIMATE_DOCKED_NULLS = client.comment("Animate docked DeepNulls and DampNulls while rendering on the dock.")
+                .define("animateDockedNulls", true);
         client.pop();
         CLIENT_SPEC = client.build();
 
@@ -222,6 +229,7 @@ public final class DeepNullConfig {
     public static float getHudBackgroundOpacity() { return clientHudBackgroundOpacity; }
     public static int getHudDisplayMs() { return clientHudDisplayMs; }
     public static boolean isShiftScrollSelectionEnabled() { return clientEnableShiftScrollSelection; }
+    public static boolean animateDockedNulls() { return clientAnimateDockedNulls; }
 
     public static boolean defaultAutoPickupEnabled() { return defaultAutoPickupEnabled; }
     public static boolean defaultAutoFeedingEnabled() { return defaultAutoFeedingEnabled; }
@@ -262,6 +270,7 @@ public final class DeepNullConfig {
         clientHudBackgroundOpacity = CLIENT_HUD_BACKGROUND_OPACITY.get().floatValue();
         clientHudDisplayMs = CLIENT_HUD_DISPLAY_MS.get();
         clientEnableShiftScrollSelection = CLIENT_ENABLE_SHIFT_SCROLL_SELECTION.get();
+        clientAnimateDockedNulls = CLIENT_ANIMATE_DOCKED_NULLS.get();
     }
 
     private static void bakeCommon() {

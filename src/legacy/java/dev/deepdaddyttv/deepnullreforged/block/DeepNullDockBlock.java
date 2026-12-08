@@ -19,6 +19,9 @@ import net.minecraft.util.math.shapes.VoxelShape;
 import net.minecraft.world.IBlockReader;
 import net.minecraft.world.World;
 
+import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenuProvider;
+import net.minecraft.util.text.TranslationTextComponent;
+import net.minecraft.entity.player.ServerPlayerEntity;
 import javax.annotation.Nullable;
 
 public class DeepNullDockBlock extends ContainerBlock {
@@ -38,21 +41,43 @@ public class DeepNullDockBlock extends ContainerBlock {
     @Override
     public VoxelShape getShape(BlockState state, IBlockReader world, BlockPos pos, ISelectionContext context) { return SHAPE; }
 
+    /**
+     * Main-line controls: a Null in hand docks it; Shift + right-click with an item takes the Null back; Shift +
+     * right-click with an empty hand toggles Auto-Export; any other right-click opens the docked DeepNull.
+     */
     @Override
     public ActionResultType use(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockRayTraceResult hit) {
         TileEntity tile = world.getBlockEntity(pos);
         if (!(tile instanceof DeepNullDockBlockEntity)) return ActionResultType.PASS;
         DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) tile;
         ItemStack held = player.getItemInHand(hand);
-        if ((held.getItem() instanceof DeepNullItem || held.getItem() instanceof DampNullItem) && dock.getNull().isEmpty()) {
+        boolean docked = !dock.getNull().isEmpty();
+        if (!docked && (held.getItem() instanceof DeepNullItem || held.getItem() instanceof DampNullItem)) {
             if (!world.isClientSide) dock.insertNull(held);
             return ActionResultType.sidedSuccess(world.isClientSide);
         }
-        if (held.isEmpty() && !dock.getNull().isEmpty()) {
-            if (!world.isClientSide) {
-                ItemStack removed = dock.removeNull();
-                if (!player.addItem(removed)) player.drop(removed, false);
+        if (player.isShiftKeyDown()) {
+            if (held.isEmpty()) {
+                // Only the main hand toggles, so one click never toggles twice.
+                if (hand != Hand.MAIN_HAND) return ActionResultType.PASS;
+                if (!world.isClientSide) {
+                    boolean enabled = dock.toggleAutoExport();
+                    player.displayClientMessage(new TranslationTextComponent(enabled
+                            ? "message.deepnullreforged.auto_export_on" : "message.deepnullreforged.auto_export_off"), true);
+                }
+                return ActionResultType.sidedSuccess(world.isClientSide);
             }
+            if (docked) {
+                if (!world.isClientSide) {
+                    ItemStack removed = dock.removeNull();
+                    if (!player.addItem(removed)) player.drop(removed, false);
+                }
+                return ActionResultType.sidedSuccess(world.isClientSide);
+            }
+            return ActionResultType.PASS;
+        }
+        if (docked && dock.getNull().getItem() instanceof DeepNullItem && hand == Hand.MAIN_HAND) {
+            if (!world.isClientSide && player instanceof ServerPlayerEntity) DeepNullMenuProvider.openDock((ServerPlayerEntity) player, dock);
             return ActionResultType.sidedSuccess(world.isClientSide);
         }
         return ActionResultType.PASS;

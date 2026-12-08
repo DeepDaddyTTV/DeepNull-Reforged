@@ -65,6 +65,8 @@ public final class DeepNullReforged {
                     ScreenManager.register(ModContent.NULL_WORKBENCH_MENU.get(), dev.deepdaddyttv.deepnullreforged.client.NullWorkbenchScreen::new);
                     net.minecraftforge.fml.client.registry.ClientRegistry.bindTileEntityRenderer(ModContent.NULL_WORKBENCH_TILE.get(),
                             dev.deepdaddyttv.deepnullreforged.client.render.NullWorkbenchRenderer::new);
+                    net.minecraftforge.fml.client.registry.ClientRegistry.bindTileEntityRenderer(ModContent.DEEP_NULL_DOCK_TILE.get(),
+                            dev.deepdaddyttv.deepnullreforged.client.render.DeepNullDockRenderer::new);
                     net.minecraft.client.renderer.RenderTypeLookup.setRenderLayer(ModContent.NULL_WORKBENCH.get(),
                             net.minecraft.client.renderer.RenderType.translucent());
                     dev.deepdaddyttv.deepnullreforged.client.DeepNullStyleClient.registerModelProperties();

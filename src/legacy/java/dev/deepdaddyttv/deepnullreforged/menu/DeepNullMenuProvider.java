@@ -11,6 +11,9 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.Hand;
 import net.minecraft.util.text.ITextComponent;
 
+import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import net.minecraft.util.text.TranslationTextComponent;
+import net.minecraft.entity.player.ServerPlayerEntity;
 import javax.annotation.Nullable;
 
 public class DeepNullMenuProvider implements INamedContainerProvider {
@@ -34,5 +37,27 @@ public class DeepNullMenuProvider implements INamedContainerProvider {
     public Container createMenu(int id, PlayerInventory inventory, PlayerEntity player) {
         DeepNullItemHandler handler = ((DeepNullItem) stack.getItem()).createHandler(stack);
         return new DeepNullMenu(id, inventory, handler, hand, tier);
+    }
+
+    /** Opens the docked DeepNull's storage screen; the client finds the Null through the dock's position. */
+    public static void openDock(ServerPlayerEntity player, final DeepNullDockBlockEntity dock) {
+        final ItemStack docked = dock.getNull();
+        if (!(docked.getItem() instanceof DeepNullItem)) return;
+        final DeepNullTier tier = ((DeepNullItem) docked.getItem()).getTier();
+        net.minecraftforge.fml.network.NetworkHooks.openGui(player, new INamedContainerProvider() {
+            @Override
+            public ITextComponent getDisplayName() {
+                return new TranslationTextComponent("block.deepnullreforged.deepnull_dock");
+            }
+
+            @Override
+            public Container createMenu(int id, PlayerInventory inventory, PlayerEntity opener) {
+                return DeepNullMenu.forDock(id, inventory, ((DeepNullItem) docked.getItem()).createHandler(docked), tier, dock.getBlockPos());
+            }
+        }, buffer -> {
+            buffer.writeByte(DeepNullMenu.DOCK_SOURCE);
+            buffer.writeByte(tier.id());
+            buffer.writeBlockPos(dock.getBlockPos());
+        });
     }
 }
