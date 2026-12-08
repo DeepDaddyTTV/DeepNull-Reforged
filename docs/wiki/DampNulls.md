@@ -12,6 +12,9 @@ DampNulls are the fluid-storage half of the mod. They store fluids by tank, can 
 - Shift-right-click transfer with compatible tanks
 - Optional Mekanism chemical support through the Chemical Upgrade
 
+> [!edition !neoforge]
+> Mekanism support differs by version: gases only on Forge 1.20.1 and earlier, and none on Fabric. See [Chemical Upgrade](Chemical-Upgrade).
+
 ## Tier Breakdown
 
 These are the default tank counts and capacities. Servers can configure different values.

@@ -24,6 +24,12 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `showFullDeepNullCounts` | Shows full stored numbers in the DeepNull GUI instead of compact `1.9K` / `2M` style values. |
 | `uiTheme` | Look of the DeepNull screens: `LEGACY`, `VANILLA` or `VANILLA_DARK`. 4.3.0 draws `LEGACY` only and keeps your choice for the themes coming later. New installs start on `VANILLA`; installs updated from an earlier version start on `LEGACY`. |
 
+> [!edition forge-1.18.2 1.16.5]
+> The `uiTheme` setting isn't on this version.
+
+> [!edition forge-1.19.2]
+> `uiTheme` is saved, but 1.19.2 always draws the `LEGACY` look.
+
 ## Common Defaults
 
 | Setting | What It Does |
