@@ -143,6 +143,8 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     protected void renderBg(PoseStack poseStack, float partialTick, int mouseX, int mouseY) {
         GuiGraphics graphics = GuiGraphics.of(poseStack);
         graphics.blit(backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        TitleBarDecoration.coverForTitle(graphics, backgroundTexture, leftPos, topPos, TitleBarDecoration.STANDARD_X,
+                titleLabelX, Math.min(font.width(title), titleRoom()));
         renderSelectedTank(graphics);
         renderTankContents(graphics);
         renderTankActionContents(graphics);
@@ -191,12 +193,16 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         shortcutController.renderTooltip(graphics, font, mouseX, mouseY, SHORTCUT_ACTIONS);
     }
 
+    private int titleRoom() {
+        return shortcutController.titleWidthClearOfRail(leftPos, topPos, imageWidth, imageHeight, SHORTCUT_ACTIONS,
+                getInfoPanelArea(), titleLabelX, titleLabelY, font.lineHeight);
+    }
+
     @Override
     protected void renderLabels(PoseStack poseStack, int mouseX, int mouseY) {
         GuiGraphics graphics = GuiGraphics.of(poseStack);
         InfoPanelScroll.fittedText(graphics, font, title, titleLabelX, titleLabelY,
-                shortcutController.titleWidthClearOfRail(leftPos, topPos, imageWidth, imageHeight, SHORTCUT_ACTIONS,
-                        getInfoPanelArea(), titleLabelX, titleLabelY, font.lineHeight), 0xFFFFFFFF);
+                titleRoom(), 0xFFFFFFFF);
     }
 
     private static void blitTintedSprite(GuiGraphics graphics, net.minecraft.client.renderer.texture.TextureAtlasSprite sprite,
