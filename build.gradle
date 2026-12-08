@@ -64,11 +64,12 @@ def cleanDeepNullGameTestConfig = tasks.register("cleanDeepNullGameTestConfig", 
     delete layout.projectDirectory.dir("run/gametest/world")
 }
 
+def gameTestReportDir = file("$buildDir/test-results/gametest")
 tasks.named("runGameTestServer").configure {
     dependsOn(cleanDeepNullGameTestConfig)
     doFirst {
         gameTestConfigDir.mkdirs()
-        file("$buildDir/test-results/gametest").mkdirs()
+        gameTestReportDir.mkdirs()
     }
 }
 
@@ -76,9 +77,9 @@ tasks.named("runGameTestServer").configure {
 // night-config library mods it bundles. Night-config is on the dev classpath already; drop that check in dev runs only.
 def devDependencyOverrides = '{"version":1,"overrides":{"forgeconfigapiport":{"-depends":{"com_electronwill_night-config_core":"*","com_electronwill_night-config_toml":"*"}}}}'
 ["runClient": "run", "runServer": "run", "runGameTestServer": "run/gametest"].each { runTask, runDir ->
+    def configDir = layout.projectDirectory.dir("${runDir}/config").asFile
     tasks.named(runTask).configure { task ->
         task.doFirst {
-            def configDir = layout.projectDirectory.dir("${runDir}/config").asFile
             configDir.mkdirs()
             new File(configDir, "fabric_loader_dependencies.json").text = devDependencyOverrides
         }
