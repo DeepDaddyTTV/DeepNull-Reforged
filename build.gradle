@@ -10,6 +10,11 @@ base {
     archivesName = artifact_name
 }
 
+// JAR names read deepnull-reforged-<mod version>-<loader>-<Minecraft version>.jar
+tasks.withType(AbstractArchiveTask).configureEach {
+    archiveVersion = "${mod_version}-${mod_loader}-${jar_minecraft_version}"
+}
+
 java.toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
 
 repositories {
