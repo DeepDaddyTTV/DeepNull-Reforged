@@ -2866,6 +2866,12 @@ public class DeepNullInventory extends ItemStackHandler {
             writeMirrorStorageToRoot(root, registries);
             CustomData.update(DataComponents.CUSTOM_DATA, backingStack, customTag -> customTag.put(ROOT_TAG, root));
             writeChannelStorage(registries, channel);
+        } else if (showingLinkedStorage && EnderChannels.get() == null && isOnEnderChannel()) {
+            // Client side: channels live only on the server, so the lists are the channel's mirror. The server
+            // syncs slots into this view one at a time; keep them in the mirror instead of swapping the view for
+            // this Null's own (empty) items, which dropped whatever the first synced slot held.
+            writeMirrorStorageToRoot(root, registries);
+            CustomData.update(DataComponents.CUSTOM_DATA, backingStack, customTag -> customTag.put(ROOT_TAG, root));
         } else {
             if (showingLinkedStorage) {
                 // The lists hold a channel's view (the card was removed, the channel is gone, or it cannot be
