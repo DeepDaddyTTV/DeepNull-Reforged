@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.recipe;
 
+import dev.deepdaddyttv.deepnullreforged.util.StackCompat;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullPanelItem;
@@ -9,18 +10,21 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
-import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 
 public class DampNullUpgradeRecipe extends CustomRecipe {
-    public DampNullUpgradeRecipe(CraftingBookCategory category) {
-        super(category);
+    public DampNullUpgradeRecipe(ResourceLocation id, CraftingBookCategory category) {
+        super(id, category);
     }
 
     @Override
-    public boolean matches(CraftingInput input, Level level) {
+    public boolean matches(CraftingContainer container, Level level) {
+        CraftingInput input = new CraftingInput(container);
         if (input.width() < 3 || input.height() < 3) {
             return false;
         }
@@ -47,7 +51,8 @@ public class DampNullUpgradeRecipe extends CustomRecipe {
     }
 
     @Override
-    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
+    public ItemStack assemble(CraftingContainer container, RegistryAccess registries) {
+        CraftingInput input = new CraftingInput(container);
         ItemStack center = input.getItem(1, 1);
         if (!(center.getItem() instanceof DampNullItem dampNullItem)) {
             return ItemStack.EMPTY;
@@ -58,7 +63,7 @@ public class DampNullUpgradeRecipe extends CustomRecipe {
             return ItemStack.EMPTY;
         }
 
-        ItemStack upgraded = center.transmuteCopy(switch (nextTier) {
+        ItemStack upgraded = dev.deepdaddyttv.deepnullreforged.util.StackCompat.transmuteCopy(center, switch (nextTier) {
             case LAPIS -> ModItems.LAPIS_DAMP_NULL.get();
             case IRON -> ModItems.IRON_DAMP_NULL.get();
             case GOLD -> ModItems.GOLD_DAMP_NULL.get();

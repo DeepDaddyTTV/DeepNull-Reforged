@@ -32,12 +32,11 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.TorchBlock;
-import net.neoforged.neoforge.client.event.ModelEvent;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
-import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
-import net.neoforged.neoforge.client.textures.FluidSpriteCache;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import dev.deepdaddyttv.deepnullreforged.client.FluidSpriteCache;
+import net.minecraftforge.fluids.FluidStack;
 import org.joml.Vector3f;
 
 public final class DeepNullItemRendering {
@@ -51,24 +50,8 @@ public final class DeepNullItemRendering {
     private DeepNullItemRendering() {
     }
 
-    public static void registerClientExtensions(RegisterClientExtensionsEvent event) {
-        event.registerItem(
-                EXTENSIONS,
-                ModItems.REDSTONE_DEEP_NULL.get(),
-                ModItems.LAPIS_DEEP_NULL.get(),
-                ModItems.IRON_DEEP_NULL.get(),
-                ModItems.GOLD_DEEP_NULL.get(),
-                ModItems.DIAMOND_DEEP_NULL.get(),
-                ModItems.EMERALD_DEEP_NULL.get(),
-                ModItems.CREATIVE_DEEP_NULL.get(),
-                ModItems.REDSTONE_DAMP_NULL.get(),
-                ModItems.LAPIS_DAMP_NULL.get(),
-                ModItems.IRON_DAMP_NULL.get(),
-                ModItems.GOLD_DAMP_NULL.get(),
-                ModItems.DIAMOND_DAMP_NULL.get(),
-                ModItems.EMERALD_DAMP_NULL.get(),
-                ModItems.CREATIVE_DAMP_NULL.get()
-        );
+    public static IClientItemExtensions extensions() {
+        return EXTENSIONS;
     }
 
     public static void registerAdditionalModels(ModelEvent.RegisterAdditional event) {
@@ -467,12 +450,13 @@ public final class DeepNullItemRendering {
                 float normalY,
                 float normalZ
         ) {
-            vertexConsumer.addVertex(pose.pose(), x, y, z)
-                    .setColor(tint)
-                    .setUv(u, v)
-                    .setOverlay(packedOverlay)
-                    .setLight(packedLight)
-                    .setNormal(pose, normalX, normalY, normalZ);
+            vertexConsumer.vertex(pose.pose(), x, y, z)
+                    .color(tint)
+                    .uv(u, v)
+                    .overlayCoords(packedOverlay)
+                    .uv2(packedLight)
+                    .normal(pose.normal(), normalX, normalY, normalZ)
+                    .endVertex();
         }
 
         private static boolean isFullBlockItem(ItemStack stack) {
@@ -484,27 +468,27 @@ public final class DeepNullItemRendering {
         }
     }
 
-    private static ModelResourceLocation baseModelLocation(DeepNullTier tier) {
+    private static ResourceLocation baseModelLocation(DeepNullTier tier) {
         ResourceLocation id = DeepNullReforged.id("item/deep_null_base_" + tier.ordinalId());
-        return ModelResourceLocation.standalone(id);
+        return id;
     }
 
-    private static ModelResourceLocation dampBaseModelLocation(DeepNullTier tier) {
+    private static ResourceLocation dampBaseModelLocation(DeepNullTier tier) {
         ResourceLocation id = DeepNullReforged.id("item/damp_null_base_" + tier.ordinalId());
-        return ModelResourceLocation.standalone(id);
+        return id;
     }
 
-    private static ModelResourceLocation styledBaseModelLocation() {
+    private static ResourceLocation styledBaseModelLocation() {
         ResourceLocation id = DeepNullReforged.id("item/deep_null_styled");
-        return ModelResourceLocation.standalone(id);
+        return id;
     }
 
-    private static ModelResourceLocation styledDampBaseModelLocation() {
+    private static ResourceLocation styledDampBaseModelLocation() {
         ResourceLocation id = DeepNullReforged.id("item/damp_null_styled");
-        return ModelResourceLocation.standalone(id);
+        return id;
     }
 
-    private static ModelResourceLocation variantBaseModelLocation(DeepNullTier tier, boolean fluidOnly, StyleGlassVariant variant) {
+    private static ResourceLocation variantBaseModelLocation(DeepNullTier tier, boolean fluidOnly, StyleGlassVariant variant) {
         String path = switch (variant) {
             case CREEPER -> "item/deep_null_creeper_base_" + tier.ordinalId();
             case PICKAXE -> "item/deep_null_pickaxe_base_" + tier.ordinalId();
@@ -514,10 +498,10 @@ public final class DeepNullItemRendering {
                     ? "item/damp_null_base_" + tier.ordinalId()
                     : "item/deep_null_base_" + tier.ordinalId();
         };
-        return ModelResourceLocation.standalone(DeepNullReforged.id(path));
+        return DeepNullReforged.id(path);
     }
 
-    private static ModelResourceLocation styledVariantModelLocation(boolean fluidOnly, StyleGlassVariant variant) {
+    private static ResourceLocation styledVariantModelLocation(boolean fluidOnly, StyleGlassVariant variant) {
         String path = switch (variant) {
             case CREEPER -> "item/deep_null_creeper_styled";
             case PICKAXE -> "item/deep_null_pickaxe_styled";
@@ -525,7 +509,7 @@ public final class DeepNullItemRendering {
             case FISHING_ROD -> "item/damp_null_fishing_rod_styled";
             case DEFAULT -> fluidOnly ? "item/damp_null_styled" : "item/deep_null_styled";
         };
-        return ModelResourceLocation.standalone(DeepNullReforged.id(path));
+        return DeepNullReforged.id(path);
     }
 
     private record RenderContents(ItemStack selectedStack, FluidStack storedFluid, StoredChemical storedChemical, DeepNullContentMode contentMode) {

@@ -16,8 +16,8 @@ public class DampNullItem extends DeepNullItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        DeepNullInventory inventory = new DeepNullInventory(tier(), stack, context.registries(), null);
+    public void appendHoverText(ItemStack stack, @org.jetbrains.annotations.Nullable net.minecraft.world.level.Level context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+        DeepNullInventory inventory = new DeepNullInventory(tier(), stack, context == null ? null : context.registryAccess(), null);
         tooltipComponents.add(Component.translatable("dn.number_of_tanks.desc")
                 .append(Component.literal(": " + tier().dampNullTankCount()).withStyle(ChatFormatting.GRAY)));
         String capacity = tier().creative() ? Component.translatable("dn.infinite.desc").getString() : Integer.toString(tier().fluidCapacity() / 1000);
@@ -27,7 +27,7 @@ public class DampNullItem extends DeepNullItem {
         if (inventory.hasAnyFluid()) {
             tooltipComponents.add(Component.translatable("dn.fluid.desc")
                     .append(": ")
-                    .append(inventory.getSelectedFluid().getHoverName())
+                    .append(inventory.getSelectedFluid().getDisplayName())
                     .withStyle(ChatFormatting.GRAY));
         } else if (inventory.hasAnyChemical()) {
             StoredChemical selectedChemical = inventory.getSelectedChemical();

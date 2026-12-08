@@ -18,7 +18,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
+import dev.deepdaddyttv.deepnullreforged.network.compat.PacketDistributor;
 
 public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMenu> {
     private static final ResourceLocation CRAFT_TEXTURE = DeepNullReforged.id("textures/gui/null_workbench_crafting_gui.png");
@@ -280,27 +280,9 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         updateMachineSlotLayout();
-        renderBackground(graphics, mouseX, mouseY, partialTick);
+        renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
-    }
-
-    @Override
-    protected void renderSlot(GuiGraphics graphics, Slot slot) {
-        if (slot.index == NullWorkbenchBlockEntity.NULL_SLOT
-                || slot.index == NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT
-                || slot.index == NullWorkbenchBlockEntity.SYNC_NULL_OUTPUT_SLOT
-                || slot.index == NullWorkbenchBlockEntity.SYNC_SYNCHRONIZER_OUTPUT_SLOT
-                || slot.index == NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT) {
-            return;
-        }
-        if (slot.index >= NullWorkbenchBlockEntity.INPUT_SLOT_START && slot.index < NullWorkbenchBlockEntity.OUTPUT_SLOT && activeTab != WorkbenchTab.CRAFT) {
-            return;
-        }
-        if (slot.index == NullWorkbenchBlockEntity.OUTPUT_SLOT && activeTab != WorkbenchTab.CRAFT) {
-            return;
-        }
-        super.renderSlot(graphics, slot);
     }
 
     @Override

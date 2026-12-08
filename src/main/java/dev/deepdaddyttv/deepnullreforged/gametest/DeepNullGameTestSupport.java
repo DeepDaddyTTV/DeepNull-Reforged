@@ -13,7 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import com.mojang.authlib.GameProfile;
-import net.neoforged.neoforge.common.util.FakePlayer;
+import net.minecraftforge.common.util.FakePlayer;
 
 import java.util.Collections;
 import java.util.Map;
@@ -26,6 +26,13 @@ final class DeepNullGameTestSupport {
     static final String EMPTY_TEMPLATE = "empty";
 
     private DeepNullGameTestSupport() {
+    }
+
+    /** 1.20.1 GameTestHelper has no assertValueEqual; same message shape as the newer helper. */
+    static void assertValueEqual(GameTestHelper helper, Object actual, Object expected, String name) {
+        if (!java.util.Objects.equals(actual, expected)) {
+            throw new net.minecraft.gametest.framework.GameTestAssertException("Expected " + name + " to be " + expected + ", but was " + actual);
+        }
     }
 
     static DeepNullInventory deepNullInventory(GameTestHelper helper, DeepNullTier tier) {
@@ -114,7 +121,9 @@ final class DeepNullGameTestSupport {
                 new GameProfile(UUID.randomUUID(), "DNTest" + TEST_PLAYER_IDS.incrementAndGet())));
         player.getInventory().clearContent();
         player.containerMenu = player.inventoryMenu;
-        player.moveTo(helper.absolutePos(new BlockPos(1, 1, 1)).getX() + 0.5D, helper.absolutePos(new BlockPos(1, 1, 1)).getY(), helper.absolutePos(new BlockPos(1, 1, 1)).getZ() + 0.5D);
+        // Forge's FakePlayer ignores moveTo, so place it with setPos.
+        BlockPos origin = helper.absolutePos(new BlockPos(1, 1, 1));
+        player.setPos(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D);
         return player;
     }
 

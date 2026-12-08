@@ -28,11 +28,10 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.neoforged.neoforge.client.textures.FluidSpriteCache;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.items.SlotItemHandler;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.items.SlotItemHandler;
+import dev.deepdaddyttv.deepnullreforged.network.compat.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -239,24 +238,41 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         }
     }
 
-    @Override
-    protected void renderSlotContents(GuiGraphics guiGraphics, ItemStack itemstack, Slot slot, String countString) {
-        if (isStorageItemSlot(slot) && !itemstack.isEmpty()) {
-            if (shortcutAnimations.suppressesItemSlot(slot.index)) {
-                return;
+    /**
+     * 1.20.1 keeps slot rendering private, so storage slots render through a view: a single item while the vanilla
+     * pass draws them, then the compact count overlay is drawn on top in {@link #renderStorageCountOverlays}.
+     */
+    private ItemStack storageSlotRenderView(Slot slot, ItemStack itemstack) {
+        if (!menu.slots.contains(slot) || !isStorageItemSlot(slot) || itemstack.isEmpty()) {
+            return itemstack;
+        }
+        if (shortcutAnimations.suppressesItemSlot(slot.index)) {
+            return ItemStack.EMPTY;
+        }
+        Rect2i slotRect = new Rect2i(leftPos + slot.x, topPos + slot.y, 16, 16);
+        if (customExtractionBox != null && customExtractionBox.visible && intersects(customExtractionPopupBounds(), slotRect)) {
+            return ItemStack.EMPTY;
+        }
+        return itemstack.copyWithCount(1);
+    }
+
+    private void renderStorageCountOverlays(GuiGraphics guiGraphics) {
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(leftPos, topPos, 0.0F);
+        for (Slot slot : menu.slots) {
+            if (!slot.isActive() || !isStorageItemSlot(slot)) {
+                continue;
             }
-            Rect2i slotRect = new Rect2i(leftPos + slot.x, topPos + slot.y, 16, 16);
-            if (customExtractionBox != null && customExtractionBox.visible && intersects(customExtractionPopupBounds(), slotRect)) {
-                return;
+            ItemStack itemstack = slot.getItem();
+            if (itemstack.isEmpty() || storageSlotRenderView(slot, itemstack).isEmpty()) {
+                continue;
             }
             String overlay = compactSlotCountText(itemstack);
-            super.renderSlotContents(guiGraphics, itemstack.copyWithCount(1), slot, "");
             if (overlay != null && !overlay.isEmpty()) {
                 renderStorageCountOverlay(guiGraphics, slot, overlay);
             }
-            return;
         }
-        super.renderSlotContents(guiGraphics, itemstack, slot, countString);
+        guiGraphics.pose().popPose();
     }
 
     @Override
@@ -279,8 +295,14 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
+        renderBackground(guiGraphics);
+        DeepNullMenu.StorageSlot.renderView = this::storageSlotRenderView;
+        try {
+            super.render(guiGraphics, mouseX, mouseY, partialTick);
+        } finally {
+            DeepNullMenu.StorageSlot.renderView = null;
+        }
+        renderStorageCountOverlays(guiGraphics);
         if (infoPanelOpen) {
             renderInfoPanel(guiGraphics);
         } else if (stoneworksPanelOpen) {
@@ -419,7 +441,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        double scrollX = 0.0D;
         if (scrollY != 0.0D && customExtractionBox != null && customExtractionBox.visible
                 && isWithin(customExtractionPopupBounds(), mouseX, mouseY)) {
             int current = NullExtractionPresets.indexOf(customExtractionMode, parseCustomExtractionAmount());
@@ -436,7 +459,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             requestStorageAction(scrollY > 0.0D ? NullStorageAction.CYCLE_FORWARD : NullStorageAction.CYCLE_BACKWARD, slot.index, slot.index);
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     @Override
@@ -747,7 +770,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return drawWrapped(guiGraphics, Component.translatable("dn.fluid_empty_hint.desc"), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFF99A5B5);
         }
 
-        lineY = drawWrapped(guiGraphics, fluidStack.getHoverName(), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFFFFFFF);
+        lineY = drawWrapped(guiGraphics, fluidStack.getDisplayName(), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFFFFFFF);
         lineY += 4;
         lineY = drawWrapped(guiGraphics, label("dn.amount.desc", Component.literal(fluidStack.getAmount() + " mB")), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFE8EDF5);
         lineY = drawWrapped(guiGraphics, label("dn.capacity.desc", Component.literal(fluidCapacityText())), panelX + INFO_PANEL_PADDING, lineY, bodyWidth, 0xFFE8EDF5);
@@ -893,7 +916,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         guiGraphics.renderTooltip(
                 font,
                 List.of(
-                        fluidStack.getHoverName(),
+                        fluidStack.getDisplayName(),
                         Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(hovered.index + 1)),
                         Component.translatable("dn.amount.desc").append(": ").append(Component.literal(fluidStack.getAmount() + " mB")),
                         Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText()))

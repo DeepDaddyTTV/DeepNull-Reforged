@@ -1,13 +1,14 @@
 package dev.deepdaddyttv.deepnullreforged.integration.mekanism;
 
+import mekanism.api.chemical.gas.GasStack;
+import mekanism.api.chemical.gas.IGasHandler;
+
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoredChemical;
 import mekanism.api.Action;
-import mekanism.api.chemical.ChemicalStack;
-import mekanism.api.chemical.IChemicalHandler;
 import net.minecraft.world.item.ItemStack;
 
-public final class DeepNullChemicalHandler implements IChemicalHandler {
+public final class DeepNullChemicalHandler implements IGasHandler {
     private final DeepNullInventory inventory;
     private final int fixedTank;
 
@@ -21,21 +22,21 @@ public final class DeepNullChemicalHandler implements IChemicalHandler {
     }
 
     @Override
-    public int getChemicalTanks() {
+    public int getTanks() {
         return fixedTank >= 0 ? 1 : inventory.getFluidSlotCount();
     }
 
     @Override
-    public ChemicalStack getChemicalInTank(int tank) {
+    public GasStack getChemicalInTank(int tank) {
         int actualTank = actualTank(tank);
         if (actualTank < 0) {
-            return ChemicalStack.EMPTY;
+            return GasStack.EMPTY;
         }
-        return MekanismCompat.toChemicalStack(inventory, inventory.getChemicalInSlot(actualTank));
+        return MekanismCompat.toGasStack(inventory, inventory.getChemicalInSlot(actualTank));
     }
 
     @Override
-    public void setChemicalInTank(int tank, ChemicalStack stack) {
+    public void setChemicalInTank(int tank, GasStack stack) {
         int actualTank = actualTank(tank);
         if (actualTank < 0) {
             return;
@@ -44,17 +45,17 @@ public final class DeepNullChemicalHandler implements IChemicalHandler {
             inventory.clearFluidSlot(actualTank);
             return;
         }
-        inventory.setChemicalInSlot(actualTank, MekanismCompat.fromChemicalStack(stack));
+        inventory.setChemicalInSlot(actualTank, MekanismCompat.fromGasStack(stack));
     }
 
     @Override
-    public long getChemicalTankCapacity(int tank) {
+    public long getTankCapacity(int tank) {
         int actualTank = actualTank(tank);
         return actualTank < 0 ? 0L : inventory.getFluidCapacity();
     }
 
     @Override
-    public boolean isValid(int tank, ChemicalStack stack) {
+    public boolean isValid(int tank, GasStack stack) {
         int actualTank = actualTank(tank);
         if (actualTank < 0 || stack.isEmpty()) {
             return false;
@@ -63,28 +64,28 @@ public final class DeepNullChemicalHandler implements IChemicalHandler {
     }
 
     @Override
-    public ChemicalStack insertChemical(int tank, ChemicalStack stack, Action action) {
+    public GasStack insertChemical(int tank, GasStack stack, Action action) {
         int actualTank = actualTank(tank);
         if (actualTank < 0 || stack.isEmpty()) {
             return stack;
         }
 
-        int inserted = inventory.fillChemical(actualTank, MekanismCompat.fromChemicalStack(stack), action.simulate());
+        int inserted = inventory.fillChemical(actualTank, MekanismCompat.fromGasStack(stack), action.simulate());
         if (inserted <= 0) {
             return stack;
         }
-        return stack.copyWithAmount(stack.getAmount() - inserted);
+        return new GasStack(stack, stack.getAmount() - inserted);
     }
 
     @Override
-    public ChemicalStack insertChemical(ChemicalStack stack, Action action) {
+    public GasStack insertChemical(GasStack stack, Action action) {
         if (stack.isEmpty()) {
             return stack;
         }
 
         int actualTank = fixedTank >= 0
                 ? fixedTank
-                : inventory.findChemicalInsertSlot(MekanismCompat.fromChemicalStack(stack));
+                : inventory.findChemicalInsertSlot(MekanismCompat.fromGasStack(stack));
         if (actualTank < 0) {
             return stack;
         }
@@ -93,13 +94,13 @@ public final class DeepNullChemicalHandler implements IChemicalHandler {
     }
 
     @Override
-    public ChemicalStack extractChemical(int tank, long amount, Action action) {
+    public GasStack extractChemical(int tank, long amount, Action action) {
         int actualTank = actualTank(tank);
         if (actualTank < 0 || amount <= 0L) {
-            return ChemicalStack.EMPTY;
+            return GasStack.EMPTY;
         }
         StoredChemical drained = inventory.drainChemical(actualTank, amount, action.simulate());
-        return MekanismCompat.toChemicalStack(inventory, drained);
+        return MekanismCompat.toGasStack(inventory, drained);
     }
 
     private int actualTank(int tank) {

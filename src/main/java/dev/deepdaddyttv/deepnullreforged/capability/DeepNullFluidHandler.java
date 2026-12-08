@@ -1,10 +1,11 @@
 package dev.deepdaddyttv.deepnullreforged.capability;
 
+import dev.deepdaddyttv.deepnullreforged.util.StackCompat;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fluids.capability.IFluidHandlerItem;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.BooleanSupplier;
@@ -148,7 +149,7 @@ public final class DeepNullFluidHandler implements IFluidHandlerItem {
         }
         if (fixedTank >= 0) {
             FluidStack existing = inventory.getFluidInSlot(fixedTank);
-            if (existing.isEmpty() || !FluidStack.isSameFluidSameComponents(existing, resource)) {
+            if (existing.isEmpty() || !StackCompat.sameFluid(existing, resource)) {
                 return FluidStack.EMPTY;
             }
             return inventory.drainFluid(fixedTank, resource.getAmount(), action.simulate());
@@ -159,7 +160,7 @@ public final class DeepNullFluidHandler implements IFluidHandlerItem {
                 return FluidStack.EMPTY;
             }
             FluidStack existing = inventory.getFluidInSlot(selectedTank);
-            if (existing.isEmpty() || !FluidStack.isSameFluidSameComponents(existing, resource)) {
+            if (existing.isEmpty() || !StackCompat.sameFluid(existing, resource)) {
                 return FluidStack.EMPTY;
             }
             return inventory.drainFluid(selectedTank, resource.getAmount(), action.simulate());

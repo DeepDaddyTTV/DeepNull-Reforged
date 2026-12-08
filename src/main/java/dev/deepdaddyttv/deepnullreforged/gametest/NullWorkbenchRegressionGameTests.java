@@ -20,8 +20,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 
@@ -36,7 +36,7 @@ public final class NullWorkbenchRegressionGameTests {
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void null_workbench_recipe_catalog_stays_consistent(GameTestHelper helper) {
         List<NullWorkbenchRecipes.CraftRecipe> recipes = NullWorkbenchRecipes.all();
-        helper.assertValueEqual(recipes.size(), 18, "Null Workbench recipe count");
+        DeepNullGameTestSupport.assertValueEqual(helper, recipes.size(), 18, "Null Workbench recipe count");
 
         for (DeepNullTier tier : DeepNullTier.values()) {
             if (tier.creative()) {
@@ -50,7 +50,7 @@ public final class NullWorkbenchRegressionGameTests {
             assertIngredient(helper, deepRecipe, tierDye(tier), 1, tier + " DeepNull dye requirement");
 
             NullWorkbenchRecipes.CraftRecipe panelRecipe = findRecipeByResult(DeepNullGameTestSupport.panelStack(tier, 5), recipes);
-            helper.assertValueEqual(panelRecipe.result().getCount(), 5, tier + " panel output count");
+            DeepNullGameTestSupport.assertValueEqual(helper, panelRecipe.result().getCount(), 5, tier + " panel output count");
             assertIngredient(helper, panelRecipe, tierItem(tier), 16, tier + " panel tier ingredient");
             assertIngredient(helper, panelRecipe, Items.COAL_BLOCK, 10, tier + " panel coal requirement");
             assertIngredient(helper, panelRecipe, Items.GLASS_PANE, 1, tier + " panel pane requirement");
@@ -74,9 +74,9 @@ public final class NullWorkbenchRegressionGameTests {
         helper.assertFalse(styledOutput.isEmpty(), "Style apply should place the Null into the output slot");
 
         DeepNullInventory styledInventory = new DeepNullInventory(DeepNullTier.DIAMOND, styledOutput, helper.getLevel().registryAccess(), null);
-        helper.assertValueEqual(styledInventory.getFrameColor(), 0x112233, "Styled output frame color");
-        helper.assertValueEqual(styledInventory.getGlassColor(), 0x445566, "Styled output glass color");
-        helper.assertValueEqual(styledInventory.getStyleVariant(), StyleGlassVariant.CREEPER, "Styled output variant");
+        DeepNullGameTestSupport.assertValueEqual(helper, styledInventory.getFrameColor(), 0x112233, "Styled output frame color");
+        DeepNullGameTestSupport.assertValueEqual(helper, styledInventory.getGlassColor(), 0x445566, "Styled output glass color");
+        DeepNullGameTestSupport.assertValueEqual(helper, styledInventory.getStyleVariant(), StyleGlassVariant.CREEPER, "Styled output variant");
         helper.assertTrue(workbench.getStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT).isEmpty(), "Style modifier should be consumed on apply");
 
         workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT, ItemStack.EMPTY);
@@ -85,7 +85,7 @@ public final class NullWorkbenchRegressionGameTests {
 
         ItemStack resetOutput = workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT);
         DeepNullInventory resetInventory = new DeepNullInventory(DeepNullTier.DIAMOND, resetOutput, helper.getLevel().registryAccess(), null);
-        helper.assertValueEqual(resetInventory.getStyleVariant(), StyleGlassVariant.DEFAULT, "Style reset should clear the variant");
+        DeepNullGameTestSupport.assertValueEqual(helper, resetInventory.getStyleVariant(), StyleGlassVariant.DEFAULT, "Style reset should clear the variant");
         helper.assertFalse(DeepNullInventory.hasCustomStyle(resetOutput), "Style reset should restore the default look");
         helper.succeed();
     }
@@ -119,9 +119,9 @@ public final class NullWorkbenchRegressionGameTests {
         helper.assertFalse(restoredNull.isEmpty(), "Restore should output the configured Null");
         DeepNullInventory restoredInventory = new DeepNullInventory(DeepNullTier.GOLD, restoredNull, helper.getLevel().registryAccess(), null);
         helper.assertFalse(restoredInventory.isAutoPickupEnabled(), "Restore should preserve auto-pickup state");
-        helper.assertValueEqual(restoredInventory.getFrameColor(), 0x223344, "Restore should preserve frame color");
-        helper.assertValueEqual(restoredInventory.getGlassColor(), 0x556677, "Restore should preserve glass color");
-        helper.assertValueEqual(restoredInventory.getStyleVariant(), StyleGlassVariant.PICKAXE, "Restore should preserve style variant");
+        DeepNullGameTestSupport.assertValueEqual(helper, restoredInventory.getFrameColor(), 0x223344, "Restore should preserve frame color");
+        DeepNullGameTestSupport.assertValueEqual(helper, restoredInventory.getGlassColor(), 0x556677, "Restore should preserve glass color");
+        DeepNullGameTestSupport.assertValueEqual(helper, restoredInventory.getStyleVariant(), StyleGlassVariant.PICKAXE, "Restore should preserve style variant");
         helper.succeed();
     }
 
@@ -144,17 +144,17 @@ public final class NullWorkbenchRegressionGameTests {
 
         helper.assertTrue(NullWorkbenchTransferSupport.canTransfer(menu, player, recipe), "Workbench JEI transfer support should detect available player ingredients");
         helper.assertTrue(NullWorkbenchTransferSupport.executeTransfer(menu, player, recipe), "Workbench JEI transfer support should move items into the workbench");
-        helper.assertValueEqual(workbench.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START).getCount(), 16, "Workbench input 0 should receive the tier ingredient");
-        helper.assertValueEqual(workbench.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 1).getCount(), 10, "Workbench input 1 should receive coal blocks");
-        helper.assertValueEqual(workbench.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 2).getCount(), 1, "Workbench input 2 should receive the pane");
-        helper.assertValueEqual(workbench.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 3).getCount(), 1, "Workbench input 3 should receive the dye");
+        DeepNullGameTestSupport.assertValueEqual(helper, workbench.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START).getCount(), 16, "Workbench input 0 should receive the tier ingredient");
+        DeepNullGameTestSupport.assertValueEqual(helper, workbench.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 1).getCount(), 10, "Workbench input 1 should receive coal blocks");
+        DeepNullGameTestSupport.assertValueEqual(helper, workbench.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 2).getCount(), 1, "Workbench input 2 should receive the pane");
+        DeepNullGameTestSupport.assertValueEqual(helper, workbench.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 3).getCount(), 1, "Workbench input 3 should receive the dye");
         helper.assertTrue(player.getInventory().getItem(0).isEmpty(), "Workbench transfer should consume moved player ingredients");
         helper.succeed();
     }
 
     private static NullWorkbenchRecipes.CraftRecipe findRecipeByResult(ItemStack result, List<NullWorkbenchRecipes.CraftRecipe> recipes) {
         return recipes.stream()
-                .filter(recipe -> ItemStack.isSameItemSameComponents(recipe.result(), result) && recipe.result().getCount() == result.getCount())
+                .filter(recipe -> ItemStack.isSameItemSameTags(recipe.result(), result) && recipe.result().getCount() == result.getCount())
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Missing workbench recipe for " + result));
     }
@@ -234,14 +234,14 @@ public final class NullWorkbenchRegressionGameTests {
                     helper.getLevel().registryAccess()
             );
             helper.assertTrue(refreshed.itemStack().is(Items.DIRT), "Workbench should refresh linked Null contents while it remains inserted");
-            helper.assertValueEqual(refreshed.itemStack().getCount(), 7, "Workbench linked preview should preserve the docked count");
+            DeepNullGameTestSupport.assertValueEqual(helper, refreshed.itemStack().getCount(), 7, "Workbench linked preview should preserve the docked count");
             workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT, new ItemStack(ModItems.SYNCHRONIZER.get()));
             helper.assertTrue(workbench.startBackup(), "Begin a backup of the linked Null");
             dock.createInventory().setStackInSlot(0, new ItemStack(Items.DIRT, 11));
             helper.runAfterDelay(6L, () -> {
                 var preview = DeepNullInventory.peekSelectedForRender(workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT), false,
                         helper.getLevel().registryAccess());
-                helper.assertValueEqual(preview.itemStack().getCount(), 11, "Second dock edit must reach the workbench");
+                DeepNullGameTestSupport.assertValueEqual(helper, preview.itemStack().getCount(), 11, "Second dock edit must reach the workbench");
                 helper.assertTrue(workbench.isSyncing() && workbench.getSyncProgress() > 0, "Mirror refresh must not cancel backup");
                 helper.succeed();
             });

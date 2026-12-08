@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.block.entity;
 
+import dev.deepdaddyttv.deepnullreforged.util.StackCompat;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -11,9 +12,6 @@ import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.server.level.ServerLevel;
-import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -21,17 +19,23 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import dev.deepdaddyttv.deepnullreforged.capability.Capabilities;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.IItemHandlerModifiable;
+import net.minecraftforge.items.ItemHandlerHelper;
 import org.jetbrains.annotations.Nullable;
 
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.minecraftforge.energy.IEnergyStorage;
 import java.util.ArrayList;
 import java.util.List;
 
 public class DeepNullDockBlockEntity extends BlockEntity {
+    @Override
+    public <T> net.minecraftforge.common.util.LazyOptional<T> getCapability(net.minecraftforge.common.capabilities.Capability<T> capability, @org.jetbrains.annotations.Nullable net.minecraft.core.Direction side) {
+        net.minecraftforge.common.util.LazyOptional<T> own = dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities.dockCapability(this, capability, side);
+        return own.isPresent() ? own : super.getCapability(capability, side);
+    }
+
     private static final String STORED_DANK_TAG = "StoredDeepNull";
     private static final String GENERATOR_BUFFER_TAG = "GeneratorBuffer";
     private static final String AUTO_EXPORT_TAG = "AutoExport";
@@ -42,11 +46,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private ItemStack generatorBuffer = ItemStack.EMPTY;
     private boolean autoExportEnabled;
     private ItemStack cachedStack;
-    private CustomData cachedData;
+    private CompoundTag cachedData;
     private DeepNullInventory cachedInventory;
-    private BlockCapabilityCache<?, ?> @Nullable [] energyTargets;
+    private net.minecraftforge.common.util.LazyOptional<IEnergyStorage> @Nullable [] energyTargets;
     private @Nullable ItemStack energyCacheStack;
-    private @Nullable CustomData energyCacheData;
+    private @Nullable CompoundTag energyCacheData;
     private int cachedEnergy;
     private int cachedEnergyRate;
     private final IItemHandler automationHandler = new DockAutomationHandler(this);
@@ -141,12 +145,12 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     // CustomData is replaced on every persisted edit, including writes from handheld mirrors.
     // A linked Null can also change remotely without a local component write; never cache it.
     private @Nullable DeepNullInventory automationInventory() {
-        CustomData data = storedDeepNull.get(DataComponents.CUSTOM_DATA);
+        CompoundTag data = StackCompat.customDataView(storedDeepNull);
         if (cachedInventory != null && cachedStack == storedDeepNull && cachedData == data) return cachedInventory;
         DeepNullInventory inventory = createInventory();
         cachedInventory = inventory != null && !inventory.isOnEnderChannel() ? inventory : null;
         cachedStack = storedDeepNull;
-        cachedData = storedDeepNull.get(DataComponents.CUSTOM_DATA);
+        cachedData = StackCompat.customDataView(storedDeepNull);
         return inventory;
     }
 
@@ -170,7 +174,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (level.getBlockEntity(neighbor) instanceof DeepNullDockBlockEntity other
                     && other.getStoredDeepNull().getItem() instanceof DampNullItem) {
                 DeepNullInventory dampInventory = other.createInventory();
-                if (dampInventory != null && dampInventory.containsFluidAmountAtLeast(net.minecraft.world.level.material.Fluids.WATER, net.neoforged.neoforge.fluids.FluidType.BUCKET_VOLUME)) {
+                if (dampInventory != null && dampInventory.containsFluidAmountAtLeast(net.minecraft.world.level.material.Fluids.WATER, net.minecraftforge.fluids.FluidType.BUCKET_VOLUME)) {
                     return true;
                 }
             }
@@ -241,27 +245,29 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    protected void saveAdditional(CompoundTag tag) {
+        HolderLookup.Provider registries = null;
+        super.saveAdditional(tag);
         if (hasStoredDeepNull()) {
-            tag.put(STORED_DANK_TAG, storedDeepNull.saveOptional(registries));
+            tag.put(STORED_DANK_TAG, StackCompat.save(storedDeepNull));
         }
         if (!generatorBuffer.isEmpty()) {
-            tag.put(GENERATOR_BUFFER_TAG, generatorBuffer.saveOptional(registries));
+            tag.put(GENERATOR_BUFFER_TAG, StackCompat.save(generatorBuffer));
         }
         tag.putBoolean(AUTO_EXPORT_TAG, autoExportEnabled);
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    public void load(CompoundTag tag) {
+        HolderLookup.Provider registries = null;
+        super.load(tag);
         if (tag.contains(STORED_DANK_TAG, Tag.TAG_COMPOUND)) {
-            storedDeepNull = ItemStack.parseOptional(registries, tag.getCompound(STORED_DANK_TAG));
+            storedDeepNull = StackCompat.parseItem(tag.getCompound(STORED_DANK_TAG));
         } else {
             storedDeepNull = ItemStack.EMPTY;
         }
         if (tag.contains(GENERATOR_BUFFER_TAG, Tag.TAG_COMPOUND)) {
-            generatorBuffer = ItemStack.parseOptional(registries, tag.getCompound(GENERATOR_BUFFER_TAG));
+            generatorBuffer = StackCompat.parseItem(tag.getCompound(GENERATOR_BUFFER_TAG));
         } else {
             generatorBuffer = ItemStack.EMPTY;
         }
@@ -269,8 +275,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
+    public CompoundTag getUpdateTag() {
+        HolderLookup.Provider registries = null;
+        return saveWithoutMetadata();
     }
 
     @Override
@@ -284,9 +291,6 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         if (level != null && !level.isClientSide) {
             BlockState state = getBlockState();
             level.sendBlockUpdated(worldPosition, state, state, 3);
-            if (invalidateCapabilities) {
-                level.invalidateCapabilities(worldPosition);
-            }
         }
     }
 
@@ -348,7 +352,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             return remainder(stack, inserted);
         }
 
-        if (!ItemStack.isSameItemSameComponents(generatorBuffer, stack)) {
+        if (!ItemStack.isSameItemSameTags(generatorBuffer, stack)) {
             return stack;
         }
 
@@ -380,19 +384,23 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             return 0;
         }
         if (energyTargets == null) {
-            energyTargets = new BlockCapabilityCache[Direction.values().length];
-            for (Direction direction : Direction.values()) {
-                energyTargets[direction.ordinal()] = BlockCapabilityCache.create(
-                        Capabilities.EnergyStorage.BLOCK, serverLevel, pos.relative(direction), direction.getOpposite());
-            }
+            @SuppressWarnings("unchecked")
+            net.minecraftforge.common.util.LazyOptional<IEnergyStorage>[] created = new net.minecraftforge.common.util.LazyOptional[Direction.values().length];
+            energyTargets = created;
         }
         List<IEnergyStorage> targets = new ArrayList<>(6);
         for (Direction direction : Direction.values()) {
-            @SuppressWarnings("unchecked")
-            IEnergyStorage target = ((BlockCapabilityCache<IEnergyStorage, Direction>) energyTargets[direction.ordinal()]).getCapability();
-            if (target != null && !(level.getBlockEntity(pos.relative(direction)) instanceof DeepNullDockBlockEntity)) {
-                targets.add(target);
+            // Forge capability results stay valid until the neighbour invalidates them, so only re-query then.
+            net.minecraftforge.common.util.LazyOptional<IEnergyStorage> cached = energyTargets[direction.ordinal()];
+            if (cached == null || !cached.isPresent()) {
+                BlockPos targetPos = pos.relative(direction);
+                BlockEntity neighbour = serverLevel.isLoaded(targetPos) ? serverLevel.getBlockEntity(targetPos) : null;
+                cached = neighbour == null || neighbour instanceof DeepNullDockBlockEntity
+                        ? net.minecraftforge.common.util.LazyOptional.empty()
+                        : neighbour.getCapability(Capabilities.EnergyStorage.BLOCK, direction.getOpposite());
+                energyTargets[direction.ordinal()] = cached;
             }
+            cached.ifPresent(targets::add);
         }
         return pushEnergyTo(targets);
     }
@@ -424,7 +432,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         if (sent > 0 && !isCreativeNull()) {
             cachedEnergy -= sent;
             DeepNullInventory.writeStoredEnergy(storedDeepNull, cachedEnergy);
-            energyCacheData = storedDeepNull.get(DataComponents.CUSTOM_DATA);
+            energyCacheData = StackCompat.customDataView(storedDeepNull);
             // Saved with the world; no block update, since clients show nothing from a dock's energy.
             setChanged();
         }
@@ -432,7 +440,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     private void refreshEnergyCache() {
-        CustomData data = storedDeepNull.get(DataComponents.CUSTOM_DATA);
+        CompoundTag data = StackCompat.customDataView(storedDeepNull);
         if (energyCacheStack == storedDeepNull && energyCacheData == data) {
             return;
         }
@@ -453,9 +461,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
         ItemStack remaining = generatorBuffer.copy();
         for (Direction direction : Direction.values()) {
-            IItemHandler target = level.getCapability(Capabilities.ItemHandler.BLOCK, pos.relative(direction), direction.getOpposite());
+            IItemHandler target = Capabilities.block(level, Capabilities.ItemHandler.BLOCK, pos.relative(direction), direction.getOpposite());
             if (target == null) {
-                target = level.getCapability(Capabilities.ItemHandler.BLOCK, pos.relative(direction), null);
+                target = Capabilities.block(level, Capabilities.ItemHandler.BLOCK, pos.relative(direction), null);
             }
             if (target == null) {
                 continue;

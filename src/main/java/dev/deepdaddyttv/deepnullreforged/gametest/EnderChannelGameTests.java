@@ -13,14 +13,14 @@ import net.minecraft.core.BlockPos;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidType;
 
 import java.util.UUID;
 
@@ -74,14 +74,14 @@ public final class EnderChannelGameTests {
         helper.assertTrue(id != null, "The card should carry a channel ID");
         helper.assertTrue(card.hasFoil(), "A card holding a channel glows");
         helper.assertFalse(DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER).hasFoil(), "A blank card does not glow");
-        helper.assertValueEqual(EnderUpgradeItem.linkedTier(card), DeepNullTier.IRON, "The card remembers the tier");
+        DeepNullGameTestSupport.assertValueEqual(helper, EnderUpgradeItem.linkedTier(card), DeepNullTier.IRON, "The card remembers the tier");
         helper.assertFalse(EnderUpgradeItem.linkedFluidOnly(card), "The card remembers the type");
         DeepNullInventory docked = dock.createInventory();
         helper.assertTrue(docked.isOnEnderChannel(), "The docked Null becomes the channel's original Null");
-        helper.assertValueEqual(docked.getEnderChannelId(), id, "The docked Null shares the card's channel");
-        helper.assertValueEqual(cobble(docked), 10, "The docked Null still shows its items through the channel");
-        helper.assertValueEqual(EnderUpgradeItem.shortChannelCode(id).length(), 9, "Channel code is ABCD-1234 shaped");
-        helper.assertValueEqual(DeepNullInventory.linkDockedNull(dock, DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER)), id,
+        DeepNullGameTestSupport.assertValueEqual(helper, docked.getEnderChannelId(), id, "The docked Null shares the card's channel");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(docked), 10, "The docked Null still shows its items through the channel");
+        DeepNullGameTestSupport.assertValueEqual(helper, EnderUpgradeItem.shortChannelCode(id).length(), 9, "Channel code is ABCD-1234 shaped");
+        DeepNullGameTestSupport.assertValueEqual(helper, DeepNullInventory.linkDockedNull(dock, DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER)), id,
                 "Linking a second card to the same docked Null joins the same channel");
         helper.succeed();
     }
@@ -96,20 +96,20 @@ public final class EnderChannelGameTests {
         DeepNullInventory firstInv = open(helper, first, DeepNullTier.IRON);
         firstInv.setStackInSlot(1, new ItemStack(Items.COBBLESTONE, 5));
         install(firstInv, card);
-        helper.assertValueEqual(cobble(open(helper, first, DeepNullTier.IRON)), 15, "Installing merges the Null's items into the channel");
-        helper.assertValueEqual(cobble(dock.createInventory()), 15, "The original Null sees the merged channel");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(open(helper, first, DeepNullTier.IRON)), 15, "Installing merges the Null's items into the channel");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(dock.createInventory()), 15, "The original Null sees the merged channel");
 
         ItemStack removed = uninstall(open(helper, first, DeepNullTier.IRON));
-        helper.assertValueEqual(cobble(open(helper, first, DeepNullTier.IRON)), 0, "Removing the card leaves that Null empty");
-        helper.assertValueEqual(cobble(dock.createInventory()), 15, "The channel keeps every item");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(open(helper, first, DeepNullTier.IRON)), 0, "Removing the card leaves that Null empty");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(dock.createInventory()), 15, "The channel keeps every item");
 
         ItemStack second = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
         install(open(helper, second, DeepNullTier.IRON), removed);
         DeepNullInventory secondInv = open(helper, second, DeepNullTier.IRON);
-        helper.assertValueEqual(cobble(secondInv), 15, "A new Null with the card sees the channel");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(secondInv), 15, "A new Null with the card sees the channel");
         secondInv.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 4));
-        helper.assertValueEqual(cobble(dock.createInventory()), 4, "Changes through one Null show in the other");
-        helper.assertValueEqual(cobble(open(helper, first, DeepNullTier.IRON)), 0, "The first Null did not keep a copy");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(dock.createInventory()), 4, "Changes through one Null show in the other");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(open(helper, first, DeepNullTier.IRON)), 0, "The first Null did not keep a copy");
         helper.succeed();
     }
 
@@ -126,9 +126,9 @@ public final class EnderChannelGameTests {
         ItemStack held = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
         open(helper, held, DeepNullTier.IRON).setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 20));
         install(open(helper, held, DeepNullTier.IRON), card);
-        helper.assertValueEqual(cobble(dock.createInventory()), capacity, "A full channel is not overfilled");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(dock.createInventory()), capacity, "A full channel is not overfilled");
         uninstall(open(helper, held, DeepNullTier.IRON));
-        helper.assertValueEqual(cobble(open(helper, held, DeepNullTier.IRON)), 20, "Items that did not fit stay in the Null");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(open(helper, held, DeepNullTier.IRON)), 20, "Items that did not fit stay in the Null");
         helper.succeed();
     }
 
@@ -154,7 +154,7 @@ public final class EnderChannelGameTests {
         helper.assertTrue(EnderUpgradeItem.sameChannel(card, copy), "The Workbench makes a card on the same channel");
         helper.assertTrue(EnderUpgradeItem.sameChannel(card, benchItems.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START)),
                 "The original card stays in its slot");
-        helper.assertValueEqual(benchItems.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 1).getCount(), 1, "One blank card is used up");
+        DeepNullGameTestSupport.assertValueEqual(helper, benchItems.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 1).getCount(), 1, "One blank card is used up");
 
         BlockPos otherBench = new BlockPos(4, 1, 4);
         NullWorkbenchBlockEntity extra = DeepNullGameTestSupport.placeWorkbench(helper, otherBench);
@@ -169,7 +169,7 @@ public final class EnderChannelGameTests {
         install(open(helper, a, DeepNullTier.IRON), card);
         install(open(helper, b, DeepNullTier.IRON), copy.copy());
         open(helper, a, DeepNullTier.IRON).setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 2));
-        helper.assertValueEqual(cobble(open(helper, b, DeepNullTier.IRON)), 2, "Both Nulls see one shared channel");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(open(helper, b, DeepNullTier.IRON)), 2, "Both Nulls see one shared channel");
         helper.succeed();
     }
 
@@ -184,17 +184,17 @@ public final class EnderChannelGameTests {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
 
         DeepNullInventory heldInv = open(helper, held, DeepNullTier.IRON);
-        helper.assertValueEqual(heldInv.unlinkChannel(player), DeepNullInventory.UnlinkResult.UNLINKED_TO_ORIGINAL, "Unlink targets the original Null");
+        DeepNullGameTestSupport.assertValueEqual(helper, heldInv.unlinkChannel(player), DeepNullInventory.UnlinkResult.UNLINKED_TO_ORIGINAL, "Unlink targets the original Null");
         helper.assertTrue(EnderChannels.get().channel(id) == null, "Unlink deletes the channel");
         DeepNullInventory docked = dock.createInventory();
         helper.assertFalse(docked.isOnEnderChannel(), "The original Null leaves the channel");
-        helper.assertValueEqual(cobble(docked), 12, "The original Null gets the items back");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(docked), 12, "The original Null gets the items back");
         DeepNullInventory reopened = open(helper, held, DeepNullTier.IRON);
         helper.assertFalse(reopened.isOnEnderChannel(), "The held Null leaves the channel");
-        helper.assertValueEqual(cobble(reopened), 0, "The held Null keeps no copy");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(reopened), 0, "The held Null keeps no copy");
         helper.assertFalse(EnderUpgradeItem.isLinked(reopened.getUpgradeHandler().getStackInSlot(DeepNullUpgradeType.ENDER.slot())),
                 "The card is cleared");
-        helper.assertValueEqual(player.getInventory().countItem(Items.COBBLESTONE), 0, "Nothing spilled to the player");
+        DeepNullGameTestSupport.assertValueEqual(helper, player.getInventory().countItem(Items.COBBLESTONE), 0, "Nothing spilled to the player");
         helper.succeed();
     }
 
@@ -208,12 +208,12 @@ public final class EnderChannelGameTests {
         install(open(helper, held, DeepNullTier.IRON), card);
 
         DeepNullInventory heldInv = open(helper, held, DeepNullTier.IRON);
-        helper.assertValueEqual(heldInv.unlinkChannel(DeepNullGameTestSupport.fakePlayer(helper)),
+        DeepNullGameTestSupport.assertValueEqual(helper, heldInv.unlinkChannel(DeepNullGameTestSupport.fakePlayer(helper)),
                 DeepNullInventory.UnlinkResult.UNLINKED_HERE, "Unlink falls back to the current Null");
-        helper.assertValueEqual(cobble(open(helper, held, DeepNullTier.IRON)), 12, "The current Null gets the items");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(open(helper, held, DeepNullTier.IRON)), 12, "The current Null gets the items");
         DeepNullInventory originalInv = open(helper, original, DeepNullTier.IRON);
         helper.assertFalse(originalInv.isOnEnderChannel(), "The undocked original Null drops its dead channel");
-        helper.assertValueEqual(cobble(originalInv), 0, "The undocked original Null keeps no copy");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(originalInv), 0, "The undocked original Null keeps no copy");
         helper.succeed();
     }
 
@@ -225,12 +225,12 @@ public final class EnderChannelGameTests {
         ItemStack held = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
         install(open(helper, held, DeepNullTier.IRON), card);
 
-        helper.assertValueEqual(dock.createInventory().unlinkChannel(null), DeepNullInventory.UnlinkResult.UNLINKED_TO_ORIGINAL,
+        DeepNullGameTestSupport.assertValueEqual(helper, dock.createInventory().unlinkChannel(null), DeepNullInventory.UnlinkResult.UNLINKED_TO_ORIGINAL,
                 "The original Null can unlink from its own screen");
-        helper.assertValueEqual(cobble(dock.createInventory()), 6, "The original Null keeps the items");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(dock.createInventory()), 6, "The original Null keeps the items");
         DeepNullInventory heldInv = open(helper, held, DeepNullTier.IRON);
         helper.assertFalse(heldInv.isOnEnderChannel(), "Cards elsewhere fall off the deleted channel");
-        helper.assertValueEqual(cobble(heldInv), 0, "The other Null keeps no copy");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(heldInv), 0, "The other Null keeps no copy");
         helper.succeed();
     }
 
@@ -246,7 +246,7 @@ public final class EnderChannelGameTests {
         UUID id = EnderUpgradeItem.getChannel(card);
 
         DeepNullInventory heldInv = open(helper, held, DeepNullTier.IRON);
-        helper.assertValueEqual(heldInv.unlinkChannel(null), DeepNullInventory.UnlinkResult.TANKS_IN_THE_WAY, "Occupied tanks block Unlink");
+        DeepNullGameTestSupport.assertValueEqual(helper, heldInv.unlinkChannel(null), DeepNullInventory.UnlinkResult.TANKS_IN_THE_WAY, "Occupied tanks block Unlink");
         helper.assertTrue(EnderChannels.get().channel(id) != null, "A refused Unlink keeps the channel");
         helper.assertTrue(open(helper, held, DeepNullTier.IRON).isOnEnderChannel(), "A refused Unlink keeps the Null on the channel");
         helper.succeed();
@@ -263,7 +263,7 @@ public final class EnderChannelGameTests {
         install(open(helper, gold, DeepNullTier.GOLD), card);
         DeepNullInventory goldInv = open(helper, gold, DeepNullTier.GOLD);
         helper.assertFalse(goldInv.isOnEnderChannel(), "A mismatched Null stays off the channel");
-        helper.assertValueEqual(cobble(goldInv), 0, "A mismatched Null sees nothing");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(goldInv), 0, "A mismatched Null sees nothing");
         helper.succeed();
     }
 
@@ -283,9 +283,9 @@ public final class EnderChannelGameTests {
         DeepNullInventory aInv = open(helper, a, DeepNullTier.IRON);
         DeepNullInventory bInv = open(helper, b, DeepNullTier.IRON);
         helper.assertTrue(aInv.isOnEnderChannel() && bInv.isOnEnderChannel(), "Old cards convert to channels");
-        helper.assertValueEqual(aInv.getEnderChannelId(), bInv.getEnderChannelId(), "Old cards for one dock share one channel");
-        helper.assertValueEqual(dock.createInventory().getEnderChannelId(), aInv.getEnderChannelId(), "The docked Null is the original");
-        helper.assertValueEqual(cobble(bInv), 8, "The converted channel holds the dock's items once");
+        DeepNullGameTestSupport.assertValueEqual(helper, aInv.getEnderChannelId(), bInv.getEnderChannelId(), "Old cards for one dock share one channel");
+        DeepNullGameTestSupport.assertValueEqual(helper, dock.createInventory().getEnderChannelId(), aInv.getEnderChannelId(), "The docked Null is the original");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(bInv), 8, "The converted channel holds the dock's items once");
         helper.succeed();
     }
 
@@ -301,11 +301,11 @@ public final class EnderChannelGameTests {
         uninstall(heldInventory);
 
         DeepNullInventory reopened = open(helper, held, DeepNullTier.REDSTONE);
-        helper.assertValueEqual(cobble(reopened), 0, "Merged items must not come back to the handheld Null when its card is removed");
-        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(reopened, Items.DIRT), 0, "Merged items must not come back to the handheld Null when its card is removed");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(reopened), 0, "Merged items must not come back to the handheld Null when its card is removed");
+        DeepNullGameTestSupport.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(reopened, Items.DIRT), 0, "Merged items must not come back to the handheld Null when its card is removed");
         DeepNullInventory docked = dock.createInventory();
-        helper.assertValueEqual(cobble(docked), 100, "The channel keeps the merged items");
-        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(docked, Items.DIRT), 1, "The channel keeps the merged items");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(docked), 100, "The channel keeps the merged items");
+        DeepNullGameTestSupport.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(docked, Items.DIRT), 1, "The channel keeps the merged items");
         helper.succeed();
     }
 
@@ -323,9 +323,9 @@ public final class EnderChannelGameTests {
         uninstall(heldInventory);
 
         DeepNullInventory reopened = open(helper, held, DeepNullTier.REDSTONE);
-        helper.assertValueEqual(cobble(reopened), 0, "Channel items must never be saved as the handheld Null's own");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(reopened), 0, "Channel items must never be saved as the handheld Null's own");
         DeepNullInventory original = open(helper, dockNull, DeepNullTier.REDSTONE);
-        helper.assertValueEqual(cobble(original), 100, "The original Null still shows the channel's items");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(original), 100, "The original Null still shows the channel's items");
         helper.succeed();
     }
 
@@ -346,7 +346,7 @@ public final class EnderChannelGameTests {
 
         DeepNullInventory.linkDockedNull(dock, card);
         helper.assertTrue(EnderChannels.get().channel(full) != null, "A channel that holds items is kept on relink");
-        helper.assertValueEqual(cobble(otherDock.createInventory()), 5, "Its original Null still reaches the items");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(otherDock.createInventory()), 5, "Its original Null still reaches the items");
         helper.succeed();
     }
 
@@ -382,9 +382,9 @@ public final class EnderChannelGameTests {
             Thread.currentThread().interrupt();
             helper.fail("Interrupted");
         }
-        helper.assertValueEqual(seen[0], 100, "The client view keeps slot 0 after the initial sync");
-        helper.assertValueEqual(seen[1], 1, "The client view keeps the other slots");
-        helper.assertValueEqual(cobble(dock.createInventory()), 100, "The channel itself is untouched by the client view");
+        DeepNullGameTestSupport.assertValueEqual(helper, seen[0], 100, "The client view keeps slot 0 after the initial sync");
+        DeepNullGameTestSupport.assertValueEqual(helper, seen[1], 1, "The client view keeps the other slots");
+        DeepNullGameTestSupport.assertValueEqual(helper, cobble(dock.createInventory()), 100, "The channel itself is untouched by the client view");
         helper.succeed();
     }
 
@@ -417,7 +417,7 @@ public final class EnderChannelGameTests {
                 linkedCards += stack.getCount();
             }
         }
-        helper.assertValueEqual(linkedCards, 2, "The player ends with the original and the copy");
+        DeepNullGameTestSupport.assertValueEqual(helper, linkedCards, 2, "The player ends with the original and the copy");
         helper.succeed();
     }
 }

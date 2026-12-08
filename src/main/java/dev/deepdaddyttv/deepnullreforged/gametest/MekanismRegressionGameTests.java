@@ -7,244 +7,149 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoredChemical;
-import net.minecraft.core.Holder;
+import mekanism.api.Action;
+import mekanism.api.MekanismAPI;
+import mekanism.api.chemical.gas.Gas;
+import mekanism.api.chemical.gas.GasStack;
+import mekanism.api.chemical.gas.IGasHandler;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.core.Registry;
-import net.minecraft.resources.ResourceKey;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 
-@GameTestHolder(DeepNullReforged.MODID)
+/**
+ * Registered from DeepNullReforged only when Mekanism is present. It has no GameTestHolder annotation because Forge
+ * loads every holder class, and this one cannot be loaded without Mekanism on the classpath.
+ * Mekanism 10.4 keeps gases in their own registry, so the Gas Upgrade moves gases.
+ */
 @PrefixGameTestTemplate(false)
 public final class MekanismRegressionGameTests {
     private MekanismRegressionGameTests() {
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
-    public static void mekanism_chemical_transfer_pushes_and_refills_only_matching_types(GameTestHelper helper) throws ReflectiveOperationException {
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, templateNamespace = DeepNullReforged.MODID)
+    public static void mekanism_chemical_transfer_pushes_and_refills_only_matching_types(GameTestHelper helper) {
         if (!ModList.get().isLoaded("mekanism")) {
             helper.succeed();
             return;
         }
 
-        Class<?> mekanismApiClass = Class.forName("mekanism.api.MekanismAPI");
-        Class<?> chemicalClass = Class.forName("mekanism.api.chemical.Chemical");
-        Class<?> chemicalStackClass = Class.forName("mekanism.api.chemical.ChemicalStack");
-        Class<?> chemicalHandlerClass = Class.forName("mekanism.api.chemical.IChemicalHandler");
-        @SuppressWarnings("unchecked")
-        ResourceKey<? extends Registry<?>> chemicalRegistryKey = (ResourceKey<? extends Registry<?>>) mekanismApiClass.getField("CHEMICAL_REGISTRY_NAME").get(null);
-        ResourceKey<?> emptyChemicalKey = (ResourceKey<?>) mekanismApiClass.getField("EMPTY_CHEMICAL_KEY").get(null);
-
-        List<Holder.Reference<?>> chemicals = new ArrayList<>(2);
-        @SuppressWarnings({"rawtypes", "unchecked"})
-        Iterable<?> chemicalElements = ((Iterable<?>) helper.getLevel().registryAccess()
-                .lookupOrThrow((ResourceKey) chemicalRegistryKey)
-                .listElements()::iterator);
-        for (Object rawHolder : chemicalElements) {
-            Holder.Reference<?> holder = (Holder.Reference<?>) rawHolder;
-            if (holder.key().equals(emptyChemicalKey)) {
-                continue;
+        List<Gas> gases = new ArrayList<>(2);
+        for (Gas gas : MekanismAPI.gasRegistry().getValues()) {
+            if (!gas.isEmptyType()) {
+                gases.add(gas);
             }
-            chemicals.add(holder);
-            if (chemicals.size() >= 2) {
+            if (gases.size() >= 2) {
                 break;
             }
         }
-        helper.assertTrue(chemicals.size() >= 2, "Mekanism chemical registry should expose at least two non-empty chemicals for integration tests");
+        helper.assertTrue(gases.size() >= 2, "Mekanism gas registry should expose at least two non-empty gases for integration tests");
 
-        Constructor<?> chemicalStackCtor = chemicalStackClass.getConstructor(Holder.class, long.class);
-        Object firstChemical = chemicalStackCtor.newInstance(chemicals.get(0), 1_000L);
-        Object secondChemical = chemicalStackCtor.newInstance(chemicals.get(1), 800L);
-        StoredChemical storedFirst = (StoredChemical) MekanismCompat.class.getMethod("fromChemicalStack", chemicalStackClass).invoke(null, firstChemical);
-        StoredChemical storedSecond = (StoredChemical) MekanismCompat.class.getMethod("fromChemicalStack", chemicalStackClass).invoke(null, secondChemical);
+        GasStack firstGas = new GasStack(gases.get(0), 1_000L);
+        GasStack secondGas = new GasStack(gases.get(1), 800L);
+        StoredChemical storedFirst = MekanismCompat.fromGasStack(firstGas);
+        StoredChemical storedSecond = MekanismCompat.fromGasStack(secondGas);
 
         DeepNullInventory pushInventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
         pushInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.GAS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.GAS));
         pushInventory.fillChemical(storedFirst, false);
 
-        ReflectiveChemicalHandler pushTarget = new ReflectiveChemicalHandler(chemicalHandlerClass, chemicalStackClass, 2, 10_000L);
-        Method moveTo = MekanismTransferCompat.class.getMethod("moveChemicalsToTarget", DeepNullInventory.class, chemicalHandlerClass);
-        helper.assertTrue((Boolean) moveTo.invoke(null, pushInventory, pushTarget.proxy()), "Mekanism push should move stored chemicals into the target");
-        helper.assertValueEqual(pushTarget.amount(0), 1_000L, "Chemical target should receive the stored chemical");
+        IGasHandler pushTarget = FakeGasHandler.create(2, 10_000L);
+        helper.assertTrue(MekanismTransferCompat.moveChemicalsToTarget(pushInventory, pushTarget), "Mekanism push should move stored gases into the target");
+        DeepNullGameTestSupport.assertValueEqual(helper, pushTarget.getChemicalInTank(0).getAmount(), 1_000L, "Gas target should receive the stored gas");
 
         DeepNullInventory refillInventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
         refillInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.GAS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.GAS));
         refillInventory.fillChemical(storedFirst.copyWithAmount(500L), false);
 
-        ReflectiveChemicalHandler refillTarget = new ReflectiveChemicalHandler(chemicalHandlerClass, chemicalStackClass, 2, 10_000L);
-        refillTarget.set(0, secondChemical);
-        Method copyWithAmount = chemicalStackClass.getMethod("copyWithAmount", long.class);
-        refillTarget.set(1, copyWithAmount.invoke(firstChemical, 600L));
+        IGasHandler refillTarget = FakeGasHandler.create(2, 10_000L);
+        refillTarget.setChemicalInTank(0, secondGas);
+        refillTarget.setChemicalInTank(1, new GasStack(firstGas, 600L));
 
-        Method moveFrom = MekanismTransferCompat.class.getMethod("moveChemicalsFromTarget", DeepNullInventory.class, chemicalHandlerClass);
-        helper.assertTrue((Boolean) moveFrom.invoke(null, refillInventory, refillTarget.proxy()), "Mekanism refill should pull matching stored chemicals");
-        helper.assertValueEqual(refillInventory.getChemicalInSlot(0).amount(), 1_100L, "Matching chemical should be refilled into the DampNull");
-        helper.assertValueEqual(refillTarget.amount(0), 800L, "Non-matching chemical should remain in the source handler");
-        helper.assertValueEqual(refillTarget.amount(1), 0L, "Matching chemical should be drained from the source handler");
-        helper.assertTrue(refillInventory.findMatchingChemicalSlot(storedSecond) < 0, "Non-matching chemicals should not create new stored slots during refill");
+        helper.assertTrue(MekanismTransferCompat.moveChemicalsFromTarget(refillInventory, refillTarget), "Mekanism refill should pull matching stored gases");
+        DeepNullGameTestSupport.assertValueEqual(helper, refillInventory.getChemicalInSlot(0).amount(), 1_100L, "Matching gas should be refilled into the DampNull");
+        DeepNullGameTestSupport.assertValueEqual(helper, refillTarget.getChemicalInTank(0).getAmount(), 800L, "Non-matching gas should remain in the source handler");
+        DeepNullGameTestSupport.assertValueEqual(helper, refillTarget.getChemicalInTank(1).getAmount(), 0L, "Matching gas should be drained from the source handler");
+        helper.assertTrue(refillInventory.findMatchingChemicalSlot(storedSecond) < 0, "Non-matching gases should not create new stored slots during refill");
         helper.succeed();
     }
 
-    private static final class ReflectiveChemicalHandler implements InvocationHandler {
-        private final List<Object> contents;
+    /** Simple multi-tank gas handler standing in for a Mekanism machine or tank. */
+    private static final class FakeGasHandler implements IGasHandler {
+        private final GasStack[] tanks;
         private final long capacity;
-        private final Object emptyStack;
-        private final Method copyMethod;
-        private final Method copyWithAmountMethod;
-        private final Method getAmountMethod;
-        private final Method isEmptyMethod;
-        private final Method executeMethod;
-        private final Method isSameChemicalMethod;
-        private final Object proxy;
 
-        private ReflectiveChemicalHandler(Class<?> chemicalHandlerClass, Class<?> chemicalStackClass, int tanks, long capacity) throws ReflectiveOperationException {
+        /**
+         * Typed as the interface so this class never names FakeGasHandler in a place the verifier checks.
+         * Forge loads every GameTest holder class, even when Mekanism is absent.
+         */
+        static IGasHandler create(int tanks, long capacity) {
+            return new FakeGasHandler(tanks, capacity);
+        }
+
+        private FakeGasHandler(int tanks, long capacity) {
+            this.tanks = new GasStack[tanks];
             this.capacity = capacity;
-            this.emptyStack = chemicalStackClass.getField("EMPTY").get(null);
-            this.copyMethod = chemicalStackClass.getMethod("copy");
-            this.copyWithAmountMethod = chemicalStackClass.getMethod("copyWithAmount", long.class);
-            this.getAmountMethod = chemicalStackClass.getMethod("getAmount");
-            this.isEmptyMethod = chemicalStackClass.getMethod("isEmpty");
-            this.executeMethod = Class.forName("mekanism.api.Action").getMethod("execute");
-            this.isSameChemicalMethod = chemicalStackClass.getMethod("isSameChemical", chemicalStackClass, chemicalStackClass);
-            this.contents = new ArrayList<>(tanks);
             for (int i = 0; i < tanks; i++) {
-                this.contents.add(emptyStack);
+                this.tanks[i] = GasStack.EMPTY;
             }
-            this.proxy = Proxy.newProxyInstance(chemicalHandlerClass.getClassLoader(), new Class<?>[]{chemicalHandlerClass}, this);
-        }
-
-        private Object proxy() {
-            return proxy;
-        }
-
-        private void set(int tank, Object stack) throws ReflectiveOperationException {
-            contents.set(tank, copyMethod.invoke(stack));
-        }
-
-        private long amount(int tank) throws ReflectiveOperationException {
-            return (long) getAmountMethod.invoke(contents.get(tank));
         }
 
         @Override
-        public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
-            return switch (method.getName()) {
-                case "getChemicalTanks" -> contents.size();
-                case "getChemicalInTank" -> copyMethod.invoke(contents.get((int) args[0]));
-                case "setChemicalInTank" -> {
-                    contents.set((int) args[0], copyMethod.invoke(args[1]));
-                    yield null;
-                }
-                case "getChemicalTankCapacity" -> capacity;
-                case "isValid" -> !((boolean) isEmptyMethod.invoke(args[1]));
-                case "insertChemical" -> {
-                    if (args.length == 3 && args[0] instanceof Integer tank) {
-                        yield insert(tank, args[1], args[2]);
-                    }
-                    yield insertAcrossTanks(args[0], args[1]);
-                }
-                case "extractChemical" -> {
-                    if (args.length == 3 && args[0] instanceof Integer tank) {
-                        yield extract(tank, ((Number) args[1]).longValue(), args[2]);
-                    }
-                    if (args.length == 2 && args[0] instanceof Number amount) {
-                        yield extractAcrossTanks(amount.longValue(), args[1]);
-                    }
-                    yield extractMatching(args[0], args[1]);
-                }
-                default -> throw new UnsupportedOperationException("Unsupported reflective chemical handler method: " + method.getName());
-            };
+        public int getTanks() {
+            return tanks.length;
         }
 
-        private Object insertAcrossTanks(Object stack, Object action) throws ReflectiveOperationException {
-            Object remainder = copyMethod.invoke(stack);
-            for (int tank = 0; tank < contents.size(); tank++) {
-                if ((boolean) isEmptyMethod.invoke(remainder)) {
-                    break;
-                }
-                remainder = insert(tank, remainder, action);
-            }
-            return remainder;
+        @Override
+        public GasStack getChemicalInTank(int tank) {
+            return tanks[tank];
         }
 
-        private Object insert(int tank, Object stack, Object action) throws ReflectiveOperationException {
-            if ((boolean) isEmptyMethod.invoke(stack)) {
-                return emptyStack;
-            }
-            Object existing = contents.get(tank);
-            if ((boolean) isEmptyMethod.invoke(existing)) {
-                long accepted = Math.min(capacity, (long) getAmountMethod.invoke(stack));
-                if ((boolean) executeMethod.invoke(action) && accepted > 0L) {
-                    contents.set(tank, copyWithAmountMethod.invoke(stack, accepted));
-                }
-                return accepted >= (long) getAmountMethod.invoke(stack) ? emptyStack : copyWithAmountMethod.invoke(stack, (long) getAmountMethod.invoke(stack) - accepted);
-            }
-            if (!(boolean) isSameChemicalMethod.invoke(null, existing, stack)) {
-                return copyMethod.invoke(stack);
-            }
-            long space = capacity - (long) getAmountMethod.invoke(existing);
-            long accepted = Math.min(space, (long) getAmountMethod.invoke(stack));
-            if ((boolean) executeMethod.invoke(action) && accepted > 0L) {
-                contents.set(tank, copyWithAmountMethod.invoke(existing, (long) getAmountMethod.invoke(existing) + accepted));
-            }
-            return accepted >= (long) getAmountMethod.invoke(stack) ? emptyStack : copyWithAmountMethod.invoke(stack, (long) getAmountMethod.invoke(stack) - accepted);
+        @Override
+        public void setChemicalInTank(int tank, GasStack stack) {
+            tanks[tank] = stack.copy();
         }
 
-        private Object extractAcrossTanks(long amount, Object action) throws ReflectiveOperationException {
-            long remaining = amount;
-            Object extracted = emptyStack;
-            for (int tank = 0; tank < contents.size() && remaining > 0L; tank++) {
-                Object part = extract(tank, remaining, action);
-                long partAmount = (long) getAmountMethod.invoke(part);
-                if (partAmount <= 0L) {
-                    continue;
-                }
-                remaining -= partAmount;
-                if ((boolean) isEmptyMethod.invoke(extracted)) {
-                    extracted = copyMethod.invoke(part);
-                } else {
-                    extracted = copyWithAmountMethod.invoke(extracted, (long) getAmountMethod.invoke(extracted) + partAmount);
-                }
-            }
-            return extracted;
+        @Override
+        public long getTankCapacity(int tank) {
+            return capacity;
         }
 
-        private Object extractMatching(Object stack, Object action) throws ReflectiveOperationException {
-            long requested = (long) getAmountMethod.invoke(stack);
-            if (requested <= 0L) {
-                return emptyStack;
-            }
-            for (int tank = 0; tank < contents.size(); tank++) {
-                Object existing = contents.get(tank);
-                if ((boolean) isEmptyMethod.invoke(existing)) {
-                    continue;
-                }
-                if ((boolean) isSameChemicalMethod.invoke(null, existing, stack)) {
-                    return extract(tank, requested, action);
-                }
-            }
-            return emptyStack;
+        @Override
+        public boolean isValid(int tank, GasStack stack) {
+            return tanks[tank].isEmpty() || tanks[tank].isTypeEqual(stack);
         }
 
-        private Object extract(int tank, long amount, Object action) throws ReflectiveOperationException {
-            Object existing = contents.get(tank);
-            long extracted = Math.min(amount, (long) getAmountMethod.invoke(existing));
-            if (extracted <= 0L) {
-                return emptyStack;
+        @Override
+        public GasStack insertChemical(int tank, GasStack stack, Action action) {
+            if (stack.isEmpty() || !isValid(tank, stack)) {
+                return stack;
             }
-            if ((boolean) executeMethod.invoke(action)) {
-                long remaining = (long) getAmountMethod.invoke(existing) - extracted;
-                contents.set(tank, remaining <= 0L ? emptyStack : copyWithAmountMethod.invoke(existing, remaining));
+            long accepted = Math.min(stack.getAmount(), capacity - tanks[tank].getAmount());
+            if (accepted <= 0L) {
+                return stack;
             }
-            return copyWithAmountMethod.invoke(existing, extracted);
+            if (action.execute()) {
+                tanks[tank] = new GasStack(stack, tanks[tank].getAmount() + accepted);
+            }
+            return accepted == stack.getAmount() ? GasStack.EMPTY : new GasStack(stack, stack.getAmount() - accepted);
+        }
+
+        @Override
+        public GasStack extractChemical(int tank, long amount, Action action) {
+            GasStack current = tanks[tank];
+            if (current.isEmpty() || amount <= 0L) {
+                return GasStack.EMPTY;
+            }
+            long extracted = Math.min(amount, current.getAmount());
+            if (action.execute()) {
+                long left = current.getAmount() - extracted;
+                tanks[tank] = left <= 0L ? GasStack.EMPTY : new GasStack(current, left);
+            }
+            return new GasStack(current, extracted);
         }
     }
 }
