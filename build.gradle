@@ -64,6 +64,8 @@ loom {
 
 def cleanDeepNullGameTestConfig = tasks.register("cleanDeepNullGameTestConfig", Delete) {
     delete gameTestConfigFiles
+    // The GameTest server reuses its world, so saved Ender channels would leak between runs.
+    delete layout.projectDirectory.dir("run/gametest/world")
 }
 
 tasks.named("runGameTestServer").configure {
