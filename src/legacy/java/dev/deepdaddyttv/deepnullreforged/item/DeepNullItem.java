@@ -46,6 +46,10 @@ public class DeepNullItem extends Item {
         return tier;
     }
 
+    public DeepNullEnergyStorage createEnergyStorage(ItemStack stack) {
+        return new DeepNullEnergyStorage(stack, tier);
+    }
+
     public DeepNullItemHandler createHandler(ItemStack stack) {
         return (DeepNullItemHandler) stack.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY)
                 .orElseThrow(() -> new IllegalStateException("DeepNull item capability missing"));
