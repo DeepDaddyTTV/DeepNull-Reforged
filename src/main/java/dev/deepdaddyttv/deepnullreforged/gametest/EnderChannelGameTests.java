@@ -1,6 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
@@ -126,23 +127,41 @@ public final class EnderChannelGameTests {
     }
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
-    public void anvil_copy_joins_the_same_channel(GameTestHelper helper) {
+    public void workbench_copy_joins_the_same_channel(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 9));
         ItemStack card = linkedCard(helper, dock);
         ItemStack blank = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
-        ItemStack copy = EnderUpgradeItem.anvilCopy(card, blank);
-        helper.assertFalse(copy.isEmpty(), "A linked card plus a blank card makes a copy");
-        helper.assertTrue(EnderUpgradeItem.sameChannel(card, copy), "The copy is on the same channel");
-        helper.assertTrue(EnderUpgradeItem.anvilCopy(blank, blank.copy()).isEmpty(), "Two blank cards make nothing");
-        helper.assertTrue(EnderUpgradeItem.anvilCopy(card, card.copy()).isEmpty(), "A linked right card is not consumed");
-        helper.assertTrue(EnderUpgradeItem.anvilCopy(card, DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER)).isEmpty(),
+        helper.assertTrue(EnderUpgradeItem.sameChannel(card, EnderUpgradeItem.channelCopy(card, blank)), "A copy is on the same channel");
+        helper.assertTrue(EnderUpgradeItem.channelCopy(blank, blank.copy()).isEmpty(), "Two blank cards make nothing");
+        helper.assertTrue(EnderUpgradeItem.channelCopy(card, card.copy()).isEmpty(), "A second linked card is not a blank");
+        helper.assertTrue(EnderUpgradeItem.channelCopy(card, DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER)).isEmpty(),
                 "Only a blank Ender card can be copied onto");
+
+        BlockPos benchPos = new BlockPos(4, 1, 1);
+        NullWorkbenchBlockEntity bench = DeepNullGameTestSupport.placeWorkbench(helper, benchPos);
+        var benchItems = bench.getItemHandler();
+        benchItems.setStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START, card.copy());
+        benchItems.setStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 1, blank.copyWithCount(2));
+        DeepNullGameTestSupport.tickWorkbench(helper, benchPos, bench.getCraftDuration() + 1);
+        ItemStack copy = benchItems.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT);
+        helper.assertTrue(EnderUpgradeItem.sameChannel(card, copy), "The Workbench makes a card on the same channel");
+        helper.assertTrue(EnderUpgradeItem.sameChannel(card, benchItems.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START)),
+                "The original card stays in its slot");
+        helper.assertValueEqual(benchItems.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 1).getCount(), 1, "One blank card is used up");
+
+        BlockPos otherBench = new BlockPos(4, 1, 4);
+        NullWorkbenchBlockEntity extra = DeepNullGameTestSupport.placeWorkbench(helper, otherBench);
+        extra.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START, card.copy());
+        extra.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 1, blank.copy());
+        extra.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 2, new ItemStack(Items.DIRT));
+        DeepNullGameTestSupport.tickWorkbench(helper, otherBench, extra.getCraftDuration() + 1);
+        helper.assertTrue(extra.getItemHandler().getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "Anything else in the grid blocks the copy");
 
         ItemStack a = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
         ItemStack b = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
         install(open(helper, a, DeepNullTier.IRON), card);
-        install(open(helper, b, DeepNullTier.IRON), copy);
+        install(open(helper, b, DeepNullTier.IRON), copy.copy());
         open(helper, a, DeepNullTier.IRON).setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 2));
         helper.assertValueEqual(cobble(open(helper, b, DeepNullTier.IRON)), 2, "Both Nulls see one shared channel");
         helper.succeed();
