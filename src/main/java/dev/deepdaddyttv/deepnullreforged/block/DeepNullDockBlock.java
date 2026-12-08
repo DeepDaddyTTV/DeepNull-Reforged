@@ -113,6 +113,18 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
         }
 
+        if (dock.hasStoredDeepNull() && player.isShiftKeyDown()) {
+            if (level.isClientSide()) {
+                dock.setStoredDeepNullClient(ItemStack.EMPTY);
+            } else {
+                ItemStack stored = dock.removeStoredDeepNull();
+                if (!player.addItem(stored)) {
+                    player.drop(stored, false);
+                }
+            }
+            return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
+        }
+
         if (dock.hasStoredDeepNull()) {
             FluidContainerTransfer transfer = transferFluidContainerWithDockedDampNull(dock, stack, level.isClientSide());
             if (transfer != null) {
@@ -126,7 +138,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             }
         }
 
-        if (dock.hasStoredDeepNull() && player instanceof ServerPlayer serverPlayer && !player.isShiftKeyDown()) {
+        if (dock.hasStoredDeepNull() && player instanceof ServerPlayer serverPlayer) {
             DeepNullMenuOpener.openDock(serverPlayer, dock);
             return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
         }
