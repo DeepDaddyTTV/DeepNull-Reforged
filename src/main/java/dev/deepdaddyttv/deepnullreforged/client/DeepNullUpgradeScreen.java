@@ -34,6 +34,10 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     private final ResourceLocation backgroundTexture;
     private Button filterButton;
     private Button autoSmeltButton;
+    // The Unlink option opened by right-clicking the Ender Upgrade slot; null when closed.
+    private @org.jetbrains.annotations.Nullable Slot unlinkSlot;
+    private static final int UNLINK_WIDTH = 44;
+    private static final int UNLINK_HEIGHT = 14;
 
     public DeepNullUpgradeScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -106,17 +110,63 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         guiGraphics.drawString(font, screenTitle, titleLabelX, titleLabelY, 0xFFFFFFFF, false);
     }
 
+    private int unlinkX() {
+        return leftPos + unlinkSlot.x + 18;
+    }
+
+    private int unlinkY() {
+        return topPos + unlinkSlot.y + 1;
+    }
+
+    private void renderUnlinkOption(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (unlinkSlot == null) {
+            return;
+        }
+        graphics.pose().pushPose();
+        graphics.pose().translate(0.0F, 0.0F, 400.0F);
+        int x = unlinkX();
+        int y = unlinkY();
+        boolean hovered = isWithin(mouseX, mouseY, x, y, UNLINK_WIDTH, UNLINK_HEIGHT);
+        graphics.fill(x, y, x + UNLINK_WIDTH, y + UNLINK_HEIGHT, hovered ? 0xF0503040 : 0xF0201820);
+        graphics.renderOutline(x, y, UNLINK_WIDTH, UNLINK_HEIGHT, 0xFFB070FF);
+        Component label = Component.translatable("upgrade.ender_upgrade.unlink");
+        graphics.drawString(font, label, x + (UNLINK_WIDTH - font.width(label)) / 2, y + 3, 0xFFFFFFFF, false);
+        if (hovered) {
+            graphics.renderTooltip(font, Component.translatable("upgrade.ender_upgrade.unlink.tooltip"), mouseX, mouseY);
+        }
+        graphics.pose().popPose();
+    }
+
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(guiGraphics, mouseX, mouseY, partialTick);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
-        renderTooltip(guiGraphics, mouseX, mouseY);
-        renderUpgradeTooltip(guiGraphics, mouseX, mouseY);
-        renderEnergyTooltip(guiGraphics, mouseX, mouseY);
+        renderUnlinkOption(guiGraphics, mouseX, mouseY);
+        if (unlinkSlot == null) {
+            renderTooltip(guiGraphics, mouseX, mouseY);
+            renderUpgradeTooltip(guiGraphics, mouseX, mouseY);
+            renderEnergyTooltip(guiGraphics, mouseX, mouseY);
+        }
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (unlinkSlot != null) {
+            boolean onOption = isWithin(mouseX, mouseY, unlinkX(), unlinkY(), UNLINK_WIDTH, UNLINK_HEIGHT);
+            unlinkSlot = null;
+            if (onOption && ClientModEvents.isPrimaryGuiButton(button)) {
+                PacketDistributor.sendToServer(DeepNullPayloads.MenuEnderUnlinkPayload.INSTANCE);
+            }
+            return true;
+        }
+        // Right-clicking the Ender Upgrade slot of a Null on a channel opens the Unlink option.
+        if (button == 1 && hoveredSlot instanceof DeepNullMenu.UpgradeSlot upgradeSlot
+                && upgradeSlot.getUpgradeType() == DeepNullUpgradeType.ENDER
+                && menu.getCarried().isEmpty()
+                && menu.getDankInventory().isOnEnderChannel()) {
+            unlinkSlot = upgradeSlot;
+            return true;
+        }
         if (button == 2 && isWithin(mouseX, mouseY, leftPos, topPos, imageWidth, imageHeight)) {
             return true;
         }
