@@ -522,6 +522,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             return null;
         }
         ItemStack result = recipe.result().copy();
+        result.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, source.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME));
         DeepNullInventory resultInventory = new DeepNullInventory(dampNullItem.tier(), result, level.registryAccess(), null);
         IItemHandlerModifiable from = sourceInventory.getUpgradeHandler();
         IItemHandlerModifiable to = resultInventory.getUpgradeHandler();
