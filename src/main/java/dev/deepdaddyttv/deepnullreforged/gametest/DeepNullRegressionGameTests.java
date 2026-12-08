@@ -96,6 +96,21 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void control_throw_is_bounded_to_one_stack(GameTestHelper helper) {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        var stack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        player.getInventory().setItem(0, stack);
+        var inventory = new DeepNullInventory(DeepNullTier.EMERALD, stack, helper.getLevel().registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(Items.CLAY, 500000));
+        var menu = DeepNullMenu.forItem(1, player.getInventory(), 0, DeepNullTier.EMERALD, DeepNullMenu.ViewMode.MAIN);
+        menu.clicked(0, 1, net.minecraft.world.inventory.ClickType.THROW, player);
+        helper.assertValueEqual(menu.getSlot(0).getItem().getCount(), 499936, "Ctrl+Q must remove only one vanilla stack");
+        menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.THROW, player);
+        helper.assertValueEqual(menu.getSlot(0).getItem().getCount(), 499935, "Q must remove only one item");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void sponge_pickups_reuse_matching_tank(GameTestHelper helper) throws Exception {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         var stack = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
