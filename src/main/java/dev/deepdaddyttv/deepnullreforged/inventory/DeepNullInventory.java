@@ -3683,6 +3683,30 @@ public class DeepNullInventory extends ItemStackHandler {
         return tag.get(key) instanceof NumericTag;
     }
 
+    /** The item used up to give this Null its glass variant, kept so a style Reset can hand it back. */
+    private static final String STYLE_MODIFIER_TAG = "DeepNullStyleModifier";
+
+    public static void rememberStyleModifier(ItemStack nullStack, ItemStack modifier) {
+        CustomData.update(DataComponents.CUSTOM_DATA, nullStack, tag -> {
+            if (modifier.isEmpty()) {
+                tag.remove(STYLE_MODIFIER_TAG);
+            } else {
+                storeItemValue(tag, STYLE_MODIFIER_TAG, modifier.copyWithCount(1));
+            }
+        });
+    }
+
+    /** Removes and returns the remembered style item, or EMPTY when none was kept (such as a Null styled before 4.3.0). */
+    public static ItemStack takeStyleModifier(ItemStack nullStack) {
+        CustomData data = nullStack.get(DataComponents.CUSTOM_DATA);
+        if (data == null || !data.copyTag().contains(STYLE_MODIFIER_TAG)) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack modifier = readItemValue(data.copyTag(), STYLE_MODIFIER_TAG);
+        CustomData.update(DataComponents.CUSTOM_DATA, nullStack, tag -> tag.remove(STYLE_MODIFIER_TAG));
+        return modifier;
+    }
+
     private static ItemStack readItemValue(CompoundTag tag, String key) {
         return tag.read(key, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
     }
