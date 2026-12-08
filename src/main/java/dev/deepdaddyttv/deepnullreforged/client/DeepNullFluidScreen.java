@@ -25,7 +25,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.util.ARGB;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import dev.deepdaddyttv.deepnullreforged.compat.fml.ModList;
 import dev.deepdaddyttv.deepnullreforged.compat.fluids.FluidStack;
@@ -93,6 +92,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     private boolean stonePanelOpen;
     private int hoveredTankIndex = -1;
     private final NullShortcutController shortcutController = new NullShortcutController(0);
+    private float infoTextScale = 1F;
     private final InfoPanelScroll infoScroll = new InfoPanelScroll();
     private final NullShortcutActionAnimations shortcutAnimations = new NullShortcutActionAnimations();
     private final Map<Long, PendingTankAction> pendingTankActions = new HashMap<>();
@@ -177,7 +177,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         InfoPanelScroll.fittedText(graphics, font, title, titleLabelX, titleLabelY,
-                topPos < NullShortcutController.CHIP_HEIGHT + 4 ? imageWidth * 2 / 5 - titleLabelX - 2 : imageWidth - titleLabelX, 0xFFFFFFFF);
+                NullShortcutController.titleFitWidth(topPos, imageWidth, titleLabelX), 0xFFFFFFFF);
     }
 
     @Override
@@ -730,12 +730,18 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         int tankIndex = getContextTankIndex();
         graphics.blit(RenderPipelines.GUI_TEXTURED, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, panelWidth, INFO_TAB_HEIGHT, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
         InfoPanelScroll.fittedText(graphics, font, infoPanelTitle(), panelX + 14, panelY + 12, panelWidth - 22, 0xFFFFFFFF);
-        infoScroll.draw(graphics, tankIndex, panelX + INFO_PANEL_PADDING, panelY + 30, panelX + panelWidth - INFO_PANEL_PADDING,
-                panelY + INFO_TAB_HEIGHT - INFO_PANEL_PADDING, y -> renderInfoBody(graphics, tankIndex, panelX + 14, y, panelWidth));
+        infoTextScale = InfoPanelScroll.textScale(panelWidth, minecraft.getWindow().getGuiScale());
+        try {
+            infoScroll.draw(graphics, tankIndex, panelX + INFO_PANEL_PADDING, panelY + 30, panelX + panelWidth - INFO_PANEL_PADDING,
+                    panelY + INFO_TAB_HEIGHT - INFO_PANEL_PADDING,
+                    y -> renderInfoBody(graphics, tankIndex, panelX + InfoPanelScroll.textInset(panelWidth), y, panelWidth));
+        } finally {
+            infoTextScale = 1F;
+        }
     }
 
     private int renderInfoBody(GuiGraphicsExtractor graphics, int tankIndex, int textX, int lineY, int panelWidth) {
-        int textWidth = Math.max(1, panelWidth - 24);
+        int textWidth = InfoPanelScroll.textWidth(panelWidth);
         FluidStack fluidStack = tankIndex >= 0 && tankIndex < menu.getStorageSlotCount()
                 ? menu.getDankInventory().getFluidInSlot(tankIndex)
                 : FluidStack.EMPTY;
@@ -993,11 +999,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     private int drawWrapped(GuiGraphicsExtractor graphics, Component component, int x, int y, int maxWidth, int color) {
-        for (FormattedCharSequence line : font.split(component, maxWidth)) {
-            graphics.text(font, line, x, y, color, false);
-            y += INFO_PANEL_LINE_HEIGHT;
-        }
-        return y;
+        return InfoPanelScroll.drawWrapped(graphics, font, component, x, y, maxWidth, color, INFO_PANEL_LINE_HEIGHT, infoTextScale);
     }
 
     private Component transferLockLabel() {

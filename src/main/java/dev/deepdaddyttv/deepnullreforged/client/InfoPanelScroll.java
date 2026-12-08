@@ -4,7 +4,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
+import java.util.List;
 import java.util.function.IntUnaryOperator;
 
 final class InfoPanelScroll {
@@ -16,6 +18,55 @@ final class InfoPanelScroll {
         if (leftEnd - 4 < rightSpace) return new Rect2i(rightX, top, rightSpace, height);
         int available = Math.clamp(leftEnd - 4, 1, width);
         return new Rect2i(Math.max(0, leftEnd - available), top, available, height);
+    }
+
+    /** Below this width the side panel switches to tighter insets and smaller body text. */
+    static final int NARROW_WIDTH = 112;
+
+    static boolean narrow(int panelWidth) {
+        return panelWidth < NARROW_WIDTH;
+    }
+
+    static int textInset(int panelWidth) {
+        return narrow(panelWidth) ? 8 : 14;
+    }
+
+    /** Width left for body text once the left inset and the scrollbar side are taken out. */
+    static int textWidth(int panelWidth) {
+        return Math.max(1, panelWidth - textInset(panelWidth) - (narrow(panelWidth) ? 8 : 10));
+    }
+
+    /**
+     * Body text scale for the side panel. A narrow panel drops one GUI-scale step so whole
+     * words still fit on a line, and font pixels stay whole screen pixels.
+     */
+    static float textScale(int panelWidth, int guiScale) {
+        if (!narrow(panelWidth) || guiScale <= 1) {
+            return 1F;
+        }
+        return Math.max(0.5F, (guiScale - 1F) / guiScale);
+    }
+
+    /** Width, in unscaled font units, available for wrapping at {@code scale}. */
+    static int wrapWidth(int maxWidth, float scale) {
+        return Math.max(1, (int) Math.floor(maxWidth / (double) scale + 1.0E-4));
+    }
+
+    static int lineAdvance(int lines, int lineHeight, float scale) {
+        return (int) Math.ceil(lines * lineHeight * (double) scale - 1.0E-4);
+    }
+
+    static int drawWrapped(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y, int maxWidth,
+                           int color, int lineHeight, float scale) {
+        List<FormattedCharSequence> lines = font.split(text, wrapWidth(maxWidth, scale));
+        graphics.pose().pushMatrix();
+        graphics.pose().translate((float) x, (float) y);
+        graphics.pose().scale(scale, scale);
+        for (int index = 0; index < lines.size(); index++) {
+            graphics.text(font, lines.get(index), 0, index * lineHeight, color, false);
+        }
+        graphics.pose().popMatrix();
+        return y + lineAdvance(lines.size(), lineHeight, scale);
     }
 
     static void fittedText(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y, int width, int color) {
