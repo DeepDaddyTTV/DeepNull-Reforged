@@ -96,8 +96,13 @@ final class DeepNullGameTestSupport {
         return total;
     }
 
+    private static final java.util.Map<GameTestHelper, ServerPlayer> TEST_PLAYERS =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
     static ServerPlayer fakePlayer(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        // One player per test: tests run side by side, so each needs its own inventory, open menu and position.
+        // Repeat calls in the same test get the same player.
+        ServerPlayer player = TEST_PLAYERS.computeIfAbsent(helper, GameTestHelper::makeMockServerPlayerInLevel);
         player.getInventory().clearContent();
         player.containerMenu = player.inventoryMenu;
         player.teleportTo(
