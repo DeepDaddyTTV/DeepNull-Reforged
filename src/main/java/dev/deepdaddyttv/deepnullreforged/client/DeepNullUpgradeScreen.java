@@ -80,6 +80,9 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         graphics.blit(RenderPipelines.GUI_TEXTURED, backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        TitleBarDecoration.coverForTitle(graphics, backgroundTexture, leftPos, topPos,
+                integratedEnergyGui ? TitleBarDecoration.WIDE_X : TitleBarDecoration.STANDARD_X, titleLabelX,
+                font.width(ClientUiText.upgradeScreenTitle(menu.getDankInventory().isFluidOnly())));
         renderEnergyFill(graphics);
 
         for (int visibleIndex = 0; visibleIndex < menu.getUpgradeSlotCount(); visibleIndex++) {
