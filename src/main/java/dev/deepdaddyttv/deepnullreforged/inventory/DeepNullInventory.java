@@ -11,6 +11,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -242,6 +243,174 @@ public class DeepNullInventory extends ItemStackHandler {
             return StyleGlassVariant.DEFAULT;
         }
         return StyleGlassVariant.byId(root.getStringOr(STYLE_VARIANT_TAG, ""));
+    }
+
+    /**
+     * Cheaply checks whether any of the given upgrades are installed, without decoding the
+     * storage/filter/fluid data. Intended for capability-provider gating, where the answer is
+     * "no" far more often than "yes" and callers outside this mod may probe it constantly.
+     */
+    public static boolean peekHasAnyUpgrade(ItemStack stack, DeepNullUpgradeType... types) {
+        CompoundTag root = getRootTagView(stack);
+        if (root == null) {
+            return false;
+        }
+        for (DeepNullUpgradeType type : types) {
+            ItemStack upgradeStack = peekUpgradeEntry(root, type.slot());
+            if (!upgradeStack.isEmpty() && upgradeStack.getItem() instanceof DeepNullUpgradeItem upgradeItem && upgradeItem.type() == type) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Looks up just the currently-selected slot's contents for rendering, without decoding the
+     * rest of the storage/filter/fluid data. Safe to call every frame.
+     */
+    public static SelectedRenderPreview peekSelectedForRender(ItemStack stack, boolean fluidOnly) {
+        CompoundTag root = getRootTagView(stack);
+        if (root == null) {
+            return SelectedRenderPreview.EMPTY;
+        }
+
+        int selectedSlot = root.getIntOr(SELECTED_TAG, -1);
+        if (selectedSlot < 0) {
+            return SelectedRenderPreview.EMPTY;
+        }
+
+        DeepNullContentMode contentMode = fluidOnly
+                ? DeepNullContentMode.FLUIDS
+                : DeepNullContentMode.byId(root.getIntOr(CONTENT_MODE_TAG, DeepNullContentMode.ITEMS.ordinal()));
+
+        if (contentMode == DeepNullContentMode.FLUIDS) {
+            boolean linked = isEnderMirrorLinked(root);
+            String fluidsKey = linked ? ENDER_MIRROR_FLUIDS_TAG : FLUIDS_TAG;
+            String chemicalsKey = linked ? ENDER_MIRROR_CHEMICALS_TAG : CHEMICALS_TAG;
+            FluidStack fluid = peekFluidEntry(root.getListOrEmpty(fluidsKey), selectedSlot);
+            StoredChemical chemical = fluid.isEmpty() ? peekChemicalEntry(root.getListOrEmpty(chemicalsKey), selectedSlot) : StoredChemical.EMPTY;
+            return new SelectedRenderPreview(contentMode, selectedSlot, ItemStack.EMPTY, fluid, chemical);
+        }
+
+        String itemsKey = isEnderMirrorLinked(root) ? ENDER_MIRROR_ITEMS_TAG : ITEMS_TAG;
+        ItemStack itemStack = peekStoredItemEntry(peekItemsList(root, itemsKey), selectedSlot);
+        return new SelectedRenderPreview(contentMode, selectedSlot, itemStack, FluidStack.EMPTY, StoredChemical.EMPTY);
+    }
+
+    /**
+     * Mirrors readPrimaryStorageFromRoot's fallback: items were historically stored as a compound
+     * wrapping a nested "Items" list before migrating to a plain top-level list. Peek callers need
+     * to recognize both, the same as a full load does, or pre-migration stacks read back empty.
+     */
+    private static Tag peekItemsList(CompoundTag root, String itemsKey) {
+        if (hasList(root, itemsKey)) {
+            return root.getListOrEmpty(itemsKey);
+        }
+        if (hasCompound(root, itemsKey)) {
+            return root.getCompoundOrEmpty(itemsKey).getListOrEmpty("Items");
+        }
+        return new ListTag();
+    }
+
+    private static boolean isEnderMirrorLinked(CompoundTag root) {
+        ItemStack enderUpgrade = peekUpgradeEntry(root, DeepNullUpgradeType.ENDER.slot());
+        return !enderUpgrade.isEmpty() && EnderUpgradeItem.isLinked(enderUpgrade);
+    }
+
+    /**
+     * Upgrades are saved by the upgrade handler as {"Items": [{Slot, ...item}]}, with each item
+     * encoded inline next to its slot, so peek them in that layout.
+     */
+    private static ItemStack peekUpgradeEntry(CompoundTag root, int slot) {
+        if (slot < 0) {
+            return ItemStack.EMPTY;
+        }
+        ListTag items = root.getCompoundOrEmpty(UPGRADES_TAG).getListOrEmpty("Items");
+        for (int i = 0; i < items.size(); i++) {
+            CompoundTag entry = items.getCompoundOrEmpty(i);
+            if (entry.getIntOr(SLOT_TAG, -1) != slot) {
+                continue;
+            }
+            HolderLookup.Provider registries = dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities.currentRegistries();
+            if (registries == null) {
+                return ItemStack.EMPTY;
+            }
+            CompoundTag itemTag = entry.copy();
+            itemTag.remove(SLOT_TAG);
+            try {
+                return NbtCodecs.decodeItemStack(registries, itemTag);
+            } catch (RuntimeException exception) {
+                return ItemStack.EMPTY;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+
+    private static ItemStack peekStoredItemEntry(Tag storedList, int slot) {
+        if (slot < 0 || !(storedList instanceof ListTag listTag)) {
+            return ItemStack.EMPTY;
+        }
+        for (int i = 0; i < listTag.size(); i++) {
+            CompoundTag entry = listTag.getCompoundOrEmpty(i);
+            if (entry.getIntOr(SLOT_TAG, -1) != slot) {
+                continue;
+            }
+            ItemStack stack;
+            try {
+                stack = readItemValue(entry, STACK_TAG);
+            } catch (RuntimeException exception) {
+                return ItemStack.EMPTY;
+            }
+            if (stack.isEmpty()) {
+                return ItemStack.EMPTY;
+            }
+            int storedCount = hasNumeric(entry, COUNT_TAG) ? entry.getIntOr(COUNT_TAG, stack.getCount()) : stack.getCount();
+            if (storedCount <= 0) {
+                return ItemStack.EMPTY;
+            }
+            stack.setCount(storedCount);
+            return stack;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static FluidStack peekFluidEntry(Tag storedList, int slot) {
+        if (slot < 0 || !(storedList instanceof ListTag listTag)) {
+            return FluidStack.EMPTY;
+        }
+        for (int i = 0; i < listTag.size(); i++) {
+            CompoundTag entry = listTag.getCompoundOrEmpty(i);
+            if (entry.getIntOr(SLOT_TAG, -1) == slot) {
+                try {
+                    return readFluidValue(entry, STACK_TAG);
+                } catch (RuntimeException exception) {
+                    return FluidStack.EMPTY;
+                }
+            }
+        }
+        return FluidStack.EMPTY;
+    }
+
+    private static StoredChemical peekChemicalEntry(Tag storedList, int slot) {
+        if (slot < 0 || !(storedList instanceof ListTag listTag)) {
+            return StoredChemical.EMPTY;
+        }
+        for (int i = 0; i < listTag.size(); i++) {
+            CompoundTag entry = listTag.getCompoundOrEmpty(i);
+            if (entry.getIntOr(SLOT_TAG, -1) == slot) {
+                try {
+                    return StoredChemical.load(entry.getCompoundOrEmpty(STACK_TAG));
+                } catch (RuntimeException exception) {
+                    return StoredChemical.EMPTY;
+                }
+            }
+        }
+        return StoredChemical.EMPTY;
+    }
+
+    public record SelectedRenderPreview(DeepNullContentMode contentMode, int selectedSlot, ItemStack itemStack, FluidStack fluidStack, StoredChemical chemicalStack) {
+        public static final SelectedRenderPreview EMPTY = new SelectedRenderPreview(DeepNullContentMode.ITEMS, -1, ItemStack.EMPTY, FluidStack.EMPTY, StoredChemical.EMPTY);
     }
 
     public DeepNullTier tier() {
@@ -2778,7 +2947,18 @@ public class DeepNullInventory extends ItemStackHandler {
         }
 
         Level level = server.getLevel(link.dimension());
-        if (level == null || !(level.getBlockEntity(link.pos()) instanceof DeepNullDockBlockEntity dock) || !dock.hasStoredDeepNull()) {
+        if (level == null) {
+            invalidateEnderLink(enderUpgrade, clearInvalidLink);
+            return null;
+        }
+        if (!server.isSameThread() || !level.isLoaded(link.pos())) {
+            // Either we're being asked from off the server thread (e.g. a client-side render
+            // reconstruction on an integrated server) or the target chunk simply isn't loaded
+            // right now. Neither is proof the dock is actually gone, so don't destroy the link
+            // over it - just report no source for this one lookup and try again later.
+            return null;
+        }
+        if (!(level.getBlockEntity(link.pos()) instanceof DeepNullDockBlockEntity dock) || !dock.hasStoredDeepNull()) {
             invalidateEnderLink(enderUpgrade, clearInvalidLink);
             return null;
         }
@@ -2908,20 +3088,15 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     private boolean passesGhostSlotFilter(NonNullList<ItemStack> configuredStacks, DeepNullFilterMode mode, ItemStack stack) {
-        boolean hasEntries = false;
         boolean matched = false;
         for (ItemStack filterStack : configuredStacks) {
             if (filterStack.isEmpty()) {
                 continue;
             }
-            hasEntries = true;
             if (matchesFilterStack(filterStack, stack)) {
                 matched = true;
                 break;
             }
-        }
-        if (!hasEntries) {
-            return true;
         }
         return mode == DeepNullFilterMode.WHITELIST ? matched : !matched;
     }
@@ -3509,6 +3684,24 @@ public class DeepNullInventory extends ItemStackHandler {
         for (int i = 0; i < Math.min(storedModes.length, targetModes.length); i++) {
             targetModes[i] = storedModes[i];
         }
+    }
+
+    /** Decodes one stored item for render and HUD peeks, using whichever registries are currently loaded. */
+    private static ItemStack readItemValue(CompoundTag tag, String key) {
+        HolderLookup.Provider registries = dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities.currentRegistries();
+        if (registries == null) {
+            return ItemStack.EMPTY;
+        }
+        return tag.getCompound(key)
+                .map(stackTag -> NbtCodecs.decodeItemStack(registries, stackTag))
+                .orElse(ItemStack.EMPTY);
+    }
+
+    private static FluidStack readFluidValue(CompoundTag tag, String key) {
+        HolderLookup.Provider registries = dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities.currentRegistries();
+        return tag.getCompound(key)
+                .map(stackTag -> FluidStack.parseOptional(registries, stackTag))
+                .orElse(FluidStack.EMPTY);
     }
 
     private static void readItemList(HolderLookup.Provider registries, Tag storedList, NonNullList<ItemStack> targetStacks) {
