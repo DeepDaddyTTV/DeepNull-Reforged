@@ -125,7 +125,7 @@ public class DeepNullUpgradeScreen extends ContainerScreen<DeepNullUpgradeMenu> 
         if (!menu.supportsUpgrade(type)) {
             tooltip.add(new TranslationTextComponent("dn.upgrade_unavailable.desc").withStyle(TextFormatting.RED));
         }
-        renderComponentTooltip(matrix, tooltip, mouseX, mouseY);
+        renderComponentTooltip(matrix, TooltipWrap.wrap(tooltip), mouseX, mouseY);
         return true;
     }
 
