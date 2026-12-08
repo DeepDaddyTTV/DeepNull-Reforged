@@ -109,6 +109,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         List<String> failures = new ArrayList<>();
         check(failures, "22/large and low-stack drops", this::drops);
         check(failures, "22/cursor and creative drops", this::dropBoundaries);
+        check(failures, "workbench/DampNull craft refuses held items and keeps upgrades", this::workbenchDampNullKeepsContents);
         check(failures, "15/upgraded MK IV reinsertion and pickup", this::upgradedPickup);
         check(failures, "19/item capability and GUI coherence", this::itemCoherence);
         check(failures, "19/replaced item and fluid tags", this::replacedTags);
@@ -1125,6 +1126,32 @@ public final class OpenIssueRegressions implements ModInitializer {
         dev.deepdaddyttv.deepnullreforged.network.ExtractionEditResultPacket reopened = edit(menu,
                 dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.begin(id, 5, 0, false));
         require(reopened.modeId == ItemExtractionMode.KEEP_ALL.protocolId(), "the editor reopened Do not extract as mode " + reopened.modeId);
+    }
+
+    private void workbenchDampNullKeepsContents() {
+        NullWorkbenchBlockEntity bench = workbench();
+        IItemHandlerModifiable items = (IItemHandlerModifiable) bench.getItemHandler();
+        ItemStack filled = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        ((DeepNullItem) filled.getItem()).createHandler(filled).insertItem(0, new ItemStack(Items.COBBLESTONE, 32), false);
+        items.setStackInSlot(0, filled);
+        items.setStackInSlot(1, new ItemStack(ModContent.UPGRADES.get("fluid_upgrade").get()));
+        tick(bench, 80);
+        require(items.getStackInSlot(4).isEmpty(), "made a DampNull from a Null that holds items");
+        require(((DeepNullItem) items.getStackInSlot(0).getItem()).createHandler(items.getStackInSlot(0)).getStackInSlot(0).getCount() == 32, "the Null lost its items");
+        require(!items.getStackInSlot(1).isEmpty(), "the Fluid Upgrade was used");
+        ItemStack filtered = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        require(DeepNullUpgrades.install(filtered, DeepNullUpgradeType.FILTER), "Filter install failed");
+        items.setStackInSlot(0, filtered);
+        tick(bench, 80);
+        require(items.getStackInSlot(4).isEmpty(), "made a DampNull while a Filter Upgrade was installed");
+        ItemStack ender = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        require(DeepNullUpgrades.install(ender, DeepNullUpgradeType.ENDER), "Ender install failed");
+        items.setStackInSlot(0, ender);
+        tick(bench, 80);
+        ItemStack damp = items.getStackInSlot(4);
+        require(damp.getItem() == ModContent.DAMP_NULLS[2].get(), "an empty Null with a DampNull-safe upgrade made nothing");
+        require(DeepNullUpgrades.has(damp, DeepNullUpgradeType.ENDER), "the Ender Upgrade did not carry over");
+        require(items.getStackInSlot(0).isEmpty() && items.getStackInSlot(1).isEmpty(), "the inputs were not used");
     }
 
 }
