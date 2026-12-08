@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.InteractionResult;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.BlockHitResult;
@@ -67,20 +68,37 @@ public class DeepNullDockBlock extends BaseEntityBlock {
                 }
                 return InteractionResult.sidedSuccess(world.isClientSide);
             }
-            if (docked) {
-                if (!world.isClientSide) {
-                    ItemStack removed = dock.removeNull();
-                    if (!player.addItem(removed)) player.drop(removed, false);
-                }
-                return InteractionResult.sidedSuccess(world.isClientSide);
-            }
-            return InteractionResult.PASS;
+            return docked ? retrieveNull(world, dock, player) : InteractionResult.PASS;
         }
         if (docked && dock.getNull().getItem() instanceof DeepNullItem && hand == InteractionHand.MAIN_HAND) {
             if (!world.isClientSide && player instanceof ServerPlayer) DeepNullMenuProvider.openDock((ServerPlayer) player, dock);
             return InteractionResult.sidedSuccess(world.isClientSide);
         }
         return InteractionResult.PASS;
+    }
+
+    /** Hands the docked Null to the player, or drops it when their inventory is full. */
+    public static InteractionResult retrieveNull(Level world, DeepNullDockBlockEntity dock, Player player) {
+        if (!world.isClientSide) {
+            ItemStack removed = dock.removeNull();
+            if (!player.addItem(removed)) player.drop(removed, false);
+        }
+        return InteractionResult.sidedSuccess(world.isClientSide);
+    }
+
+    /**
+     * Vanilla skips Block.use while sneaking with an item in hand, so Shift + right-click with an item would never
+     * reach the dock. This callback runs before that check on both sides and takes the Null back itself.
+     */
+    public static void registerSneakRetrieval() {
+        UseBlockCallback.EVENT.register(DeepNullDockBlock::sneakRetrieve);
+    }
+
+    public static InteractionResult sneakRetrieve(Player player, Level world, InteractionHand hand, BlockHitResult hit) {
+        if (!player.isSecondaryUseActive() || player.isSpectator() || player.getItemInHand(hand).isEmpty()) return InteractionResult.PASS;
+        BlockEntity tile = world.getBlockEntity(hit.getBlockPos());
+        if (!(tile instanceof DeepNullDockBlockEntity) || ((DeepNullDockBlockEntity) tile).getNull().isEmpty()) return InteractionResult.PASS;
+        return retrieveNull(world, (DeepNullDockBlockEntity) tile, player);
     }
 
     @Override
