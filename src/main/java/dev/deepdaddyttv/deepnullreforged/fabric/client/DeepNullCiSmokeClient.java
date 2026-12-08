@@ -33,6 +33,16 @@ public final class DeepNullCiSmokeClient {
         }
 
         if (isSmokeSuccessScreen(screen)) {
+            for (var binding : minecraft.options.keyMappings) {
+                if (binding.getName().startsWith("key.gui_") && binding.getName().endsWith("_action.desc")) {
+                    throw new IllegalStateException("GUI mouse actions must not register global key mappings");
+                }
+            }
+            if (!dev.deepdaddyttv.deepnullreforged.client.ClientModEvents.isPrimaryGuiButton(0)
+                    || !dev.deepdaddyttv.deepnullreforged.client.ClientModEvents.isSecondaryGuiButton(1)
+                    || !dev.deepdaddyttv.deepnullreforged.client.ClientModEvents.isTertiaryGuiButton(2)) {
+                throw new IllegalStateException("GUI mouse actions no longer match screen buttons");
+            }
             stopRequested = true;
             DeepNullReforged.LOGGER.info("DeepNull Fabric CI smoke: client reached menu screen {}, shutting down", screenName);
             minecraft.stop();
