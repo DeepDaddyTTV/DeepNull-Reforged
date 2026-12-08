@@ -55,8 +55,6 @@ code { background: var(--slot); border: 1px solid var(--line); border-radius: 4p
 .spin { position: relative; margin: 0; aspect-ratio: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; --t: var(--tier-redstone); }
 .spin::before { content: ""; position: absolute; inset: 12%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--t) 45%, transparent) 0%, transparent 68%); filter: blur(18px); transition: background .8s; }
 .spin canvas { position: relative; width: 100% !important; height: 100% !important; display: block; }
-.spin-still { position: absolute; inset: 30%; width: 40%; height: 40%; image-rendering: pixelated; }
-.spin.live .spin-still { display: none; }
 
 .spin figcaption { position: absolute; left: -20px; right: -20px; bottom: -14px; text-align: center; font: 700 12px "Pixelify Sans", sans-serif; color: var(--mute); }
 .spin-tier { color: var(--t); transition: color .8s; text-shadow: 0 1px 0 #000; }
