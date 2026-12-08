@@ -15,9 +15,27 @@ import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 
 public final class CommonEvents {
     private static final int THROWN_ITEM_PICKUP_DELAY_TICKS = 20 * 5;
+
+    /**
+     * Minecraft skips a block's use when the player sneaks with an item in hand, so a crouching
+     * right-click on a filled dock would place the held item instead of taking the Null back.
+     * Let the dock handle it; an empty dock keeps the normal behaviour.
+     */
+    @SubscribeEvent
+    public void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        Player player = event.getEntity();
+        if (!player.isSecondaryUseActive() || event.getItemStack().isEmpty()) {
+            return;
+        }
+        if (event.getLevel().getBlockEntity(event.getPos()) instanceof DeepNullDockBlockEntity dock && dock.hasStoredDeepNull()) {
+            event.setUseBlock(TriState.TRUE);
+        }
+    }
 
     @SubscribeEvent
     public void onItemToss(ItemTossEvent event) {
