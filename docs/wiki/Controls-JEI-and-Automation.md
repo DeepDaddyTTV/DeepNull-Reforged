@@ -15,6 +15,7 @@ This page covers controls, transfer behavior, JEI, EMI and REI integration, and 
 - `Alt + Click`: set selected slot in the GUI
 - `Alt + Arrow`: move items around in the GUI
 - `Ctrl + Click`: cycle extraction mode
+- A slot keeps its extraction setting after it empties, so the next item put there gets the same setting
 - `P + Click`: cycle placement mode
 
 ## DampNull Controls
