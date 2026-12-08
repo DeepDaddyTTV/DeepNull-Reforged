@@ -142,6 +142,36 @@ public final class DockEnergyGameTests {
         helper.succeed();
     }
 
+    /**
+     * Cost check for what an external storage (AE2 storage bus or Refined Storage External Storage) does when it
+     * polls a docked DeepNull: read every slot's resource and amount. Logged for comparison runs.
+     */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void docked_storage_scan_stays_cheap(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        fillWithNamedStacks(dock.createInventory());
+        var storage = (net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>) dock.getTransferStorages().items();
+        int iterations = 2_000;
+        long checksum = 0;
+        long start = System.nanoTime();
+        for (int i = 0; i < iterations; i++) {
+            for (int slot = 0; slot < storage.getSlotCount(); slot++) {
+                var view = storage.getSlot(slot);
+                if (!view.getResource().isBlank()) {
+                    checksum += view.getAmount();
+                }
+            }
+        }
+        double micros = (System.nanoTime() - start) / 1000.0 / iterations;
+        dev.deepdaddyttv.deepnullreforged.DeepNullReforged.LOGGER.info("Docked storage scan: {} us per full scan of {} slots", String.format(java.util.Locale.ROOT, "%.1f", micros), storage.getSlotCount());
+        helper.assertTrue(checksum > 0, "The scan saw the stored items");
+        helper.assertTrue(micros < 1_000, "A full external-storage scan must cost well under a millisecond, was " + micros + " us");
+        helper.succeed();
+    }
+
     private static void fillWithNamedStacks(DeepNullInventory inventory) {
         var items = net.minecraft.core.registries.BuiltInRegistries.ITEM.stream()
                 .filter(item -> item != net.minecraft.world.item.Items.AIR && !(item instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem))
