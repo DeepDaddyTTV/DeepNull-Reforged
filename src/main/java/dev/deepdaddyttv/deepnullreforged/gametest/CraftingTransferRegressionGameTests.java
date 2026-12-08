@@ -32,6 +32,12 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
+import net.minecraft.server.level.ServerLevel;
 
 import static net.minecraft.world.item.Items.CHEST;
 import static net.minecraft.world.item.Items.CRAFTING_TABLE;
@@ -53,7 +59,7 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         inventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 4));
         inventory.setCustomExtractionMinimum(0, 0);
 
-        InventoryMenu menu = new InventoryMenu(player.getInventory(), false, player);
+        InventoryMenu menu = player.inventoryMenu;
         RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.planTransfer(menu, player, recipe, false) != null, "2x2 JEI transfer should detect carried DeepNull ingredients");
@@ -122,7 +128,7 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         inventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 4));
         inventory.setCustomExtractionMinimum(0, 0);
 
-        InventoryMenu menu = new InventoryMenu(player.getInventory(), false, player);
+        InventoryMenu menu = player.inventoryMenu;
         RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.planTransfer(menu, player, recipe, false) != null, "2x2 JEI transfer should detect a carried DeepNull from the main inventory");
@@ -157,6 +163,7 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         inventory.setCustomExtractionMinimum(0, 0);
 
         CraftingMenu menu = new CraftingMenu(0, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(net.minecraft.core.BlockPos.ZERO)));
+        player.containerMenu = menu;
         RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:chest");
 
         DeepNullCraftingTransferSupport.TransferPlan plan = DeepNullCraftingTransferSupport.planTransfer(menu, player, recipe, true);
@@ -205,6 +212,7 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         inventory.setCustomExtractionMinimum(0, 0);
 
         CraftingMenu menu = new CraftingMenu(0, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(net.minecraft.core.BlockPos.ZERO)));
+        player.containerMenu = menu;
         RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:chest");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.planTransfer(menu, player, recipe, false) != null, "3x3 JEI transfer should detect carried DeepNull ingredients");
@@ -253,7 +261,7 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         );
         secondaryInventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 10));
 
-        InventoryMenu menu = new InventoryMenu(player.getInventory(), false, player);
+        InventoryMenu menu = player.inventoryMenu;
         for (int i = 0; i < menu.getCraftSlots().getContainerSize(); i++) {
             menu.getCraftSlots().setItem(i, new ItemStack(OAK_PLANKS, 1));
         }
@@ -276,7 +284,7 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         ItemStack sourceDeepNull = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
         player.getInventory().setItem(0, sourceDeepNull);
 
-        InventoryMenu menu = new InventoryMenu(player.getInventory(), false, player);
+        InventoryMenu menu = player.inventoryMenu;
         for (int i = 0; i < menu.getCraftSlots().getContainerSize(); i++) {
             menu.getCraftSlots().setItem(i, new ItemStack(OAK_PLANKS, 1));
         }
@@ -302,7 +310,7 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         DeepNullInventory sourceInventory = new DeepNullInventory(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, sourceDeepNull, helper.getLevel().registryAccess(), null);
         sourceInventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 8));
 
-        InventoryMenu menu = new InventoryMenu(player.getInventory(), false, player);
+        InventoryMenu menu = player.inventoryMenu;
         RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "2x2 JEI transfer should succeed when both the DeepNull and player inventory contain matching items");
@@ -322,7 +330,7 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         DeepNullInventory sourceInventory = new DeepNullInventory(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, sourceDeepNull, helper.getLevel().registryAccess(), null);
         sourceInventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 8));
 
-        InventoryMenu menu = new InventoryMenu(player.getInventory(), false, player);
+        InventoryMenu menu = player.inventoryMenu;
         RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "2x2 JEI transfer should succeed before leftovers are returned");
@@ -347,7 +355,7 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         DeepNullInventory sourceInventory = new DeepNullInventory(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, sourceDeepNull, helper.getLevel().registryAccess(), null);
         sourceInventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 8));
 
-        InventoryMenu menu = new InventoryMenu(player.getInventory(), false, player);
+        InventoryMenu menu = player.inventoryMenu;
         RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "2x2 JEI transfer should succeed when player inventory provides the ingredients first");
@@ -373,7 +381,7 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         sourceInventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 5));
         sourceInventory.setCustomExtractionMinimum(0, 1);
 
-        InventoryMenu menu = new InventoryMenu(player.getInventory(), false, player);
+        InventoryMenu menu = player.inventoryMenu;
         RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "JEI transfer should use extractable DeepNull stock when extraction rules allow it");
@@ -387,8 +395,10 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         blockedInventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 4));
         blockedInventory.setCustomExtractionMinimum(0, 1);
 
-        InventoryMenu blockedMenu = new InventoryMenu(player.getInventory(), false, player);
-        helper.assertTrue(DeepNullCraftingTransferSupport.planTransfer(blockedMenu, player, recipe, false) == null, "JEI transfer planning should fail when only non-extractable DeepNull stock remains");
+        // The first transfer funded the grid. Consume it before testing a second transfer.
+        var resultSlot = menu.getSlot(menu.getResultSlotIndex());
+        resultSlot.onTake(player, resultSlot.remove(1));
+        helper.assertTrue(DeepNullCraftingTransferSupport.planTransfer(menu, player, recipe, false) == null, "JEI transfer planning should fail when only non-extractable DeepNull stock remains");
         helper.succeed();
     }
 
@@ -402,7 +412,7 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         sourceInventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 8));
         sourceInventory.setCustomExtractionMinimum(0, 0);
 
-        InventoryMenu menu = new InventoryMenu(player.getInventory(), false, player);
+        InventoryMenu menu = player.inventoryMenu;
         RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "JEI transfer should populate the crafting grid before close-return fallback is exercised");
@@ -435,18 +445,21 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         sourceInventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 8));
         sourceInventory.setCustomExtractionMinimum(0, 0);
 
-        InventoryMenu menu = new InventoryMenu(player.getInventory(), false, player);
+        CraftingMenu menu = new CraftingMenu(43, player.getInventory(),
+                ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(net.minecraft.core.BlockPos.ZERO)));
+        player.containerMenu = menu;
+        var grid = DeepNullCraftingTransferSupport.resolveContext(menu).craftMatrix();
         RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "JEI transfer should populate the crafting grid before the close-return payload is exercised");
 
         List<ItemStack> snapshot = new ArrayList<>();
-        for (int i = 0; i < menu.getCraftSlots().getContainerSize(); i++) {
-            ItemStack stack = menu.getCraftSlots().getItem(i).copy();
+        for (int i = 0; i < grid.getContainerSize(); i++) {
+            ItemStack stack = grid.getItem(i).copy();
             snapshot.add(stack);
             if (!stack.isEmpty()) {
                 player.getInventory().placeItemBackInInventory(stack.copy());
-                menu.getCraftSlots().setItem(i, ItemStack.EMPTY);
+                grid.setItem(i, ItemStack.EMPTY);
             }
         }
 
@@ -482,7 +495,7 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
         sourceInventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 4));
         sourceInventory.setCustomExtractionMinimum(0, 0);
 
-        InventoryMenu menu = new InventoryMenu(player.getInventory(), false, player);
+        InventoryMenu menu = player.inventoryMenu;
         RecipeHolder<CraftingRecipe> recipe = recipe(helper.getLevel(), "minecraft:crafting_table");
 
         helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "JEI transfer should populate the crafting grid before the Crafting Tweaks clear handler runs");

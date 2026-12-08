@@ -5,38 +5,49 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullSlotDomain;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoneworksMaterial;
+import dev.deepdaddyttv.deepnullreforged.inventory.TransferDirectionMode;
+import dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import dev.deepdaddyttv.deepnullreforged.client.input.CharacterEvent;
+import dev.deepdaddyttv.deepnullreforged.client.input.KeyEvent;
+import dev.deepdaddyttv.deepnullreforged.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.items.SlotItemHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.items.SlotItemHandler;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
 
-public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
+public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implements StorageActionResultListener, ExtractionEditResultListener {
+    private static final List<NullShortcutController.Action> SHORTCUT_ACTIONS = List.of(
+            NullShortcutController.Action.SWAP,
+            NullShortcutController.Action.MERGE,
+            NullShortcutController.Action.CLEAR,
+            NullShortcutController.Action.SELECT,
+            NullShortcutController.Action.CYCLE
+    );
     private static final int BASE_IMAGE_WIDTH = 202;
     private static final int ENERGY_IMAGE_WIDTH = 252;
     private static final int INFO_PANEL_WIDTH = 146;
@@ -53,7 +64,6 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
     private static final ResourceLocation DIALOGUE_INACTIVE_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_dialogue_inactive.png");
     private static final ResourceLocation PLUS_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_plus_button.png");
     private static final ResourceLocation MINUS_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_minus_button.png");
-    private static final ResourceLocation EXTRACT_DIALOG_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_extract_mode_dialogue_box.png");
     private static final ResourceLocation INFO_TAB_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_info_tab.png");
     private static final int TAB_BUTTON_U = 98;
     private static final int INFO_BUTTON_V = 16;
@@ -91,44 +101,64 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
     private static final int PLUS_BUTTON_V = 47;
     private static final int MINUS_BUTTON_U = 54;
     private static final int MINUS_BUTTON_V = 55;
-    private static final int EXTRACT_DIALOG_TEXTURE_SIZE = 128;
-    private static final int EXTRACT_DIALOG_U = 11;
-    private static final int EXTRACT_DIALOG_V = 35;
-    private static final int EXTRACT_DIALOG_WIDTH = 106;
-    private static final int EXTRACT_DIALOG_HEIGHT = 42;
-    private static final int EXTRACT_DIALOG_TITLE_X = 8;
-    private static final int EXTRACT_DIALOG_TITLE_Y = 7;
-    private static final int EXTRACT_DIALOG_CONTROLS_Y = 18;
+    private static final int EXTRACT_DIALOG_WIDTH = 166;
+    private static final int EXTRACT_DIALOG_HEIGHT = 76;
+    private static final int EXTRACT_FIELD_WIDTH = 70;
+    private static final int EXTRACT_FIELD_HEIGHT = 15;
+    private static final int EXTRACT_FIELD_INSET = 4;
+    private static final int EXTRACT_TRACK_COLOR = 0xFF465462;
+    private static final int EXTRACT_SLIDER_PADDING = 12;
+    private static final int EXTRACT_SLIDER_Y = 29;
+    private static final int EXTRACT_SLIDER_HEIGHT = 9;
+    private static final int EXTRACT_BUTTON_WIDTH = 38;
+    private static final int EXTRACT_BUTTON_HEIGHT = 13;
 
     private final ResourceLocation backgroundTexture;
     private final int baseImageWidth;
     private final boolean integratedEnergyGui;
     private int latchedReorderSlot = -1;
+    private final NullShortcutController shortcutController = new NullShortcutController(8);
+    private final InfoPanelScroll infoScroll = new InfoPanelScroll();
+    private final NullShortcutActionAnimations shortcutAnimations = new NullShortcutActionAnimations();
+    private final Map<Long, PendingStorageAction> pendingStorageActions = new HashMap<>();
+    private long nextStorageNonce = 1L;
+    private int pendingSwapSlot = -1;
+    private int pendingMergeSlot = -1;
+    private int pendingClearSlot = -1;
+    private ItemStack pendingClearIdentity = ItemStack.EMPTY;
     private boolean shiftQuickMoveDragging;
     private int shiftQuickMoveButton = -1;
     private final Set<Integer> shiftQuickMovedSlots = new HashSet<>();
     private boolean infoPanelOpen;
     private boolean stoneworksPanelOpen;
-    private Button lockButton;
     private EditBox stoneworksAmountBox;
     private EditBox customExtractionBox;
+    private boolean tertiaryClickCaptured;
     private int customExtractionSlot = -1;
     private int customExtractionAnchorX;
     private int customExtractionAnchorY;
     private int customExtractionInitialValue;
+    private ItemExtractionMode customExtractionInitialMode = ItemExtractionMode.KEEP_NONE;
+    private ItemExtractionMode customExtractionMode = ItemExtractionMode.KEEP_NONE;
     private boolean customExtractionApplyAll;
+    private float infoTextScale = 1F;
+    private long nextExtractionEditId = 1L;
+    private long activeExtractionEditId = Long.MIN_VALUE;
+    private boolean extractionEditReady;
+    private boolean extractionSliderDragging;
+    private boolean suppressExtractionResponder;
 
     public DeepNullScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
+        this.imageWidth = imageWidthFor(menu);
+        this.imageHeight = imageHeightFor(menu);
         this.integratedEnergyGui = menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade();
         this.baseImageWidth = integratedEnergyGui ? ENERGY_IMAGE_WIDTH : BASE_IMAGE_WIDTH;
-        this.imageWidth = baseImageWidth;
-        this.imageHeight = 141 + Math.max(0, menu.getTier().rows() - 1) * 21;
+        this.backgroundTexture = integratedEnergyGui ? integratedEnergyTexture(menu) : menu.getTier().guiTexture();
         this.inventoryLabelX = integratedEnergyGui ? INTEGRATED_LAYOUT_LABEL_X : 7;
         this.inventoryLabelY = this.imageHeight - 103;
         this.titleLabelX = 7;
         this.titleLabelY = 6;
-        this.backgroundTexture = integratedEnergyGui ? integratedEnergyTexture() : menu.getTier().guiTexture();
     }
 
     @Override
@@ -136,68 +166,368 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         super.init();
         latchedReorderSlot = -1;
         clearShiftQuickMoveState();
-        stoneworksAmountBox = new EditBox(font, 0, 0, DIALOGUE_WIDTH - (DIALOGUE_TEXT_PADDING_X * 2), DIALOGUE_TEXTBOX_HEIGHT, Component.translatable("dn.stoneworks_amount.desc"));
+
+        stoneworksAmountBox = addRenderableWidget(new EditBox(
+                font,
+                0,
+                0,
+                DIALOGUE_WIDTH - (DIALOGUE_TEXT_PADDING_X * 2),
+                DIALOGUE_TEXTBOX_HEIGHT,
+                Component.translatable("dn.stoneworks_amount.desc")
+        ));
         stoneworksAmountBox.setMaxLength(10);
         stoneworksAmountBox.setBordered(false);
         stoneworksAmountBox.setTextColor(0xFFFFFFFF);
         stoneworksAmountBox.setTextColorUneditable(0xFFFFFFFF);
-        stoneworksAmountBox.setFilter(value -> value.chars().allMatch(Character::isDigit));
-        stoneworksAmountBox.setResponder(this::onStoneworksAmountChanged);
-        addWidget(stoneworksAmountBox);
-        customExtractionBox = new EditBox(font, 0, 0, DIALOGUE_WIDTH - (DIALOGUE_TEXT_PADDING_X * 2), DIALOGUE_TEXTBOX_HEIGHT, Component.translatable("dn.custom_extract_amount.desc"));
+        stoneworksAmountBox.setResponder(value -> {
+            String sanitized = sanitizeDigits(stoneworksAmountBox, value);
+            if (sanitized.equals(value)) {
+                onStoneworksAmountChanged(sanitized);
+            }
+        });
+
+        customExtractionBox = addWidget(new EditBox(
+                font,
+                0,
+                0,
+                EXTRACT_FIELD_WIDTH - 2 * EXTRACT_FIELD_INSET,
+                font.lineHeight,
+                Component.translatable("dn.custom_extract_amount.desc")
+        ));
         customExtractionBox.setMaxLength(10);
         customExtractionBox.setBordered(false);
         customExtractionBox.setTextColor(0xFFFFFFFF);
         customExtractionBox.setTextColorUneditable(0xFFFFFFFF);
-        customExtractionBox.setFilter(value -> value.chars().allMatch(Character::isDigit));
+        customExtractionBox.setResponder(value -> {
+            String sanitized = sanitizeDigits(customExtractionBox, value);
+            if (sanitized.equals(value)) {
+                onCustomExtractionAmountChanged(sanitized);
+            }
+        });
         customExtractionBox.visible = false;
         customExtractionBox.active = false;
-        addWidget(customExtractionBox);
-        if (menu.getDankInventory().supportsLocking()) {
-            lockButton = Button.builder(lockLabel(), button -> {
-                        boolean next = !menu.getDankInventory().isLocked();
-                        menu.getDankInventory().setLocked(next);
-                        button.setMessage(lockLabel());
-                        PacketDistributor.sendToServer(new DeepNullPayloads.MenuLockPayload(next));
-                    })
-                    .bounds(leftPos + baseImageWidth - 54, topPos - 20, 50, 18)
-                    .build();
-            addRenderableWidget(lockButton);
-        }
+
         updateStoneworksAmountBox();
     }
 
     @Override
-    protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
-        guiGraphics.blit(backgroundTexture, leftPos, topPos, 0.0F, 0.0F, baseImageWidth, imageHeight, 256, 256);
+    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+        graphics.blit(backgroundTexture, leftPos, topPos, 0.0F, 0.0F, baseImageWidth, imageHeight, 256, 256);
         if (integratedEnergyGui) {
-            renderIntegratedEnergyFill(guiGraphics);
+            renderIntegratedEnergyFill(graphics);
         }
 
-        int selectedSlot = menu.getDankInventory().getSelectedSlot();
-        if (selectedSlot >= 0 && selectedSlot < menu.getStorageSlotCount()) {
-            Slot slot = menu.slots.get(selectedSlot);
-            guiGraphics.renderOutline(leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18, menu.getTier().ordinalId() == 0 ? 0xFFE7B623 : 0xFFD8DCE5);
-        }
-
+        highlightSelectedSlot(graphics);
         for (int slotIndex = 0; slotIndex < menu.getStorageSlotCount(); slotIndex++) {
             Slot slot = menu.slots.get(slotIndex);
-            if (isFluidView()) {
-                renderFluidSlot(guiGraphics, slotIndex, leftPos + slot.x, topPos + slot.y);
-            } else if (slot.hasItem()) {
-                drawModeMarkers(guiGraphics, slotIndex, leftPos + slot.x, topPos + slot.y);
+            if (slot.hasItem()) {
+                drawModeMarkers(graphics, slotIndex, leftPos + slot.x, topPos + slot.y);
             }
         }
-        renderIconButtons(guiGraphics);
+        renderIconButtons(graphics);
     }
 
     @Override
-    protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        guiGraphics.drawString(font, title, titleLabelX, titleLabelY, 0xFFFFFFFF, false);
-        guiGraphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFFFFFFFF, false);
-        if (lockButton != null) {
-            lockButton.setMessage(lockLabel());
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        renderBackground(graphics, mouseX, mouseY, partialTick);
+        super.render(graphics, mouseX, mouseY, partialTick);
+
+        // Panels and editors draw above slot items, which render at z 100-300.
+        graphics.pose().pushPose();
+        graphics.pose().translate(0.0F, 0.0F, 400.0F);
+        if (infoPanelOpen) {
+            renderInfoPanel(graphics);
+        } else if (stoneworksPanelOpen) {
+            renderStoneworksPanel(graphics);
         }
+        shortcutAnimations.render(graphics, font);
+        shortcutController.render(
+                graphics,
+                font,
+                mouseX,
+                mouseY,
+                leftPos,
+                topPos,
+                baseImageWidth,
+                imageHeight,
+                SHORTCUT_ACTIONS,
+                getInfoPanelArea(),
+                this::hasPendingAction
+        );
+        if (customExtractionBox != null && customExtractionBox.visible && extractionEditReady) {
+            graphics.pose().translate(0.0F, 0.0F, 50.0F);
+            renderCustomExtractionEditor(graphics);
+            graphics.pose().translate(0.0F, 0.0F, 50.0F);
+            customExtractionBox.render(graphics, mouseX, mouseY, partialTick);
+        }
+        graphics.pose().popPose();
+
+        if (customExtractionBox == null || !customExtractionBox.visible || !isWithin(customExtractionPopupBounds(), mouseX, mouseY)) {
+            renderTooltip(graphics, mouseX, mouseY);
+        }
+        if (integratedEnergyGui) {
+            renderIntegratedCreativeEnergyTooltip(graphics, mouseX, mouseY);
+        }
+        renderIconButtonTooltip(graphics, mouseX, mouseY);
+        if (stoneworksPanelOpen) {
+            renderStoneworksTooltip(graphics, mouseX, mouseY);
+        }
+        shortcutController.renderTooltip(graphics, font, mouseX, mouseY, SHORTCUT_ACTIONS);
+    }
+
+    @Override
+    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+        InfoPanelScroll.fittedText(graphics, font, title, titleLabelX, titleLabelY,
+                NullShortcutController.titleFitWidth(topPos, baseImageWidth, titleLabelX), 0xFFFFFFFF);
+        graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFFFFFFFF, false);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        return mouseClicked(new MouseButtonEvent(mouseX, mouseY, button), false);
+    }
+
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        NullShortcutController.Action chip = shortcutController.handleClick(event.x(), event.y(), event.button(), SHORTCUT_ACTIONS);
+        if (chip != null) {
+            if (shortcutController.isArmed(chip)) {
+                cancelPendingExcept(chip);
+            } else {
+                cancelAllPendingActions();
+            }
+            return true;
+        }
+        if (shortcutController.consumedLastClick()) {
+            return true;
+        }
+        if (ClientModEvents.isTertiaryGuiButton(event.button()) && captureTertiaryClick(event.x(), event.y())) {
+            return true;
+        }
+        if (customExtractionBox != null && customExtractionBox.visible) {
+            if (handleCustomExtractionEditorClick(event)) {
+                return true;
+            }
+            if (!isWithin(customExtractionEditorBounds(), event.x(), event.y())) {
+                closeCustomExtractionEditor(true);
+            }
+        }
+
+        Slot slot = findSlotAt(event.x(), event.y());
+        if (pendingClearSlot >= 0 && (slot == null || slot.index != pendingClearSlot)) {
+            clearPendingClear();
+        }
+        if (handleIconButtonClick(event)) {
+            return true;
+        }
+        if (stoneworksPanelOpen && handleStoneworksAmountClick(event)) {
+            return true;
+        }
+        if (stoneworksPanelOpen && ClientModEvents.isPrimaryGuiButton(event.button())) {
+            StoneworksMaterial material = stoneworksMaterialAt(event.x(), event.y());
+            if (material != null) {
+                menu.toggleStoneworksMonitoring(material);
+                PacketDistributor.sendToServer(new DeepNullPayloads.MenuStoneworksTogglePayload(material.ordinal()));
+                return true;
+            }
+        }
+
+        clearShiftQuickMoveState();
+        boolean shouldBeginShiftQuickMoveDrag = canStartShiftQuickMoveDrag(slot, event.button());
+        if (slot instanceof DeepNullMenu.StorageSlot && handleShortcutSlotClick(slot.index, event.button())) {
+            return true;
+        }
+        if (slot instanceof DeepNullMenu.StorageSlot && slot.hasItem()) {
+            if (ScreenActions.handle(this, slot.index, event.button())) {
+                return true;
+            }
+        }
+        if (shouldBeginShiftQuickMoveDrag) {
+            shiftQuickMoveDragging = true;
+            shiftQuickMoveButton = event.button();
+            shiftQuickMovedSlots.add(slot.index);
+        }
+
+        boolean handled = super.mouseClicked(event.x(), event.y(), event.button());
+        if (!handled) {
+            clearShiftQuickMoveState();
+        }
+        return handled;
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        return mouseDragged(new MouseButtonEvent(mouseX, mouseY, button), dragX, dragY);
+    }
+
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (extractionSliderDragging && customExtractionBox != null && customExtractionBox.visible) {
+            setExtractionSliderFromMouse(event.x());
+            return true;
+        }
+        if (shiftQuickMoveDragging && event.button() == shiftQuickMoveButton && isShiftDown() && menu.getCarried().isEmpty()) {
+            Slot hovered = findSlotAt(event.x(), event.y());
+            if (canShiftQuickMoveSlot(hovered) && shiftQuickMovedSlots.add(hovered.index)) {
+                slotClicked(hovered, hovered.index, event.button(), ClickType.QUICK_MOVE);
+                return true;
+            }
+        }
+        return super.mouseDragged(event.x(), event.y(), event.button(), dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        return mouseReleased(new MouseButtonEvent(mouseX, mouseY, button));
+    }
+
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (extractionSliderDragging) {
+            extractionSliderDragging = false;
+            return true;
+        }
+        clearShiftQuickMoveState();
+        if (ClientModEvents.isTertiaryGuiButton(event.button()) && releaseTertiaryClick()) {
+            return true;
+        }
+        return super.mouseReleased(event.x(), event.y(), event.button());
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (scrollY != 0.0D && customExtractionBox != null && customExtractionBox.visible
+                && isWithin(customExtractionPopupBounds(), mouseX, mouseY)) {
+            int current = NullExtractionPresets.indexOf(customExtractionMode, parseCustomExtractionAmount());
+            setExtractionPreset(current + (scrollY > 0.0D ? 1 : -1));
+            return true;
+        }
+        if (scrollY != 0 && infoPanelOpen && isWithin(getInfoPanelArea(), mouseX, mouseY)) {
+            infoScroll.wheel(scrollY);
+            return true;
+        }
+        Slot slot = findSlotAt(mouseX, mouseY);
+        if (scrollY != 0.0D && shortcutController.activeAction(SHORTCUT_ACTIONS) == NullShortcutController.Action.CYCLE
+                && slot instanceof DeepNullMenu.StorageSlot && slot.hasItem()) {
+            requestStorageAction(scrollY > 0.0D ? NullStorageAction.CYCLE_FORWARD : NullStorageAction.CYCLE_BACKWARD, slot.index, slot.index);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return keyPressed(new KeyEvent(keyCode, scanCode, modifiers));
+    }
+
+    public boolean keyPressed(KeyEvent event) {
+        if (customExtractionBox != null && customExtractionBox.isFocused()) {
+            if (event.isConfirmation()) {
+                closeCustomExtractionEditor(true);
+                return true;
+            }
+            if (event.isEscape()) {
+                closeCustomExtractionEditor(true);
+                cancelAllPendingActions();
+                return true;
+            }
+            return customExtractionBox.keyPressed(event.key(), event.scancode(), event.modifiers()) || super.keyPressed(event.key(), event.scancode(), event.modifiers());
+        }
+        if (stoneworksAmountBox != null && stoneworksAmountBox.isFocused()) {
+            if (stoneworksAmountBox.keyPressed(event.key(), event.scancode(), event.modifiers())) {
+                return true;
+            }
+            return super.keyPressed(event.key(), event.scancode(), event.modifiers());
+        }
+        if (shortcutController.handleEscape(event.key())) {
+            cancelAllPendingActions();
+            return true;
+        }
+        if (ClientModEvents.GUI_TERTIARY_ACTION.matches(event.key(), event.scancode())
+                && handleStorageTertiary(ClientGameEvents.scaledMouseX(minecraft),
+                        ClientGameEvents.scaledMouseY(minecraft))) {
+            return true;
+        }
+        NullShortcutController.Action pressedAction = shortcutController.handleKeyPressed(event, SHORTCUT_ACTIONS);
+        if (shortcutController.isActive(NullShortcutController.Action.SWAP)) {
+            int sourceSlot = getReorderSourceSlot();
+            int targetSlot = getReorderTargetSlot(sourceSlot, event.key());
+            if (sourceSlot >= 0 && targetSlot >= 0) {
+                latchedReorderSlot = targetSlot;
+                requestStorageAction(NullStorageAction.SWAP, sourceSlot, targetSlot);
+                return true;
+            }
+        }
+        if (pressedAction != null) {
+            return true;
+        }
+        return super.keyPressed(event.key(), event.scancode(), event.modifiers());
+    }
+
+    @Override
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        return keyReleased(new KeyEvent(keyCode, scanCode, modifiers));
+    }
+
+    public boolean keyReleased(KeyEvent event) {
+        shortcutController.handleKeyReleased(event, SHORTCUT_ACTIONS);
+        if (shortcutController.shouldCancelPendingOnRelease(NullShortcutController.Action.SWAP)) {
+            latchedReorderSlot = -1;
+            pendingSwapSlot = -1;
+        }
+        if (shortcutController.shouldCancelPendingOnRelease(NullShortcutController.Action.MERGE)) {
+            pendingMergeSlot = -1;
+        }
+        if (shortcutController.shouldCancelPendingOnRelease(NullShortcutController.Action.CLEAR)) {
+            clearPendingClear();
+        }
+        return super.keyReleased(event.key(), event.scancode(), event.modifiers());
+    }
+
+    @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        return charTyped(new CharacterEvent(codePoint, modifiers));
+    }
+
+    public boolean charTyped(CharacterEvent event) {
+        if (customExtractionBox != null && customExtractionBox.isFocused()) {
+            return customExtractionBox.charTyped(event.codepoint(), event.modifiers());
+        }
+        if (stoneworksAmountBox != null && stoneworksAmountBox.isFocused()) {
+            return stoneworksAmountBox.charTyped(event.codepoint(), event.modifiers());
+        }
+        return super.charTyped(event.codepoint(), event.modifiers());
+    }
+
+    @Override
+    public void containerTick() {
+        super.containerTick();
+        if (pendingClearSlot >= 0
+                && (shortcutController.activeAction(SHORTCUT_ACTIONS) != NullShortcutController.Action.CLEAR
+                || !validStorageSlot(pendingClearSlot)
+                || !ItemStack.matches(menu.getDankInventory().getStackInSlot(pendingClearSlot), pendingClearIdentity))) {
+            clearPendingClear();
+        }
+        if (!shortcutController.isKeyHeld(NullShortcutController.Action.SWAP)
+                && !shortcutController.isActive(NullShortcutController.Action.SWAP)) {
+            latchedReorderSlot = -1;
+        }
+        if (!isShiftDown()) {
+            clearShiftQuickMoveState();
+        }
+        updateStoneworksAmountBox();
+        updateCustomExtractionBox();
+    }
+
+    public boolean suppressesStorageSlotContents(Slot slot) {
+        if (!isStorageItemSlot(slot) || slot.getItem().isEmpty()) {
+            return false;
+        }
+        if (shortcutAnimations.suppressesItemSlot(slot.index)) {
+            return true;
+        }
+        if (customExtractionBox != null && customExtractionBox.visible) {
+            Rect2i slotRect = new Rect2i(leftPos + slot.x, topPos + slot.y, 16, 16);
+            return intersects(customExtractionPopupBounds(), slotRect);
+        }
+        return false;
     }
 
     @Override
@@ -208,12 +538,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         }
 
         Component countLine = Component.literal("")
-                .append(label(
-                        "dn.count.desc",
-                        menu.getDankInventory().supportsLocking() && menu.getDankInventory().isLocked()
-                                ? Component.translatable("dn.infinite.desc")
-                                : Component.literal(DeepNullCountFormatter.formatExact(stack.getCount()))
-                ))
+                .append(label("dn.count.desc", countText(stack)))
                 .withStyle(ChatFormatting.GRAY);
 
         if (tooltip.isEmpty()) {
@@ -223,179 +548,45 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         return tooltip;
     }
 
-    @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-        if (infoPanelOpen) {
-            renderInfoPanel(guiGraphics);
-        } else if (stoneworksPanelOpen) {
-            renderStoneworksPanel(guiGraphics, mouseX, mouseY, partialTick);
-        }
-        if (customExtractionBox != null && customExtractionBox.visible) {
-            renderCustomExtractionEditor(guiGraphics, mouseX, mouseY, partialTick);
-        }
-        renderTooltip(guiGraphics, mouseX, mouseY);
-        renderOutputModeButtonTooltip(guiGraphics, mouseX, mouseY);
-        renderStorageTooltip(guiGraphics, mouseX, mouseY);
-        if (integratedEnergyGui) {
-            renderIntegratedCreativeEnergyTooltip(guiGraphics, mouseX, mouseY);
-        }
-        if (stoneworksPanelOpen) {
-            renderStoneworksTooltip(guiGraphics, mouseX, mouseY);
+    private void highlightSelectedSlot(GuiGraphics graphics) {
+        int selectedSlot = menu.getDankInventory().getSelectedSlot();
+        if (selectedSlot >= 0 && selectedSlot < menu.getStorageSlotCount()) {
+            Slot slot = menu.slots.get(selectedSlot);
+            int start = selectedPaletteColor(0x48);
+            int end = selectedPaletteColor(0x18);
+            graphics.fillGradient(leftPos + slot.x - 1, topPos + slot.y - 1, leftPos + slot.x + 17, topPos + slot.y + 17, start, end);
+            graphics.renderOutline(leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18, selectedPaletteColor(0xFF));
         }
     }
 
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (!isFluidView() && ClientModEvents.isTertiaryGuiButton(button)) {
-            if (handleBlockedMiddleClick(mouseX, mouseY)) {
-                return true;
-            }
-        }
-        if (customExtractionBox != null && customExtractionBox.visible) {
-            if (handleCustomExtractionEditorClick(mouseX, mouseY, button)) {
-                return true;
-            }
-            if (!isWithin(customExtractionEditorBounds(), mouseX, mouseY)) {
-                closeCustomExtractionEditor(true);
-            }
-        }
-        Slot slot = hoveredSlot;
-        if (handleIconButtonClick(mouseX, mouseY, button)) {
-            return true;
-        }
-        if (stoneworksPanelOpen && handleStoneworksAmountClick(mouseX, mouseY, button)) {
-            return true;
-        }
-        if (stoneworksPanelOpen && ClientModEvents.isPrimaryGuiButton(button)) {
-            StoneworksMaterial material = stoneworksMaterialAt(mouseX, mouseY);
-            if (material != null) {
-                menu.toggleStoneworksMonitoring(material);
-                PacketDistributor.sendToServer(new DeepNullPayloads.MenuStoneworksTogglePayload(material.ordinal()));
-                return true;
-            }
-        }
-        clearShiftQuickMoveState();
-        boolean shouldBeginShiftQuickMoveDrag = canStartShiftQuickMoveDrag(slot, button);
-        boolean fluidStorageClick = isFluidView() && slot instanceof DeepNullMenu.FluidStorageSlot;
-        if ((slot instanceof DeepNullMenu.StorageSlot && slot.hasItem()) || fluidStorageClick) {
-            int storageSlot = slot.index;
-            if (ScreenActions.handle(this, storageSlot, button)) {
-                return true;
-            }
-        }
-        if (shouldBeginShiftQuickMoveDrag) {
-            shiftQuickMoveDragging = true;
-            shiftQuickMoveButton = button;
-            shiftQuickMovedSlots.add(slot.index);
-        }
-        boolean handled = super.mouseClicked(mouseX, mouseY, button);
-        if (!handled) {
-            clearShiftQuickMoveState();
-        }
-        return handled;
-    }
-
-    @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (shiftQuickMoveDragging && button == shiftQuickMoveButton && Screen.hasShiftDown() && menu.getCarried().isEmpty()) {
-            Slot hoveredSlot = findSlotAt(mouseX, mouseY);
-            if (canShiftQuickMoveSlot(hoveredSlot) && shiftQuickMovedSlots.add(hoveredSlot.index)) {
-                slotClicked(hoveredSlot, hoveredSlot.index, button, ClickType.QUICK_MOVE);
-                return true;
-            }
-        }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
-    }
-
-    @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        clearShiftQuickMoveState();
-        if (!isFluidView() && ClientModEvents.isTertiaryGuiButton(button) && handleBlockedMiddleRelease(mouseX, mouseY)) {
-            return true;
-        }
-        return super.mouseReleased(mouseX, mouseY, button);
-    }
-
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (customExtractionBox != null && customExtractionBox.isFocused()) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER || keyCode == GLFW.GLFW_KEY_TAB) {
-                closeCustomExtractionEditor(true);
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                closeCustomExtractionEditor(false);
-                return true;
-            }
-            return customExtractionBox.keyPressed(keyCode, scanCode, modifiers);
-        }
-        if (stoneworksAmountBox != null && stoneworksAmountBox.isFocused()) {
-            if (stoneworksAmountBox.keyPressed(keyCode, scanCode, modifiers)) {
-                return true;
-            }
-            return super.keyPressed(keyCode, scanCode, modifiers);
-        }
-        if (!isFluidView() && Screen.hasAltDown()) {
-            int sourceSlot = getReorderSourceSlot();
-            int targetSlot = getReorderTargetSlot(sourceSlot, keyCode);
-            if (sourceSlot >= 0 && targetSlot >= 0 && menu.moveStorageSlot(sourceSlot, targetSlot)) {
-                latchedReorderSlot = targetSlot;
-                PacketDistributor.sendToServer(new DeepNullPayloads.MenuReorderPayload(sourceSlot, targetSlot));
-                return true;
-            }
-        }
-        return super.keyPressed(keyCode, scanCode, modifiers);
-    }
-
-    @Override
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_LEFT_ALT || keyCode == GLFW.GLFW_KEY_RIGHT_ALT || !Screen.hasAltDown()) {
-            latchedReorderSlot = -1;
-        }
-        return super.keyReleased(keyCode, scanCode, modifiers);
-    }
-
-    @Override
-    public boolean charTyped(char codePoint, int modifiers) {
-        if (customExtractionBox != null && customExtractionBox.isFocused()) {
-            return customExtractionBox.charTyped(codePoint, modifiers);
-        }
-        if (stoneworksAmountBox != null && stoneworksAmountBox.isFocused()) {
-            return stoneworksAmountBox.charTyped(codePoint, modifiers);
-        }
-        return super.charTyped(codePoint, modifiers);
-    }
-
-    @Override
-    protected void containerTick() {
-        super.containerTick();
-        if (!Screen.hasAltDown()) {
-            latchedReorderSlot = -1;
-        }
-        if (!Screen.hasShiftDown()) {
-            clearShiftQuickMoveState();
-        }
-        updateStoneworksAmountBox();
-        updateCustomExtractionBox();
+    private int selectedPaletteColor(int alpha) {
+        int rgb = switch (menu.getTier()) {
+            case REDSTONE -> 0xD44848;
+            case LAPIS -> 0x4878D4;
+            case IRON -> 0xD8DCE5;
+            case GOLD -> 0xE7B623;
+            case DIAMOND -> 0x42C8D8;
+            case EMERALD -> 0x3ED47A;
+            case CREATIVE -> 0xC767E8;
+        };
+        return (alpha << 24) | rgb;
     }
 
     private boolean canStartShiftQuickMoveDrag(Slot slot, int button) {
-        if ((button != 0 && button != 1) || !Screen.hasShiftDown() || !menu.getCarried().isEmpty()) {
+        if ((button != 0 && button != 1) || !isShiftDown() || !menu.getCarried().isEmpty()) {
             return false;
         }
         return canShiftQuickMoveSlot(slot);
     }
 
     private boolean canShiftQuickMoveSlot(Slot slot) {
-        if (slot == null || !slot.hasItem()) {
+        if (slot == null || !slot.hasItem() || minecraft == null || minecraft.player == null) {
             return false;
         }
         int index = slot.index;
         return index >= menu.getPlayerInventorySlotStartIndex()
                 && index < menu.getPlayerInventorySlotStartIndex() + menu.getPlayerSlotCount()
-                && slot.mayPickup(Minecraft.getInstance().player);
+                && slot.mayPickup(minecraft.player);
     }
 
     private Slot findSlotAt(double mouseX, double mouseY) {
@@ -413,92 +604,45 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         shiftQuickMovedSlots.clear();
     }
 
-    private void renderIntegratedEnergyFill(GuiGraphics guiGraphics) {
+    private void renderIntegratedEnergyFill(GuiGraphics graphics) {
         int capacity = menu.getDisplayedEnergyCapacity();
         int stored = menu.getDisplayedEnergyStored();
         if (capacity <= 0 || stored <= 0) {
             return;
         }
 
-        int maxFillHeight = imageHeight;
-        int fillHeight = Math.max(1, Math.round(maxFillHeight * Math.min(1.0F, stored / (float) capacity)));
+        int fillHeight = Math.max(1, Math.round(imageHeight * Math.min(1.0F, stored / (float) capacity)));
         int drawY = topPos + (imageHeight - fillHeight);
         int sourceY = imageHeight - fillHeight;
-        guiGraphics.blit(
-                integratedEnergyFillTexture(),
-                leftPos,
-                drawY,
-                0.0F,
-                sourceY,
-                baseImageWidth,
-                fillHeight,
-                256,
-                256
-        );
+        graphics.blit(integratedEnergyFillTexture(), leftPos, drawY, 0.0F, sourceY, baseImageWidth, fillHeight, 256, 256);
     }
 
-    private void renderIntegratedCreativeEnergyTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    private void renderIntegratedCreativeEnergyTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (!menu.hasEnergyUpgrade()) {
             return;
         }
-        int x = leftPos;
-        int y = topPos;
-        if (mouseX < x || mouseX >= x + ENERGY_TOOLTIP_WIDTH || mouseY < y || mouseY >= y + imageHeight) {
+        if (mouseX < leftPos || mouseX >= leftPos + ENERGY_TOOLTIP_WIDTH || mouseY < topPos || mouseY >= topPos + imageHeight) {
             return;
         }
 
-        List<Component> tooltip = List.of(
-                Component.translatable("dn.energy.desc"),
-                Component.literal(menu.getDisplayedEnergyStored() + " / " + menu.getDisplayedEnergyCapacity() + " FE"),
-                Component.translatable("dn.charging.desc").append(": ").append(Component.translatable(menu.isChargingEnabledDisplayed() ? "dn.enabled.desc" : "dn.disabled.desc"))
+        graphics.renderComponentTooltip(
+                font,
+                List.of(
+                        Component.translatable("dn.energy.desc"),
+                        Component.literal(menu.getDisplayedEnergyStored() + " / " + menu.getDisplayedEnergyCapacity() + " FE"),
+                        Component.translatable("dn.charging.desc").append(": ").append(Component.translatable(menu.isChargingEnabledDisplayed() ? "dn.enabled.desc" : "dn.disabled.desc"))
+                ),
+                mouseX,
+                mouseY
         );
-        guiGraphics.renderTooltip(font, tooltip, Optional.empty(), mouseX, mouseY);
     }
 
-    private void drawModeMarkers(GuiGraphics guiGraphics, int slotIndex, int x, int y) {
-        guiGraphics.fill(x, y, x + 16, y + 2, extractionColor(slotIndex));
-        guiGraphics.fill(x, y + 14, x + 16, y + 16, placementColor(slotIndex));
+    private void drawModeMarkers(GuiGraphics graphics, int slotIndex, int x, int y) {
+        graphics.fill(x, y, x + 16, y + 2, extractionColor(slotIndex));
+        graphics.fill(x, y + 14, x + 16, y + 16, placementColor(slotIndex));
         if (menu.getDankInventory().isTagMatchingEnabled(slotIndex)) {
-            guiGraphics.fill(x + 12, y + 2, x + 16, y + 6, 0xFF39C6DD);
+            graphics.fill(x + 12, y + 2, x + 16, y + 6, 0xFF39C6DD);
         }
-    }
-
-    private boolean isFluidView() {
-        return false;
-    }
-
-    private void renderFluidSlot(GuiGraphics guiGraphics, int slotIndex, int x, int y) {
-        FluidStack fluidStack = menu.getDankInventory().getFluidInSlot(slotIndex);
-        if (fluidStack.isEmpty()) {
-            return;
-        }
-
-        TextureAtlasSprite sprite = ClientFluidRendering.getStillSprite(fluidStack);
-        int tint = ClientFluidRendering.getTint(fluidStack);
-        if (sprite == null) {
-            guiGraphics.fill(x, y, x + 16, y + 16, tint == 0 ? 0xFF3AA7FF : tint);
-        } else {
-            float alpha = ((tint >> 24) & 0xFF) / 255.0F;
-            float red = ((tint >> 16) & 0xFF) / 255.0F;
-            float green = ((tint >> 8) & 0xFF) / 255.0F;
-            float blue = (tint & 0xFF) / 255.0F;
-            guiGraphics.blit(x, y, 0, 16, 16, sprite, red, green, blue, alpha <= 0.0F ? 1.0F : alpha);
-        }
-
-        guiGraphics.fill(x, y, x + 16, y + 16, 0x33000000);
-        String amount = fluidAmountText(fluidStack);
-        guiGraphics.drawString(font, amount, x + 16 - font.width(amount), y + 9, 0xFFFFFFFF, true);
-    }
-
-    private String fluidAmountText(FluidStack fluidStack) {
-        if (fluidStack.isEmpty()) {
-            return "";
-        }
-        if (fluidStack.getAmount() == Integer.MAX_VALUE) {
-            return "inf";
-        }
-        int buckets = fluidStack.getAmount() / 1000;
-        return Integer.toString(Math.max(1, buckets));
     }
 
     private int extractionColor(int slotIndex) {
@@ -522,71 +666,56 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         };
     }
 
-    private void renderInfoPanel(GuiGraphics guiGraphics) {
+    private void renderInfoPanel(GuiGraphics graphics) {
         Slot slot = getContextSlot();
-        int panelX = infoPanelX();
+        Rect2i area = getInfoPanelArea();
+        int panelX = area.getX();
+        int panelWidth = area.getWidth();
         int panelY = infoPanelY();
-        int textX = panelX + 14;
-        int lineY = panelY + 12;
-        int textWidth = INFO_TAB_WIDTH - 24;
-
-        guiGraphics.blit(INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
-        guiGraphics.drawString(font, infoPanelTitle(), textX, lineY, 0xFFFFFFFF, false);
-        lineY += 18;
-
-        if (isFluidView()) {
-            renderFluidInfoPanel(guiGraphics, slot, panelX, panelY);
-            return;
+        graphics.blit(INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, panelWidth, INFO_TAB_HEIGHT, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
+        InfoPanelScroll.fittedText(graphics, font, infoPanelTitle(), panelX + 14, panelY + 12, panelWidth - 22, 0xFFFFFFFF);
+        infoTextScale = InfoPanelScroll.textScale(panelWidth, (int) minecraft.getWindow().getGuiScale());
+        try {
+            infoScroll.draw(graphics, slot == null || !slot.hasItem() ? -1 : slot.index,
+                    panelX + INFO_PANEL_PADDING, panelY + 30, panelX + panelWidth - INFO_PANEL_PADDING,
+                    panelY + INFO_TAB_HEIGHT - INFO_PANEL_PADDING, y -> renderInfoBody(graphics, slot, panelX, y, panelWidth));
+        } finally {
+            infoTextScale = 1F;
         }
+    }
+
+    private int renderInfoBody(GuiGraphics graphics, Slot slot, int panelX, int startY, int panelWidth) {
+        int textX = panelX + InfoPanelScroll.textInset(panelWidth);
+        int lineY = startY;
+        int textWidth = InfoPanelScroll.textWidth(panelWidth);
 
         if (slot == null || !slot.hasItem() || !(slot instanceof SlotItemHandler)) {
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.hover_for_details.desc"), textX, lineY, textWidth, 0xFFC9D0DB);
+            lineY = drawWrapped(graphics, Component.translatable("dn.hover_for_details.desc"), textX, lineY, textWidth, 0xFFC9D0DB);
             lineY += 4;
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.alt_click_set.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.alt_arrow_move.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.middle_click_custom_extract.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.ctrl_click_change.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.p_click_toggle.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(graphics, Component.translatable("dn.alt_click_set.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(graphics, Component.translatable("dn.alt_arrow_move.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(graphics, Component.translatable("dn.middle_click_custom_extract.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(graphics, Component.translatable("dn.ctrl_click_change.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(graphics, Component.translatable("dn.p_click_toggle.desc"), textX, lineY, textWidth, 0xFF99A5B5);
             lineY += 4;
-            drawWrapped(guiGraphics, Component.translatable("dn.upgrades_hint.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            return;
+            return drawWrapped(graphics, Component.translatable("dn.upgrades_hint.desc"), textX, lineY, textWidth, 0xFF99A5B5);
         }
 
         int storageSlot = slot.index;
         ItemStack stack = slot.getItem();
         int itemX = textX;
-        textX = panelX + 34;
-        guiGraphics.renderItem(stack.copyWithCount(1), itemX, lineY);
-        lineY = drawWrapped(guiGraphics, Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(storageSlot + 1)), textX, lineY, INFO_TAB_WIDTH - 40, 0xFFE8EDF5);
-        lineY = drawWrapped(guiGraphics, stack.getHoverName(), textX, lineY, INFO_TAB_WIDTH - 40, 0xFFFFFFFF);
-        lineY += 4;
-        lineY = drawWrapped(guiGraphics, label("dn.count.desc", countText(stack)), textX - 20, lineY, textWidth, 0xFFE8EDF5);
-        lineY = drawWrapped(guiGraphics, label("dn.extract.desc", menu.getDankInventory().getExtractionTooltip(storageSlot)), textX - 20, lineY, textWidth, 0xFFE8EDF5);
-        lineY = drawWrapped(guiGraphics, label("dn.place.desc", menu.getDankInventory().getPlacementMode(storageSlot).tooltip()), textX - 20, lineY, textWidth, 0xFFE8EDF5);
-        lineY = drawWrapped(guiGraphics, label("dn.tag_matching.desc", tagText(storageSlot)), textX - 20, lineY, textWidth, 0xFFE8EDF5);
-        renderUpgradeSummary(guiGraphics, panelX, panelY);
-    }
-
-    private void renderFluidInfoPanel(GuiGraphics guiGraphics, Slot slot, int panelX, int panelY) {
-        int slotIndex = slot == null ? menu.getDankInventory().getSelectedSlot() : slot.index;
-        FluidStack fluidStack = slotIndex >= 0 && slotIndex < menu.getStorageSlotCount()
-                ? menu.getDankInventory().getFluidInSlot(slotIndex)
-                : FluidStack.EMPTY;
-
-        int lineY = panelY + 22;
-        lineY = drawWrapped(guiGraphics, Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(Math.max(1, slotIndex + 1))), panelX + INFO_PANEL_PADDING, lineY, INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2), 0xFFE8EDF5);
-        if (fluidStack.isEmpty()) {
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.empty.desc"), panelX + INFO_PANEL_PADDING, lineY, INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2), 0xFFFFFFFF);
-            lineY += 4;
-            drawWrapped(guiGraphics, Component.translatable("dn.fluid_empty_hint.desc"), panelX + INFO_PANEL_PADDING, lineY, INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2), 0xFF99A5B5);
-            return;
-        }
-
-        lineY = drawWrapped(guiGraphics, fluidStack.getHoverName(), panelX + INFO_PANEL_PADDING, lineY, INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2), 0xFFFFFFFF);
-        lineY += 4;
-        lineY = drawWrapped(guiGraphics, label("dn.amount.desc", Component.literal(fluidStack.getAmount() + " mB")), panelX + INFO_PANEL_PADDING, lineY, INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2), 0xFFE8EDF5);
-        lineY = drawWrapped(guiGraphics, label("dn.capacity.desc", Component.literal(fluidCapacityText())), panelX + INFO_PANEL_PADDING, lineY, INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2), 0xFFE8EDF5);
-        renderUpgradeSummary(guiGraphics, panelX, panelY);
+        int itemY = lineY;
+        textX += 20;
+        int besideIconWidth = Math.max(1, textWidth - 16);
+        graphics.renderItem(stack.copyWithCount(1), itemX, lineY);
+        lineY = drawWrapped(graphics, Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(storageSlot + 1)), textX, lineY, besideIconWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(graphics, stack.getHoverName(), textX, lineY, besideIconWidth, 0xFFFFFFFF);
+        lineY = Math.max(lineY, itemY + 16) + 4;
+        lineY = drawWrapped(graphics, label("dn.count.desc", countText(stack)), textX - 20, lineY, textWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(graphics, label("dn.extract.desc", menu.getDankInventory().getExtractionTooltip(storageSlot)), textX - 20, lineY, textWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(graphics, label("dn.place.desc", menu.getDankInventory().getPlacementMode(storageSlot).tooltip()), textX - 20, lineY, textWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(graphics, label("dn.tag_matching.desc", tagText(storageSlot)), textX - 20, lineY, textWidth, 0xFFE8EDF5);
+        return renderUpgradeSummary(graphics, panelX, startY + INFO_TAB_HEIGHT - 30 - INFO_PANEL_PADDING, lineY, panelWidth);
     }
 
     private Slot getContextSlot() {
@@ -594,7 +723,6 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         if (hovered != null && hovered.index >= 0 && hovered.index < menu.getStorageSlotCount()) {
             return hovered;
         }
-
         int selectedSlot = menu.getDankInventory().getSelectedSlot();
         if (selectedSlot >= 0 && selectedSlot < menu.getStorageSlotCount()) {
             return menu.slots.get(selectedSlot);
@@ -602,15 +730,15 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         return null;
     }
 
-    private Component label(String key, Component value) {
-        return Component.translatable(key).append(": ").append(value);
-    }
-
     private Component infoPanelTitle() {
         String key = menu.getDankInventory().isFluidOnly()
                 ? "item.deepnullreforged.damp_null_"
                 : "item.deepnullreforged.deep_null_";
         return Component.translatable(key + menu.getTier().ordinalId());
+    }
+
+    private Component label(String key, Component value) {
+        return Component.translatable(key).append(": ").append(value);
     }
 
     private Component countText(ItemStack stack) {
@@ -645,7 +773,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
                 : DeepNullCountFormatter.formatCompact(stack.getCount());
     }
 
-    public void renderStorageCountOverlay(GuiGraphics guiGraphics, Slot slot, String overlay) {
+    public void renderStorageCountOverlay(GuiGraphics graphics, Slot slot, String overlay) {
         if (customExtractionBox != null && customExtractionBox.visible) {
             Rect2i popup = customExtractionPopupBounds();
             Rect2i slotRect = new Rect2i(leftPos + slot.x, topPos + slot.y, 16, 16);
@@ -657,20 +785,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         int textWidth = font.width(overlay);
         int drawX = slot.x + 16 - Math.round(textWidth * scale) - 1;
         int drawY = slot.y + 16 - Math.round(font.lineHeight * scale);
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(0.0F, 0.0F, 200.0F);
-        guiGraphics.pose().translate(drawX, drawY, 0.0F);
-        guiGraphics.pose().scale(scale, scale, 1.0F);
-        guiGraphics.drawString(font, overlay, 0, 0, 0xFFFFFFFF, true);
-        guiGraphics.pose().popPose();
-    }
-
-    private Component trim(Component component, int maxWidth) {
-        return Component.literal(font.plainSubstrByWidth(component.getString(), maxWidth));
-    }
-
-    private Component lockLabel() {
-        return Component.translatable(menu.getDankInventory().isLocked() ? "dn.unlock.desc" : "dn.lock.desc");
+        graphics.pose().pushPose();
+        graphics.pose().translate(drawX, drawY, 0.0F);
+        graphics.pose().scale(scale, scale, 1.0F);
+        graphics.drawString(font, overlay, 0, 0, 0xFFFFFFFF, true);
+        graphics.pose().popPose();
     }
 
     private Component chargingLabel() {
@@ -678,132 +797,26 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
     }
 
     private Component transferLockLabel() {
-        return Component.translatable("dn.item_output_mode.desc")
-                .append(": ")
-                .append(Component.translatable(menu.getDankInventory().getTransferOutputMode().translationKey()));
+        return ClientUiText.transferOutputModeMessage(false, menu.getDankInventory().getTransferOutputMode());
     }
 
-    public dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode toggleTransferOutputMode() {
-        var next = menu.getDankInventory().cycleTransferOutputMode();
+    public TransferOutputMode toggleTransferOutputMode() {
+        TransferOutputMode next = menu.getDankInventory().cycleTransferOutputMode();
         PacketDistributor.sendToServer(new DeepNullPayloads.MenuTransferModePayload(next.ordinal()));
         return next;
     }
 
-    public dev.deepdaddyttv.deepnullreforged.inventory.TransferDirectionMode toggleTransferDirectionMode() {
-        var next = menu.getDankInventory().cycleTransferDirectionMode();
+    public TransferDirectionMode toggleTransferDirectionMode() {
+        TransferDirectionMode next = menu.getDankInventory().cycleTransferDirectionMode();
         PacketDistributor.sendToServer(new DeepNullPayloads.MenuTransferDirectionPayload(next.ordinal()));
         return next;
     }
 
-    private int measurePanelHeight(Slot slot) {
-        if (isFluidView()) {
-            return measureFluidPanelHeight(slot);
-        }
-
-        int contentLines = 0;
-        if (slot == null || !slot.hasItem() || !(slot instanceof SlotItemHandler)) {
-            contentLines += wrappedLineCount(Component.translatable("dn.hover_for_details.desc"), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-            contentLines += wrappedLineCount(Component.translatable("dn.alt_click_set.desc"), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-            contentLines += wrappedLineCount(Component.translatable("dn.alt_arrow_move.desc"), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-            contentLines += wrappedLineCount(Component.translatable("dn.middle_click_custom_extract.desc"), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-            contentLines += wrappedLineCount(Component.translatable("dn.ctrl_click_change.desc"), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-            contentLines += wrappedLineCount(Component.translatable("dn.p_click_toggle.desc"), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-            contentLines += wrappedLineCount(Component.translatable("dn.upgrades_hint.desc"), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-            return 22 + (contentLines * INFO_PANEL_LINE_HEIGHT) + 10;
-        }
-
-        int storageSlot = slot.index;
-        ItemStack stack = slot.getItem();
-        contentLines += wrappedLineCount(Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(storageSlot + 1)), INFO_PANEL_WIDTH - 34);
-        contentLines += wrappedLineCount(stack.getHoverName(), INFO_PANEL_WIDTH - 34);
-        contentLines += wrappedLineCount(label("dn.count.desc", countText(stack)), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-        contentLines += wrappedLineCount(label("dn.extract.desc", menu.getDankInventory().getExtractionTooltip(storageSlot)), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-        contentLines += wrappedLineCount(label("dn.place.desc", menu.getDankInventory().getPlacementMode(storageSlot).tooltip()), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-        contentLines += wrappedLineCount(label("dn.tag_matching.desc", tagText(storageSlot)), INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2));
-        contentLines += upgradeSummaryLineCount();
-        return 22 + (contentLines * INFO_PANEL_LINE_HEIGHT) + 16;
+    private int drawWrapped(GuiGraphics graphics, Component component, int x, int y, int maxWidth, int color) {
+        return InfoPanelScroll.drawWrapped(graphics, font, component, x, y, maxWidth, color, INFO_PANEL_LINE_HEIGHT, infoTextScale);
     }
 
-    private int measureFluidPanelHeight(Slot slot) {
-        int width = INFO_PANEL_WIDTH - (INFO_PANEL_PADDING * 2);
-        int contentLines = wrappedLineCount(Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(Math.max(1, (slot == null ? menu.getDankInventory().getSelectedSlot() : slot.index) + 1))), width);
-        int slotIndex = slot == null ? menu.getDankInventory().getSelectedSlot() : slot.index;
-        FluidStack fluidStack = slotIndex >= 0 && slotIndex < menu.getStorageSlotCount()
-                ? menu.getDankInventory().getFluidInSlot(slotIndex)
-                : FluidStack.EMPTY;
-        if (fluidStack.isEmpty()) {
-            contentLines += wrappedLineCount(Component.translatable("dn.empty.desc"), width);
-            contentLines += wrappedLineCount(Component.translatable("dn.fluid_empty_hint.desc"), width);
-        } else {
-            contentLines += wrappedLineCount(fluidStack.getHoverName(), width);
-            contentLines += wrappedLineCount(label("dn.amount.desc", Component.literal(fluidStack.getAmount() + " mB")), width);
-            contentLines += wrappedLineCount(label("dn.capacity.desc", Component.literal(fluidCapacityText())), width);
-            contentLines += upgradeSummaryLineCount();
-        }
-        return 22 + (contentLines * INFO_PANEL_LINE_HEIGHT) + 16;
-    }
-
-    private int drawWrapped(GuiGraphics guiGraphics, Component component, int x, int y, int maxWidth, int color) {
-        for (FormattedCharSequence line : font.split(component, maxWidth)) {
-            guiGraphics.drawString(font, line, x, y, color, false);
-            y += INFO_PANEL_LINE_HEIGHT;
-        }
-        return y;
-    }
-
-    private int wrappedLineCount(Component component, int maxWidth) {
-        return Math.max(1, font.split(component, maxWidth).size());
-    }
-
-    private void renderStorageTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        if (!isFluidView()) {
-            return;
-        }
-
-        Slot hovered = hoveredSlot;
-        if (!(hovered instanceof DeepNullMenu.FluidStorageSlot) || hovered.index < 0 || hovered.index >= menu.getStorageSlotCount()) {
-            return;
-        }
-
-        FluidStack fluidStack = menu.getDankInventory().getFluidInSlot(hovered.index);
-        if (fluidStack.isEmpty()) {
-            guiGraphics.renderTooltip(
-                    font,
-                    List.of(
-                            Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(hovered.index + 1)),
-                            Component.translatable("dn.empty.desc"),
-                            Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText()))
-                    ),
-                    java.util.Optional.empty(),
-                    mouseX,
-                    mouseY
-            );
-            return;
-        }
-
-        guiGraphics.renderTooltip(
-                font,
-                List.of(
-                        fluidStack.getHoverName(),
-                        Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(hovered.index + 1)),
-                        Component.translatable("dn.amount.desc").append(": ").append(Component.literal(fluidStack.getAmount() + " mB")),
-                        Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText()))
-                ),
-                java.util.Optional.empty(),
-                mouseX,
-                mouseY
-        );
-    }
-
-    private void renderOutputModeButtonTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        int x = leftPos + baseImageWidth - 1;
-        if (!isWithin(mouseX, mouseY, x, topPos + 59, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
-            return;
-        }
-        guiGraphics.renderTooltip(font, transferLockLabel(), mouseX, mouseY);
-    }
-
-    private void renderUpgradeSummary(GuiGraphics guiGraphics, int panelX, int panelY) {
+    private int renderUpgradeSummary(GuiGraphics graphics, int panelX, int footerBottom, int textBottom, int panelWidth) {
         List<DeepNullUpgradeType> installed = new ArrayList<>();
         for (DeepNullUpgradeType type : DeepNullUpgradeType.values()) {
             if (menu.hasUpgrade(type)) {
@@ -811,32 +824,24 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
             }
         }
         if (installed.isEmpty()) {
-            return;
+            return textBottom;
         }
 
         int innerLeft = panelX + INFO_PANEL_PADDING;
-        int innerWidth = INFO_TAB_WIDTH - (INFO_PANEL_PADDING * 2);
+        int innerWidth = panelWidth - (INFO_PANEL_PADDING * 2);
         int perRow = Math.max(1, (innerWidth + INFO_UPGRADE_ICON_GAP) / (INFO_UPGRADE_ICON_SIZE + INFO_UPGRADE_ICON_GAP));
         int rows = (installed.size() + perRow - 1) / perRow;
-        int startY = panelY + INFO_TAB_HEIGHT - INFO_PANEL_PADDING - (rows * INFO_UPGRADE_ICON_SIZE) - ((rows - 1) * INFO_UPGRADE_ICON_GAP);
+        int height = rows * INFO_UPGRADE_ICON_SIZE + (rows - 1) * INFO_UPGRADE_ICON_GAP;
+        int startY = Math.max(textBottom + 3, footerBottom - height);
 
         for (int index = 0; index < installed.size(); index++) {
             int row = index / perRow;
             int column = index % perRow;
             int x = innerLeft + column * (INFO_UPGRADE_ICON_SIZE + INFO_UPGRADE_ICON_GAP);
             int y = startY + row * (INFO_UPGRADE_ICON_SIZE + INFO_UPGRADE_ICON_GAP);
-            guiGraphics.renderItem(upgradeIcon(installed.get(index)), x, y);
+            graphics.renderItem(upgradeIcon(installed.get(index)), x, y);
         }
-    }
-
-    private int upgradeSummaryLineCount() {
-        int count = 0;
-        for (DeepNullUpgradeType type : DeepNullUpgradeType.values()) {
-            if (menu.hasUpgrade(type)) {
-                count += wrappedLineCount(Component.translatable("upgrade." + type.itemId() + ".installed"), INFO_TAB_WIDTH - 24);
-            }
-        }
-        return count;
+        return startY + height;
     }
 
     private ItemStack upgradeIcon(DeepNullUpgradeType type) {
@@ -858,32 +863,14 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         };
     }
 
-    private ResourceLocation integratedEnergyTexture() {
-        return switch (menu.getTier()) {
-            case DIAMOND -> DeepNullReforged.id("textures/gui/deepnullscreen4_energy.png");
-            case EMERALD -> DeepNullReforged.id("textures/gui/deepnullscreen5_energy.png");
-            case CREATIVE -> DeepNullReforged.id("textures/gui/deepnullscreen6_energy.png");
-            default -> menu.getTier().guiTexture();
-        };
-    }
-
-    private ResourceLocation integratedEnergyFillTexture() {
-        return switch (menu.getTier()) {
-            case DIAMOND -> DeepNullReforged.id("textures/gui/deepnullscreen4_energy_fill.png");
-            case EMERALD -> DeepNullReforged.id("textures/gui/deepnullscreen5_energy_fill.png");
-            case CREATIVE -> DeepNullReforged.id("textures/gui/deepnullscreen6_energy_fill.png");
-            default -> DeepNullReforged.id("textures/gui/deepnullscreen4_energy_fill.png");
-        };
-    }
-
-    private void renderIconButtons(GuiGraphics guiGraphics) {
+    private void renderIconButtons(GuiGraphics graphics) {
         int x = leftPos + baseImageWidth - 1;
-        renderIconButton(guiGraphics, INFO_BUTTON_TEXTURE, x, topPos + 38, INFO_BUTTON_V);
-        renderIconButton(guiGraphics, menu.getDankInventory().isTransferLocked() ? LOCK_BUTTON_ON_TEXTURE : LOCK_BUTTON_OFF_TEXTURE, x, topPos + 59, LOCK_BUTTON_V);
-        renderIconButton(guiGraphics, UPGRADE_BUTTON_TEXTURE, x, topPos + 80, UPGRADE_BUTTON_V);
+        renderIconButton(graphics, INFO_BUTTON_TEXTURE, x, topPos + 38, INFO_BUTTON_V);
+        renderIconButton(graphics, menu.getDankInventory().getTransferOutputMode().isLocked() ? LOCK_BUTTON_ON_TEXTURE : LOCK_BUTTON_OFF_TEXTURE, x, topPos + 59, LOCK_BUTTON_V);
+        renderIconButton(graphics, UPGRADE_BUTTON_TEXTURE, x, topPos + 80, UPGRADE_BUTTON_V);
         if (menu.hasEnergyUpgrade()) {
             renderIconButton(
-                    guiGraphics,
+                    graphics,
                     menu.isChargingEnabledDisplayed() ? CHARGING_BUTTON_ON_TEXTURE : CHARGING_BUTTON_OFF_TEXTURE,
                     x,
                     topPos + 101,
@@ -891,41 +878,57 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
             );
         }
         if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS)) {
-            renderIconButton(guiGraphics, STONEWORKS_BUTTON_TEXTURE, x, stoneworksButtonY(), STONEWORKS_BUTTON_V);
+            renderIconButton(graphics, STONEWORKS_BUTTON_TEXTURE, x, stoneworksButtonY(), STONEWORKS_BUTTON_V);
         }
     }
 
-    private void renderIconButton(GuiGraphics guiGraphics, ResourceLocation texture, int x, int y, int v) {
-        guiGraphics.blit(texture, x, y, TAB_BUTTON_U, v, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
+    private void renderIconButton(GuiGraphics graphics, ResourceLocation texture, int x, int y, int v) {
+        graphics.blit(texture, x, y, TAB_BUTTON_U, v, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
     }
 
-    private boolean handleIconButtonClick(double mouseX, double mouseY, int button) {
-        if (!ClientModEvents.isPrimaryGuiButton(button)) {
+    private void renderIconButtonTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        int x = leftPos + baseImageWidth - 1;
+        if (isWithin(mouseX, mouseY, x, topPos + 38, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+            graphics.renderTooltip(font, Component.translatable("dn.info.desc"), mouseX, mouseY);
+        } else if (isWithin(mouseX, mouseY, x, topPos + 59, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+            graphics.renderTooltip(font, transferLockLabel(), mouseX, mouseY);
+        } else if (isWithin(mouseX, mouseY, x, topPos + 80, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+            graphics.renderTooltip(font, Component.translatable("dn.upgrades_screen.desc"), mouseX, mouseY);
+        } else if (menu.hasEnergyUpgrade() && isWithin(mouseX, mouseY, x, topPos + 101, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+            graphics.renderTooltip(font, chargingLabel(), mouseX, mouseY);
+        } else if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS) && isWithin(mouseX, mouseY, x, stoneworksButtonY(), TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+            graphics.renderTooltip(font, Component.translatable("upgrade.stoneworks_upgrade.installed"), mouseX, mouseY);
+        }
+    }
+
+    private boolean handleIconButtonClick(MouseButtonEvent event) {
+        if (!ClientModEvents.isPrimaryGuiButton(event.button())) {
             return false;
         }
         int x = leftPos + baseImageWidth - 1;
-        if (isWithin(mouseX, mouseY, x, topPos + 38, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        if (isWithin(event.x(), event.y(), x, topPos + 38, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
             infoPanelOpen = !infoPanelOpen;
+            infoScroll.reset();
             if (infoPanelOpen) {
                 stoneworksPanelOpen = false;
             }
             return true;
         }
-        if (isWithin(mouseX, mouseY, x, topPos + 59, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        if (isWithin(event.x(), event.y(), x, topPos + 59, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
             toggleTransferOutputMode();
             return true;
         }
-        if (isWithin(mouseX, mouseY, x, topPos + 80, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        if (isWithin(event.x(), event.y(), x, topPos + 80, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
             PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.UPGRADES.ordinal()));
             return true;
         }
-        if (menu.hasEnergyUpgrade() && isWithin(mouseX, mouseY, x, topPos + 101, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        if (menu.hasEnergyUpgrade() && isWithin(event.x(), event.y(), x, topPos + 101, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
             boolean next = !menu.isChargingEnabledDisplayed();
             menu.getDankInventory().setChargingEnabled(next);
             PacketDistributor.sendToServer(new DeepNullPayloads.MenuChargingPayload(next));
             return true;
         }
-        if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS) && isWithin(mouseX, mouseY, x, stoneworksButtonY(), TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS) && isWithin(event.x(), event.y(), x, stoneworksButtonY(), TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
             stoneworksPanelOpen = !stoneworksPanelOpen;
             if (stoneworksPanelOpen) {
                 infoPanelOpen = false;
@@ -937,17 +940,6 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
             return true;
         }
         return false;
-    }
-
-    private static boolean isWithin(double mouseX, double mouseY, int x, int y, int width, int height) {
-        return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
-    }
-
-    public Rect2i getInfoPanelArea() {
-        if (!infoPanelOpen && !stoneworksPanelOpen) {
-            return null;
-        }
-        return new Rect2i(infoPanelX(), infoPanelY(), INFO_TAB_WIDTH, INFO_TAB_HEIGHT);
     }
 
     private int infoPanelX() {
@@ -966,16 +958,29 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         return topPos + (menu.hasEnergyUpgrade() ? 122 : 101);
     }
 
-    private void renderStoneworksPanel(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public Rect2i getInfoPanelArea() {
+        if (!infoPanelOpen && !stoneworksPanelOpen) {
+            return null;
+        }
+        if (infoPanelOpen) return InfoPanelScroll.bounds(width, leftPos, baseImageWidth, infoPanelY(), INFO_TAB_WIDTH, INFO_TAB_HEIGHT, TAB_BUTTON_WIDTH);
+        return new Rect2i(infoPanelX(), infoPanelY(), INFO_TAB_WIDTH, INFO_TAB_HEIGHT);
+    }
+
+    public Rect2i getShortcutRailArea() {
+        return shortcutController.railArea(leftPos, topPos, baseImageWidth, imageHeight, SHORTCUT_ACTIONS, getInfoPanelArea());
+    }
+
+    private void renderStoneworksPanel(GuiGraphics graphics) {
         int panelX = infoPanelX();
         int panelY = infoPanelY();
         int textX = panelX + 14;
 
-        guiGraphics.blit(INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
-        guiGraphics.drawString(font, Component.translatable("upgrade.stoneworks_upgrade.installed"), textX, panelY + 12, 0xFFFFFFFF, false);
-        guiGraphics.drawString(font, Component.translatable("dn.stoneworks_amount.desc"), textX, panelY + 30, 0xFFC9D0DB, false);
-        renderStoneworksAmountEditor(guiGraphics, mouseX, mouseY, partialTick);
-        guiGraphics.drawString(font, Component.translatable("dn.stoneworks_outputs.desc"), textX, panelY + 64, 0xFFC9D0DB, false);
+        graphics.blit(INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
+        InfoPanelScroll.fittedText(graphics, font, Component.translatable("upgrade.stoneworks_upgrade.installed"), textX, panelY + 12, INFO_TAB_WIDTH - 24, 0xFFFFFFFF);
+        graphics.drawString(font, Component.translatable("dn.stoneworks_amount.desc"), textX, panelY + 30, 0xFFC9D0DB, false);
+        renderStoneworksAmountEditor(graphics);
+        graphics.drawString(font, Component.translatable("dn.stoneworks_outputs.desc"), textX, panelY + 64, 0xFFC9D0DB, false);
+
         List<StoneworksMaterial> materials = menu.getVisibleStoneworksMaterials();
         int startX = textX;
         int startY = panelY + STONEWORKS_GRID_START_Y;
@@ -985,17 +990,17 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
             int y = startY + (index / STONEWORKS_GRID_COLUMNS) * STONEWORKS_GRID_SPACING;
             ItemStack displayStack = menu.getStoneworksDisplayStack(material);
             if (!displayStack.isEmpty()) {
-                guiGraphics.renderItem(displayStack, x, y);
+                graphics.renderItem(displayStack, x, y);
             }
             if (menu.isStoneworksMonitoring(material)) {
-                guiGraphics.renderOutline(x - 1, y - 1, 18, 18, 0xFFE7F2FF);
+                graphics.renderOutline(x - 1, y - 1, 18, 18, 0xFFE7F2FF);
             } else {
-                guiGraphics.fill(x, y, x + 16, y + 16, 0xAA000000);
+                graphics.fill(x, y, x + 16, y + 16, 0xAA000000);
             }
         }
     }
 
-    private void renderStoneworksTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    private void renderStoneworksTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         StoneworksMaterial material = stoneworksMaterialAt(mouseX, mouseY);
         if (material == null) {
             return;
@@ -1005,7 +1010,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         List<Component> tooltip = new ArrayList<>();
         tooltip.add(displayStack.isEmpty() ? Component.literal(material.name()) : displayStack.getHoverName());
         tooltip.add(Component.translatable(menu.isStoneworksMonitoring(material) ? "dn.monitoring_on.desc" : "dn.monitoring_off.desc"));
-        guiGraphics.renderTooltip(font, tooltip, Optional.empty(), mouseX, mouseY);
+        graphics.renderComponentTooltip(font, tooltip, mouseX, mouseY);
     }
 
     private StoneworksMaterial stoneworksMaterialAt(double mouseX, double mouseY) {
@@ -1079,45 +1084,49 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         if (stack.isEmpty()) {
             return;
         }
+        closeCustomExtractionEditor(true);
         customExtractionSlot = slot;
         customExtractionAnchorX = mouseX;
         customExtractionAnchorY = mouseY;
         customExtractionApplyAll = applyAll;
-        int currentMinimum = currentCustomExtractionEditorValue(slot, stack);
-        customExtractionInitialValue = currentMinimum;
-        customExtractionBox.setValue(Integer.toString(currentMinimum));
+        activeExtractionEditId = nextExtractionEditId++;
+        extractionEditReady = false;
+        extractionSliderDragging = false;
         updateCustomExtractionBox();
         customExtractionBox.visible = true;
-        customExtractionBox.active = true;
+        customExtractionBox.active = false;
         customExtractionBox.setFocused(true);
-        customExtractionBox.setCursorPosition(0);
-        customExtractionBox.setHighlightPos(customExtractionBox.getValue().length());
         if (stoneworksAmountBox != null) {
             stoneworksAmountBox.setFocused(false);
         }
+        PacketDistributor.sendToServer(new DeepNullPayloads.ExtractionEditBeginPayload(
+                menu.containerId,
+                activeExtractionEditId,
+                slot,
+                applyAll
+        ));
     }
 
-    private void closeCustomExtractionEditor(boolean apply) {
+    private void closeCustomExtractionEditor(boolean retainChanges) {
         if (customExtractionBox == null) {
             return;
         }
-        if (apply && customExtractionSlot >= 0 && customExtractionSlot < menu.getStorageSlotCount()) {
-            ItemStack stack = menu.getDankInventory().getStackInSlot(customExtractionSlot);
-            if (!stack.isEmpty() && !customExtractionBox.getValue().isEmpty()) {
-                try {
-                    int amount = Integer.parseInt(customExtractionBox.getValue());
-                    if (amount != customExtractionInitialValue) {
-                        PacketDistributor.sendToServer(new DeepNullPayloads.MenuCustomExtractionPayload(customExtractionSlot, amount, customExtractionApplyAll));
-                    }
-                } catch (NumberFormatException ignored) {
-                }
-            }
+        if (activeExtractionEditId != Long.MIN_VALUE) {
+            PacketDistributor.sendToServer(new DeepNullPayloads.ExtractionEditInvalidatePayload(
+                    menu.containerId,
+                    activeExtractionEditId
+            ));
         }
         customExtractionSlot = -1;
         customExtractionAnchorX = 0;
         customExtractionAnchorY = 0;
         customExtractionInitialValue = 0;
+        customExtractionInitialMode = ItemExtractionMode.KEEP_NONE;
+        customExtractionMode = ItemExtractionMode.KEEP_NONE;
         customExtractionApplyAll = false;
+        activeExtractionEditId = Long.MIN_VALUE;
+        extractionEditReady = false;
+        extractionSliderDragging = false;
         customExtractionBox.setFocused(false);
         customExtractionBox.visible = false;
         customExtractionBox.active = false;
@@ -1138,106 +1147,129 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
             return;
         }
         Rect2i bounds = customExtractionDialogBounds();
-        customExtractionBox.setX(bounds.getX() + DIALOGUE_TEXT_PADDING_X + 2);
-        customExtractionBox.setY(bounds.getY() + DIALOGUE_TEXT_PADDING_Y + 2);
+        customExtractionBox.setX(bounds.getX() + EXTRACT_FIELD_INSET);
+        customExtractionBox.setY(bounds.getY() + (bounds.getHeight() - font.lineHeight) / 2);
         customExtractionBox.visible = true;
-        customExtractionBox.active = true;
-        if (!customExtractionBox.isFocused()) {
-            customExtractionBox.setValue(Integer.toString(currentCustomExtractionEditorValue(customExtractionSlot, stack)));
-        }
+        customExtractionBox.active = extractionEditReady;
     }
 
-    private int currentCustomExtractionEditorValue(int slot, ItemStack stack) {
-        return switch (menu.getDankInventory().getExtractionMode(slot)) {
-            case KEEP_ALL -> Math.min(stack.getCount(), menu.getDankInventory().getSlotLimit(slot));
-            default -> menu.getDankInventory().getExtractionMinimum(slot);
-        };
-    }
 
-    private void renderStoneworksAmountEditor(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    private void renderStoneworksAmountEditor(GuiGraphics graphics) {
         if (stoneworksAmountBox == null || !stoneworksAmountBox.visible) {
             return;
         }
         Rect2i bounds = stoneworksDialogBounds();
-        renderDialogue(guiGraphics, bounds, stoneworksAmountBox.isFocused());
-        renderStepButton(guiGraphics, stoneworksMinusButtonBounds(), MINUS_BUTTON_TEXTURE, MINUS_BUTTON_U, MINUS_BUTTON_V);
-        renderStepButton(guiGraphics, stoneworksPlusButtonBounds(), PLUS_BUTTON_TEXTURE, PLUS_BUTTON_U, PLUS_BUTTON_V);
-        stoneworksAmountBox.render(guiGraphics, mouseX, mouseY, partialTick);
+        renderDialogue(graphics, bounds, stoneworksAmountBox.isFocused());
+        renderStepButton(graphics, stoneworksMinusButtonBounds(), MINUS_BUTTON_TEXTURE, MINUS_BUTTON_U, MINUS_BUTTON_V);
+        renderStepButton(graphics, stoneworksPlusButtonBounds(), PLUS_BUTTON_TEXTURE, PLUS_BUTTON_U, PLUS_BUTTON_V);
     }
 
-    private void renderCustomExtractionEditor(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    private void renderCustomExtractionEditor(GuiGraphics graphics) {
         if (customExtractionBox == null || !customExtractionBox.visible) {
             return;
         }
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(0.0F, 0.0F, 300.0F);
         Rect2i popup = customExtractionPopupBounds();
         Rect2i dialog = customExtractionDialogBounds();
-        guiGraphics.blit(EXTRACT_DIALOG_TEXTURE, popup.getX(), popup.getY(), EXTRACT_DIALOG_U, EXTRACT_DIALOG_V, EXTRACT_DIALOG_WIDTH, EXTRACT_DIALOG_HEIGHT, EXTRACT_DIALOG_TEXTURE_SIZE, EXTRACT_DIALOG_TEXTURE_SIZE);
-        Component title = Component.translatable("dn.custom_extract_limit.desc");
-        guiGraphics.drawString(font, title, popup.getX() + EXTRACT_DIALOG_TITLE_X, popup.getY() + EXTRACT_DIALOG_TITLE_Y, 0xFFFFFFFF, false);
-        renderDialogue(guiGraphics, dialog, customExtractionBox.isFocused());
-        renderStepButton(guiGraphics, customExtractionMinusButtonBounds(), MINUS_BUTTON_TEXTURE, MINUS_BUTTON_U, MINUS_BUTTON_V);
-        renderStepButton(guiGraphics, customExtractionPlusButtonBounds(), PLUS_BUTTON_TEXTURE, PLUS_BUTTON_U, PLUS_BUTTON_V);
-        customExtractionBox.render(guiGraphics, mouseX, mouseY, partialTick);
-        guiGraphics.pose().popPose();
+        graphics.fill(popup.getX(), popup.getY(), popup.getX() + popup.getWidth(), popup.getY() + popup.getHeight(), 0xF0121820);
+        graphics.renderOutline(popup.getX(), popup.getY(), popup.getWidth(), popup.getHeight(), selectedPaletteColor(0xFF));
+        Component heading = Component.translatable("dn.custom_extract_limit.desc");
+        graphics.drawString(font, heading, popup.getX() + 8, popup.getY() + 6, 0xFFFFFFFF, false);
+        if (customExtractionApplyAll) {
+            // Sits on the heading row, right-aligned, so it never collides with the number field below.
+            Component applyAll = Component.translatable("dn.apply_all.desc");
+            int labelX = popup.getX() + 8 + font.width(heading) + 6;
+            int labelWidth = popup.getX() + popup.getWidth() - 8 - labelX;
+            int drawnWidth = Math.min(labelWidth, font.width(applyAll));
+            InfoPanelScroll.fittedText(graphics, font, applyAll, popup.getX() + popup.getWidth() - 8 - drawnWidth,
+                    popup.getY() + 6, labelWidth, 0xFF9EC7FF);
+        }
+        Component modeLabel = customExtractionMode.tooltip(parseCustomExtractionAmount());
+        InfoPanelScroll.fittedText(graphics, font, modeLabel, popup.getX() + 8, popup.getY() + 17, popup.getWidth() - 32, 0xFFBAC6D4);
+
+        Rect2i slider = customExtractionSliderBounds();
+        int centerY = slider.getY() + slider.getHeight() / 2;
+        graphics.fill(slider.getX(), centerY - 1, slider.getX() + slider.getWidth(), centerY + 1, EXTRACT_TRACK_COLOR);
+        for (int index = 0; index < NullExtractionPresets.stopCount(); index++) {
+            int x = extractionStopX(slider, index);
+            graphics.fill(x - 2, centerY - 2, x + 3, centerY + 3, 0xFF718292);
+        }
+        int selectedIndex = NullExtractionPresets.indexOf(customExtractionMode, parseCustomExtractionAmount());
+        int selectedX = extractionStopX(slider, selectedIndex);
+        graphics.fill(selectedX - 3, centerY - 3, selectedX + 4, centerY + 4, selectedPaletteColor(0xFF));
+        graphics.drawString(font, Component.literal("\uD83D\uDD12"), extractionStopX(slider, NullExtractionPresets.stopCount() - 1) - 3, slider.getY() - 10, 0xFFFFFFFF, false);
+
+        graphics.fill(dialog.getX(), dialog.getY(), dialog.getX() + dialog.getWidth(), dialog.getY() + dialog.getHeight(), 0xFF1B222A);
+        graphics.renderOutline(dialog.getX(), dialog.getY(), dialog.getWidth(), dialog.getHeight(),
+                extractionEditReady && customExtractionBox.isFocused() ? selectedPaletteColor(0xFF) : EXTRACT_TRACK_COLOR);
+        drawEditorButton(graphics, customExtractionUndoButtonBounds(), Component.translatable("dn.undo.desc"), extractionEditReady);
+        drawEditorButton(graphics, customExtractionApplyButtonBounds(), Component.translatable("dn.apply.desc"), extractionEditReady);
     }
 
-    private void renderDialogue(GuiGraphics guiGraphics, Rect2i bounds, boolean active) {
+    private void drawEditorButton(GuiGraphics graphics, Rect2i bounds, Component label, boolean active) {
+        int fill = active ? 0xFF283746 : 0xFF1B222A;
+        int color = active ? 0xFFFFFFFF : 0xFF71808F;
+        graphics.fill(bounds.getX(), bounds.getY(), bounds.getX() + bounds.getWidth(), bounds.getY() + bounds.getHeight(), fill);
+        graphics.renderOutline(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight(), active ? 0xFF718BA3 : 0xFF3C4854);
+        graphics.drawString(font, label, bounds.getX() + (bounds.getWidth() - font.width(label)) / 2, bounds.getY() + 2, color, false);
+    }
+
+    private void renderDialogue(GuiGraphics graphics, Rect2i bounds, boolean active) {
         ResourceLocation texture = active ? DIALOGUE_ACTIVE_TEXTURE : DIALOGUE_INACTIVE_TEXTURE;
         int u = active ? DIALOGUE_ACTIVE_U : DIALOGUE_INACTIVE_U;
         int v = active ? DIALOGUE_ACTIVE_V : DIALOGUE_INACTIVE_V;
-        guiGraphics.blit(texture, bounds.getX(), bounds.getY(), u, v, DIALOGUE_WIDTH, DIALOGUE_HEIGHT, DIALOGUE_TEXTURE_SIZE, DIALOGUE_TEXTURE_SIZE);
+        graphics.blit(texture, bounds.getX(), bounds.getY(), u, v, DIALOGUE_WIDTH, DIALOGUE_HEIGHT, DIALOGUE_TEXTURE_SIZE, DIALOGUE_TEXTURE_SIZE);
     }
 
-    private void renderStepButton(GuiGraphics guiGraphics, Rect2i bounds, ResourceLocation texture, int u, int v) {
-        guiGraphics.blit(texture, bounds.getX(), bounds.getY(), u, v, STEP_BUTTON_SIZE, STEP_BUTTON_SIZE, STEP_BUTTON_TEXTURE_SIZE, STEP_BUTTON_TEXTURE_SIZE);
+    private void renderStepButton(GuiGraphics graphics, Rect2i bounds, ResourceLocation texture, int u, int v) {
+        graphics.blit(texture, bounds.getX(), bounds.getY(), u, v, STEP_BUTTON_SIZE, STEP_BUTTON_SIZE, STEP_BUTTON_TEXTURE_SIZE, STEP_BUTTON_TEXTURE_SIZE);
     }
 
-    private boolean handleStoneworksAmountClick(double mouseX, double mouseY, int button) {
-        if (!ClientModEvents.isPrimaryGuiButton(button) || stoneworksAmountBox == null || !stoneworksAmountBox.visible) {
+    private boolean handleStoneworksAmountClick(MouseButtonEvent event) {
+        if (!ClientModEvents.isPrimaryGuiButton(event.button()) || stoneworksAmountBox == null || !stoneworksAmountBox.visible) {
             return false;
         }
-        if (isWithin(stoneworksMinusButtonBounds(), mouseX, mouseY)) {
+        if (isWithin(stoneworksMinusButtonBounds(), event.x(), event.y())) {
             adjustStoneworksAmount(-stoneworksDialogStep());
             stoneworksAmountBox.setFocused(true);
             return true;
         }
-        if (isWithin(stoneworksPlusButtonBounds(), mouseX, mouseY)) {
+        if (isWithin(stoneworksPlusButtonBounds(), event.x(), event.y())) {
             adjustStoneworksAmount(stoneworksDialogStep());
             stoneworksAmountBox.setFocused(true);
             return true;
         }
-        if (isWithin(stoneworksDialogBounds(), mouseX, mouseY)) {
+        if (isWithin(stoneworksDialogBounds(), event.x(), event.y())) {
             stoneworksAmountBox.setFocused(true);
-            if (isWithin(mouseX, mouseY, stoneworksAmountBox.getX(), stoneworksAmountBox.getY(), stoneworksAmountBox.getWidth(), stoneworksAmountBox.getHeight())) {
-                stoneworksAmountBox.mouseClicked(mouseX, mouseY, button);
-            }
-            return true;
+            return stoneworksAmountBox.mouseClicked(event.x(), event.y(), event.button());
         }
         return false;
     }
 
-    private boolean handleCustomExtractionEditorClick(double mouseX, double mouseY, int button) {
-        if (!ClientModEvents.isPrimaryGuiButton(button) || customExtractionBox == null || !customExtractionBox.visible) {
+    private boolean handleCustomExtractionEditorClick(MouseButtonEvent event) {
+        if (!ClientModEvents.isPrimaryGuiButton(event.button()) || customExtractionBox == null || !customExtractionBox.visible) {
             return false;
         }
-        if (isWithin(customExtractionMinusButtonBounds(), mouseX, mouseY)) {
-            adjustCustomExtractionAmount(-customExtractionDialogStep());
-            customExtractionBox.setFocused(true);
+        if (isWithin(customExtractionApplyButtonBounds(), event.x(), event.y())) {
+            closeCustomExtractionEditor(true);
             return true;
         }
-        if (isWithin(customExtractionPlusButtonBounds(), mouseX, mouseY)) {
-            adjustCustomExtractionAmount(customExtractionDialogStep());
-            customExtractionBox.setFocused(true);
-            return true;
-        }
-        if (isWithin(customExtractionDialogBounds(), mouseX, mouseY)) {
-            customExtractionBox.setFocused(true);
-            if (isWithin(mouseX, mouseY, customExtractionBox.getX(), customExtractionBox.getY(), customExtractionBox.getWidth(), customExtractionBox.getHeight())) {
-                customExtractionBox.mouseClicked(mouseX, mouseY, button);
+        if (isWithin(customExtractionUndoButtonBounds(), event.x(), event.y())) {
+            if (extractionEditReady) {
+                PacketDistributor.sendToServer(new DeepNullPayloads.ExtractionEditUndoPayload(menu.containerId, activeExtractionEditId));
             }
             return true;
+        }
+        if (isWithin(customExtractionSliderBounds(), event.x(), event.y())) {
+            if (extractionEditReady) {
+                extractionSliderDragging = true;
+                customExtractionBox.setFocused(false);
+                setExtractionSliderFromMouse(event.x());
+            }
+            return true;
+        }
+        if (isWithin(customExtractionDialogBounds(), event.x(), event.y())) {
+            customExtractionBox.setFocused(true);
+            return customExtractionBox.mouseClicked(event.x(), event.y(), event.button());
         }
         return false;
     }
@@ -1251,20 +1283,6 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         }
     }
 
-    private void adjustCustomExtractionAmount(int delta) {
-        if (customExtractionSlot < 0 || customExtractionSlot >= menu.getStorageSlotCount()) {
-            return;
-        }
-        ItemStack stack = menu.getDankInventory().getStackInSlot(customExtractionSlot);
-        if (stack.isEmpty()) {
-            return;
-        }
-        int current = parseNumericBox(customExtractionBox, currentCustomExtractionEditorValue(customExtractionSlot, stack));
-        long unclamped = (long) current + delta;
-        int next = (int) Math.max(0L, Math.min((long) menu.getDankInventory().getSlotLimit(customExtractionSlot), unclamped));
-        customExtractionBox.setValue(Integer.toString(next));
-    }
-
     private int parseNumericBox(EditBox box, int fallback) {
         if (box == null || box.getValue().isEmpty()) {
             return fallback;
@@ -1276,32 +1294,110 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         }
     }
 
-    private int customExtractionDialogStep() {
-        return Screen.hasShiftDown() ? 10 : 1;
+    private int parseCustomExtractionAmount() {
+        if (customExtractionSlot < 0 || customExtractionSlot >= menu.getStorageSlotCount()) {
+            return 0;
+        }
+        return parseNumericBox(customExtractionBox, customExtractionInitialValue);
     }
 
-    boolean handleBlockedMiddleClick(double mouseX, double mouseY) {
-        if (!isWithin(mouseX, mouseY, leftPos, topPos, baseImageWidth, imageHeight)) {
-            return false;
+    private void onCustomExtractionAmountChanged(String value) {
+        if (suppressExtractionResponder || !extractionEditReady || value.isEmpty()
+                || customExtractionSlot < 0 || customExtractionSlot >= menu.getStorageSlotCount()) {
+            return;
         }
-        if (customExtractionBox != null && customExtractionBox.visible) {
-            return true;
+        int parsed;
+        try {
+            parsed = Integer.parseInt(value);
+        } catch (NumberFormatException ignored) {
+            return;
         }
+        int capacity = menu.getDankInventory().getSlotLimit(customExtractionSlot);
+        int amount = Math.max(0, Math.min(capacity, parsed));
+        if (amount != parsed) {
+            setCustomExtractionBoxValue(amount);
+        }
+        customExtractionMode = NullExtractionPresets.modeForTypedAmount(amount);
+        sendExtractionSetting(customExtractionMode, amount);
+    }
 
+    private void setExtractionSliderFromMouse(double mouseX) {
+        Rect2i bounds = customExtractionSliderBounds();
+        double progress = bounds.getWidth() <= 1
+                ? 0.0D
+                : (mouseX - bounds.getX()) / (double) bounds.getWidth();
+        int index = (int) Math.round(progress * (NullExtractionPresets.stopCount() - 1));
+        setExtractionPreset(index);
+    }
+
+    private void setExtractionPreset(int index) {
+        if (!extractionEditReady || customExtractionSlot < 0 || customExtractionSlot >= menu.getStorageSlotCount()) {
+            return;
+        }
+        int clamped = Math.max(0, Math.min(NullExtractionPresets.stopCount() - 1, index));
+        ItemExtractionMode mode = NullExtractionPresets.modeAt(clamped);
+        int amount = NullExtractionPresets.amountFor(mode, menu.getDankInventory().getSlotLimit(customExtractionSlot));
+        customExtractionMode = mode;
+        setCustomExtractionBoxValue(amount);
+        sendExtractionSetting(mode, amount);
+    }
+
+    private void sendExtractionSetting(ItemExtractionMode mode, int amount) {
+        if (!extractionEditReady || activeExtractionEditId == Long.MIN_VALUE) {
+            return;
+        }
+        PacketDistributor.sendToServer(new DeepNullPayloads.ExtractionEditSetPayload(
+                menu.containerId,
+                activeExtractionEditId,
+                mode.protocolId(),
+                amount
+        ));
+    }
+
+    private void setCustomExtractionBoxValue(int amount) {
+        if (customExtractionBox == null) {
+            return;
+        }
+        String value = Integer.toString(Math.max(0, amount));
+        if (value.equals(customExtractionBox.getValue())) {
+            return;
+        }
+        suppressExtractionResponder = true;
+        customExtractionBox.setValue(value);
+        suppressExtractionResponder = false;
+    }
+
+    private static int extractionStopX(Rect2i slider, int index) {
+        return slider.getX() + Math.round((slider.getWidth() - 1) * (index / (float) (NullExtractionPresets.stopCount() - 1)));
+    }
+
+    public boolean captureTertiaryClick(double mouseX, double mouseY) {
+        tertiaryClickCaptured = handleStorageTertiary(mouseX, mouseY);
+        return tertiaryClickCaptured;
+    }
+
+    private boolean handleStorageTertiary(double mouseX, double mouseY) {
+        if (customExtractionBox != null && customExtractionBox.visible) {
+            return isWithin(customExtractionPopupBounds(), mouseX, mouseY) || findSlotAt(mouseX, mouseY) instanceof DeepNullMenu.StorageSlot;
+        }
         Slot slot = findSlotAt(mouseX, mouseY);
-        if (slot instanceof DeepNullMenu.StorageSlot && slot.hasItem()) {
-            openCustomExtractionEditor(slot.index, (int) Math.round(mouseX), (int) Math.round(mouseY), Screen.hasControlDown());
+        if (!(slot instanceof DeepNullMenu.StorageSlot)) return false;
+        if (slot.hasItem()) {
+            openCustomExtractionEditor(slot.index, (int) Math.round(mouseX), (int) Math.round(mouseY), ScreenActions.hasControlDown());
+        } else {
+            requestStorageAction(NullStorageAction.SORT, slot.index, slot.index);
         }
         return true;
     }
 
-    boolean handleBlockedMiddleRelease(double mouseX, double mouseY) {
-        return (customExtractionBox != null && customExtractionBox.visible && isWithin(customExtractionEditorBounds(), mouseX, mouseY))
-                || isWithin(mouseX, mouseY, leftPos, topPos, baseImageWidth, imageHeight);
+    public boolean releaseTertiaryClick() {
+        boolean captured = tertiaryClickCaptured;
+        tertiaryClickCaptured = false;
+        return captured;
     }
 
     private int stoneworksDialogStep() {
-        return Screen.hasShiftDown() ? 10 : 1;
+        return isShiftDown() ? 10 : 1;
     }
 
     private Rect2i stoneworksDialogBounds() {
@@ -1323,10 +1419,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
     private Rect2i customExtractionDialogBounds() {
         Rect2i popup = customExtractionPopupBounds();
         return new Rect2i(
-                popup.getX() + ((EXTRACT_DIALOG_WIDTH - DIALOGUE_WIDTH) / 2),
-                popup.getY() + EXTRACT_DIALOG_CONTROLS_Y,
-                DIALOGUE_WIDTH,
-                DIALOGUE_HEIGHT
+                popup.getX() + ((EXTRACT_DIALOG_WIDTH - EXTRACT_FIELD_WIDTH) / 2),
+                popup.getY() + 44,
+                EXTRACT_FIELD_WIDTH,
+                EXTRACT_FIELD_HEIGHT
         );
     }
 
@@ -1342,14 +1438,24 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         return new Rect2i(x, y, EXTRACT_DIALOG_WIDTH, EXTRACT_DIALOG_HEIGHT);
     }
 
-    private Rect2i customExtractionMinusButtonBounds() {
-        Rect2i dialog = customExtractionDialogBounds();
-        return new Rect2i(dialog.getX() - DIALOGUE_BUTTON_GAP - STEP_BUTTON_SIZE, dialog.getY(), STEP_BUTTON_SIZE, STEP_BUTTON_SIZE);
+    private Rect2i customExtractionSliderBounds() {
+        Rect2i popup = customExtractionPopupBounds();
+        return new Rect2i(
+                popup.getX() + EXTRACT_SLIDER_PADDING,
+                popup.getY() + EXTRACT_SLIDER_Y,
+                popup.getWidth() - (EXTRACT_SLIDER_PADDING * 2),
+                EXTRACT_SLIDER_HEIGHT
+        );
     }
 
-    private Rect2i customExtractionPlusButtonBounds() {
-        Rect2i dialog = customExtractionDialogBounds();
-        return new Rect2i(dialog.getX() + dialog.getWidth() + DIALOGUE_BUTTON_GAP, dialog.getY(), STEP_BUTTON_SIZE, STEP_BUTTON_SIZE);
+    private Rect2i customExtractionUndoButtonBounds() {
+        Rect2i popup = customExtractionPopupBounds();
+        return new Rect2i(popup.getX() + 8, popup.getY() + popup.getHeight() - EXTRACT_BUTTON_HEIGHT - 7, EXTRACT_BUTTON_WIDTH, EXTRACT_BUTTON_HEIGHT);
+    }
+
+    private Rect2i customExtractionApplyButtonBounds() {
+        Rect2i popup = customExtractionPopupBounds();
+        return new Rect2i(popup.getX() + popup.getWidth() - EXTRACT_BUTTON_WIDTH - 8, popup.getY() + popup.getHeight() - EXTRACT_BUTTON_HEIGHT - 7, EXTRACT_BUTTON_WIDTH, EXTRACT_BUTTON_HEIGHT);
     }
 
     private Rect2i customExtractionEditorBounds() {
@@ -1367,33 +1473,276 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
                 && a.getY() + a.getHeight() > b.getY();
     }
 
-    private int getReorderSourceSlot() {
-        if (isFluidView()) {
-            return -1;
+    private static String sanitizeDigits(EditBox box, String value) {
+        StringBuilder sanitized = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char character = value.charAt(i);
+            if (Character.isDigit(character)) {
+                sanitized.append(character);
+            }
         }
+        String normalized = sanitized.toString();
+        if (!normalized.equals(value)) {
+            box.setValue(normalized);
+        }
+        return normalized;
+    }
+
+    private int getReorderSourceSlot() {
         if (latchedReorderSlot >= 0 && latchedReorderSlot < menu.getStorageSlotCount()) {
             return latchedReorderSlot;
         }
         Slot hovered = hoveredSlot;
-        if (hovered instanceof SlotItemHandler && hovered.index < menu.getStorageSlotCount()) {
+        if (hovered instanceof SlotItemHandler
+                && hovered.index < menu.getStorageSlotCount()
+                && !menu.getDankInventory().getStackInSlot(hovered.index).isEmpty()) {
             latchedReorderSlot = hovered.index;
             return hovered.index;
         }
         int selectedSlot = menu.getDankInventory().getSelectedSlot();
-        if (selectedSlot >= 0 && selectedSlot < menu.getStorageSlotCount()) {
+        if (selectedSlot >= 0
+                && selectedSlot < menu.getStorageSlotCount()
+                && !menu.getDankInventory().getStackInSlot(selectedSlot).isEmpty()) {
             latchedReorderSlot = selectedSlot;
             return selectedSlot;
         }
         return -1;
     }
 
-    private void latchReorderSlot(int slot) {
-        latchedReorderSlot = slot >= 0 && slot < menu.getStorageSlotCount() ? slot : -1;
+    private boolean handleShortcutSlotClick(int slot, int button) {
+        boolean primary = ClientModEvents.isPrimaryGuiButton(button);
+        boolean secondary = ClientModEvents.isSecondaryGuiButton(button);
+        if (!primary && !secondary) {
+            return false;
+        }
+        ItemStack stack = menu.getDankInventory().getStackInSlot(slot);
+        NullShortcutController.Action activeAction = shortcutController.activeAction(SHORTCUT_ACTIONS);
+        if (activeAction == NullShortcutController.Action.CLEAR) {
+            if (stack.isEmpty() || !primary) {
+                clearPendingClear();
+                return true;
+            }
+            if (pendingClearSlot < 0) {
+                pendingClearSlot = slot;
+                pendingClearIdentity = stack.copy();
+                return true;
+            }
+            if (pendingClearSlot != slot || !ItemStack.matches(stack, pendingClearIdentity)) {
+                clearPendingClear();
+                return true;
+            }
+            requestStorageAction(NullStorageAction.CLEAR, slot, slot);
+            return true;
+        }
+        if (activeAction == NullShortcutController.Action.SELECT) {
+            if (!stack.isEmpty()) {
+                requestStorageAction(NullStorageAction.SELECT, slot, slot);
+            }
+            return true;
+        }
+        if (activeAction == NullShortcutController.Action.CYCLE) {
+            if (!stack.isEmpty()) {
+                requestStorageAction(primary ? NullStorageAction.CYCLE_FORWARD : NullStorageAction.CYCLE_BACKWARD, slot, slot);
+            }
+            return true;
+        }
+        if (activeAction == NullShortcutController.Action.MERGE) {
+            if (stack.isEmpty()) {
+                pendingMergeSlot = -1;
+                return true;
+            }
+            if (pendingMergeSlot < 0) {
+                pendingMergeSlot = slot;
+                return true;
+            }
+            int source = pendingMergeSlot;
+            pendingMergeSlot = -1;
+            if (source != slot) {
+                requestStorageAction(NullStorageAction.MERGE, source, slot);
+            }
+            return true;
+        }
+        if (activeAction == NullShortcutController.Action.SWAP) {
+            if (pendingSwapSlot < 0) {
+                pendingSwapSlot = slot;
+                latchedReorderSlot = slot;
+                return true;
+            }
+            int source = pendingSwapSlot;
+            pendingSwapSlot = -1;
+            if (source != slot) {
+                requestStorageAction(NullStorageAction.SWAP, source, slot);
+            }
+            return true;
+        }
+        if (pendingClearSlot >= 0 && pendingClearSlot != slot) {
+            clearPendingClear();
+        }
+        return false;
     }
 
-    private String fluidCapacityText() {
-        int capacity = menu.getDankInventory().getFluidCapacity();
-        return capacity == Integer.MAX_VALUE ? Component.translatable("dn.infinite.desc").getString() : capacity + " mB";
+    private void requestStorageAction(NullStorageAction action, int sourceSlot, int targetSlot) {
+        long nonce = nextStorageNonce++;
+        ItemStack source = validStorageSlot(sourceSlot) ? menu.getDankInventory().getStackInSlot(sourceSlot).copy() : ItemStack.EMPTY;
+        ItemStack target = validStorageSlot(targetSlot) ? menu.getDankInventory().getStackInSlot(targetSlot).copy() : ItemStack.EMPTY;
+        PendingStorageAction pending = new PendingStorageAction(action, sourceSlot, targetSlot, source, target);
+        pendingStorageActions.put(nonce, pending);
+        PacketDistributor.sendToServer(new DeepNullPayloads.StorageActionRequestPayload(
+                menu.containerId,
+                nonce,
+                action.id(),
+                NullSlotDomain.ITEM_STORAGE.id(),
+                sourceSlot,
+                targetSlot
+        ));
+    }
+
+    @Override
+    public void deepNullReforged$handleStorageActionResult(DeepNullPayloads.StorageActionResultPayload payload) {
+        PendingStorageAction pending = pendingStorageActions.remove(payload.nonce());
+        if (pending == null
+                || payload.domainId() != NullSlotDomain.ITEM_STORAGE.id()
+                || payload.actionId() != pending.action().id()
+                || payload.sourceSlot() != pending.sourceSlot()
+                || payload.targetSlot() != pending.targetSlot()
+                || !payload.success()) {
+            if (pending != null) {
+                cancelPendingFor(pending.action());
+            }
+            return;
+        }
+        Rect2i sourceBounds = storageSlotBounds(pending.sourceSlot());
+        Rect2i targetBounds = storageSlotBounds(pending.targetSlot());
+        switch (pending.action()) {
+            case SWAP -> shortcutAnimations.startSwap(pending.sourceSlot(), pending.targetSlot(), pending.source(), pending.target(), sourceBounds, targetBounds);
+            case MERGE -> shortcutAnimations.startMerge(pending.sourceSlot(), pending.targetSlot(), pending.source(), pending.target(), sourceBounds, targetBounds);
+            case CLEAR -> shortcutAnimations.startDelete(pending.targetSlot(), pending.target(), targetBounds, pending.target().getItem().hashCode());
+            case SELECT -> shortcutAnimations.startSelect(pending.targetSlot(), targetBounds);
+            case CYCLE_FORWARD -> shortcutAnimations.startCycle(pending.targetSlot(), pending.target(), targetBounds, true);
+            case CYCLE_BACKWARD -> shortcutAnimations.startCycle(pending.targetSlot(), pending.target(), targetBounds, false);
+            case SORT -> { }
+        }
+        cancelPendingFor(pending.action());
+        if (pending.action() != NullStorageAction.SORT) {
+            shortcutController.clearArmed(actionFor(pending.action()));
+        }
+    }
+
+    @Override
+    public void deepNullReforged$handleExtractionEditResult(DeepNullPayloads.ExtractionEditResultPayload payload) {
+        if (payload.editId() != activeExtractionEditId) {
+            return;
+        }
+        DeepNullPayloads.ExtractionEditOperation operation = DeepNullPayloads.ExtractionEditOperation.byId(payload.operationId());
+        if (operation == null) {
+            closeCustomExtractionEditor(true);
+            return;
+        }
+        if (!payload.success()) {
+            if (operation != DeepNullPayloads.ExtractionEditOperation.INVALIDATE) {
+                closeCustomExtractionEditor(true);
+            }
+            return;
+        }
+        switch (operation) {
+            case BEGIN -> {
+                customExtractionInitialMode = ItemExtractionMode.byProtocolId(payload.modeId());
+                if (customExtractionInitialMode == null) {
+                    closeCustomExtractionEditor(true);
+                    return;
+                }
+                customExtractionMode = customExtractionInitialMode;
+                customExtractionInitialValue = payload.minimum();
+                setCustomExtractionBoxValue(customExtractionInitialValue);
+                extractionEditReady = true;
+                if (customExtractionBox != null) {
+                    customExtractionBox.active = true;
+                    customExtractionBox.setCursorPosition(0);
+                    customExtractionBox.setHighlightPos(customExtractionBox.getValue().length());
+                }
+            }
+            case UNDO -> {
+                customExtractionMode = customExtractionInitialMode;
+                setCustomExtractionBoxValue(customExtractionInitialValue);
+            }
+            case SET, INVALIDATE -> { }
+        }
+    }
+
+    private Rect2i storageSlotBounds(int slot) {
+        if (!validStorageSlot(slot)) {
+            return new Rect2i(0, 0, 16, 16);
+        }
+        Slot menuSlot = menu.slots.get(slot);
+        return new Rect2i(leftPos + menuSlot.x, topPos + menuSlot.y, 16, 16);
+    }
+
+    private boolean validStorageSlot(int slot) {
+        return slot >= 0 && slot < menu.getStorageSlotCount();
+    }
+
+    private boolean hasPendingAction(NullShortcutController.Action action) {
+        return switch (action) {
+            case SWAP -> pendingSwapSlot >= 0;
+            case MERGE -> pendingMergeSlot >= 0;
+            case CLEAR -> pendingClearSlot >= 0;
+            case SELECT, CYCLE -> false;
+        };
+    }
+
+    private void cancelPendingExcept(NullShortcutController.Action action) {
+        if (action != NullShortcutController.Action.SWAP) pendingSwapSlot = -1;
+        if (action != NullShortcutController.Action.MERGE) pendingMergeSlot = -1;
+        if (action != NullShortcutController.Action.CLEAR) clearPendingClear();
+    }
+
+    private void cancelPendingFor(NullStorageAction action) {
+        switch (action) {
+            case SWAP -> pendingSwapSlot = -1;
+            case MERGE -> pendingMergeSlot = -1;
+            case CLEAR -> clearPendingClear();
+            default -> { }
+        }
+    }
+
+    private void clearPendingClear() {
+        pendingClearSlot = -1;
+        pendingClearIdentity = ItemStack.EMPTY;
+    }
+
+    private void cancelAllPendingActions() {
+        pendingSwapSlot = -1;
+        pendingMergeSlot = -1;
+        clearPendingClear();
+        latchedReorderSlot = -1;
+    }
+
+    private static NullShortcutController.Action actionFor(NullStorageAction action) {
+        return switch (action) {
+            case SWAP -> NullShortcutController.Action.SWAP;
+            case MERGE -> NullShortcutController.Action.MERGE;
+            case CLEAR -> NullShortcutController.Action.CLEAR;
+            case SELECT -> NullShortcutController.Action.SELECT;
+            case CYCLE_FORWARD, CYCLE_BACKWARD -> NullShortcutController.Action.CYCLE;
+            case SORT -> NullShortcutController.Action.SWAP;
+        };
+    }
+
+    @Override
+    public void removed() {
+        closeCustomExtractionEditor(true);
+        shortcutAnimations.clear();
+        pendingStorageActions.clear();
+        cancelAllPendingActions();
+        shortcutController.clearAll();
+        super.removed();
+    }
+
+    private record PendingStorageAction(NullStorageAction action, int sourceSlot, int targetSlot, ItemStack source, ItemStack target) {
+    }
+
+    private void latchReorderSlot(int slot) {
+        latchedReorderSlot = slot >= 0 && slot < menu.getStorageSlotCount() ? slot : -1;
     }
 
     private int getReorderTargetSlot(int sourceSlot, int keyCode) {
@@ -1412,6 +1761,36 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         };
     }
 
+    private static boolean isWithin(double mouseX, double mouseY, int x, int y, int width, int height) {
+        return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+    }
+
+    private static int imageWidthFor(DeepNullMenu menu) {
+        return menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade() ? ENERGY_IMAGE_WIDTH : BASE_IMAGE_WIDTH;
+    }
+
+    private static int imageHeightFor(DeepNullMenu menu) {
+        return 141 + Math.max(0, menu.getTier().rows() - 1) * 21;
+    }
+
+    private static ResourceLocation integratedEnergyTexture(DeepNullMenu menu) {
+        return switch (menu.getTier()) {
+            case DIAMOND -> DeepNullReforged.id("textures/gui/deepnullscreen4_energy.png");
+            case EMERALD -> DeepNullReforged.id("textures/gui/deepnullscreen5_energy.png");
+            case CREATIVE -> DeepNullReforged.id("textures/gui/deepnullscreen6_energy.png");
+            default -> menu.getTier().guiTexture();
+        };
+    }
+
+    private ResourceLocation integratedEnergyFillTexture() {
+        return switch (menu.getTier()) {
+            case DIAMOND -> DeepNullReforged.id("textures/gui/deepnullscreen4_energy_fill.png");
+            case EMERALD -> DeepNullReforged.id("textures/gui/deepnullscreen5_energy_fill.png");
+            case CREATIVE -> DeepNullReforged.id("textures/gui/deepnullscreen6_energy_fill.png");
+            default -> DeepNullReforged.id("textures/gui/deepnullscreen4_energy_fill.png");
+        };
+    }
+
     private static final class ScreenActions {
         private ScreenActions() {
         }
@@ -1423,19 +1802,6 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
                 return false;
             }
 
-            if (screen.isFluidView()) {
-                if (hasAltDown()) {
-                    screen.menu.getDankInventory().setSelectedSlot(storageSlot);
-                    screen.latchReorderSlot(storageSlot);
-                    PacketDistributor.sendToServer(new DeepNullPayloads.MenuSlotActionPayload(
-                            storageSlot,
-                            DeepNullPayloads.MenuSlotAction.SELECT.ordinal()
-                    ));
-                    return true;
-                }
-                return false;
-            }
-
             if (hasModeKey(GLFW.GLFW_KEY_O)) {
                 if (!screen.menu.getDankInventory().supportsTagMatching(storageSlot)) {
                     return false;
@@ -1443,7 +1809,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
                 screen.menu.getDankInventory().toggleTagMatching(storageSlot);
                 PacketDistributor.sendToServer(new DeepNullPayloads.MenuSlotActionPayload(
                         storageSlot,
-                        DeepNullPayloads.MenuSlotAction.TOGGLE_TAG_MATCHING.ordinal()
+                        DeepNullPayloads.MenuSlotAction.TOGGLE_TAG_MATCHING.id()
                 ));
                 return true;
             }
@@ -1452,7 +1818,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
                 screen.menu.getDankInventory().cyclePlacementMode(storageSlot, primary);
                 PacketDistributor.sendToServer(new DeepNullPayloads.MenuSlotActionPayload(
                         storageSlot,
-                        (primary ? DeepNullPayloads.MenuSlotAction.CYCLE_PLACEMENT_FORWARD : DeepNullPayloads.MenuSlotAction.CYCLE_PLACEMENT_BACKWARD).ordinal()
+                        (primary ? DeepNullPayloads.MenuSlotAction.CYCLE_PLACEMENT_FORWARD : DeepNullPayloads.MenuSlotAction.CYCLE_PLACEMENT_BACKWARD).id()
                 ));
                 return true;
             }
@@ -1461,7 +1827,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
                 screen.menu.getDankInventory().cycleExtractionMode(storageSlot, primary);
                 PacketDistributor.sendToServer(new DeepNullPayloads.MenuSlotActionPayload(
                         storageSlot,
-                        (primary ? DeepNullPayloads.MenuSlotAction.CYCLE_EXTRACTION_FORWARD : DeepNullPayloads.MenuSlotAction.CYCLE_EXTRACTION_BACKWARD).ordinal()
+                        (primary ? DeepNullPayloads.MenuSlotAction.CYCLE_EXTRACTION_FORWARD : DeepNullPayloads.MenuSlotAction.CYCLE_EXTRACTION_BACKWARD).id()
                 ));
                 return true;
             }
@@ -1471,7 +1837,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
                 screen.latchReorderSlot(storageSlot);
                 PacketDistributor.sendToServer(new DeepNullPayloads.MenuSlotActionPayload(
                         storageSlot,
-                        DeepNullPayloads.MenuSlotAction.SELECT.ordinal()
+                        DeepNullPayloads.MenuSlotAction.SELECT.id()
                 ));
                 return true;
             }
@@ -1480,16 +1846,23 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         }
 
         private static boolean hasModeKey(int keyCode) {
-            long window = Minecraft.getInstance().getWindow().getWindow();
-            return InputConstants.isKeyDown(window, keyCode);
+            return InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), keyCode);
         }
 
         private static boolean hasControlDown() {
-            return Screen.hasControlDown();
+            return net.minecraft.client.gui.screens.Screen.hasControlDown();
         }
 
         private static boolean hasAltDown() {
-            return Screen.hasAltDown();
+            return net.minecraft.client.gui.screens.Screen.hasAltDown();
         }
+    }
+
+    private boolean isShiftDown() {
+        return minecraft != null && net.minecraft.client.gui.screens.Screen.hasShiftDown();
+    }
+
+    private boolean isAltDown() {
+        return minecraft != null && net.minecraft.client.gui.screens.Screen.hasAltDown();
     }
 }
