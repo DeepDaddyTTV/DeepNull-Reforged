@@ -3,11 +3,13 @@ package dev.deepdaddyttv.deepnullreforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.NeoForgeConfigRegistry;
 import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.NeoForgeModConfigEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -21,6 +23,9 @@ public final class DeepNullConfig {
     private static final ModConfigSpec.Builder SERVER_BUILDER = new ModConfigSpec.Builder();
 
     public static final ModConfigSpec CLIENT_SPEC;
+    private static final ModConfigSpec.EnumValue<UiTheme> CLIENT_UI_THEME;
+    private static volatile boolean legacyThemeMigrationPending;
+    private static volatile UiTheme clientUiTheme = UiTheme.VANILLA;
     public static final ModConfigSpec COMMON_SPEC;
     public static final ModConfigSpec SERVER_SPEC;
 
@@ -188,6 +193,11 @@ public final class DeepNullConfig {
                 .define("animateDockedNulls", true);
         CLIENT_SHOW_FULL_DEEPNULL_COUNTS = CLIENT_BUILDER.comment("Show full item counts in DeepNull screens instead of compact 1.5K / 2M style numbers.")
                 .define("showFullDeepNullCounts", false);
+        CLIENT_UI_THEME = CLIENT_BUILDER.comment(
+                        "Look of the DeepNull screens: LEGACY, VANILLA or VANILLA_DARK.",
+                        "This version draws LEGACY only; the choice is kept for the themes coming in a later version.",
+                        "New installs start on VANILLA. Installs updated from an earlier version start on LEGACY.")
+                .defineEnum(UiTheme.CONFIG_KEY, UiTheme.VANILLA);
         CLIENT_BUILDER.pop();
         CLIENT_SPEC = CLIENT_BUILDER.build();
 
@@ -290,9 +300,28 @@ public final class DeepNullConfig {
     public static void registerFabricConfigs(String modId) {
         NeoForgeModConfigEvents.loading(modId).register(DeepNullConfig::bakeFabricConfig);
         NeoForgeModConfigEvents.reloading(modId).register(DeepNullConfig::bakeFabricConfig);
+        detectExistingClientConfig(FabricLoader.getInstance().getConfigDir().resolve(modId + "-client.toml"));
         NeoForgeConfigRegistry.INSTANCE.register(modId, ModConfig.Type.CLIENT, CLIENT_SPEC);
         NeoForgeConfigRegistry.INSTANCE.register(modId, ModConfig.Type.COMMON, COMMON_SPEC);
         NeoForgeConfigRegistry.INSTANCE.register(modId, ModConfig.Type.SERVER, SERVER_SPEC);
+    }
+
+    /**
+     * Called before the client config is registered. A client config file that already exists but has no
+     * {@code uiTheme} entry comes from an install made before the option existed; that install keeps the LEGACY look.
+     */
+    public static void detectExistingClientConfig(Path clientConfigFile) {
+        legacyThemeMigrationPending = UiTheme.isConfigFromBeforeThemes(clientConfigFile);
+    }
+
+    /** The theme chosen in the client config. */
+    public static UiTheme getUiTheme() {
+        return clientUiTheme;
+    }
+
+    /** The theme screens are drawn with. 4.3.0 draws LEGACY whatever is chosen. */
+    public static UiTheme getRenderedUiTheme() {
+        return UiTheme.LEGACY;
     }
 
     public static boolean isHudEnabled() {
@@ -497,6 +526,12 @@ public final class DeepNullConfig {
     }
 
     private static void bakeClient() {
+        if (legacyThemeMigrationPending) {
+            legacyThemeMigrationPending = false;
+            CLIENT_UI_THEME.set(UiTheme.LEGACY);
+            CLIENT_UI_THEME.save();
+        }
+        clientUiTheme = CLIENT_UI_THEME.get();
         clientShowHud = CLIENT_SHOW_HUD.getAsBoolean();
         clientHudOffsetX = CLIENT_HUD_OFFSET_X.getAsInt();
         clientHudOffsetY = CLIENT_HUD_OFFSET_Y.getAsInt();
