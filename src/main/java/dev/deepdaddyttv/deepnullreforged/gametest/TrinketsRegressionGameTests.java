@@ -38,7 +38,7 @@ public final class TrinketsRegressionGameTests {
         Slots.belt(player).setItem(0, worn);
         helper.assertTrue(player.getInventory().isEmpty(), "The Null is worn, not carried in the inventory");
 
-        ItemEntity dropped = new ItemEntity(helper.getLevel(), 1.5D, 1.5D, 1.5D, new ItemStack(Items.COBBLESTONE, 4));
+        ItemEntity dropped = DeepNullGameTestSupport.itemInTestArea(helper, 1.5D, 1.5D, 1.5D, new ItemStack(Items.COBBLESTONE, 4));
         helper.getLevel().addFreshEntity(dropped);
         CommonEvents.handleItemPickup(player, dropped);
 

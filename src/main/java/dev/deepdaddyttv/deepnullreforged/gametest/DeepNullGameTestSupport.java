@@ -19,7 +19,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.UUID;
 
@@ -153,5 +155,11 @@ final class DeepNullGameTestSupport {
         for (int i = 0; i < ticks; i++) {
             NullWorkbenchBlockEntity.serverTick(level, absolutePos, level.getBlockState(absolutePos), workbench);
         }
+    }
+
+    /** Spawns an item at a position relative to the test's own area, so parallel tests never share it. */
+    public static ItemEntity itemInTestArea(GameTestHelper helper, double x, double y, double z, ItemStack stack) {
+        Vec3 pos = helper.absoluteVec(new Vec3(x, y, z));
+        return new ItemEntity(helper.getLevel(), pos.x, pos.y, pos.z, stack);
     }
 }

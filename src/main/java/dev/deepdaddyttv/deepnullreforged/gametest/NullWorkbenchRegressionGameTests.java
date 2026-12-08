@@ -120,16 +120,8 @@ public final class NullWorkbenchRegressionGameTests implements FabricGameTest {
                 "Workbench Null mirror should begin stale before its refresh tick"
         );
 
-        BlockPos absoluteWorkbenchPos = helper.absolutePos(WORKBENCH_POS);
-        long phase = Math.floorMod(absoluteWorkbenchPos.hashCode(), 5);
-        long delay = Math.floorMod(phase - helper.getLevel().getGameTime(), 5);
-        helper.runAfterDelay(delay == 0L ? 5L : delay, () -> {
-            NullWorkbenchBlockEntity.serverTick(
-                    helper.getLevel(),
-                    absoluteWorkbenchPos,
-                    helper.getLevel().getBlockState(absoluteWorkbenchPos),
-                    workbench
-            );
+        // The workbench refreshes an Ender-linked Null at most 5 ticks apart.
+        helper.runAfterDelay(6L, () -> {
             DeepNullInventory.SelectedRenderPreview refreshed = DeepNullInventory.peekSelectedForRender(
                     workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT),
                     false,
