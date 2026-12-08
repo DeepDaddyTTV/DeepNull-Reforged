@@ -2,6 +2,9 @@
 
 Stoneworks keeps processed stone materials stocked by converting stored cobblestone down a round-robin chain.
 
+> [!edition 1.16.5]
+> This upgrade can be crafted on 1.16.5, but it doesn't do anything there yet.
+
 ## Availability
 
 - DeepNull only
