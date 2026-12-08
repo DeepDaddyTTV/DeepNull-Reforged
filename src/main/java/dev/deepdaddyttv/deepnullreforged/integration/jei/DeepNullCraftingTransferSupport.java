@@ -7,6 +7,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.AbstractCraftingMenu;
 import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -92,7 +94,23 @@ public final class DeepNullCraftingTransferSupport {
             }
         }
 
-        menu.slotsChanged(plan.context().craftMatrix());
+        if (player instanceof ServerPlayer serverPlayer && player.level() instanceof ServerLevel level) {
+            // JEI selects a specific server recipe, not whichever recipe matches the grid first.
+            var context = plan.context();
+            var input = context.craftMatrix().asCraftInput();
+            ItemStack result = ItemStack.EMPTY;
+            if (recipeHolder.value().matches(input, level) && context.resultContainer().setRecipeUsed(serverPlayer, recipeHolder)) {
+                ItemStack assembled = recipeHolder.value().assemble(input);
+                if (assembled.isItemEnabled(level.enabledFeatures())) result = assembled;
+            }
+            context.resultContainer().setItem(0, result);
+            // Earlier per-slot callbacks may already have sent a competing result.
+            serverPlayer.connection.send(new net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket(
+                    menu.containerId, menu.incrementStateId(), context.resultSlotIndex(), result));
+            menu.setRemoteSlot(context.resultSlotIndex(), result);
+        } else {
+            menu.slotsChanged(plan.context().craftMatrix());
+        }
         menu.broadcastChanges();
         player.getInventory().setChanged();
         return true;

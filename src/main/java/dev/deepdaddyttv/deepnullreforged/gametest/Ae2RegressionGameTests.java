@@ -23,6 +23,60 @@ public final class Ae2RegressionGameTests {
     private Ae2RegressionGameTests() {
     }
 
+    public static void storage_bus_facade_reports_extractable_dock_items_without_changing_them(GameTestHelper helper) throws ReflectiveOperationException {
+        if (!classPresent("appeng.me.storage.ExternalStorageFacade")) {
+            helper.succeed();
+            return;
+        }
+        var pos = new net.minecraft.core.BlockPos(1, 1, 1);
+        helper.setBlock(pos, dev.deepdaddyttv.deepnullreforged.registry.ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        var inv = dock.createInventory();
+        var items = java.util.List.of(net.minecraft.world.item.Items.IRON_INGOT, net.minecraft.world.item.Items.GOLD_INGOT,
+                net.minecraft.world.item.Items.COAL, net.minecraft.world.item.Items.COPPER_INGOT, net.minecraft.world.item.Items.REDSTONE,
+                net.minecraft.world.item.Items.DIAMOND, net.minecraft.world.item.Items.QUARTZ, net.minecraft.world.item.Items.LAPIS_LAZULI);
+        for (int i = 0; i < items.size(); i++) inv.setStackInSlot(i, new ItemStack(items.get(i), 1024));
+        var facadeClass = Class.forName("appeng.me.storage.ExternalStorageFacade");
+        var facade = facadeClass.getMethod("ofItemHandler", net.neoforged.neoforge.transfer.ResourceHandler.class)
+                .invoke(null, dock.getTransferItemHandler(null));
+        facadeClass.getMethod("setExtractableOnly", boolean.class).invoke(facade, true);
+        var counterClass = Class.forName("appeng.api.stacks.KeyCounter");
+        var list = Class.forName("appeng.api.storage.MEStorage").getMethod("getAvailableStacks", counterClass);
+        var counter = counterClass.getConstructor().newInstance();
+        list.invoke(facade, counter);
+        helper.assertTrue((boolean) counterClass.getMethod("isEmpty").invoke(counter), "Export off: AE2 must not advertise stock");
+        dock.setAutoExportEnabled(true);
+        long[] times = new long[32];
+        for (int i = -8; i < times.length; i++) {
+            counter = counterClass.getConstructor().newInstance();
+            long start = System.nanoTime();
+            list.invoke(facade, counter);
+            if (i >= 0) times[i] = System.nanoTime() - start;
+            helper.assertValueEqual((int) counterClass.getMethod("size").invoke(counter), 8, "All eight resources visible");
+        }
+        java.util.Arrays.sort(times);
+        com.mojang.logging.LogUtils.getLogger().info("DeepNull AE2 available-stack scan (54 slots, 8 occupied, 32 scans): median={} us, p95={} us",
+                (times[15] + times[16]) / 2000, times[30] / 1000);
+        var storage = Class.forName("appeng.api.storage.MEStorage");
+        var keyType = Class.forName("appeng.api.stacks.AEKey");
+        var actionType = Class.forName("appeng.api.config.Actionable");
+        var sourceType = Class.forName("appeng.api.networking.security.IActionSource");
+        var modulate = actionType.getField("MODULATE").get(null);
+        var source = sourceType.getMethod("empty").invoke(null);
+        var iron = Class.forName("appeng.api.stacks.AEItemKey").getMethod("of", ItemStack.class).invoke(null, new ItemStack(items.getFirst()));
+        var extract = storage.getMethod("extract", keyType, long.class, actionType, sourceType);
+        var insert = storage.getMethod("insert", keyType, long.class, actionType, sourceType);
+        for (int i = 0; i < 100; i++) {
+            helper.assertValueEqual(extract.invoke(facade, iron, 16L, modulate, source), 16L, "AE2 took 16 iron");
+            helper.assertValueEqual(dock.getTransferItemHandler(null).getAmountAsLong(0), 1008L, "Dock debited exactly 16");
+            helper.assertValueEqual(insert.invoke(facade, iron, 16L, modulate, source), 16L, "AE2 returned all 16 iron");
+        }
+        var reread = dock.createInventory();
+        for (int i = 0; i < items.size(); i++) helper.assertValueEqual(reread.getStackInSlot(i).getCount(), 1024, "An AE2 listing cannot consume stock");
+        helper.succeed();
+    }
+
     public static void ae2_item_transfer_pushes_and_refills_only_matching_types(GameTestHelper helper) throws ReflectiveOperationException {
         if (!classPresent("appeng.api.storage.MEStorage")) {
             helper.succeed();

@@ -28,6 +28,9 @@ import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jetbrains.annotations.Nullable;
 
 public final class ModCapabilities {
@@ -40,7 +43,7 @@ public final class ModCapabilities {
         }
         event.registerItem(
                 Capabilities.Item.ITEM,
-                (stack, context) -> createItemHandler(stack),
+                (stack, context) -> new HeldNullItems(context != null ? context : ItemAccess.forStack(stack), stack.getItem()),
                 ModItems.REDSTONE_DEEP_NULL.get(),
                 ModItems.LAPIS_DEEP_NULL.get(),
                 ModItems.IRON_DEEP_NULL.get(),
@@ -69,7 +72,8 @@ public final class ModCapabilities {
         );
         event.registerItem(
                 Capabilities.Energy.ITEM,
-                (stack, context) -> createEnergyStorage(stack),
+                (stack, context) -> DeepNullInventory.peekHasAnyUpgrade(stack, DeepNullUpgradeType.ENERGY, DeepNullUpgradeType.DEEP_ENERGY)
+                        ? new HeldNullEnergy(context == null ? ItemAccess.forStack(stack) : context, stack.getItem()) : null,
                 ModItems.REDSTONE_DEEP_NULL.get(),
                 ModItems.LAPIS_DEEP_NULL.get(),
                 ModItems.IRON_DEEP_NULL.get(),
@@ -125,9 +129,57 @@ public final class ModCapabilities {
         );
     }
 
-    private static @Nullable ResourceHandler<ItemResource> createItemHandler(ItemStack stack) {
-        IItemHandlerModifiable visibleHandler = createVisibleItemHandler(stack);
-        return visibleHandler == null ? null : TransferCapabilityAdapters.item(visibleHandler);
+
+    // ItemAccess.getCapability supplies a detached stack. Exchange its updated components
+    // back into the actual location in the caller's transaction, not just into that copy.
+    private record HeldNullItems(ItemAccess access, net.minecraft.world.item.Item item) implements ResourceHandler<ItemResource> {
+        private ItemStack current() {
+            ItemResource resource = access.getResource();
+            return resource.is(item) && access.getAmount() == 1 ? resource.toStack(1) : ItemStack.EMPTY;
+        }
+
+        public int size() {
+            return current().isEmpty() ? 0 : ((DeepNullItem) item).tier().slotCount();
+        }
+        public ItemResource getResource(int slot) {
+            var inv = createInventory(current());
+            return valid(inv, slot) ? ItemResource.of(inv.getStackInSlot(slot)) : ItemResource.EMPTY;
+        }
+        public long getAmountAsLong(int slot) {
+            var inv = createInventory(current());
+            return valid(inv, slot) ? inv.getStackInSlot(slot).getCount() : 0;
+        }
+        public long getCapacityAsLong(int slot, ItemResource resource) {
+            var inv = createInventory(current());
+            return valid(inv, slot) && !resource.isEmpty() ? inv.getSlotLimit(slot) : 0;
+        }
+        public boolean isValid(int slot, ItemResource resource) {
+            var inv = createInventory(current());
+            return valid(inv, slot) && !resource.isEmpty() && inv.isItemValid(slot, resource.toStack(1));
+        }
+        public int insert(int slot, ItemResource resource, int amount, TransactionContext tx) {
+            return move(slot, resource, amount, tx, true);
+        }
+        public int extract(int slot, ItemResource resource, int amount, TransactionContext tx) {
+            return move(slot, resource, amount, tx, false);
+        }
+        private static boolean valid(@Nullable DeepNullInventory inv, int slot) {
+            return inv != null && slot >= 0 && slot < inv.getSlots();
+        }
+        private int move(int slot, ItemResource resource, int amount, TransactionContext tx, boolean insert) {
+            ItemStack working = current();
+            var inv = createInventory(working);
+            if (!valid(inv, slot) || resource.isEmpty() || amount <= 0) return 0;
+            if (!insert && !resource.matches(inv.getStackInSlot(slot))) return 0;
+            try (var child = Transaction.open(tx)) {
+                inv.snapshotLinkedStorage(child);
+                int moved = insert ? amount - inv.insertItem(slot, resource.toStack(amount), false).getCount()
+                        : inv.extractItem(slot, amount, false).getCount();
+                if (moved == 0 || access.exchange(ItemResource.of(working), 1, child) != 1) return 0;
+                child.commit();
+                return moved;
+            }
+        }
     }
 
     private static @Nullable ResourceHandler<FluidResource> createFluidHandler(ItemStack stack) {
@@ -146,25 +198,39 @@ public final class ModCapabilities {
         );
     }
 
-    private static @Nullable EnergyHandler createEnergyStorage(ItemStack stack) {
-        if (!DeepNullInventory.peekHasAnyUpgrade(stack, DeepNullUpgradeType.ENERGY, DeepNullUpgradeType.DEEP_ENERGY)) {
-            return null;
+    private record HeldNullEnergy(ItemAccess access, net.minecraft.world.item.Item item) implements EnergyHandler {
+        private ItemStack current() {
+            ItemResource resource = access.getResource();
+            return access.getAmount() == 1 && resource.is(item) ? resource.toStack(1) : ItemStack.EMPTY;
         }
-        DeepNullInventory inventory = createInventory(stack);
-        if (inventory == null || !inventory.hasEnergyUpgrade()) {
-            return null;
+
+        public long getAmountAsLong() {
+            var inventory = createInventory(current());
+            return inventory == null ? 0 : inventory.getEnergyStored();
         }
-        return TransferCapabilityAdapters.energy(
-                inventory,
-                stack::copy,
-                snapshot -> TransferCapabilityAdapters.restoreItemStack(stack, snapshot)
-        );
+
+        public long getCapacityAsLong() {
+            var inventory = createInventory(current());
+            return inventory == null ? 0 : inventory.getEnergyCapacity();
+        }
+
+        public int insert(int amount, TransactionContext tx) { return move(amount, tx, true); }
+        public int extract(int amount, TransactionContext tx) { return move(amount, tx, false); }
+
+        private int move(int amount, TransactionContext tx, boolean insert) {
+            ItemStack working = current();
+            var inventory = createInventory(working);
+            if (inventory == null || amount <= 0) return 0;
+            try (var child = Transaction.open(tx)) {
+                inventory.snapshotLinkedStorage(child);
+                int moved = insert ? inventory.receiveEnergy(amount, false) : inventory.extractEnergy(amount, false);
+                if (moved == 0 || access.exchange(ItemResource.of(working), 1, child) != 1) return 0;
+                child.commit();
+                return moved;
+            }
+        }
     }
 
-    private static @Nullable IItemHandlerModifiable createVisibleItemHandler(ItemStack stack) {
-        DeepNullInventory inventory = createInventory(stack);
-        return inventory == null || inventory.isFluidOnly() ? null : new VisibleItemHandler(inventory);
-    }
 
     private static @Nullable DeepNullInventory createInventory(ItemStack stack) {
         if (!(stack.getItem() instanceof DeepNullItem deepNullItem)) {
@@ -264,50 +330,4 @@ public final class ModCapabilities {
         }
     }
 
-    private static final class VisibleItemHandler implements IItemHandlerModifiable {
-        private final DeepNullInventory inventory;
-
-        private VisibleItemHandler(DeepNullInventory inventory) {
-            this.inventory = inventory;
-        }
-
-        @Override
-        public int getSlots() {
-            return inventory.getSlots();
-        }
-
-        @Override
-        public ItemStack getStackInSlot(int slot) {
-            ItemStack stack = inventory.getStackInSlot(slot);
-            if (stack.isEmpty()) {
-                return ItemStack.EMPTY;
-            }
-            return stack.copy();
-        }
-
-        @Override
-        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            return inventory.insertItem(slot, stack, simulate);
-        }
-
-        @Override
-        public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return inventory.extractItem(slot, amount, simulate);
-        }
-
-        @Override
-        public int getSlotLimit(int slot) {
-            return inventory.getSlotLimit(slot);
-        }
-
-        @Override
-        public boolean isItemValid(int slot, ItemStack stack) {
-            return inventory.isItemValid(slot, stack);
-        }
-
-        @Override
-        public void setStackInSlot(int slot, ItemStack stack) {
-            inventory.setStackInSlot(slot, stack);
-        }
-    }
 }

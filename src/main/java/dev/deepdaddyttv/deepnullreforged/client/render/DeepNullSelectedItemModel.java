@@ -12,7 +12,6 @@ import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullPanelItem;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemModel;
@@ -20,7 +19,6 @@ import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.ResolvableModel;
 import net.minecraft.resources.Identifier;
@@ -32,7 +30,6 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.TorchBlock;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -41,7 +38,6 @@ import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -50,10 +46,6 @@ public final class DeepNullSelectedItemModel implements ItemModel {
     private static final Field ACTIVE_LAYER_COUNT_FIELD = field(ItemStackRenderState.class, "activeLayerCount");
     private static final Field LAYERS_FIELD = field(ItemStackRenderState.class, "layers");
     private static final Field SPECIAL_RENDERER_FIELD = field(ItemStackRenderState.LayerRenderState.class, "specialRenderer");
-    private static final @Nullable Method FLUID_STACK_STILL_TEXTURE = findClientFluidMethod("getStillTexture", FluidStack.class);
-    private static final @Nullable Method SIMPLE_STILL_TEXTURE = findClientFluidMethod("getStillTexture");
-    private static final @Nullable Method FLUID_STACK_TINT_COLOR = findClientFluidMethod("getTintColor", FluidStack.class);
-    private static final @Nullable Method SIMPLE_TINT_COLOR = findClientFluidMethod("getTintColor");
     private static final ContainedCubeSpecialRenderer CONTAINED_CUBE_RENDERER = new ContainedCubeSpecialRenderer();
     private static final Vector3fc[] CONTAINED_CUBE_EXTENTS = new Vector3fc[]{
             new Vector3f(-0.28F, -0.24F, -0.28F),
@@ -295,19 +287,9 @@ public final class DeepNullSelectedItemModel implements ItemModel {
         }
     }
 
-    private static @Nullable ContainedCubeRenderData fluidRenderData(FluidStack storedFluid) {
-        IClientFluidTypeExtensions clientFluid = IClientFluidTypeExtensions.of(storedFluid.getFluid());
-        Identifier texture = resolveStillTexture(clientFluid, storedFluid);
-        if (texture == null) {
-            return null;
-        }
-
-        TextureAtlasSprite sprite = resolveFluidSprite(texture);
-        if (sprite == null) {
-            return null;
-        }
-
-        return ContainedCubeRenderData.from(sprite, ensureOpaque(resolveTintColor(clientFluid, storedFluid)));
+    private static ContainedCubeRenderData fluidRenderData(FluidStack storedFluid) {
+        StoredFluidVisual visual = StoredFluidVisual.of(storedFluid);
+        return ContainedCubeRenderData.from(visual.sprite(), visual.tint());
     }
 
     private static @Nullable ContainedCubeRenderData chemicalRenderData(StoredChemical storedChemical) {
@@ -322,57 +304,6 @@ public final class DeepNullSelectedItemModel implements ItemModel {
         return (tint >>> 24) == 0 ? tint | 0xFF000000 : tint;
     }
 
-    private static @Nullable Method findClientFluidMethod(String name, Class<?>... parameterTypes) {
-        try {
-            return IClientFluidTypeExtensions.class.getMethod(name, parameterTypes);
-        } catch (ReflectiveOperationException ignored) {
-            return null;
-        }
-    }
-
-    private static @Nullable Identifier resolveStillTexture(IClientFluidTypeExtensions clientFluid, FluidStack fluidStack) {
-        Object resolved = invokeClientFluidMethod(clientFluid, FLUID_STACK_STILL_TEXTURE, fluidStack);
-        if (resolved == null) {
-            resolved = invokeClientFluidMethod(clientFluid, SIMPLE_STILL_TEXTURE);
-        }
-        return resolved instanceof Identifier identifier ? identifier : null;
-    }
-
-    private static int resolveTintColor(IClientFluidTypeExtensions clientFluid, FluidStack fluidStack) {
-        Object resolved = invokeClientFluidMethod(clientFluid, FLUID_STACK_TINT_COLOR, fluidStack);
-        if (!(resolved instanceof Integer)) {
-            resolved = invokeClientFluidMethod(clientFluid, SIMPLE_TINT_COLOR);
-        }
-        return resolved instanceof Integer tint ? tint : 0xFFFFFFFF;
-    }
-
-    private static @Nullable TextureAtlasSprite resolveFluidSprite(Identifier texture) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft == null) {
-            return null;
-        }
-        try {
-            Object atlas = minecraft.getModelManager()
-                    .getClass()
-                    .getMethod("getAtlas", TextureAtlas.LOCATION_BLOCKS.getClass())
-                    .invoke(minecraft.getModelManager(), TextureAtlas.LOCATION_BLOCKS);
-            Object sprite = atlas.getClass().getMethod("getSprite", texture.getClass()).invoke(atlas, texture);
-            return sprite instanceof TextureAtlasSprite textureAtlasSprite ? textureAtlasSprite : null;
-        } catch (ReflectiveOperationException ignored) {
-            return null;
-        }
-    }
-
-    private static @Nullable Object invokeClientFluidMethod(IClientFluidTypeExtensions clientFluid, @Nullable Method method, Object... args) {
-        if (method == null) {
-            return null;
-        }
-        try {
-            return method.invoke(clientFluid, args);
-        } catch (ReflectiveOperationException ignored) {
-            return null;
-        }
-    }
 
     private static boolean isFullBlockItem(ItemStack stack) {
         if (!(stack.getItem() instanceof BlockItem blockItem)) {

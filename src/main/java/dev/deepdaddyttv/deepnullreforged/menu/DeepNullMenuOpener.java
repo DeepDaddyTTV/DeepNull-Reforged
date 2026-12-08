@@ -53,6 +53,7 @@ public final class DeepNullMenuOpener {
             buffer.writeVarInt(upgradeMask(deepNullInventory));
             buffer.writeVarInt(deepNullInventory.getEnergyStored());
             buffer.writeBoolean(deepNullInventory.isChargingEnabled());
+            ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, new ItemStack(stack.getItem()));
         });
     }
 
@@ -81,6 +82,7 @@ public final class DeepNullMenuOpener {
             buffer.writeVarInt(inventory == null ? 0 : upgradeMask(inventory));
             buffer.writeVarInt(inventory == null ? 0 : inventory.getEnergyStored());
             buffer.writeBoolean(inventory != null && inventory.isChargingEnabled());
+            ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, new ItemStack(dock.getStoredDeepNull().getItem()));
         });
     }
 

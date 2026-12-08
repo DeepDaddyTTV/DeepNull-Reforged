@@ -1,0 +1,7 @@
+{
+  "ignores": [
+    { "menuType": "deepnullreforged:deep_null", "slotClass": "dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu$StorageSlot" },
+    { "menuType": "deepnullreforged:deep_null", "slotClass": "dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu$DockStorageSlot" },
+    { "menuType": "deepnullreforged:deep_null", "slotClass": "dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu$FluidStorageSlot" }
+  ]
+}
