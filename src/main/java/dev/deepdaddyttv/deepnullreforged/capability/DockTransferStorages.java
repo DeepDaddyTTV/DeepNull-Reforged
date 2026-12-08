@@ -97,11 +97,17 @@ public final class DockTransferStorages {
 
         @Override
         public long insert(ItemVariant resource, long maxAmount, TransactionContext transaction) {
-            long inserted = 0;
-            for (int slot = 0; slot < getSlotCount() && inserted < maxAmount; slot++) {
-                inserted += new ItemSlot(slot).insert(resource, maxAmount - inserted, transaction);
+            // Hoppers and pipes do not aim at a slot: fill the slots already holding the item before an empty one.
+            if (resource.isBlank() || maxAmount <= 0) {
+                return 0;
             }
-            return inserted;
+            ItemStack offered = resource.toStack(clampInt(maxAmount));
+            int accepted = offered.getCount() - dock.insertForAutomation(offered.copy(), true).getCount();
+            if (accepted <= 0) {
+                return 0;
+            }
+            snapshot(transaction);
+            return accepted - dock.insertForAutomation(offered.copyWithCount(accepted), false).getCount();
         }
 
         @Override
@@ -203,9 +209,12 @@ public final class DockTransferStorages {
 
         @Override
         public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
+            // Pumps and pipes do not aim at a tank: the per-tank checks keep a fluid in the tank already holding it.
             long inserted = 0;
-            for (int slot = 0; slot < getSlotCount() && inserted < maxAmount; slot++) {
-                inserted += new FluidSlot(slot).insert(resource, maxAmount - inserted, transaction);
+            for (int pass = 0; pass < 2 && inserted < maxAmount; pass++) {
+                for (int slot = 0; slot < getSlotCount() && inserted < maxAmount; slot++) {
+                    inserted += new FluidSlot(slot).insert(resource, maxAmount - inserted, transaction);
+                }
             }
             return inserted;
         }
@@ -258,6 +267,10 @@ public final class DockTransferStorages {
                 return 0;
             }
             FluidStack offered = new FluidStack(resource.getFluid(), millibuckets);
+            // Keep a fluid in the tank that already holds it: an empty tank only takes it once those are full.
+            if (inventory.getFluidInSlot(slot).isEmpty() && inventory.hasMatchingFluidSlotWithRoom(offered)) {
+                return 0;
+            }
             int accepted = inventory.fillFluid(slot, offered, true);
             if (accepted <= 0) {
                 return 0;
