@@ -2426,10 +2426,7 @@ public class DeepNullInventory extends ItemStackHandler {
     @Override
     protected void onContentsChanged(int slot) {
         super.onContentsChanged(slot);
-        if (getStackInSlot(slot).isEmpty()) {
-            extractionModes[slot] = ItemExtractionMode.KEEP_1;
-            customExtractionAmounts[slot] = 0;
-        }
+        // An emptied slot keeps its extraction setting, like its placement setting (Ryan: always remember slot settings).
         if (!fluidOnly && contentMode == DeepNullContentMode.ITEMS) {
             if (selectedSlot >= 0 && getStackInSlot(selectedSlot).isEmpty()) {
                 selectedSlot = findNextOccupiedSlot(selectedSlot, true);
@@ -3500,10 +3497,7 @@ public class DeepNullInventory extends ItemStackHandler {
     private void sanitizeState() {
         migrateLegacyUpgradeSlots();
         for (int slot = 0; slot < getSlots(); slot++) {
-            if (getStackInSlot(slot).isEmpty()) {
-                extractionModes[slot] = ItemExtractionMode.KEEP_1;
-                customExtractionAmounts[slot] = 0;
-            } else if (extractionModes[slot] == ItemExtractionMode.CUSTOM) {
+            if (extractionModes[slot] == ItemExtractionMode.CUSTOM) {
                 if (customExtractionAmounts[slot] <= 0) {
                     extractionModes[slot] = ItemExtractionMode.KEEP_NONE;
                     customExtractionAmounts[slot] = 0;
