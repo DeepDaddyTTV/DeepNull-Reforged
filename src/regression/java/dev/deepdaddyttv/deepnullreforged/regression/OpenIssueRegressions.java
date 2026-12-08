@@ -12,6 +12,8 @@ import dev.deepdaddyttv.deepnullreforged.capability.DampNullFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData;
+import dev.deepdaddyttv.deepnullreforged.platform.items.IItemHandlerModifiable;
+import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades;
@@ -137,6 +139,8 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "workbench/craft tab makes Nulls, panels and DampNulls", this::workbenchCraft);
         check(failures, "workbench/sync backs up and restores settings, keeps contents", this::workbenchSync);
         check(failures, "workbench/style applies colours and glass, reset clears them", this::workbenchStyle);
+        check(failures, "workbench/style Reset and re-Apply hand back the glass item", this::workbenchStyleRefund);
+        check(failures, "workbench/shift-click fills the open tab only", this::workbenchTabShiftClick);
         check(failures, "workbench/automation fills inputs, empties output, rolls back simulations", this::workbenchAutomation);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
@@ -981,5 +985,46 @@ public final class OpenIssueRegressions implements ModInitializer {
                 "shift-click did not remove Deep Energy");
         require(!menu.slots.get(menu.slots.size() - 9 + player.inventory.selected).mayPickup(player), "held Null's hotbar slot was unlocked");
         require(menu.stillValid(player), "menu closed while the Null was held");
+    }
+    private void workbenchStyleRefund() {
+        NullWorkbenchBlockEntity bench = workbench();
+        IItemHandlerModifiable items = (IItemHandlerModifiable) bench.getItemHandler();
+        Player player = player();
+        player.level = bench.getLevel();
+        items.setStackInSlot(5, new ItemStack(ModContent.DEEP_NULLS[1].get()));
+        items.setStackInSlot(9, new ItemStack(Items.DIAMOND_PICKAXE));
+        require(bench.applyStyleColors(0xFF0000, 0x00FF00, player) && items.getStackInSlot(9).isEmpty(), "pickaxe not used");
+        require(DeepNullStyle.variant(items.getStackInSlot(5)) == StyleGlassVariant.PICKAXE, "pickaxe glass missing");
+        require(bench.resetStyleColors(player) && player.inventory.countItem(Items.DIAMOND_PICKAXE) == 1, "Reset did not hand back the pickaxe");
+        require(!items.getStackInSlot(5).hasTag(), "Reset left the remembered item");
+        require(bench.applyStyleColors(0x00FF00, 0x0000FF, player) && player.inventory.countItem(Items.DIAMOND_PICKAXE) == 1
+                && DeepNullStyle.variant(items.getStackInSlot(5)) == StyleGlassVariant.DEFAULT, "Apply after Reset used a style item");
+        // Applying a new variant hands back the item behind the old one.
+        items.setStackInSlot(9, new ItemStack(Items.CREEPER_HEAD));
+        bench.applyStyleColors(0x00FF00, 0x0000FF, player);
+        player.inventory.clearContent();
+        items.setStackInSlot(9, new ItemStack(Items.IRON_PICKAXE));
+        require(bench.applyStyleColors(0x00FF00, 0x0000FF, player) && player.inventory.countItem(Items.CREEPER_HEAD) == 1, "old style item not handed back");
+    }
+    private void workbenchTabShiftClick() {
+        NullWorkbenchBlockEntity bench = workbench();
+        IItemHandler items = bench.getItemHandler();
+        Player player = player();
+        player.level = bench.getLevel();
+        NullWorkbenchMenu menu = new NullWorkbenchMenu(1, player.inventory, bench);
+        int first = NullWorkbenchBlockEntity.SLOT_COUNT;
+        player.inventory.setItem(9, new ItemStack(ModContent.DEEP_NULLS[1].get()));
+        menu.quickMoveStack(player, first);
+        require(!items.getStackInSlot(0).isEmpty() && items.getStackInSlot(5).isEmpty(), "Craft tab sent the Null to the Sync slot");
+        require(menu.clickMenuButton(player, NullWorkbenchMenu.BUTTON_TAB_BASE + NullWorkbenchMenu.TAB_STYLE), "tab button refused");
+        player.inventory.setItem(9, new ItemStack(ModContent.SYNCHRONIZER.get()));
+        menu.quickMoveStack(player, first);
+        require(items.getStackInSlot(6).isEmpty() && !player.inventory.getItem(9).isEmpty(), "Style tab took a Synchronizer");
+        player.inventory.setItem(10, new ItemStack(Items.CREEPER_HEAD));
+        menu.quickMoveStack(player, first + 1);
+        require(items.getStackInSlot(9).getItem() == Items.CREEPER_HEAD, "Style tab refused a style item");
+        menu.clickMenuButton(player, NullWorkbenchMenu.BUTTON_TAB_BASE + NullWorkbenchMenu.TAB_SYNC);
+        menu.quickMoveStack(player, first);
+        require(items.getStackInSlot(6).getItem() == ModContent.SYNCHRONIZER.get(), "Sync tab refused the Synchronizer");
     }
 }

@@ -41,9 +41,9 @@ public class NullWorkbenchStylePacket {
             NullWorkbenchMenu menu = (NullWorkbenchMenu) player.containerMenu;
             if (!menu.getBlockPos().equals(message.blockPos)) return;
             if (message.reset) {
-                menu.resetStyleColors();
+                menu.resetStyleColors(player);
             } else {
-                menu.applyStyleColors(message.frameColor, message.glassColor);
+                menu.applyStyleColors(message.frameColor, message.glassColor, player);
             }
             menu.broadcastChanges();
         });

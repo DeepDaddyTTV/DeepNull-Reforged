@@ -20,6 +20,13 @@ import javax.annotation.Nullable;
 public class NullWorkbenchMenu extends AbstractContainerMenu {
     public static final int BUTTON_BACKUP = 0;
     public static final int BUTTON_RESTORE = 1;
+    /** Tab buttons tell the server which tab is open, so shift-click fills that tab's slots. */
+    public static final int TAB_CRAFT = 0;
+    public static final int TAB_SYNC = 1;
+    public static final int TAB_STYLE = 2;
+    public static final int BUTTON_TAB_BASE = 10;
+
+    private int activeTab = TAB_CRAFT;
 
     private final BlockPos blockPos;
     @Nullable
@@ -161,12 +168,20 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
         return data.get(4) != 0;
     }
 
-    public boolean applyStyleColors(int frameColor, int glassColor) {
-        return workbench != null && workbench.applyStyleColors(frameColor, glassColor);
+    public boolean applyStyleColors(int frameColor, int glassColor, Player player) {
+        return workbench != null && workbench.applyStyleColors(frameColor, glassColor, player);
     }
 
-    public boolean resetStyleColors() {
-        return workbench != null && workbench.resetStyleColors();
+    public boolean resetStyleColors(Player player) {
+        return workbench != null && workbench.resetStyleColors(player);
+    }
+
+    public void setActiveTab(int tab) {
+        activeTab = Math.max(TAB_CRAFT, Math.min(TAB_STYLE, tab));
+    }
+
+    public int getActiveTab() {
+        return activeTab;
     }
 
     @Nullable
@@ -197,6 +212,10 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
     @Override
     public boolean clickMenuButton(Player player, int id) {
         if (workbench == null) return false;
+        if (id >= BUTTON_TAB_BASE + TAB_CRAFT && id <= BUTTON_TAB_BASE + TAB_STYLE) {
+            setActiveTab(id - BUTTON_TAB_BASE);
+            return true;
+        }
         switch (id) {
             case BUTTON_BACKUP: return workbench.startBackup();
             case BUTTON_RESTORE: return workbench.startRestore();
@@ -216,15 +235,23 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
         if (index < machineSlots) {
             if (!moveItemStackTo(stack, machineSlots, slots.size(), true)) return ItemStack.EMPTY;
         } else if (hasWorkbench()) {
-            if (DeepNullStyle.isNull(stack)) {
-                if (!moveItemStackTo(stack, NullWorkbenchBlockEntity.NULL_SLOT, NullWorkbenchBlockEntity.NULL_SLOT + 1, false)) return ItemStack.EMPTY;
-            } else if (stack.getItem() == ModContent.SYNCHRONIZER.get()) {
-                if (!moveItemStackTo(stack, NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT, NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT + 1, false)) return ItemStack.EMPTY;
-            } else if (StyleGlassVariant.isSupportedModifier(stack)) {
-                if (!moveItemStackTo(stack, NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT + 1, false)) return ItemStack.EMPTY;
-            } else if (!moveItemStackTo(stack, NullWorkbenchBlockEntity.INPUT_SLOT_START,
-                    NullWorkbenchBlockEntity.INPUT_SLOT_START + NullWorkbenchBlockEntity.INPUT_SLOT_COUNT, false)) {
-                return ItemStack.EMPTY;
+            // The first slot on the open tab that takes the item: on Craft that is the Craft grid, even for a
+            // Null or a Synchronizer, so nothing lands in a slot the player can't see.
+            int start;
+            if (activeTab == TAB_CRAFT) {
+                if (!moveItemStackTo(stack, NullWorkbenchBlockEntity.INPUT_SLOT_START,
+                        NullWorkbenchBlockEntity.INPUT_SLOT_START + NullWorkbenchBlockEntity.INPUT_SLOT_COUNT, false)) return ItemStack.EMPTY;
+            } else {
+                if (DeepNullStyle.isNull(stack)) {
+                    start = NullWorkbenchBlockEntity.NULL_SLOT;
+                } else if (activeTab == TAB_SYNC && stack.getItem() == ModContent.SYNCHRONIZER.get()) {
+                    start = NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT;
+                } else if (activeTab == TAB_STYLE && StyleGlassVariant.isSupportedModifier(stack)) {
+                    start = NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT;
+                } else {
+                    return ItemStack.EMPTY;
+                }
+                if (!moveItemStackTo(stack, start, start + 1, false)) return ItemStack.EMPTY;
             }
         }
 
