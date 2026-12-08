@@ -1,0 +1,110 @@
+package dev.deepdaddyttv.deepnullreforged.gametest;
+
+import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+
+import java.util.List;
+
+/** Docking Station energy push with Auto-Export on. */
+public final class DockEnergyGameTests {
+    private DockEnergyGameTests() {
+    }
+
+    /** A plain energy receiver with a fixed capacity, honouring transactions. */
+    private static final class Receiver extends SnapshotJournal<Integer> implements EnergyHandler {
+        private final int capacity;
+        private int stored;
+
+        Receiver(int capacity) {
+            this.capacity = capacity;
+        }
+
+        @Override
+        public long getAmountAsLong() {
+            return stored;
+        }
+
+        @Override
+        public long getCapacityAsLong() {
+            return capacity;
+        }
+
+        @Override
+        public int insert(int amount, TransactionContext tx) {
+            int accepted = Math.min(amount, capacity - stored);
+            if (accepted > 0) {
+                updateSnapshots(tx);
+                stored += accepted;
+            }
+            return accepted;
+        }
+
+        @Override
+        public int extract(int amount, TransactionContext tx) {
+            return 0;
+        }
+
+        @Override
+        protected Integer createSnapshot() {
+            return stored;
+        }
+
+        @Override
+        protected void revertToSnapshot(Integer snapshot) {
+            stored = snapshot;
+        }
+    }
+
+    private static DeepNullDockBlockEntity energyDock(GameTestHelper helper, BlockPos pos, int energy) {
+        helper.setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.DIAMOND));
+        DeepNullInventory inventory = dock.createInventory();
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENERGY.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENERGY));
+        dock.createInventory().receiveEnergy(energy, false);
+        return dock;
+    }
+
+    public static void docked_energy_push_moves_energy_once_and_respects_the_rate(GameTestHelper helper) {
+        var dock = energyDock(helper, new BlockPos(1, 1, 1), 0);
+        int rate = dock.createInventory().getEnergyTransferRate();
+        dock.createInventory().receiveEnergy(rate, false);
+        dock.createInventory().receiveEnergy(rate, false);
+        int start = dock.createInventory().getEnergyStored();
+        helper.assertTrue(start > 0, "The docked Null starts charged");
+
+        Receiver small = new Receiver(rate / 4);
+        Receiver large = new Receiver(Integer.MAX_VALUE);
+        int sent = DeepNullDockBlockEntity.pushEnergyInto(dock.createInventory(), List.of(small, large));
+        helper.assertValueEqual(small.stored, rate / 4, "A small receiver takes only what fits");
+        helper.assertTrue(large.stored <= rate, "Each receiver gets at most the transfer rate per tick");
+        helper.assertValueEqual(sent, small.stored + large.stored, "Reported energy matches what arrived");
+        helper.assertValueEqual(dock.createInventory().getEnergyStored(), start - sent, "Energy leaves the Null exactly once");
+
+        Receiver full = new Receiver(0);
+        int before = dock.createInventory().getEnergyStored();
+        helper.assertValueEqual(DeepNullDockBlockEntity.pushEnergyInto(dock.createInventory(), List.of(full)), 0, "A full receiver takes nothing");
+        helper.assertValueEqual(dock.createInventory().getEnergyStored(), before, "Nothing is lost when no one accepts");
+        helper.succeed();
+    }
+
+    public static void docked_energy_push_skips_other_docks(GameTestHelper helper) {
+        var source = energyDock(helper, new BlockPos(1, 1, 1), 0);
+        source.createInventory().receiveEnergy(source.createInventory().getEnergyTransferRate(), false);
+        var neighbor = energyDock(helper, new BlockPos(2, 1, 1), 0);
+        source.setAutoExportEnabled(true);
+        int before = source.createInventory().getEnergyStored();
+        helper.assertValueEqual(source.pushEnergy(helper.getLevel(), helper.absolutePos(new BlockPos(1, 1, 1))), 0, "Docks never push into other docks");
+        helper.assertValueEqual(source.createInventory().getEnergyStored(), before, "The source keeps its energy");
+        helper.assertValueEqual(neighbor.createInventory().getEnergyStored(), 0, "The neighbouring dock gets nothing");
+        helper.succeed();
+    }
+}
