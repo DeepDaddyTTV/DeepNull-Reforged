@@ -313,11 +313,7 @@ public class DeepNullItemHandler extends ItemStackHandler {
 
     @Override
     protected void onContentsChanged(int slot) {
-        // An emptied slot forgets its extraction setting; placement modes persist (main line).
-        if (stacks.get(slot).isEmpty()) {
-            extractionModes[slot] = ItemExtractionMode.KEEP_1;
-            customExtractionAmounts[slot] = 0;
-        }
+        // Slot settings stay with the slot when it empties, extraction and placement alike (main line).
         if (!loading) saveOwner();
     }
 
@@ -367,11 +363,8 @@ public class DeepNullItemHandler extends ItemStackHandler {
             extractionModes[slot] = e >= 0 && e < extractionValues.length ? extractionValues[e] : ItemExtractionMode.KEEP_1;
             placementModes[slot] = p >= 0 && p < placementValues.length ? placementValues[p] : ItemPlacementMode.KEEP_1;
             customExtractionAmounts[slot] = slot < custom.length ? custom[slot] : 0;
-            // Same clean-up as the main line's sanitizeState.
-            if (stacks.get(slot).isEmpty()) {
-                extractionModes[slot] = ItemExtractionMode.KEEP_1;
-                customExtractionAmounts[slot] = 0;
-            } else if (extractionModes[slot] == ItemExtractionMode.CUSTOM) {
+            // Same clean-up as the main line's sanitizeState; empty slots keep their settings.
+            if (extractionModes[slot] == ItemExtractionMode.CUSTOM) {
                 if (customExtractionAmounts[slot] <= 0) {
                     extractionModes[slot] = ItemExtractionMode.KEEP_NONE;
                     customExtractionAmounts[slot] = 0;
