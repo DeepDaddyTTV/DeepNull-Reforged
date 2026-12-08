@@ -145,9 +145,8 @@ def hero(rel, version, mc):
     <p class="lede">Portable item and fluid storage you actually use: pick a slot, place it, swap it, dock it, automate it. A modern port and expansion of <code>/dank/null</code> by p455w0rd.</p>
     <div class="cta"><a class="btn primary" href="{rel}DeepNulls/">Start with DeepNulls</a><a class="btn" href="{rel}Controls-JEI-and-Automation/">Controls</a><a class="btn" href="https://www.curseforge.com/minecraft/mc-mods/deepnull-reforged">Download</a></div>
     </div>
-    <figure class="spin" id="spin" data-root="{rel}" title="Click to change tier">
+    <figure class="spin" id="spin" data-root="{rel}" role="button" tabindex="0" aria-label="Spinning DeepNull. Tap to change tier.">
       <img class="spin-still" src="{rel}tiers/deepnull-redstone.png" alt="" width="128" height="128">
-      <figcaption><span class="spin-tier">Redstone</span> DeepNull</figcaption>
     </figure>
     <script type="module" src="{rel}spin.js"></script>
     </div>

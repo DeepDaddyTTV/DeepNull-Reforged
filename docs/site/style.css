@@ -52,7 +52,7 @@ code { background: var(--slot); border: 1px solid var(--line); border-radius: 4p
 .hero-in { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: clamp(32px, 6vw, 72px) 20px 36px; text-align: center; }
 .hero-top { display: grid; grid-template-columns: minmax(0, 1fr) clamp(120px, 12vw, 160px); align-items: center; gap: 24px; }
 .hero-copy { text-align: center; }
-.spin { position: relative; margin: 0; aspect-ratio: 1; cursor: pointer; --t: var(--tier-redstone); }
+.spin { position: relative; margin: 0; aspect-ratio: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; --t: var(--tier-redstone); }
 .spin::before { content: ""; position: absolute; inset: 12%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--t) 45%, transparent) 0%, transparent 68%); filter: blur(18px); transition: background .8s; }
 .spin canvas { position: relative; width: 100% !important; height: 100% !important; display: block; }
 .spin-still { position: absolute; inset: 30%; width: 40%; height: 40%; image-rendering: pixelated; }

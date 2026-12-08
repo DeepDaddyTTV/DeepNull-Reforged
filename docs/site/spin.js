@@ -98,6 +98,7 @@ async function start() {
   setTier(0);
   new IntersectionObserver(e => { visible = e[0].isIntersecting; }).observe(box);
   box.addEventListener("click", () => setTier(tier + 1));
+  box.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTier(tier + 1); } });
 
   const frameLoop = now => {
     const dt = Math.max(0, Math.min((now - last) / 1000, 0.1));
