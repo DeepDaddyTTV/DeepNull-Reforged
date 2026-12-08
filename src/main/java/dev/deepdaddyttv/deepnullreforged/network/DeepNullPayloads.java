@@ -75,6 +75,14 @@ public final class DeepNullPayloads {
                         handleMenuLock(payload, player);
                     }
                 }));
+        registrar.playToServer(MenuEnderUnlinkPayload.TYPE, MenuEnderUnlinkPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player
+                            && player.containerMenu instanceof DeepNullMenu menu
+                            && menu.unlinkEnderChannel(player)) {
+                        menu.broadcastChanges();
+                    }
+                }));
         registrar.playToServer(MenuChargingPayload.TYPE, MenuChargingPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player) {
@@ -511,6 +519,18 @@ public final class DeepNullPayloads {
         public static final Type<MenuLockPayload> TYPE = payloadType("menu_lock");
         public static final StreamCodec<RegistryFriendlyByteBuf, MenuLockPayload> STREAM_CODEC =
                 StreamCodec.composite(ByteBufCodecs.BOOL, MenuLockPayload::locked, MenuLockPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Asks the server to Unlink the Ender channel of the Null open in the player's menu. */
+    public record MenuEnderUnlinkPayload() implements CustomPacketPayload {
+        public static final MenuEnderUnlinkPayload INSTANCE = new MenuEnderUnlinkPayload();
+        public static final Type<MenuEnderUnlinkPayload> TYPE = payloadType("menu_ender_unlink");
+        public static final StreamCodec<RegistryFriendlyByteBuf, MenuEnderUnlinkPayload> STREAM_CODEC = StreamCodec.unit(INSTANCE);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
