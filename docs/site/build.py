@@ -138,10 +138,19 @@ def hero(rel, version, mc):
     return f"""<section class="hero">
   <video class="hero-bg" autoplay muted loop playsinline poster="{rel}media/home-poster.jpg" aria-hidden="true"><source src="{rel}media/home.mp4" type="video/mp4"></video>
   <div class="hero-in">
+    <div class="hero-top">
+    <div class="hero-copy">
     <h1 class="sr">DeepNull Reforged</h1>
     <img class="logo" src="{rel}media/logo.png" alt="DeepNull Reforged" width="820" height="284">
     <p class="lede">Portable item and fluid storage you actually use: pick a slot, place it, swap it, dock it, automate it. A modern port and expansion of <code>/dank/null</code> by p455w0rd.</p>
     <div class="cta"><a class="btn primary" href="{rel}DeepNulls/">Start with DeepNulls</a><a class="btn" href="{rel}Controls-JEI-and-Automation/">Controls</a><a class="btn" href="https://www.curseforge.com/minecraft/mc-mods/deepnull-reforged">Download</a></div>
+    </div>
+    <figure class="spin" id="spin" data-root="{rel}" title="Click to change tier">
+      <img class="spin-still" src="{rel}tiers/deepnull-redstone.png" alt="" width="128" height="128">
+      <figcaption><span class="spin-tier">Redstone</span> DeepNull</figcaption>
+    </figure>
+    <script type="module" src="{rel}spin.js"></script>
+    </div>
     <ol class="lineup" aria-label="The seven tiers">{cells}</ol>
   </div>
 </section>"""
@@ -158,6 +167,13 @@ def main():
     shutil.copy(ROOT / "deepnull_media_logo_just_text.png", OUT / "media" / "logo.png")
     shutil.copy(SITE / "style.css", OUT / "style.css")
     shutil.copy(SITE / "site.js", OUT / "site.js")
+    shutil.copy(SITE / "spin.js", OUT / "spin.js")
+    model_dir = OUT / "model"
+    model_dir.mkdir()
+    shutil.copy(ROOT / "src/main/resources/assets/deepnullreforged/models/item/deep_null.json", model_dir / "deep_null.json")
+    shutil.copy(TEX / "item/deepnull/frame.png", model_dir / "frame.png")
+    for t in TIERS:
+        shutil.copy(TEX / f"item/deepnull/glass_{t}.png", model_dir / f"glass_{t}.png")
     (OUT / ".nojekyll").write_text("")
 
     tiers_dir = OUT / "tiers"
