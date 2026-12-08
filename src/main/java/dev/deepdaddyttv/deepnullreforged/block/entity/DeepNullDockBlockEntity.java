@@ -122,6 +122,14 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return automationHandler;
     }
 
+    /**
+     * Inserts for automation that does not aim at a slot (hoppers, pipes): slots already holding the item fill
+     * before an empty one.
+     */
+    public ItemStack insertForAutomation(ItemStack stack, boolean simulate) {
+        return automationHandler instanceof DockAutomationHandler handler ? handler.insertPreferred(stack, simulate) : stack;
+    }
+
     public DockTransferStorages getTransferStorages() {
         return transferStorages;
     }
@@ -611,7 +619,24 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (inventory.isFluidOnly()) {
                 return stack;
             }
+            // Keep an item in the slot that already holds it: an empty slot only takes it once those slots are full.
+            if (slot >= 0 && slot < inventory.getSlots() && inventory.getStackInSlot(slot).isEmpty()
+                    && inventory.hasMatchingSlotWithRoom(stack)) {
+                return stack;
+            }
             return inventory.insertItem(slot, stack, simulate);
+        }
+
+        public ItemStack insertPreferred(ItemStack stack, boolean simulate) {
+            DeepNullInventory inventory = dock.automationInventory();
+            if (inventory == null || inventory.isFluidOnly()) {
+                ItemStack remaining = stack;
+                for (int slot = 0; slot < getSlots() && !remaining.isEmpty(); slot++) {
+                    remaining = insertItem(slot, remaining, simulate);
+                }
+                return remaining;
+            }
+            return inventory.insertForAutomation(stack, simulate);
         }
 
         @Override

@@ -18,7 +18,8 @@
       "dev.deepdaddyttv.deepnullreforged.gametest.RefinedStorageRegressionGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.NullWorkbenchRegressionGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.CraftingTransferRegressionGameTests",
-      "dev.deepdaddyttv.deepnullreforged.gametest.EnderChannelGameTests"
+      "dev.deepdaddyttv.deepnullreforged.gametest.EnderChannelGameTests",
+      "dev.deepdaddyttv.deepnullreforged.gametest.AutomationTransferGameTests"
     ],
     "jei_mod_plugin": [
       "dev.deepdaddyttv.deepnullreforged.integration.jei.DeepNullJeiPlugin"
