@@ -25,6 +25,9 @@ public final class DeepNullConfig {
     private static final ForgeConfigSpec.Builder SERVER_BUILDER = new ForgeConfigSpec.Builder();
 
     public static final ForgeConfigSpec CLIENT_SPEC;
+    private static final ForgeConfigSpec.EnumValue<UiTheme> CLIENT_UI_THEME;
+    private static volatile boolean legacyThemeMigrationPending;
+    private static volatile UiTheme clientUiTheme = UiTheme.VANILLA;
     public static final ForgeConfigSpec COMMON_SPEC;
     public static final ForgeConfigSpec SERVER_SPEC;
 
@@ -196,6 +199,11 @@ public final class DeepNullConfig {
                 .define("animateDockedNulls", true);
         CLIENT_SHOW_FULL_DEEPNULL_COUNTS = CLIENT_BUILDER.comment("Show full item counts in DeepNull screens instead of compact 1.5K / 2M style numbers.")
                 .define("showFullDeepNullCounts", false);
+        CLIENT_UI_THEME = CLIENT_BUILDER.comment(
+                        "Look of the DeepNull screens: LEGACY, VANILLA or VANILLA_DARK.",
+                        "This version draws LEGACY only; the choice is kept for the themes coming in a later version.",
+                        "New installs start on VANILLA. Installs updated from an earlier version start on LEGACY.")
+                .defineEnum(UiTheme.CONFIG_KEY, UiTheme.VANILLA);
         CLIENT_BUILDER.pop();
         CLIENT_SPEC = CLIENT_BUILDER.build();
 
@@ -295,7 +303,26 @@ public final class DeepNullConfig {
         bakeServer();
     }
 
+    /**
+     * Called before the client config is registered. A client config file that already exists but has no
+     * {@code uiTheme} entry comes from an install made before the option existed; that install keeps the LEGACY look.
+     */
+    public static void detectExistingClientConfig(Path clientConfigFile) {
+        legacyThemeMigrationPending = UiTheme.isConfigFromBeforeThemes(clientConfigFile);
+    }
+
+    /** The theme chosen in the client config. */
+    public static UiTheme getUiTheme() {
+        return clientUiTheme;
+    }
+
+    /** The theme screens are drawn with. 4.3.0 draws LEGACY whatever is chosen. */
+    public static UiTheme getRenderedUiTheme() {
+        return UiTheme.LEGACY;
+    }
+
     public static void registerFabricConfigs(String modId) {
+        detectExistingClientConfig(FabricLoader.getInstance().getConfigDir().resolve(modId + "-client.toml"));
         clientConfigFile = loadConfig(modId, "client", CLIENT_SPEC);
         commonConfigFile = loadConfig(modId, "common", COMMON_SPEC);
         serverConfigFile = loadConfig(modId, "server", SERVER_SPEC);
@@ -493,6 +520,12 @@ public final class DeepNullConfig {
     }
 
     private static void bakeClient() {
+        if (legacyThemeMigrationPending) {
+            legacyThemeMigrationPending = false;
+            CLIENT_UI_THEME.set(UiTheme.LEGACY);
+            saveConfig(clientConfigFile);
+        }
+        clientUiTheme = CLIENT_UI_THEME.get();
         clientShowHud = CLIENT_SHOW_HUD.get();
         clientHudOffsetX = CLIENT_HUD_OFFSET_X.get();
         clientHudOffsetY = CLIENT_HUD_OFFSET_Y.get();
