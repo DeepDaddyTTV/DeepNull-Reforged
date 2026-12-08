@@ -210,7 +210,8 @@ public class DeepNullItemHandler extends ItemStackHandler {
             if (slot < 0 || slot >= stacks.size()) continue;
             ItemStack stack = ItemStack.of(entry);
             if (entry.contains("ExtendedCount", Constants.NBT.TAG_INT)) {
-                stack.setCount(Math.min(entry.getInt("ExtendedCount"), tier.itemCapacity()));
+                // Keep stored counts above a lowered configured capacity; inserts stop until it drains.
+                stack.setCount(entry.getInt("ExtendedCount"));
             }
             stacks.set(slot, stack);
         }

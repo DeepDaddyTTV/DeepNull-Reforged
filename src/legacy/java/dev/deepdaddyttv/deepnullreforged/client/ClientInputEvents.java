@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullNetwork;
@@ -21,7 +22,8 @@ public final class ClientInputEvents {
     @SubscribeEvent
     public static void onMouseScroll(InputEvent.MouseScrollEvent event) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.screen != null || !Screen.hasShiftDown()) return;
+        if (minecraft.player == null || minecraft.screen != null || !Screen.hasShiftDown()
+                || !DeepNullConfig.isShiftScrollSelectionEnabled()) return;
         ItemStack stack = minecraft.player.getMainHandItem();
         if (!(stack.getItem() instanceof DeepNullItem)) return;
         DeepNullItem item = (DeepNullItem) stack.getItem();

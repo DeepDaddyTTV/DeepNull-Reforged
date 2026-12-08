@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.capability;
 
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import net.minecraft.item.ItemStack;
@@ -15,20 +16,18 @@ public class DeepNullEnergyStorage implements IEnergyStorage {
         this.tier = tier;
     }
 
+    private boolean deep() {
+        return DeepNullData.hasUpgrade(owner, "deep_energy_upgrade");
+    }
+
     private int capacity() {
         if (tier.creative()) return Integer.MAX_VALUE;
-        if (tier == DeepNullTier.EMERALD && DeepNullData.hasUpgrade(owner, "deep_energy_upgrade")) return 25000000;
-        if (tier == DeepNullTier.EMERALD) return 1000000;
-        if (tier == DeepNullTier.DIAMOND) return 100000;
-        return 0;
+        return deep() ? DeepNullConfig.getDeepEnergyCapacity(tier) : DeepNullConfig.getEnergyCapacity(tier);
     }
 
     private int transfer() {
         if (tier.creative()) return Integer.MAX_VALUE;
-        if (tier == DeepNullTier.EMERALD && DeepNullData.hasUpgrade(owner, "deep_energy_upgrade")) return 100000;
-        if (tier == DeepNullTier.EMERALD) return 20000;
-        if (tier == DeepNullTier.DIAMOND) return 2000;
-        return 0;
+        return deep() ? DeepNullConfig.getDeepEnergyTransfer(tier) : DeepNullConfig.getEnergyTransfer(tier);
     }
 
     @Override
