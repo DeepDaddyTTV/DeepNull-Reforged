@@ -12,9 +12,14 @@ import net.minecraft.core.Direction;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -51,6 +56,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private int cachedEnergyRate;
     private ItemStack generatorBuffer = ItemStack.EMPTY;
     private boolean autoExportEnabled;
+    private boolean syncPendingOnCommit;
     private final IItemHandler automationHandler = new DockAutomationHandler(this);
     private final DockTransferStorages transferStorages = new DockTransferStorages(this);
 
@@ -293,6 +299,26 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     private void setChangedAndSync(boolean invalidateCapabilities) {
+        // Inside a transfer transaction, sync once when the outermost transaction commits.
+        if (Transaction.getLifecycle() == Transaction.Lifecycle.OPEN) {
+            TransactionContext transaction = Transaction.getCurrentUnsafe();
+            if (transaction != null) {
+                if (!syncPendingOnCommit) {
+                    syncPendingOnCommit = true;
+                    transaction.addOuterCloseCallback(result -> {
+                        syncPendingOnCommit = false;
+                        if (result.wasCommitted()) {
+                            syncImmediately(invalidateCapabilities);
+                        }
+                    });
+                }
+                return;
+            }
+        }
+        syncImmediately(invalidateCapabilities);
+    }
+
+    private void syncImmediately(boolean invalidateCapabilities) {
         setChanged();
         Level level = getLevel();
         if (level != null && !level.isClientSide) {
@@ -515,7 +541,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (inventory == null) {
                 return 1;
             }
-            if (dock.exposesGeneratorBuffer()) {
+            if (inventory.isFluidOnly() && hasGeneratorUpgrade(inventory)) {
                 return 1;
             }
             return inventory.isFluidOnly() ? 0 : inventory.getSlots();
@@ -525,15 +551,15 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         public ItemStack getStackInSlot(int slot) {
             DeepNullInventory inventory = dock.automationInventory();
             if (inventory == null) {
-                return slot == EMPTY_DOCK_SLOT ? ItemStack.EMPTY : ItemStack.EMPTY;
+                return ItemStack.EMPTY;
             }
-            if (dock.exposesGeneratorBuffer()) {
+            if (inventory.isFluidOnly() && hasGeneratorUpgrade(inventory)) {
                 return slot == GENERATOR_BUFFER_SLOT ? dock.generatorBuffer : ItemStack.EMPTY;
             }
             if (inventory.isFluidOnly()) {
                 return ItemStack.EMPTY;
             }
-            return inventory.getStackInSlot(slot);
+            return inventory.getStackInSlot(slot).copy();
         }
 
         @Override
@@ -547,9 +573,6 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                     dock.setStoredDeepNull(stack);
                 }
                 return remainder(stack, 1);
-            }
-            if (dock.exposesGeneratorBuffer()) {
-                return stack;
             }
             if (inventory.isFluidOnly()) {
                 return stack;
@@ -567,7 +590,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (inventory == null) {
                 return ItemStack.EMPTY;
             }
-            if (dock.exposesGeneratorBuffer()) {
+            if (inventory.isFluidOnly() && hasGeneratorUpgrade(inventory)) {
                 if (slot != GENERATOR_BUFFER_SLOT || dock.generatorBuffer.isEmpty() || amount <= 0) {
                     return ItemStack.EMPTY;
                 }
@@ -591,7 +614,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (inventory == null) {
                 return slot == EMPTY_DOCK_SLOT ? 1 : 0;
             }
-            if (dock.exposesGeneratorBuffer()) {
+            if (inventory.isFluidOnly() && hasGeneratorUpgrade(inventory)) {
                 return slot == GENERATOR_BUFFER_SLOT ? DeepNullConfig.getDockGeneratorBufferSize() : 0;
             }
             return inventory.isFluidOnly() ? 0 : inventory.getSlotLimit(slot);
@@ -603,7 +626,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (inventory == null) {
                 return slot == EMPTY_DOCK_SLOT && dock.canAcceptDeepNull(stack);
             }
-            if (dock.exposesGeneratorBuffer() || inventory.isFluidOnly()) {
+            if (inventory.isFluidOnly()) {
                 return false;
             }
             return inventory.isItemValid(slot, stack);
@@ -618,7 +641,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 }
                 return;
             }
-            if (dock.exposesGeneratorBuffer() || inventory.isFluidOnly()) {
+            if (inventory.isFluidOnly()) {
                 return;
             }
             inventory.setStackInSlot(slot, stack);

@@ -53,7 +53,8 @@ public final class DeepNullMenuOpener {
                         upgradeMask(deepNullInventory),
                         deepNullInventory.getEnergyStored(),
                         deepNullInventory.isChargingEnabled(),
-                        player.blockPosition()
+                        player.blockPosition(),
+                        new ItemStack(stack.getItem())
                 );
             }
 
@@ -91,7 +92,8 @@ public final class DeepNullMenuOpener {
                         dock.getBlockPos(),
                         inventory == null ? 0 : upgradeMask(inventory),
                         inventory == null ? 0 : inventory.getEnergyStored(),
-                        inventory != null && inventory.isChargingEnabled()
+                        inventory != null && inventory.isChargingEnabled(),
+                        new ItemStack(dock.getStoredDeepNull().getItem())
                 );
             }
 

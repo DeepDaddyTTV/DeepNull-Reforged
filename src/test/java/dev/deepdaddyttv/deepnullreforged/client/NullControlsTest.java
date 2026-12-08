@@ -1,0 +1,162 @@
+package dev.deepdaddyttv.deepnullreforged.client;
+
+import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
+import net.minecraft.client.renderer.Rect2i;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class NullControlsTest {
+    @Test
+    void scaleThreeLayoutLeavesRoomForTitleAndStorageGrid() {
+        var rail = NullShortcutController.railArea(NullShortcutController.Anchor.TOP, 69, 5, 202, 246, 5, 8);
+        assertTrue(rail.getX() >= 69 + 80);
+        assertTrue(rail.getY() + rail.getHeight() <= 5 + 19);
+        var panel = InfoPanelScroll.bounds(341, 69, 202, 9, 146, 170, 13);
+        assertTrue(panel.getX() >= 0);
+        assertTrue(panel.getX() + panel.getWidth() <= 69);
+        assertTrue(panel.getWidth() >= 50);
+    }
+
+    @Test
+    void headerRailLeavesAGapAfterTheTitleForBothNullFamilies() {
+        int titleX = 7;
+        for (int count : new int[]{4, 5}) {
+            for (int width : new int[]{176, 202}) {
+                int left = 69;
+                int top = 5;
+                var rail = NullShortcutController.railArea(NullShortcutController.Anchor.TOP, left, top, width, 246, count, 0);
+                int titleEnd = left + titleX + NullShortcutController.titleFitWidth(top, width, titleX);
+                assertTrue(rail.getX() - titleEnd >= 2 * NullShortcutController.HEADER_TITLE_GAP,
+                        "rail at " + rail.getX() + " touches title ending at " + titleEnd);
+                assertTrue(rail.getX() + rail.getWidth() <= left + width);
+            }
+        }
+        assertEquals(195, NullShortcutController.titleFitWidth(80, 202, 7));
+    }
+
+    @Test
+    void narrowInfoPanelShrinksBodyTextInsteadOfSplittingWords() {
+        assertEquals(1F, InfoPanelScroll.textScale(146, 3));
+        assertEquals(1F, InfoPanelScroll.textScale(60, 1));
+        assertEquals(2F / 3F, InfoPanelScroll.textScale(60, 3));
+        assertEquals(0.75F, InfoPanelScroll.textScale(60, 4));
+        assertEquals(0.5F, InfoPanelScroll.textScale(60, 2));
+        assertEquals(122, InfoPanelScroll.textWidth(146));
+        assertEquals(44, InfoPanelScroll.textWidth(60));
+        assertEquals(8, InfoPanelScroll.textInset(60));
+        assertEquals(66, InfoPanelScroll.wrapWidth(44, 2F / 3F));
+        assertEquals(20, InfoPanelScroll.lineAdvance(3, 10, 2F / 3F));
+    }
+
+    @Test
+    void railStartsAtTopAndPanelScrollStopsAtItsContents() {
+        assertEquals(NullShortcutController.Anchor.TOP, NullShortcutController.DEFAULT_ANCHOR);
+        var scroll = new InfoPanelScroll();
+        scroll.setExtent(190, 130);
+        scroll.wheel(-1);
+        assertEquals(14, scroll.offset());
+        scroll.wheel(-10);
+        assertEquals(60, scroll.offset());
+        scroll.wheel(10);
+        assertEquals(0, scroll.offset());
+        scroll.wheel(-1);
+        scroll.setExtent(75, 130);
+        assertEquals(0, scroll.offset());
+    }
+
+    @Test
+    void tankHitboxesUseTheFullArtworkNotTheItemSlotSquare() {
+        var first = new Rect2i(9, 19, 16, 32);
+        var second = new Rect2i(30, 19, 16, 32);
+        var hits = new TankHitboxes(java.util.List.of(first, second));
+        hits.bind(0, 8, 18);
+        hits.bind(1, 29, 18);
+        for (double y : new double[]{19, 35, 50.9}) {
+            assertEquals(0, hits.indexAt(24.9, y));
+            assertTrue(TankHitboxes.contains(hits.forSlot(8, 18), 24.9, y));
+            assertEquals(1, hits.indexAt(30, y));
+        }
+        assertEquals(-1, hits.indexAt(25, 50));
+        assertEquals(-1, hits.indexAt(9, 51));
+        org.junit.jupiter.api.Assertions.assertNull(hits.forSlot(8, 99));
+    }
+
+    @Test
+    void jeiExclusionIncludesTheAnchorButtonForBothNullFamilies() {
+        for (int count : new int[]{4, 5}) {
+            for (var anchor : NullShortcutController.Anchor.values()) {
+                int rightTabClearance = count == 5 ? 8 : 0;
+                var area = NullShortcutController.railArea(anchor, 150, 80, 202, 180, count, rightTabClearance);
+                if (anchor == NullShortcutController.Anchor.TOP) {
+                    assertTrue(area.getX() >= 150 && area.getX() + area.getWidth() <= 352);
+                    assertEquals(count * (Math.min(42, (202 - 18) / count - 3) + 3) + 18, area.getWidth());
+                    assertEquals(15, area.getHeight());
+                } else {
+                    assertEquals(42, area.getWidth());
+                    assertEquals(count * 18 + 12, area.getHeight());
+                    assertEquals(anchor == NullShortcutController.Anchor.LEFT ? 97 : 363 + rightTabClearance, area.getX());
+                }
+            }
+        }
+    }
+    @Test
+    void shortcutStateKeepsPendingAndArmedActionsVisibleWithoutActivatingPendingInput() {
+        NullShortcutLegendState state = new NullShortcutLegendState();
+        NullShortcutLegendState.Frame pending = state.advance(false, false, false, true, 0.5F);
+
+        assertTrue(pending.active() > 0.0F);
+        assertTrue(NullShortcutLegendState.isVisualActive(false, false, true));
+        assertFalse(NullShortcutLegendState.isInteractionActive(false, false));
+        assertTrue(NullShortcutLegendState.isInteractionActive(false, true));
+        assertTrue(NullShortcutLegendState.isInteractionActive(true, false));
+    }
+
+    @Test
+    void reboundKeyLabelsStayCompact() {
+        assertEquals("`", ClientUiText.shortcutKeyToken("Grave Accent"));
+        assertEquals("Del", ClientUiText.shortcutKeyToken("Delete"));
+        assertEquals("Alt", ClientUiText.shortcutKeyToken("Right Alt"));
+        assertEquals("Ctrl", ClientUiText.shortcutKeyToken("Left Control"));
+        assertEquals("K", ClientUiText.shortcutKeyToken("k"));
+    }
+
+    @Test
+    void storedCountsUseCompactThousandsInTheDefaultUi() {
+        assertEquals("999", DeepNullCountFormatter.formatCompact(999));
+        assertEquals("1K", DeepNullCountFormatter.formatCompact(1_000));
+        assertEquals("1.3K", DeepNullCountFormatter.formatCompact(1_307));
+    }
+
+    @Test
+    void extractionStopsUseTrueKeepAllAndPreserveCustomValues() {
+        assertEquals(ItemExtractionMode.KEEP_NONE, NullExtractionPresets.modeAt(0));
+        assertEquals(ItemExtractionMode.KEEP_1, NullExtractionPresets.modeAt(1));
+        assertEquals(ItemExtractionMode.KEEP_16, NullExtractionPresets.modeAt(2));
+        assertEquals(ItemExtractionMode.KEEP_64, NullExtractionPresets.modeAt(3));
+        assertEquals(ItemExtractionMode.KEEP_ALL, NullExtractionPresets.modeAt(4));
+        assertEquals(32_768, NullExtractionPresets.amountFor(ItemExtractionMode.KEEP_ALL, 32_768));
+        assertEquals(ItemExtractionMode.CUSTOM, NullExtractionPresets.modeForTypedAmount(37));
+        assertEquals(3, NullExtractionPresets.indexOf(ItemExtractionMode.CUSTOM, 37));
+    }
+
+    @Test
+    void animationTimingsAndMathMatchTheFeatureContract() {
+        assertEquals(400L, NullShortcutActionAnimations.SELECT_MS);
+        assertEquals(250L, NullShortcutActionAnimations.SWAP_MS);
+        assertEquals(430L, NullShortcutActionAnimations.MERGE_WINDUP_MS + NullShortcutActionAnimations.MERGE_TRAVEL_MS);
+        assertEquals(500L, NullShortcutActionAnimations.TANK_MERGE_MS);
+        assertEquals(520L, NullShortcutActionAnimations.DELETE_MS);
+        assertEquals(28, NullShortcutActionAnimations.DELETE_FRAGMENT_COUNT);
+        assertEquals(360L, NullShortcutActionAnimations.CYCLE_TWEEN_MS + NullShortcutActionAnimations.CYCLE_RETURN_MS);
+
+        NullShortcutActionAnimations.SlotRect bounds = NullShortcutActionAnimations.SlotRect.from(new Rect2i(0, 0, 16, 16));
+        assertEquals(1.5F, NullShortcutActionAnimations.selectFrame(bounds, 200L).scale(), 0.02F);
+        assertEquals(500, NullShortcutActionAnimations.tankMergeAmount(0, 1000, 250L), 2);
+        assertEquals(180L, NullShortcutActionAnimations.tankSwapFlowDurationMs(1, 0, 1000));
+        assertEquals(1000L, NullShortcutActionAnimations.tankSwapFlowDurationMs(1000, 1000, 1000));
+        assertEquals(28, NullShortcutActionAnimations.deleteFragments(bounds, 0xFF336699).size());
+    }
+}

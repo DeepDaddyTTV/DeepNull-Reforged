@@ -9,7 +9,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 public final class CommonEvents {
-    private static final int THROWN_ITEM_PICKUP_DELAY_TICKS = 20 * 10;
+    private static final int THROWN_ITEM_PICKUP_DELAY_TICKS = 20 * 5;
 
     private CommonEvents() {
     }

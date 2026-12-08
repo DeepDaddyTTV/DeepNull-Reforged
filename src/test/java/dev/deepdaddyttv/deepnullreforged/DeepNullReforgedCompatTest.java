@@ -3,6 +3,10 @@ package dev.deepdaddyttv.deepnullreforged;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.Objects;
+import com.google.gson.JsonParser;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -22,6 +26,21 @@ class DeepNullReforgedCompatTest {
     }
 
     @Test
+    void packagedGuideMatchesFiniteDampNullDefaults() throws Exception {
+        try (var input = Objects.requireNonNull(getClass().getResourceAsStream(
+                "/assets/deepnullreforged/guides/deepnullreforged/guide/dampnulls.md"))) {
+            var rows = new String(input.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
+            for (var tier : dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.values()) {
+                if (tier.creative()) continue;
+                String name = tier.name().substring(0, 1) + tier.name().substring(1).toLowerCase(java.util.Locale.ROOT);
+                String row = String.format(java.util.Locale.US, "| %s | %d | %,d mB |",
+                        name, tier.dampNullTankCount(), tier.fluidCapacity());
+                org.junit.jupiter.api.Assertions.assertTrue(rows.contains(row), row);
+            }
+        }
+    }
+
+    @Test
     void inventorySorterBlacklistsStayStable() {
         assertIterableEquals(
                 List.of(
@@ -32,5 +51,18 @@ class DeepNullReforgedCompatTest {
                 DeepNullReforged.inventorySorterSlotBlacklists()
         );
         assertEquals("deepnullreforged:deep_null", DeepNullReforged.inventorySorterContainerBlacklist().toString());
+    }
+
+    @Test
+    void inventoryEssentialsIgnoresOnlyOurStorageSlots() throws Exception {
+        try (var reader = new InputStreamReader(Objects.requireNonNull(getClass().getResourceAsStream(
+                "/inventoryessentials/extensions/deepnullreforged.json")), StandardCharsets.UTF_8)) {
+            var rules = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("ignores").asList();
+            assertEquals(DeepNullReforged.inventorySorterSlotBlacklists(), rules.stream().map(entry -> {
+                var rule = entry.getAsJsonObject();
+                assertEquals("deepnullreforged:deep_null", rule.get("menuType").getAsString());
+                return rule.get("slotClass").getAsString();
+            }).toList());
+        }
     }
 }

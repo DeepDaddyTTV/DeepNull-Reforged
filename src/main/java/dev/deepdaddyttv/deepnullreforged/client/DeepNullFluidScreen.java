@@ -1,37 +1,53 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismClientCompat;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullSlotDomain;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoneGeneratorVariant;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoredChemical;
+import dev.deepdaddyttv.deepnullreforged.inventory.TransferDirectionMode;
+import dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
-import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import dev.deepdaddyttv.deepnullreforged.client.input.KeyEvent;
+import dev.deepdaddyttv.deepnullreforged.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
+import dev.deepdaddyttv.deepnullreforged.client.render.StoredFluidVisual;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.FastColor;
 import net.minecraft.world.entity.player.Inventory;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
+public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> implements StorageActionResultListener {
+    private static final List<NullShortcutController.Action> SHORTCUT_ACTIONS = List.of(
+            NullShortcutController.Action.SWAP,
+            NullShortcutController.Action.MERGE,
+            NullShortcutController.Action.CLEAR,
+            NullShortcutController.Action.SELECT
+    );
     private static final int BASE_IMAGE_WIDTH = 202;
     private static final int INFO_PANEL_WIDTH = 146;
     private static final int INFO_PANEL_PADDING = 6;
@@ -71,14 +87,26 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
     private final ResourceLocation backgroundTexture;
     private final ResourceLocation tankOverlayTexture;
     private final List<Rect2i> tankWindows;
+    private final TankHitboxes tankHitboxes;
     private boolean infoPanelOpen;
     private boolean stonePanelOpen;
     private int hoveredTankIndex = -1;
+    private final NullShortcutController shortcutController = new NullShortcutController(0);
+    private float infoTextScale = 1F;
+    private final InfoPanelScroll infoScroll = new InfoPanelScroll();
+    private final NullShortcutActionAnimations shortcutAnimations = new NullShortcutActionAnimations();
+    private final Map<Long, PendingTankAction> pendingTankActions = new HashMap<>();
+    private final List<TankVisualAnimation> tankAnimations = new ArrayList<>();
+    private long nextStorageNonce = 1L;
+    private int pendingSwapTank = -1;
+    private int pendingMergeTank = -1;
+    private int pendingClearTank = -1;
+    private TankContents pendingClearContents = TankContents.EMPTY;
 
     public DeepNullFluidScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = BASE_IMAGE_WIDTH;
-        this.imageHeight = 141 + Math.max(0, menu.getTier().rows() - 1) * 21;
+        this.imageHeight = imageHeightFor(menu);
         this.inventoryLabelX = 7;
         this.inventoryLabelY = this.imageHeight - 103;
         this.titleLabelX = 7;
@@ -86,73 +114,139 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
         this.backgroundTexture = DeepNullReforged.id("textures/gui/dampnullscreen" + menu.getTier().ordinalId() + ".png");
         this.tankOverlayTexture = DeepNullReforged.id("textures/gui/dampnullscreen" + menu.getTier().ordinalId() + "_tank.png");
         this.tankWindows = resolveTankWindows(backgroundTexture, menu.getStorageSlotCount());
+        this.tankHitboxes = new TankHitboxes(tankWindows);
+        for (int i = 0; i < tankWindows.size(); i++) {
+            var slot = menu.getSlot(i);
+            tankHitboxes.bind(i, slot.x, slot.y);
+        }
     }
 
     @Override
-    protected void init() {
-        super.init();
-    }
-
-    @Override
-    protected void containerTick() {
+    public void containerTick() {
         super.containerTick();
+        if (pendingClearTank >= 0
+                && shortcutController.activeAction(SHORTCUT_ACTIONS) != NullShortcutController.Action.CLEAR
+                && !isShiftDown()) {
+            clearPendingClear();
+        } else if (pendingClearTank >= 0 && !tankContents(pendingClearTank).matches(pendingClearContents)) {
+            clearPendingClear();
+        }
         if (!menu.getDankInventory().supportsFluidStorage()) {
             PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.MAIN.ordinal()));
         }
     }
 
     @Override
-    protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
-        guiGraphics.blit(backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
-        renderTankContents(guiGraphics);
-        guiGraphics.blit(tankOverlayTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
-        renderSideButtons(guiGraphics);
-    }
-
-    @Override
-    protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        guiGraphics.drawString(font, title, titleLabelX, titleLabelY, 0xFFFFFFFF, false);
-    }
-
-    @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+        graphics.blit(backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        renderSelectedTank(graphics);
+        renderTankContents(graphics);
+        renderTankActionContents(graphics);
+        graphics.blit(tankOverlayTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
         hoveredTankIndex = getTankIndexAt(mouseX, mouseY);
-        renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-        if (infoPanelOpen) {
-            renderInfoPanel(guiGraphics);
-        } else if (stonePanelOpen) {
-            renderStoneGeneratorPanel(guiGraphics);
+        if (hoveredTankIndex >= 0) {
+            Rect2i bounds = tankBounds(hoveredTankIndex);
+            graphics.fill(bounds.getX(), bounds.getY(), bounds.getX() + bounds.getWidth(), bounds.getY() + bounds.getHeight(), 0x40FFFFFF);
         }
-        renderTooltip(guiGraphics, mouseX, mouseY);
-        renderOutputModeButtonTooltip(guiGraphics, mouseX, mouseY);
-        renderTankTooltip(guiGraphics, mouseX, mouseY);
+        renderSideButtons(graphics);
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        renderBackground(graphics, mouseX, mouseY, partialTick);
+        super.render(graphics, mouseX, mouseY, partialTick);
+
+        // Panels draw above slot items, which render at z 100-300.
+        graphics.pose().pushPose();
+        graphics.pose().translate(0.0F, 0.0F, 400.0F);
+        if (infoPanelOpen) {
+            renderInfoPanel(graphics);
+        } else if (stonePanelOpen) {
+            renderStoneGeneratorPanel(graphics);
+        }
+        shortcutAnimations.render(graphics, font);
+        shortcutController.render(
+                graphics,
+                font,
+                mouseX,
+                mouseY,
+                leftPos,
+                topPos,
+                imageWidth,
+                imageHeight,
+                SHORTCUT_ACTIONS,
+                getInfoPanelArea(),
+                this::hasPendingAction
+        );
+        graphics.pose().popPose();
+
+        renderTooltip(graphics, mouseX, mouseY);
+        renderTankTooltip(graphics, mouseX, mouseY);
+        renderSideButtonTooltip(graphics, mouseX, mouseY);
+        shortcutController.renderTooltip(graphics, font, mouseX, mouseY, SHORTCUT_ACTIONS);
+    }
+
+    @Override
+    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+        InfoPanelScroll.fittedText(graphics, font, title, titleLabelX, titleLabelY,
+                NullShortcutController.titleFitWidth(topPos, imageWidth, titleLabelX), 0xFFFFFFFF);
+    }
+
+    private static void blitTintedSprite(GuiGraphics graphics, net.minecraft.client.renderer.texture.TextureAtlasSprite sprite,
+                                         int x, int y, int width, int height, int argb) {
+        float alpha = ((argb >>> 24) & 0xFF) / 255.0F;
+        graphics.blit(x, y, 0, width, height, sprite, ((argb >> 16) & 0xFF) / 255.0F, ((argb >> 8) & 0xFF) / 255.0F,
+                (argb & 0xFF) / 255.0F, alpha <= 0.0F ? 1.0F : alpha);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (ClientModEvents.isTertiaryGuiButton(button) && isWithin(mouseX, mouseY, leftPos, topPos, imageWidth, imageHeight)) {
+        return mouseClicked(new MouseButtonEvent(mouseX, mouseY, button), false);
+    }
+
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        NullShortcutController.Action chip = shortcutController.handleClick(event.x(), event.y(), event.button(), SHORTCUT_ACTIONS);
+        if (chip != null) {
+            if (shortcutController.isArmed(chip)) {
+                cancelPendingExcept(chip);
+            } else {
+                cancelAllPendingActions();
+            }
             return true;
         }
-        if (ClientModEvents.isPrimaryGuiButton(button) && isWithin(mouseX, mouseY, infoButtonX(), topPos + 38, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        if (shortcutController.consumedLastClick()) {
+            return true;
+        }
+        if (ClientModEvents.isTertiaryGuiButton(event.button()) && isWithin(event.x(), event.y(), leftPos, topPos, imageWidth, imageHeight)) {
+            return true;
+        }
+        int tankIndex = getTankIndexAt(event.x(), event.y());
+        if (pendingClearTank >= 0 && tankIndex != pendingClearTank) {
+            clearPendingClear();
+        }
+        if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), topPos + 38, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+            cancelAllPendingActions();
             infoPanelOpen = !infoPanelOpen;
+            infoScroll.reset();
             if (infoPanelOpen) {
                 stonePanelOpen = false;
             }
             return true;
         }
-        if (ClientModEvents.isPrimaryGuiButton(button) && isWithin(mouseX, mouseY, infoButtonX(), topPos + 59, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
-            menu.getDankInventory().cycleTransferOutputMode();
-            PacketDistributor.sendToServer(new DeepNullPayloads.MenuTransferModePayload(menu.getDankInventory().getTransferOutputMode().ordinal()));
+        if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), topPos + 59, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+            cancelAllPendingActions();
+            toggleTransferOutputMode();
             return true;
         }
-        if (ClientModEvents.isPrimaryGuiButton(button) && isWithin(mouseX, mouseY, infoButtonX(), topPos + 80, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), topPos + 80, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+            cancelAllPendingActions();
             PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.UPGRADES.ordinal()));
             return true;
         }
         if (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR)
-                && ClientModEvents.isPrimaryGuiButton(button)
-                && isWithin(mouseX, mouseY, infoButtonX(), topPos + 101, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+                && ClientModEvents.isPrimaryGuiButton(event.button())
+                && isWithin(event.x(), event.y(), infoButtonX(), topPos + 101, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+            cancelAllPendingActions();
             stonePanelOpen = !stonePanelOpen;
             if (stonePanelOpen) {
                 infoPanelOpen = false;
@@ -160,8 +254,8 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
             return true;
         }
 
-        if (stonePanelOpen && ClientModEvents.isPrimaryGuiButton(button)) {
-            StoneGeneratorVariant clickedVariant = stoneVariantAt(mouseX, mouseY);
+        if (stonePanelOpen && ClientModEvents.isPrimaryGuiButton(event.button())) {
+            StoneGeneratorVariant clickedVariant = stoneVariantAt(event.x(), event.y());
             if (clickedVariant != null) {
                 menu.getDankInventory().setStoneGeneratorVariant(clickedVariant);
                 PacketDistributor.sendToServer(new DeepNullPayloads.MenuStoneVariantPayload(clickedVariant.ordinal()));
@@ -169,51 +263,359 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
             }
         }
 
-        int tankIndex = getTankIndexAt(mouseX, mouseY);
         if (tankIndex >= 0 && menu.getCarried().isEmpty()) {
-            if (ClientModEvents.isPrimaryGuiButton(button) && Screen.hasShiftDown()) {
-                if (menu.clearFluidSlot(tankIndex)) {
-                    PacketDistributor.sendToServer(new DeepNullPayloads.MenuSlotActionPayload(
-                            tankIndex,
-                            DeepNullPayloads.MenuSlotAction.CLEAR_FLUID.ordinal()
-                    ));
-                }
+            if (ClientModEvents.isPrimaryGuiButton(event.button()) && Screen.hasShiftDown()) {
+                handleTankClearConfirmation(tankIndex);
                 return true;
             }
-            if (ClientModEvents.isPrimaryGuiButton(button)) {
-                menu.getDankInventory().setSelectedSlot(tankIndex);
-                PacketDistributor.sendToServer(new DeepNullPayloads.MenuSlotActionPayload(
-                        tankIndex,
-                        DeepNullPayloads.MenuSlotAction.SELECT.ordinal()
-                ));
+            if (handleShortcutTankClick(tankIndex, event.button())) {
+                return true;
+            }
+            if (ClientModEvents.isPrimaryGuiButton(event.button())) {
+                requestStorageAction(NullStorageAction.SELECT, tankIndex, tankIndex);
                 return true;
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event.x(), event.y(), event.button());
     }
 
-    private void renderTankContents(GuiGraphics guiGraphics) {
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return keyPressed(new KeyEvent(keyCode, scanCode, modifiers));
+    }
+
+    public boolean keyPressed(KeyEvent event) {
+        if (shortcutController.handleEscape(event.key())) {
+            cancelAllPendingActions();
+            return true;
+        }
+        if (shortcutController.handleKeyPressed(event, SHORTCUT_ACTIONS) != null) {
+            return true;
+        }
+        return super.keyPressed(event.key(), event.scancode(), event.modifiers());
+    }
+
+    @Override
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        return keyReleased(new KeyEvent(keyCode, scanCode, modifiers));
+    }
+
+    public boolean keyReleased(KeyEvent event) {
+        shortcutController.handleKeyReleased(event, SHORTCUT_ACTIONS);
+        if (shortcutController.shouldCancelPendingOnRelease(NullShortcutController.Action.SWAP)) {
+            pendingSwapTank = -1;
+        }
+        if (shortcutController.shouldCancelPendingOnRelease(NullShortcutController.Action.MERGE)) {
+            pendingMergeTank = -1;
+        }
+        if (shortcutController.shouldCancelPendingOnRelease(NullShortcutController.Action.CLEAR)) {
+            clearPendingClear();
+        }
+        return super.keyReleased(event.key(), event.scancode(), event.modifiers());
+    }
+
+    private boolean handleShortcutTankClick(int tankIndex, int button) {
+        boolean primary = ClientModEvents.isPrimaryGuiButton(button);
+        boolean secondary = ClientModEvents.isSecondaryGuiButton(button);
+        if (!primary && !secondary) {
+            return false;
+        }
+        TankContents contents = tankContents(tankIndex);
+        NullShortcutController.Action activeAction = shortcutController.activeAction(SHORTCUT_ACTIONS);
+        if (activeAction == NullShortcutController.Action.CLEAR) {
+            if (!primary || contents.isEmpty()) {
+                clearPendingClear();
+                return true;
+            }
+            handleTankClearConfirmation(tankIndex);
+            return true;
+        }
+        if (activeAction == NullShortcutController.Action.SELECT) {
+            if (!contents.isEmpty()) {
+                requestStorageAction(NullStorageAction.SELECT, tankIndex, tankIndex);
+            }
+            return true;
+        }
+        if (activeAction == NullShortcutController.Action.MERGE) {
+            if (contents.isEmpty()) {
+                pendingMergeTank = -1;
+                return true;
+            }
+            if (pendingMergeTank < 0) {
+                pendingMergeTank = tankIndex;
+                return true;
+            }
+            int source = pendingMergeTank;
+            pendingMergeTank = -1;
+            if (source != tankIndex) {
+                requestStorageAction(NullStorageAction.MERGE, source, tankIndex);
+            }
+            return true;
+        }
+        if (activeAction == NullShortcutController.Action.SWAP) {
+            if (pendingSwapTank < 0) {
+                pendingSwapTank = tankIndex;
+                return true;
+            }
+            int source = pendingSwapTank;
+            pendingSwapTank = -1;
+            if (source != tankIndex) {
+                requestStorageAction(NullStorageAction.SWAP, source, tankIndex);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private void handleTankClearConfirmation(int tankIndex) {
+        TankContents contents = tankContents(tankIndex);
+        if (contents.isEmpty()) {
+            clearPendingClear();
+            return;
+        }
+        if (pendingClearTank < 0) {
+            pendingClearTank = tankIndex;
+            pendingClearContents = contents;
+            return;
+        }
+        if (pendingClearTank != tankIndex || !contents.matches(pendingClearContents)) {
+            clearPendingClear();
+            return;
+        }
+        requestStorageAction(NullStorageAction.CLEAR, tankIndex, tankIndex);
+    }
+
+    private void requestStorageAction(NullStorageAction action, int sourceTank, int targetTank) {
+        long nonce = nextStorageNonce++;
+        pendingTankActions.put(nonce, new PendingTankAction(
+                action,
+                sourceTank,
+                targetTank,
+                tankContents(sourceTank),
+                tankContents(targetTank)
+        ));
+        PacketDistributor.sendToServer(new DeepNullPayloads.StorageActionRequestPayload(
+                menu.containerId,
+                nonce,
+                action.id(),
+                NullSlotDomain.FLUID_STORAGE.id(),
+                sourceTank,
+                targetTank
+        ));
+    }
+
+    @Override
+    public void deepNullReforged$handleStorageActionResult(DeepNullPayloads.StorageActionResultPayload payload) {
+        PendingTankAction pending = pendingTankActions.remove(payload.nonce());
+        if (pending == null
+                || payload.domainId() != NullSlotDomain.FLUID_STORAGE.id()
+                || payload.actionId() != pending.action().id()
+                || payload.sourceSlot() != pending.sourceTank()
+                || payload.targetSlot() != pending.targetTank()
+                || !payload.success()) {
+            if (pending != null) {
+                cancelPendingFor(pending.action());
+            }
+            return;
+        }
+        Rect2i sourceBounds = tankBounds(pending.sourceTank());
+        Rect2i targetBounds = tankBounds(pending.targetTank());
+        long startMs = System.currentTimeMillis();
+        switch (pending.action()) {
+            case SWAP -> {
+                long duration = NullShortcutActionAnimations.tankSwapFlowDurationMs(
+                        pending.sourceBefore().amount(),
+                        pending.targetBefore().amount(),
+                        menu.getDankInventory().getFluidCapacity()
+                );
+                tankAnimations.add(new TankVisualAnimation(
+                        pending.action(), pending.sourceTank(), pending.targetTank(), pending.sourceBefore(), pending.targetBefore(),
+                        tankContents(pending.sourceTank()), tankContents(pending.targetTank()), startMs, duration
+                ));
+            }
+            case MERGE -> tankAnimations.add(new TankVisualAnimation(
+                    pending.action(), pending.sourceTank(), pending.targetTank(), pending.sourceBefore(), pending.targetBefore(),
+                    tankContents(pending.sourceTank()), tankContents(pending.targetTank()), startMs, NullShortcutActionAnimations.TANK_MERGE_MS
+            ));
+            case CLEAR -> {
+                tankAnimations.add(new TankVisualAnimation(
+                        pending.action(), pending.sourceTank(), pending.targetTank(), pending.sourceBefore(), pending.targetBefore(),
+                        TankContents.EMPTY, TankContents.EMPTY, startMs, NullShortcutActionAnimations.DELETE_MS
+                ));
+                shortcutAnimations.startDelete(pending.targetTank(), ItemStack.EMPTY, targetBounds, pending.targetBefore().tint());
+            }
+            case SELECT -> shortcutAnimations.startSelectPixelPad(pending.targetTank(), targetBounds);
+            case SORT, CYCLE_FORWARD, CYCLE_BACKWARD -> { }
+        }
+        cancelPendingFor(pending.action());
+        if (pending.action() != NullStorageAction.SORT) {
+            shortcutController.clearArmed(actionFor(pending.action()));
+        }
+    }
+
+    private void renderSelectedTank(GuiGraphics graphics) {
+        int selected = menu.getDankInventory().getSelectedSlot();
+        if (selected < 0 || selected >= tankWindows.size()) {
+            return;
+        }
+        Rect2i bounds = tankBounds(selected);
+        graphics.fillGradient(bounds.getX() - 1, bounds.getY() - 1, bounds.getX() + bounds.getWidth() + 1, bounds.getY() + bounds.getHeight() + 1, selectedPaletteColor(0x48), selectedPaletteColor(0x18));
+        graphics.renderOutline(bounds.getX() - 1, bounds.getY() - 1, bounds.getWidth() + 2, bounds.getHeight() + 2, selectedPaletteColor(0xFF));
+    }
+
+    private int selectedPaletteColor(int alpha) {
+        int rgb = switch (menu.getTier()) {
+            case REDSTONE -> 0xD44848;
+            case LAPIS -> 0x4878D4;
+            case IRON -> 0xD8DCE5;
+            case GOLD -> 0xE7B623;
+            case DIAMOND -> 0x42C8D8;
+            case EMERALD -> 0x3ED47A;
+            case CREATIVE -> 0xC767E8;
+        };
+        return (alpha << 24) | rgb;
+    }
+
+    private void renderTankActionContents(GuiGraphics graphics) {
+        long now = System.currentTimeMillis();
+        for (TankVisualAnimation animation : tankAnimations) {
+            long elapsed = Math.max(0L, now - animation.startMs());
+            if (animation.action() == NullStorageAction.SWAP) {
+                NullShortcutActionAnimations.TankSwapFlowFrame frame = NullShortcutActionAnimations.tankSwapFlowFrame(
+                        animation.sourceBefore().amount(), animation.targetBefore().amount(), elapsed, animation.durationMs());
+                if (frame.sourceDrainAmount() > 0L || frame.destinationDrainAmount() > 0L) {
+                    renderTankSnapshot(graphics, animation.sourceTank(), animation.sourceBefore(), frame.sourceDrainAmount());
+                    renderTankSnapshot(graphics, animation.targetTank(), animation.targetBefore(), frame.destinationDrainAmount());
+                } else {
+                    renderTankSnapshot(graphics, animation.sourceTank(), animation.targetBefore(), frame.destinationFillAmount());
+                    renderTankSnapshot(graphics, animation.targetTank(), animation.sourceBefore(), frame.sourceFillAmount());
+                }
+            } else if (animation.action() == NullStorageAction.MERGE) {
+                int sourceAmount = NullShortcutActionAnimations.tankMergeAmount(
+                        saturatedInt(animation.sourceBefore().amount()), saturatedInt(animation.sourceAfter().amount()), elapsed);
+                int targetAmount = NullShortcutActionAnimations.tankMergeAmount(
+                        saturatedInt(animation.targetBefore().amount()), saturatedInt(animation.targetAfter().amount()), elapsed);
+                renderTankSnapshot(graphics, animation.sourceTank(), animation.sourceBefore(), sourceAmount);
+                renderTankSnapshot(graphics, animation.targetTank(), animation.targetAfter(), targetAmount);
+            }
+        }
+        tankAnimations.removeIf(animation -> now - animation.startMs() >= animation.durationMs());
+    }
+
+    private void renderTankSnapshot(GuiGraphics graphics, int tankIndex, TankContents contents, long amount) {
+        if (amount <= 0L || contents.isEmpty() || tankIndex < 0 || tankIndex >= tankWindows.size()) {
+            return;
+        }
+        int capacity = menu.getDankInventory().getFluidCapacity();
+        if (!contents.fluid().isEmpty()) {
+            renderFluidInTank(graphics, tankWindows.get(tankIndex), contents.fluid().copyWithAmount(saturatedInt(amount)), capacity);
+        } else if (!contents.chemical().isEmpty()) {
+            renderChemicalInTank(graphics, tankWindows.get(tankIndex), contents.chemical().copyWithAmount(amount), capacity);
+        }
+    }
+
+    private boolean isTankSuppressed(int tankIndex) {
+        long now = System.currentTimeMillis();
+        for (TankVisualAnimation animation : tankAnimations) {
+            if (animation.active(now) && (animation.sourceTank() == tankIndex || animation.targetTank() == tankIndex)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private TankContents tankContents(int tankIndex) {
+        if (tankIndex < 0 || tankIndex >= menu.getStorageSlotCount()) {
+            return TankContents.EMPTY;
+        }
+        return new TankContents(
+                menu.getDankInventory().getFluidInSlot(tankIndex).copy(),
+                menu.getDankInventory().getChemicalInSlot(tankIndex).copy()
+        );
+    }
+
+    private Rect2i tankBounds(int tankIndex) {
+        if (tankIndex < 0 || tankIndex >= tankWindows.size()) {
+            return new Rect2i(0, 0, 1, 1);
+        }
+        Rect2i relative = tankWindows.get(tankIndex);
+        return new Rect2i(leftPos + relative.getX(), topPos + relative.getY(), relative.getWidth(), relative.getHeight());
+    }
+
+    private boolean hasPendingAction(NullShortcutController.Action action) {
+        return switch (action) {
+            case SWAP -> pendingSwapTank >= 0;
+            case MERGE -> pendingMergeTank >= 0;
+            case CLEAR -> pendingClearTank >= 0;
+            case SELECT, CYCLE -> false;
+        };
+    }
+
+    private void cancelPendingExcept(NullShortcutController.Action action) {
+        if (action != NullShortcutController.Action.SWAP) pendingSwapTank = -1;
+        if (action != NullShortcutController.Action.MERGE) pendingMergeTank = -1;
+        if (action != NullShortcutController.Action.CLEAR) clearPendingClear();
+    }
+
+    private void cancelPendingFor(NullStorageAction action) {
+        switch (action) {
+            case SWAP -> pendingSwapTank = -1;
+            case MERGE -> pendingMergeTank = -1;
+            case CLEAR -> clearPendingClear();
+            default -> { }
+        }
+    }
+
+    private void clearPendingClear() {
+        pendingClearTank = -1;
+        pendingClearContents = TankContents.EMPTY;
+    }
+
+    private void cancelAllPendingActions() {
+        pendingSwapTank = -1;
+        pendingMergeTank = -1;
+        clearPendingClear();
+    }
+
+    private static NullShortcutController.Action actionFor(NullStorageAction action) {
+        return switch (action) {
+            case SWAP -> NullShortcutController.Action.SWAP;
+            case MERGE -> NullShortcutController.Action.MERGE;
+            case CLEAR -> NullShortcutController.Action.CLEAR;
+            case SELECT -> NullShortcutController.Action.SELECT;
+            case CYCLE_FORWARD, CYCLE_BACKWARD -> NullShortcutController.Action.CYCLE;
+            case SORT -> NullShortcutController.Action.SWAP;
+        };
+    }
+
+    private static int saturatedInt(long value) {
+        return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, value));
+    }
+
+    private void renderTankContents(GuiGraphics graphics) {
         int capacity = menu.getDankInventory().getFluidCapacity();
         if (capacity <= 0) {
             return;
         }
 
         for (int slotIndex = 0; slotIndex < tankWindows.size() && slotIndex < menu.getStorageSlotCount(); slotIndex++) {
+            if (isTankSuppressed(slotIndex)) {
+                continue;
+            }
             FluidStack fluidStack = menu.getDankInventory().getFluidInSlot(slotIndex);
             if (!fluidStack.isEmpty()) {
-                renderFluidInTank(guiGraphics, tankWindows.get(slotIndex), fluidStack, capacity);
+                renderFluidInTank(graphics, tankWindows.get(slotIndex), fluidStack, capacity);
                 continue;
             }
             StoredChemical chemicalStack = menu.getDankInventory().getChemicalInSlot(slotIndex);
             if (!chemicalStack.isEmpty()) {
-                renderChemicalInTank(guiGraphics, tankWindows.get(slotIndex), chemicalStack, capacity);
+                renderChemicalInTank(graphics, tankWindows.get(slotIndex), chemicalStack, capacity);
             }
         }
     }
 
-    private void renderFluidInTank(GuiGraphics guiGraphics, Rect2i tankWindow, FluidStack fluidStack, int capacity) {
-        TextureAtlasSprite sprite = ClientFluidRendering.getStillSprite(fluidStack);
-        int tint = ClientFluidRendering.getTint(fluidStack);
+    private void renderFluidInTank(GuiGraphics graphics, Rect2i tankWindow, FluidStack fluidStack, int capacity) {
+        StoredFluidVisual visual = StoredFluidVisual.of(fluidStack);
         Rect2i fillWindow = visibleFillWindow(tankWindow);
         int tankWidth = fillWindow.getWidth();
         int tankHeight = fillWindow.getHeight();
@@ -221,18 +623,13 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
         int drawX = leftPos + fillWindow.getX();
         int drawY = topPos + fillWindow.getY() + (tankHeight - fillHeight);
 
-        if (sprite == null) {
-            guiGraphics.fill(drawX, drawY, drawX + tankWidth, topPos + fillWindow.getY() + tankHeight, tint == 0 ? 0xFF3AA7FF : tint);
+        if (visual.sprite() == null) {
+            graphics.fill(drawX, drawY, drawX + tankWidth, topPos + fillWindow.getY() + tankHeight, visual.tint());
             return;
         }
-
-        float alpha = ((tint >> 24) & 0xFF) / 255.0F;
-        float red = ((tint >> 16) & 0xFF) / 255.0F;
-        float green = ((tint >> 8) & 0xFF) / 255.0F;
-        float blue = (tint & 0xFF) / 255.0F;
         for (int offsetY = 0; offsetY < fillHeight; offsetY += 16) {
             int drawHeight = Math.min(16, fillHeight - offsetY);
-            guiGraphics.blit(drawX, drawY + offsetY, 0, tankWidth, drawHeight, sprite, red, green, blue, alpha <= 0.0F ? 1.0F : alpha);
+            blitTintedSprite(graphics, visual.sprite(), drawX, drawY + offsetY, tankWidth, drawHeight, visual.tint());
         }
     }
 
@@ -244,7 +641,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
         return new Rect2i(x, y, width, height);
     }
 
-    private void renderChemicalInTank(GuiGraphics guiGraphics, Rect2i tankWindow, StoredChemical chemicalStack, int capacity) {
+    private void renderChemicalInTank(GuiGraphics graphics, Rect2i tankWindow, StoredChemical chemicalStack, int capacity) {
         Rect2i fillWindow = visibleFillWindow(tankWindow);
         int tankWidth = fillWindow.getWidth();
         int tankHeight = fillWindow.getHeight();
@@ -252,25 +649,24 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
         int drawX = leftPos + fillWindow.getX();
         int drawY = topPos + fillWindow.getY() + (tankHeight - fillHeight);
 
-        int tint = chemicalStack.tint();
-        float alpha = ((tint >> 24) & 0xFF) / 255.0F;
-        float red = ((tint >> 16) & 0xFF) / 255.0F;
-        float green = ((tint >> 8) & 0xFF) / 255.0F;
-        float blue = (tint & 0xFF) / 255.0F;
         TextureAtlasSprite sprite = MekanismClientCompat.getChemicalSprite(chemicalStack);
-
         if (sprite == null) {
-            guiGraphics.fill(drawX, drawY, drawX + tankWidth, topPos + fillWindow.getY() + tankHeight, tint == 0 ? 0xFFFFFFFF : tint);
+            int tint = ensureOpaque(chemicalStack.tint());
+            graphics.fill(drawX, drawY, drawX + tankWidth, topPos + fillWindow.getY() + tankHeight, tint == 0 ? 0xFFFFFFFF : tint);
             return;
         }
 
+        int color = ensureOpaque(chemicalStack.tint());
+        if (color == 0) {
+            color = 0xFFFFFFFF;
+        }
         for (int offsetY = 0; offsetY < fillHeight; offsetY += 16) {
             int drawHeight = Math.min(16, fillHeight - offsetY);
-            guiGraphics.blit(drawX, drawY + offsetY, 0, tankWidth, drawHeight, sprite, red, green, blue, alpha <= 0.0F ? 1.0F : alpha);
+            blitTintedSprite(graphics, sprite, drawX, drawY + offsetY, tankWidth, drawHeight, color);
         }
     }
 
-    private void renderTankTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    private void renderTankTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         int tankIndex = getTankIndexAt(mouseX, mouseY);
         if (tankIndex < 0 || tankIndex >= menu.getStorageSlotCount()) {
             return;
@@ -279,7 +675,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
         FluidStack fluidStack = menu.getDankInventory().getFluidInSlot(tankIndex);
         StoredChemical chemicalStack = menu.getDankInventory().getChemicalInSlot(tankIndex);
         if (fluidStack.isEmpty() && chemicalStack.isEmpty()) {
-            guiGraphics.renderTooltip(
+            graphics.renderComponentTooltip(
                     font,
                     List.of(
                             Component.translatable("dn.empty.desc"),
@@ -287,14 +683,13 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
                             Component.translatable(chemicalTransferHintKey()),
                             Component.translatable("dn.shift_click_clear_tank.desc")
                     ),
-                    Optional.empty(),
                     mouseX,
                     mouseY
             );
             return;
         }
 
-        guiGraphics.renderTooltip(
+        graphics.renderComponentTooltip(
                 font,
                 List.of(
                         fluidStack.isEmpty() ? chemicalStack.getHoverName() : fluidStack.getHoverName(),
@@ -302,23 +697,15 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
                         Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText())),
                         Component.translatable("dn.shift_click_clear_tank.desc")
                 ),
-                Optional.empty(),
                 mouseX,
                 mouseY
         );
     }
 
-    private void renderOutputModeButtonTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        if (!isWithin(mouseX, mouseY, infoButtonX(), topPos + 59, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
-            return;
-        }
-        guiGraphics.renderTooltip(font, transferLockLabel(), mouseX, mouseY);
-    }
-
-    private void renderSideButtons(GuiGraphics guiGraphics) {
-        guiGraphics.blit(INFO_BUTTON_TEXTURE, infoButtonX(), topPos + 38, TAB_BUTTON_U, INFO_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
-        guiGraphics.blit(
-                menu.getDankInventory().isTransferLocked() ? LOCK_BUTTON_ON_TEXTURE : LOCK_BUTTON_OFF_TEXTURE,
+    private void renderSideButtons(GuiGraphics graphics) {
+        graphics.blit(INFO_BUTTON_TEXTURE, infoButtonX(), topPos + 38, TAB_BUTTON_U, INFO_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
+        graphics.blit(
+                menu.getDankInventory().getTransferOutputMode().isLocked() ? LOCK_BUTTON_ON_TEXTURE : LOCK_BUTTON_OFF_TEXTURE,
                 infoButtonX(),
                 topPos + 59,
                 TAB_BUTTON_U,
@@ -328,19 +715,55 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
                 256,
                 256
         );
-        guiGraphics.blit(UPGRADE_BUTTON_TEXTURE, infoButtonX(), topPos + 80, TAB_BUTTON_U, UPGRADE_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
+        graphics.blit(UPGRADE_BUTTON_TEXTURE, infoButtonX(), topPos + 80, TAB_BUTTON_U, UPGRADE_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
         if (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR)) {
-            guiGraphics.blit(STONE_BUTTON_TEXTURE, infoButtonX(), topPos + 101, TAB_BUTTON_U, STONE_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
+            graphics.blit(STONE_BUTTON_TEXTURE, infoButtonX(), topPos + 101, TAB_BUTTON_U, STONE_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
         }
     }
 
-    private void renderInfoPanel(GuiGraphics guiGraphics) {
-        int panelX = infoPanelX();
+    private void renderSideButtonTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (isWithin(mouseX, mouseY, infoButtonX(), topPos + 38, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+            graphics.renderTooltip(font, Component.translatable("dn.info.desc"), mouseX, mouseY);
+        } else if (isWithin(mouseX, mouseY, infoButtonX(), topPos + 59, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+            graphics.renderTooltip(font, transferLockLabel(), mouseX, mouseY);
+        } else if (isWithin(mouseX, mouseY, infoButtonX(), topPos + 80, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+            graphics.renderTooltip(font, Component.translatable("dn.upgrades_screen.desc"), mouseX, mouseY);
+        } else if (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR)
+                && isWithin(mouseX, mouseY, infoButtonX(), topPos + 101, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+            graphics.renderTooltip(font, Component.translatable("upgrade.stone_generator_upgrade.installed"), mouseX, mouseY);
+        }
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        Rect2i area = getInfoPanelArea();
+        if (scrollY != 0 && infoPanelOpen && isWithin(mouseX, mouseY, area.getX(), area.getY(), area.getWidth(), area.getHeight())) {
+            infoScroll.wheel(scrollY);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    private void renderInfoPanel(GuiGraphics graphics) {
+        Rect2i area = getInfoPanelArea();
+        int panelX = area.getX();
+        int panelWidth = area.getWidth();
         int panelY = topPos + 4;
-        int textX = panelX + 14;
-        int lineY = panelY + 12;
-        int textWidth = INFO_PANEL_WIDTH - 24;
         int tankIndex = getContextTankIndex();
+        graphics.blit(INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, panelWidth, INFO_TAB_HEIGHT, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
+        InfoPanelScroll.fittedText(graphics, font, infoPanelTitle(), panelX + 14, panelY + 12, panelWidth - 22, 0xFFFFFFFF);
+        infoTextScale = InfoPanelScroll.textScale(panelWidth, (int) minecraft.getWindow().getGuiScale());
+        try {
+            infoScroll.draw(graphics, tankIndex, panelX + INFO_PANEL_PADDING, panelY + 30, panelX + panelWidth - INFO_PANEL_PADDING,
+                    panelY + INFO_TAB_HEIGHT - INFO_PANEL_PADDING,
+                    y -> renderInfoBody(graphics, tankIndex, panelX + InfoPanelScroll.textInset(panelWidth), y, panelWidth));
+        } finally {
+            infoTextScale = 1F;
+        }
+    }
+
+    private int renderInfoBody(GuiGraphics graphics, int tankIndex, int textX, int lineY, int panelWidth) {
+        int textWidth = InfoPanelScroll.textWidth(panelWidth);
         FluidStack fluidStack = tankIndex >= 0 && tankIndex < menu.getStorageSlotCount()
                 ? menu.getDankInventory().getFluidInSlot(tankIndex)
                 : FluidStack.EMPTY;
@@ -348,41 +771,32 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
                 ? menu.getDankInventory().getChemicalInSlot(tankIndex)
                 : StoredChemical.EMPTY;
 
-        guiGraphics.blit(INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
-        guiGraphics.drawString(font, infoPanelTitle(), textX, lineY, 0xFFFFFFFF, false);
-        lineY += 18;
-
         if (fluidStack.isEmpty() && chemicalStack.isEmpty()) {
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.fluid_hover_for_details.desc"), textX, lineY, textWidth, 0xFFC9D0DB);
+            lineY = drawWrapped(graphics, Component.translatable("dn.fluid_hover_for_details.desc"), textX, lineY, textWidth, 0xFFC9D0DB);
             lineY += 4;
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.left_click_select_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(guiGraphics, Component.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            drawWrapped(guiGraphics, Component.translatable(chemicalTransferHintKey()), textX, lineY, textWidth, 0xFF99A5B5);
-            return;
+            lineY = drawWrapped(graphics, Component.translatable("dn.left_click_select_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(graphics, Component.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            return drawWrapped(graphics, Component.translatable(chemicalTransferHintKey()), textX, lineY, textWidth, 0xFF99A5B5);
         }
 
-        lineY = drawWrapped(guiGraphics, fluidStack.isEmpty() ? chemicalStack.getHoverName() : fluidStack.getHoverName(), textX, lineY, textWidth, 0xFFFFFFFF);
+        lineY = drawWrapped(graphics, fluidStack.isEmpty() ? chemicalStack.getHoverName() : fluidStack.getHoverName(), textX, lineY, textWidth, 0xFFFFFFFF);
         lineY += 4;
-        lineY = drawWrapped(guiGraphics, Component.translatable("dn.amount.desc").append(": ").append(Component.literal(fluidAmountText(fluidStack, chemicalStack))), textX, lineY, textWidth, 0xFFE8EDF5);
-        lineY = drawWrapped(guiGraphics, Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText())), textX, lineY, textWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(graphics, Component.translatable("dn.amount.desc").append(": ").append(Component.literal(fluidAmountText(fluidStack, chemicalStack))), textX, lineY, textWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(graphics, Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText())), textX, lineY, textWidth, 0xFFE8EDF5);
         lineY += 4;
-        lineY = drawWrapped(guiGraphics, Component.translatable("dn.left_click_select_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-        drawWrapped(guiGraphics, Component.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+        lineY = drawWrapped(graphics, Component.translatable("dn.left_click_select_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+        return drawWrapped(graphics, Component.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
     }
 
-    private Component infoPanelTitle() {
-        return Component.translatable("item.deepnullreforged.damp_null_" + menu.getTier().ordinalId());
-    }
-
-    private void renderStoneGeneratorPanel(GuiGraphics guiGraphics) {
+    private void renderStoneGeneratorPanel(GuiGraphics graphics) {
         int panelX = infoPanelX();
         int panelY = topPos + 4;
         int textX = panelX + 14;
         int lineY = panelY + 12;
 
-        guiGraphics.blit(INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
-        guiGraphics.drawString(font, Component.translatable("upgrade.stone_generator_upgrade.installed"), textX, lineY, 0xFFFFFFFF, false);
-        guiGraphics.drawString(font, Component.translatable("dn.stone_generator_select.desc"), textX, panelY + STONE_PANEL_LABEL_Y, 0xFFC9D0DB, false);
+        graphics.blit(INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
+        graphics.drawString(font, Component.translatable("upgrade.stone_generator_upgrade.installed"), textX, lineY, 0xFFFFFFFF, false);
+        graphics.drawString(font, Component.translatable("dn.stone_generator_select.desc"), textX, panelY + STONE_PANEL_LABEL_Y, 0xFFC9D0DB, false);
 
         StoneGeneratorVariant selected = menu.getStoneGeneratorVariant();
         int startX = textX;
@@ -391,21 +805,18 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
             StoneGeneratorVariant variant = StoneGeneratorVariant.values()[index];
             int x = startX + (index % STONE_GRID_COLUMNS) * STONE_GRID_SPACING;
             int y = startY + (index / STONE_GRID_COLUMNS) * STONE_GRID_SPACING;
-            guiGraphics.renderItem(variant.stack(), x, y);
+            graphics.renderItem(variant.stack(), x, y);
             if (variant == selected) {
-                guiGraphics.renderOutline(x - 1, y - 1, 18, 18, 0xFFE7F2FF);
+                graphics.renderOutline(x - 1, y - 1, 18, 18, 0xFFE7F2FF);
             }
         }
 
         int detailY = startY + 54;
-        drawWrapped(guiGraphics, Component.translatable("dn.stone_generator_rate.desc", menu.getDankInventory().getStoneGenerationRate()), textX, detailY, INFO_PANEL_WIDTH - 24, 0xFFE8EDF5);
+        drawWrapped(graphics, Component.translatable("dn.stone_generator_rate.desc", menu.getDankInventory().getStoneGenerationRate()), textX, detailY, INFO_PANEL_WIDTH - 24, 0xFFE8EDF5);
     }
 
-    public Rect2i getInfoPanelArea() {
-        if (!infoPanelOpen && !stonePanelOpen) {
-            return null;
-        }
-        return new Rect2i(infoPanelX(), topPos + 4, INFO_TAB_WIDTH, INFO_TAB_HEIGHT);
+    private Component infoPanelTitle() {
+        return Component.translatable("item.deepnullreforged.damp_null_" + menu.getTier().ordinalId());
     }
 
     private int getContextTankIndex() {
@@ -428,7 +839,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
     }
 
     private String chemicalTransferHintKey() {
-        return menu.hasUpgrade(DeepNullUpgradeType.GAS) && DeepNullConfig.isChemicalStorageAvailable()
+        return menu.hasUpgrade(DeepNullUpgradeType.GAS) && ModList.get().isLoaded("mekanism")
                 ? "dn.chemical_transfer_only.desc"
                 : "dn.fluid_empty_hint.desc";
     }
@@ -445,7 +856,19 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
         return Math.max(4, leftPos - INFO_TAB_WIDTH - TAB_BUTTON_WIDTH - 4);
     }
 
-    private @org.jetbrains.annotations.Nullable StoneGeneratorVariant stoneVariantAt(double mouseX, double mouseY) {
+    public Rect2i getInfoPanelArea() {
+        if (!infoPanelOpen && !stonePanelOpen) {
+            return null;
+        }
+        if (infoPanelOpen) return InfoPanelScroll.bounds(width, leftPos, imageWidth, topPos + 4, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, TAB_BUTTON_WIDTH);
+        return new Rect2i(infoPanelX(), topPos + 4, INFO_TAB_WIDTH, INFO_TAB_HEIGHT);
+    }
+
+    public Rect2i getShortcutRailArea() {
+        return shortcutController.railArea(leftPos, topPos, imageWidth, imageHeight, SHORTCUT_ACTIONS, getInfoPanelArea());
+    }
+
+    private @Nullable StoneGeneratorVariant stoneVariantAt(double mouseX, double mouseY) {
         int panelX = infoPanelX();
         int panelY = topPos + 4;
         int startX = panelX + 14;
@@ -461,16 +884,14 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
     }
 
     private int getTankIndexAt(double mouseX, double mouseY) {
-        int relativeX = (int) mouseX - leftPos;
-        int relativeY = (int) mouseY - topPos;
-        for (int slotIndex = 0; slotIndex < tankWindows.size() && slotIndex < menu.getStorageSlotCount(); slotIndex++) {
-            Rect2i tankWindow = tankWindows.get(slotIndex);
-            if (relativeX >= tankWindow.getX() && relativeX < tankWindow.getX() + tankWindow.getWidth()
-                    && relativeY >= tankWindow.getY() && relativeY < tankWindow.getY() + tankWindow.getHeight()) {
-                return slotIndex;
-            }
-        }
-        return -1;
+        return tankHitboxes.indexAt(mouseX - leftPos, mouseY - topPos);
+    }
+
+    @Override
+    protected boolean isHovering(int left, int top, int width, int height, double mouseX, double mouseY) {
+        Rect2i tank = width == 16 && height == 16 ? tankHitboxes.forSlot(left, top) : null;
+        return tank == null ? super.isHovering(left, top, width, height, mouseX, mouseY)
+                : TankHitboxes.contains(tank, mouseX - leftPos, mouseY - topPos);
     }
 
     private List<Rect2i> resolveTankWindows(ResourceLocation texture, int expectedCount) {
@@ -507,7 +928,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
         int width = Math.min(image.getWidth(), TANK_SCAN_MAX_X);
         int height = Math.min(image.getHeight(), TANK_SCAN_MAX_Y);
         boolean[] visited = new boolean[width * height];
-        List<Rect2i> windows = new java.util.ArrayList<>();
+        List<Rect2i> windows = new ArrayList<>();
 
         for (int y = TANK_SCAN_MIN_Y; y < height; y++) {
             for (int x = 0; x < width; x++) {
@@ -520,7 +941,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
                 int maxX = x;
                 int minY = y;
                 int maxY = y;
-                java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
+                ArrayDeque<int[]> queue = new ArrayDeque<>();
                 queue.add(new int[]{x, y});
                 visited[index] = true;
 
@@ -559,7 +980,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
             int width,
             int height,
             boolean[] visited,
-            java.util.ArrayDeque<int[]> queue,
+            ArrayDeque<int[]> queue,
             int x,
             int y
     ) {
@@ -582,8 +1003,13 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
         return alpha > 240 && Math.max(red, Math.max(green, blue)) <= TANK_INTERIOR_THRESHOLD;
     }
 
+    private static int ensureOpaque(int tint) {
+        return (tint >>> 24) == 0 ? tint | 0xFF000000 : tint;
+    }
+
+
     private List<Rect2i> fallbackTankWindows() {
-        java.util.ArrayList<Rect2i> fallback = new java.util.ArrayList<>(menu.getStorageSlotCount());
+        ArrayList<Rect2i> fallback = new ArrayList<>(menu.getStorageSlotCount());
         for (int slotIndex = 0; slotIndex < menu.getStorageSlotCount(); slotIndex++) {
             int row = slotIndex / 9;
             int column = slotIndex % 9;
@@ -594,30 +1020,101 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> {
         return List.copyOf(fallback);
     }
 
-    private int drawWrapped(GuiGraphics guiGraphics, Component component, int x, int y, int maxWidth, int color) {
-        for (FormattedCharSequence line : font.split(component, maxWidth)) {
-            guiGraphics.drawString(font, line, x, y, color, false);
-            y += INFO_PANEL_LINE_HEIGHT;
-        }
-        return y;
+    private int drawWrapped(GuiGraphics graphics, Component component, int x, int y, int maxWidth, int color) {
+        return InfoPanelScroll.drawWrapped(graphics, font, component, x, y, maxWidth, color, INFO_PANEL_LINE_HEIGHT, infoTextScale);
     }
 
     private Component transferLockLabel() {
-        return Component.translatable("dn.fluid_output_mode.desc")
-                .append(": ")
-                .append(Component.translatable(menu.getDankInventory().getTransferOutputMode().translationKey()));
+        return ClientUiText.transferOutputModeMessage(true, menu.getDankInventory().getTransferOutputMode());
     }
 
-    public dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode toggleTransferOutputMode() {
-        var next = menu.getDankInventory().cycleTransferOutputMode();
+    public TransferOutputMode toggleTransferOutputMode() {
+        TransferOutputMode next = menu.getDankInventory().cycleTransferOutputMode();
         PacketDistributor.sendToServer(new DeepNullPayloads.MenuTransferModePayload(next.ordinal()));
         return next;
     }
 
-    public dev.deepdaddyttv.deepnullreforged.inventory.TransferDirectionMode toggleTransferDirectionMode() {
-        var next = menu.getDankInventory().cycleTransferDirectionMode();
+    public TransferDirectionMode toggleTransferDirectionMode() {
+        TransferDirectionMode next = menu.getDankInventory().cycleTransferDirectionMode();
         PacketDistributor.sendToServer(new DeepNullPayloads.MenuTransferDirectionPayload(next.ordinal()));
         return next;
+    }
+
+    @Override
+    public void removed() {
+        shortcutAnimations.clear();
+        tankAnimations.clear();
+        pendingTankActions.clear();
+        cancelAllPendingActions();
+        shortcutController.clearAll();
+        super.removed();
+    }
+
+    private record PendingTankAction(
+            NullStorageAction action,
+            int sourceTank,
+            int targetTank,
+            TankContents sourceBefore,
+            TankContents targetBefore
+    ) {
+    }
+
+    private record TankVisualAnimation(
+            NullStorageAction action,
+            int sourceTank,
+            int targetTank,
+            TankContents sourceBefore,
+            TankContents targetBefore,
+            TankContents sourceAfter,
+            TankContents targetAfter,
+            long startMs,
+            long durationMs
+    ) {
+        boolean active(long now) {
+            return now - startMs < durationMs;
+        }
+    }
+
+    private record TankContents(FluidStack fluid, StoredChemical chemical) {
+        private static final TankContents EMPTY = new TankContents(FluidStack.EMPTY, StoredChemical.EMPTY);
+
+        boolean isEmpty() {
+            return fluid.isEmpty() && chemical.isEmpty();
+        }
+
+        long amount() {
+            return !fluid.isEmpty() ? fluid.getAmount() : chemical.amount();
+        }
+
+        int tint() {
+            if (!fluid.isEmpty()) {
+                return StoredFluidVisual.of(fluid).tint();
+            }
+            return ensureOpaque(chemical.tint());
+        }
+
+        boolean matches(TankContents other) {
+            if (other == null || fluid.isEmpty() != other.fluid.isEmpty() || chemical.isEmpty() != other.chemical.isEmpty()) {
+                return false;
+            }
+            boolean sameFluid = fluid.isEmpty() || (fluid.getAmount() == other.fluid.getAmount()
+                    && FluidStack.isSameFluidSameComponents(fluid, other.fluid));
+            boolean sameChemical = chemical.isEmpty() || (chemical.amount() == other.chemical.amount()
+                    && chemical.chemicalId().equals(other.chemical.chemicalId())
+                    && chemical.iconPath().equals(other.chemical.iconPath())
+                    && chemical.tint() == other.chemical.tint()
+                    && chemical.translationKey().equals(other.chemical.translationKey())
+                    && chemical.gaseous() == other.chemical.gaseous());
+            return sameFluid && sameChemical;
+        }
+    }
+
+    private static int imageHeightFor(DeepNullMenu menu) {
+        return 141 + Math.max(0, menu.getTier().rows() - 1) * 21;
+    }
+
+    private boolean isShiftDown() {
+        return minecraft != null && net.minecraft.client.gui.screens.Screen.hasShiftDown();
     }
 
     private static boolean isWithin(double mouseX, double mouseY, int x, int y, int width, int height) {

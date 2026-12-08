@@ -26,6 +26,10 @@ abstract class MouseHandlerMixin {
 
     @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
     private void deepnullreforged$handleInvertedDampNullUse(long window, int button, int action, int modifiers, CallbackInfo ci) {
+        if (ClientGameEvents.handleStorageMouseButton(button, action)) {
+            ci.cancel();
+            return;
+        }
         if (button != GLFW.GLFW_MOUSE_BUTTON_RIGHT || action != GLFW.GLFW_PRESS) {
             return;
         }

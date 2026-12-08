@@ -9,7 +9,6 @@ import dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.event.client.player.ClientPickBlockApplyCallback;
 import net.minecraft.client.Minecraft;
@@ -37,16 +36,6 @@ public final class ClientGameEvents {
         ClientTickEvents.END_CLIENT_TICK.register(ClientGameEvents::onClientTick);
         HudRenderCallback.EVENT.register(DeepNullHudRenderer::render);
         ClientPickBlockApplyCallback.EVENT.register(ClientGameEvents::onPickBlockApply);
-        ScreenEvents.BEFORE_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
-            if (!(screen instanceof DeepNullScreen deepNullScreen)) {
-                return;
-            }
-
-            ScreenMouseEvents.allowMouseClick(screen).register((currentScreen, mouseX, mouseY, button) ->
-                    !ClientModEvents.isTertiaryGuiButton(button) || !deepNullScreen.handleBlockedMiddleClick(mouseX, mouseY));
-            ScreenMouseEvents.allowMouseRelease(screen).register((currentScreen, mouseX, mouseY, button) ->
-                    !ClientModEvents.isTertiaryGuiButton(button) || !deepNullScreen.handleBlockedMiddleRelease(mouseX, mouseY));
-        });
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) ->
                 ScreenEvents.remove(screen).register(ClientGameEvents::onScreenClosing));
     }
@@ -209,6 +198,17 @@ public final class ClientGameEvents {
         ClientDeepNullJeiSession.clear();
     }
 
+    // Inventory sorters can consume the raw press before screens see it, so capture it first.
+    public static boolean handleStorageMouseButton(int button, int action) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getOverlay() != null || !(mc.screen instanceof DeepNullScreen screen)
+                || !ClientModEvents.isTertiaryGuiButton(button)) return false;
+        double x = scaledMouseX(mc);
+        double y = scaledMouseY(mc);
+        return action == org.lwjgl.glfw.GLFW.GLFW_PRESS
+                ? screen.captureTertiaryClick(x, y) : screen.releaseTertiaryClick();
+    }
+
     private static boolean handleTransferLockHotkey(Minecraft minecraft, Player player) {
         if (minecraft.screen instanceof DeepNullScreen screen) {
             TransferOutputMode next = screen.toggleTransferOutputMode();
@@ -352,5 +352,13 @@ public final class ClientGameEvents {
 
     private static Component hudMessage(boolean enabled) {
         return Component.translatable(enabled ? "dn.hud_enabled.desc" : "dn.hud_disabled.desc");
+    }
+
+    public static double scaledMouseX(Minecraft mc) {
+        return mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth();
+    }
+
+    public static double scaledMouseY(Minecraft mc) {
+        return mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getScreenHeight();
     }
 }

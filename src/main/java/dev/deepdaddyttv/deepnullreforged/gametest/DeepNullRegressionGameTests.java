@@ -38,10 +38,14 @@ import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -342,8 +346,222 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         helper.succeed();
     }
 
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
-    public static void player_tossed_items_get_a_ten_second_pickup_delay(GameTestHelper helper) {
+    public static void one_charging_tick_conserves_energy_between_two_finite_nulls(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        var source = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        var destination = source.copy();
+        int sourceSlot = Math.floorMod(level.getGameTime(), 5);
+        player.getInventory().setItem(sourceSlot, source);
+        player.getInventory().setItem(9, destination);
+        for (var stack : java.util.List.of(source, destination)) {
+            var inventory = new DeepNullInventory(DeepNullTier.EMERALD, stack, level.registryAccess(), null);
+            inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENERGY.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENERGY));
+        }
+        var inventory = new DeepNullInventory(DeepNullTier.EMERALD, source, level.registryAccess(), null);
+        inventory.receiveEnergy(1000, false);
+        inventory.setChargingEnabled(true);
+        source.getItem().inventoryTick(source, level, player, sourceSlot, false);
+        helper.assertValueEqual(new DeepNullInventory(DeepNullTier.EMERALD, player.getInventory().getItem(sourceSlot), level.registryAccess(), null).getEnergyStored(), 0, "Source debited once");
+        helper.assertValueEqual(new DeepNullInventory(DeepNullTier.EMERALD, player.getInventory().getItem(9), level.registryAccess(), null).getEnergyStored(), 1000, "Destination credited once");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void visible_item_capability_round_trip_preserves_large_stored_counts(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.IRON, deepNullStack, helper.getLevel().registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 100));
+        player.setItemInHand(InteractionHand.MAIN_HAND, deepNullStack);
+
+        var storage = (net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>)
+                net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext.ofPlayerHand(player, InteractionHand.MAIN_HAND)
+                        .find(net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.ITEM);
+        helper.assertTrue(storage != null, "Held DeepNulls expose Fabric item storage");
+        var slot = storage.getSlot(0);
+        helper.assertValueEqual(slot.getAmount(), 100L, "Item storage exposes the full stored stack count");
+        var key = slot.getResource();
+        try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertValueEqual(slot.extract(key, 64, tx), 64L, "Extract normal stack");
+            helper.assertValueEqual(slot.insert(key, 64, tx), 64L, "Return normal stack");
+            tx.commit();
+        }
+        DeepNullInventory reloaded = new DeepNullInventory(DeepNullTier.IRON, player.getMainHandItem(), helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(reloaded.getStackInSlot(0).getCount(), 100, "Round-tripping a stored stack should not collapse it to one vanilla stack");
+        helper.assertValueEqual((int) slot.getCapacity(), inventory.getSlotLimit(0), "Item storage reports the full DeepNull slot capacity");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void construction_stick_accounts_for_survival_placements(GameTestHelper helper) {
+        if (!net.neoforged.fml.ModList.get().isLoaded("constructionstick")) {
+            helper.succeed();
+            return;
+        }
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        BlockPos face = helper.absolutePos(new BlockPos(1, 2, 1));
+        player.setPos(face.getX() + 0.5, face.getY() - 1, face.getZ() + 3.5);
+        player.setYRot(180);
+        player.setXRot(0);
+        Item stick = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("constructionstick:diamond_stick"));
+        ItemStack tool = new ItemStack(stick);
+        player.setItemInHand(InteractionHand.MAIN_HAND, tool);
+        var hit = new BlockHitResult(Vec3.atCenterOf(face).add(0, 0, 0.5), net.minecraft.core.Direction.SOUTH, face, false);
+        var nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        var inv = new DeepNullInventory(DeepNullTier.EMERALD, nullStack, helper.getLevel().registryAccess(), null);
+        inv.setStackInSlot(0, new ItemStack(Items.QUARTZ_BLOCK, 317));
+        for (boolean withNull : new boolean[]{false, true}) {
+            player.getInventory().setItem(10, withNull ? ItemStack.EMPTY : new ItemStack(Items.QUARTZ_BLOCK, 16));
+            player.setItemInHand(InteractionHand.OFF_HAND, withNull ? nullStack : ItemStack.EMPTY);
+            for (int dx = -1; dx <= 1; dx++) {
+                helper.getLevel().setBlockAndUpdate(face.offset(dx, 0, 0), net.minecraft.world.level.block.Blocks.QUARTZ_BLOCK.defaultBlockState());
+                helper.getLevel().setBlockAndUpdate(face.offset(dx, 0, 1), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            }
+            tool.getItem().useOn(new net.minecraft.world.item.context.UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+            for (int dx = -1; dx <= 1; dx++) helper.assertTrue(helper.getLevel().getBlockState(face.offset(dx, 0, 1)).is(net.minecraft.world.level.block.Blocks.QUARTZ_BLOCK), "Stick should place three blocks");
+            if (withNull) {
+                var actual = new DeepNullInventory(DeepNullTier.EMERALD, player.getOffhandItem(), helper.getLevel().registryAccess(), null);
+                helper.assertValueEqual(actual.getStackInSlot(0).getCount(), 314, "Three stored quartz consumed");
+            } else {
+                helper.assertValueEqual(player.getInventory().countItem(Items.QUARTZ_BLOCK), 13, "Control: three loose quartz consumed");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void held_item_access_commits_and_aborts_offhand_extractions(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack stack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.EMERALD, stack, helper.getLevel().registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(Items.QUARTZ_BLOCK, 317));
+        player.setItemInHand(InteractionHand.OFF_HAND, stack);
+        var storage = (net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>)
+                net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext.ofPlayerHand(player, InteractionHand.OFF_HAND)
+                        .find(net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.ITEM);
+        var slot = storage.getSlot(0);
+        var quartz = net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(Items.QUARTZ_BLOCK);
+        try (var root = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertValueEqual(slot.extract(quartz, 3, root), 3L, "Extraction offered");
+            try (var inner = root.openNested()) {
+                helper.assertValueEqual(slot.extract(quartz, 2, inner), 2L, "Nested extraction");
+            }
+            helper.assertValueEqual(slot.getAmount(), 314L, "Nested rollback preserves outer edit");
+        }
+        helper.assertValueEqual(slot.getAmount(), 317L, "Aborted extraction restores stock");
+        try (var root = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertValueEqual(slot.extract(quartz, 3, root), 3L, "Construction Sticks extraction");
+            root.commit();
+        }
+        DeepNullInventory actual = new DeepNullInventory(DeepNullTier.EMERALD, player.getOffhandItem(), helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(actual.getStackInSlot(0).getCount(), 314, "Three placements must debit the actual offhand Null");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dampnull_menu_stacked_bucket_click_conserves_contents(GameTestHelper helper) {
+        verifyMenuBucketAccounting(helper, Items.WATER_BUCKET);
+        if (net.neoforged.fml.ModList.get().isLoaded("allthemodium")) {
+            Item soulBucket = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("allthemodium:soul_lava_bucket"));
+            helper.assertTrue(soulBucket != Items.AIR, "Allthemodium must register its Soul Lava bucket");
+            verifyMenuBucketAccounting(helper, soulBucket);
+        }
+        helper.succeed();
+    }
+
+    private static void verifyMenuBucketAccounting(GameTestHelper helper, Item bucket) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().setItem(0, DeepNullGameTestSupport.dampNullStack(DeepNullTier.EMERALD));
+        var menu = DeepNullMenu.forItem(41, player.getInventory(), 0, DeepNullTier.EMERALD, DeepNullMenu.ViewMode.FLUID);
+        ItemStack filled = new ItemStack(bucket, 8);
+        if (bucket == Items.WATER_BUCKET) filled.set(DataComponents.MAX_STACK_SIZE, 64);
+        menu.setCarried(filled);
+        menu.clicked(0, 0, ClickType.PICKUP, player);
+        helper.assertValueEqual(menu.getCarried().getCount(), 7, "Leave seven filled buckets on cursor");
+        helper.assertTrue(menu.getCarried().is(bucket), "Cursor retains the filled bucket type");
+        helper.assertValueEqual(player.getInventory().countItem(Items.BUCKET), 1, "Return one empty bucket");
+        helper.assertValueEqual(menu.getDankInventory().getFluidInSlot(0).getAmount(), 1000, "Deposit one bucket");
+        var deposited = menu.getDankInventory().getFluidInSlot(0);
+        menu.getDankInventory().fillFluid(0, deposited.copyWithAmount(menu.getDankInventory().getFluidCapacity() - 1001), false);
+        int before = menu.getDankInventory().getFluidInSlot(0).getAmount();
+        menu.clicked(0, 0, ClickType.PICKUP, player);
+        helper.assertValueEqual(menu.getDankInventory().getFluidInSlot(0).getAmount(), before, "A bucket cannot be partially emptied");
+        helper.assertValueEqual(menu.getCarried().getCount(), 7, "Rejected transfer retains filled buckets");
+        menu.getDankInventory().drainFluid(deposited.copyWithAmount(before), false);
+        player.getInventory().setItem(9, menu.getCarried());
+        menu.setCarried(ItemStack.EMPTY);
+        menu.quickMoveStack(player, menu.getPlayerInventorySlotStartIndex());
+        helper.assertValueEqual(player.getInventory().getItem(9).getCount(), 6, "Shift-click consumes one filled bucket");
+        helper.assertValueEqual(player.getInventory().countItem(Items.BUCKET), 2, "Shift-click returns one empty bucket");
+        helper.assertValueEqual(menu.getDankInventory().getFluidInSlot(0).getAmount(), 1000, "Shift-click deposits one bucket");
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void linked_item_access_rolls_back_and_commits_authoritative_stock(GameTestHelper helper) {
+        var pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.QUARTZ_BLOCK, 317));
+        var held = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        var inv = new DeepNullInventory(DeepNullTier.EMERALD, held, helper.getLevel().registryAccess(), null);
+        var upgrade = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
+        EnderUpgradeItem.setLink(upgrade, helper.getLevel().dimension(), helper.absolutePos(pos), false, DeepNullTier.EMERALD);
+        inv.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), upgrade);
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, held);
+        var storage = (net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>)
+                net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext.ofPlayerHand(player, InteractionHand.MAIN_HAND)
+                        .find(net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.ITEM);
+        var slot = storage.getSlot(0);
+        var quartz = net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(Items.QUARTZ_BLOCK);
+        for (boolean commit : new boolean[]{false, true}) {
+            try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+                helper.assertValueEqual(slot.extract(quartz, 3, tx), 3L, "Offer three linked quartz");
+                if (commit) tx.commit();
+            }
+            int expected = commit ? 314 : 317;
+            helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), expected, "Authoritative stock");
+            helper.assertValueEqual(slot.getAmount(), (long) expected, "Handheld stock");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void storage_bus_probe_rollback_preserves_stock_and_slot_settings(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        dock.setAutoExportEnabled(true);
+        var inventory = dock.createInventory();
+        inventory.setStackInSlot(0, new ItemStack(Items.IRON_INGOT));
+        inventory.setCustomExtractionMinimum(0, 0);
+        inventory.setSelectedSlot(0);
+        var data = dock.getStoredDeepNull().get(DataComponents.CUSTOM_DATA);
+        var storage = (net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>)
+                net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(helper.getLevel(), helper.absolutePos(pos), net.minecraft.core.Direction.NORTH);
+        var slot = storage.getSlot(0);
+        for (int i = 0; i < 10; i++) {
+            try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+                helper.assertValueEqual(slot.extract(slot.getResource(), 1, tx), 1L, "Storage bus extractability probe");
+                helper.assertValueEqual(slot.getAmount(), 0L, "Speculative extraction visible in transaction");
+            }
+            helper.assertTrue(java.util.Objects.equals(dock.getStoredDeepNull().get(DataComponents.CUSTOM_DATA), data), "Restore exact data, including selected slot and extraction minimum");
+        }
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.DIAMOND, 50));
+        helper.assertValueEqual(slot.getAmount(), 50L, "External edits invalidate the read view");
+        helper.assertTrue(slot.getResource().isOf(Items.DIAMOND), "Resource reflects external edit");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void player_tossed_items_get_a_five_second_pickup_delay(GameTestHelper helper) {
+
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
         player.getInventory().setItem(0, deepNullStack);
@@ -351,18 +569,30 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null);
         inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 8));
 
-        ItemEntity tossed = new ItemEntity(helper.getLevel(), 1.5D, 1.5D, 1.5D, new ItemStack(Items.COBBLESTONE, 2));
+        Vec3 at = helper.absoluteVec(new Vec3(1.5D, 1.5D, 1.5D));
+        ItemEntity tossed = new ItemEntity(helper.getLevel(), at.x, at.y, at.z, new ItemStack(Items.COBBLESTONE, 2));
         helper.getLevel().addFreshEntity(tossed);
 
         CommonEvents.markPlayerTossedItem(player, tossed);
         boolean handled = CommonEvents.handleItemPickup(player, tossed);
 
-        helper.assertTrue(tossed.hasPickUpDelay(), "Player-tossed items should wait before pickup");
+        CompoundTag saved = tossed.saveWithoutId(new CompoundTag());
+        helper.assertValueEqual((int) saved.getShort("PickupDelay"), 100, "Eligible player-tossed items should wait five seconds before pickup");
         helper.assertTrue(tossed.getOwner() == player, "Player-tossed items should record the tossing player as the owner");
         helper.assertFalse(handled, "Thrown items should not be absorbed by DeepNull while pickup delay is active");
         helper.assertFalse(tossed.isRemoved(), "Thrown item entity should remain while pickup delay is active");
         helper.assertValueEqual(tossed.getItem().getCount(), 2, "Thrown stack should remain unchanged while pickup delay is active");
         helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 8, "Stored DeepNull contents should not change during thrown-item pickup delay");
+        tossed.setNoGravity(true);
+        tossed.setDeltaMovement(Vec3.ZERO);
+        for (int tick = 0; tick < 99; tick++) tossed.tick();
+        CommonEvents.handleItemPickup(player, tossed);
+        helper.assertFalse(tossed.isRemoved(), "Pickup must still be blocked at tick 99");
+        tossed.tick();
+        CommonEvents.handleItemPickup(player, tossed);
+        helper.assertTrue(tossed.isRemoved(), "The DeepNull must accept the tossed stack at tick 100");
+        var afterPickup = new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(afterPickup.getStackInSlot(0).getCount(), 10, "Pickup must add exactly the two tossed items");
         helper.succeed();
     }
 
@@ -602,14 +832,14 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         }
         inventory.setSelectedSlot(0);
 
-        ItemStack emptiedBucket = DeepNullDockBlock.transferFluidContainerWithDockedDampNull(dock, new ItemStack(Items.WATER_BUCKET), false);
-        helper.assertTrue(emptiedBucket != null && emptiedBucket.is(Items.BUCKET), "Docked DampNull should accept a water bucket and return an empty bucket");
+        DeepNullDockBlock.FluidContainerTransfer emptied = DeepNullDockBlock.transferFluidContainerWithDockedDampNull(dock, new ItemStack(Items.WATER_BUCKET), false);
+        helper.assertTrue(emptied != null && emptied.heldStack().is(Items.BUCKET), "Docked DampNull should accept a water bucket and return an empty bucket");
 
         DeepNullInventory filledInventory = dock.createInventory();
         helper.assertValueEqual(filledInventory.getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME, "Docked DampNull should receive bucket fluid into the selected tank");
 
-        ItemStack refilledBucket = DeepNullDockBlock.transferFluidContainerWithDockedDampNull(dock, new ItemStack(Items.BUCKET), false);
-        helper.assertTrue(refilledBucket != null && refilledBucket.is(Items.WATER_BUCKET), "Docked DampNull should fill an empty bucket from the selected tank");
+        DeepNullDockBlock.FluidContainerTransfer refilled = DeepNullDockBlock.transferFluidContainerWithDockedDampNull(dock, new ItemStack(Items.BUCKET), false);
+        helper.assertTrue(refilled != null && refilled.heldStack().is(Items.WATER_BUCKET), "Docked DampNull should fill an empty bucket from the selected tank");
 
         DeepNullInventory drainedInventory = dock.createInventory();
         helper.assertTrue(drainedInventory.getFluidInSlot(0).isEmpty(), "Docked DampNull should drain the transferred fluid back out");
@@ -1093,6 +1323,50 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void docked_dampnull_stacked_containers_conserve_fluid_and_items(GameTestHelper helper) {
+        BlockPos relativeDockPos = new BlockPos(1, 1, 1);
+        BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
+        helper.setBlock(relativeDockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        if (!(helper.getLevel().getBlockEntity(absoluteDockPos) instanceof DeepNullDockBlockEntity dock)) {
+            helper.fail("Expected DeepNull Dock block entity at " + relativeDockPos);
+            return;
+        }
+
+        dock.setStoredDeepNull(DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE));
+        DeepNullInventory inventory = dock.createInventory();
+        if (inventory == null) {
+            helper.fail("Docked DampNull inventory was not created");
+            return;
+        }
+        inventory.setSelectedSlot(0);
+
+        DeepNullDockBlock.FluidContainerTransfer emptied = DeepNullDockBlock.transferFluidContainerWithDockedDampNull(
+                dock,
+                new ItemStack(Items.WATER_BUCKET, 2),
+                false
+        );
+        helper.assertTrue(emptied != null, "A stacked water container should transfer one container into the DampNull");
+        helper.assertTrue(emptied.heldStack().is(Items.WATER_BUCKET), "The unconsumed filled container should remain in hand");
+        helper.assertValueEqual(emptied.heldStack().getCount(), 1, "Exactly one filled container should remain in hand");
+        helper.assertTrue(emptied.returnedContainer().is(Items.BUCKET), "The transformed empty container should be returned separately");
+        helper.assertValueEqual(emptied.returnedContainer().getCount(), 1, "Exactly one empty container should be returned");
+        helper.assertValueEqual(dock.createInventory().getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME, "The DampNull should gain exactly one bucket of fluid");
+
+        DeepNullDockBlock.FluidContainerTransfer filled = DeepNullDockBlock.transferFluidContainerWithDockedDampNull(
+                dock,
+                new ItemStack(Items.BUCKET, 2),
+                false
+        );
+        helper.assertTrue(filled != null, "A stacked empty container should receive one container of fluid from the DampNull");
+        helper.assertTrue(filled.heldStack().is(Items.BUCKET), "The unconsumed empty container should remain in hand");
+        helper.assertValueEqual(filled.heldStack().getCount(), 1, "Exactly one empty container should remain in hand");
+        helper.assertTrue(filled.returnedContainer().is(Items.WATER_BUCKET), "The transformed filled container should be returned separately");
+        helper.assertValueEqual(filled.returnedContainer().getCount(), 1, "Exactly one filled container should be returned");
+        helper.assertTrue(dock.createInventory().getFluidInSlot(0).isEmpty(), "The DampNull should lose exactly the returned bucket of fluid");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void dock_empty_hand_crouch_click_toggles_empty_dock(GameTestHelper helper) {
         assertDockEmptyHandToggle(helper, false);
     }
@@ -1149,5 +1423,393 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
             player.setShiftKeyDown(false);
         }
         helper.succeed();
+    }
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void mining_filled_dock_preserves_null_contents_and_generator_buffer(GameTestHelper helper) {
+        BlockPos relativeDockPos = new BlockPos(1, 1, 1);
+        BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
+        helper.setBlock(relativeDockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        if (!(helper.getLevel().getBlockEntity(absoluteDockPos) instanceof DeepNullDockBlockEntity dock)) {
+            helper.fail("Expected DeepNull Dock block entity at " + relativeDockPos);
+            return;
+        }
+
+        ItemStack storedNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        DeepNullInventory storedInventory = new DeepNullInventory(DeepNullTier.EMERALD, storedNull, helper.getLevel().registryAccess(), null);
+        ItemStack namedDiamonds = new ItemStack(Items.DIAMOND, 1_307);
+        namedDiamonds.set(DataComponents.CUSTOM_NAME, Component.literal("Dock-preserved diamonds"));
+        storedInventory.setStackInSlot(0, namedDiamonds);
+        storedInventory.setSelectedSlot(0);
+
+        BlockPos relativeLinkedDockPos = new BlockPos(4, 1, 1);
+        BlockPos preservedLinkPos = helper.absolutePos(relativeLinkedDockPos);
+        helper.setBlock(relativeLinkedDockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        if (!(helper.getLevel().getBlockEntity(preservedLinkPos) instanceof DeepNullDockBlockEntity linkedDock)) {
+            helper.fail("Expected linked DeepNull Dock block entity at " + relativeLinkedDockPos);
+            return;
+        }
+        linkedDock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+
+        ItemStack enderUpgrade = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
+        EnderUpgradeItem.setLink(enderUpgrade, helper.getLevel().dimension(), preservedLinkPos, false, DeepNullTier.EMERALD);
+        storedInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), enderUpgrade);
+        dock.restoreState(new DeepNullDockBlockEntity.DockState(storedNull, new ItemStack(Items.COBBLESTONE, 20), false));
+        ItemStack expectedNull = dock.getStoredDeepNull().copy();
+
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
+        helper.assertTrue(helper.getLevel().destroyBlock(absoluteDockPos, true, player, 512), "Survival mining should remove the filled dock");
+
+        List<ItemEntity> drops = helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D);
+        List<ItemEntity> nullDrops = drops.stream().filter(entity -> entity.getItem().getItem() instanceof DeepNullItem).toList();
+        helper.assertValueEqual(nullDrops.size(), 1, "A mined filled dock must drop exactly one stored Null");
+        helper.assertTrue(ItemStack.isSameItemSameComponents(nullDrops.getFirst().getItem(), expectedNull), "The dropped Null must preserve all stored data and components");
+        helper.assertValueEqual(droppedItemCount(drops, ModBlocks.DEEP_NULL_DOCK.get().asItem()), 1, "The dock block must drop exactly once");
+        helper.assertValueEqual(droppedItemCount(drops, Items.COBBLESTONE), 20, "The generator buffer must be preserved without duplication");
+
+        DeepNullInventory droppedInventory = new DeepNullInventory(DeepNullTier.EMERALD, nullDrops.getFirst().getItem(), helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(droppedInventory.getStackInSlot(0).getCount(), 1_307, "The dropped Null must preserve its large stored count");
+        helper.assertValueEqual(droppedInventory.getStackInSlot(0).get(DataComponents.CUSTOM_NAME), Component.literal("Dock-preserved diamonds"), "The dropped Null must preserve stored item components");
+        helper.assertValueEqual(droppedInventory.getSelectedSlot(), 0, "The dropped Null must preserve its selected slot");
+        java.util.UUID preservedChannel = EnderUpgradeItem.getChannel(droppedInventory.getUpgradeHandler().getStackInSlot(DeepNullUpgradeType.ENDER.slot()));
+        helper.assertTrue(preservedChannel != null && preservedChannel.equals(linkedDock.createInventory().getEnderChannelId()), "The dropped Null must preserve its Ender channel");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void direct_cursor_storage_uses_tier_capacity_and_conserves_the_cursor(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        player.getInventory().setItem(0, nullStack);
+        DeepNullMenu menu = DeepNullMenu.forItem(31, player.getInventory(), 0, DeepNullTier.REDSTONE, DeepNullMenu.ViewMode.MAIN);
+        int capacity = menu.getDankInventory().getSlotLimit(0);
+
+        menu.getDankInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, capacity - 2));
+        menu.setCarried(new ItemStack(Items.COBBLESTONE, 10));
+        menu.clicked(0, 0, ClickType.PICKUP, player);
+        helper.assertValueEqual(menu.getDankInventory().getStackInSlot(0).getCount(), capacity, "Left-click should fill to the actual tier capacity");
+        helper.assertValueEqual(menu.getCarried().getCount(), 8, "Left-click should conserve cursor overflow");
+
+        menu.setCarried(new ItemStack(Items.DIRT, 10));
+        menu.clicked(1, 1, ClickType.PICKUP, player);
+        helper.assertValueEqual(menu.getDankInventory().getStackInSlot(1).getCount(), 1, "Right-click should insert one item");
+        helper.assertValueEqual(menu.getCarried().getCount(), 9, "Right-click should remove exactly one cursor item");
+
+        ItemStack unsupported = new ItemStack(Items.DIAMOND, 3);
+        DeepNullMenu upgradeMenu = DeepNullMenu.forItem(33, player.getInventory(), 0, DeepNullTier.REDSTONE, DeepNullMenu.ViewMode.UPGRADES);
+        upgradeMenu.setCarried(unsupported.copy());
+        upgradeMenu.clicked(0, 0, ClickType.PICKUP, player);
+        helper.assertTrue(ItemStack.matches(upgradeMenu.getCarried(), unsupported), "Upgrade interactions must not use direct storage insertion");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void combined_compression_upgrades_accept_inputs_and_reinsert_withdrawn_stacks(GameTestHelper helper) {
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.EMERALD);
+        inventory.getUpgradeHandler().setStackInSlot(
+                DeepNullUpgradeType.BASIC_COMPRESSION.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.BASIC_COMPRESSION)
+        );
+        inventory.getUpgradeHandler().setStackInSlot(
+                DeepNullUpgradeType.ADVANCED_COMPRESSION.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ADVANCED_COMPRESSION)
+        );
+        inventory.setStackInSlot(0, new ItemStack(Items.CLAY, 1));
+        inventory.setStackInSlot(1, new ItemStack(Items.IRON_INGOT, 1));
+
+        ItemStack clayRemainder = inventory.insertIntoMatchingSlots(new ItemStack(Items.CLAY_BALL, 8), false);
+        helper.assertTrue(clayRemainder.isEmpty(), "Basic compression should consume matching 2x2 inputs when both upgrades are installed");
+        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 3, "Eight clay balls should add two clay blocks to the stored seed");
+
+        ItemStack nuggetRemainder = inventory.insertIntoMatchingSlots(new ItemStack(Items.IRON_NUGGET, 18), false);
+        helper.assertTrue(nuggetRemainder.isEmpty(), "Advanced compression should consume matching 3x3 inputs when both upgrades are installed");
+        helper.assertValueEqual(inventory.getStackInSlot(1).getCount(), 3, "Eighteen iron nuggets should add two iron ingots to the stored seed");
+
+        ItemStack withdrawn = inventory.extractItem(1, 1, false);
+        helper.assertTrue(withdrawn.is(Items.IRON_INGOT), "The compressed result should remain withdrawable");
+        helper.assertTrue(inventory.insertIntoMatchingSlots(withdrawn, false).isEmpty(), "A withdrawn compressed stack should be insertable again");
+        helper.assertValueEqual(inventory.getStackInSlot(1).getCount(), 3, "Withdrawing and reinserting should conserve the compressed stack");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void storage_throw_is_bounded_and_respects_extraction_modes(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack deepNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        player.getInventory().setItem(0, deepNull);
+        DeepNullMenu menu = DeepNullMenu.forItem(1, player.getInventory(), 0, DeepNullTier.EMERALD);
+        DeepNullInventory inventory = menu.getDankInventory();
+        inventory.setStackInSlot(0, new ItemStack(Items.CLAY, 500_000));
+
+        inventory.setExtractionMode(0, ItemExtractionMode.KEEP_ALL);
+        menu.clicked(0, 1, ClickType.THROW, player);
+        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 500_000, "KEEP_ALL must prevent Ctrl+Q extraction");
+        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D), Items.CLAY), 0, "KEEP_ALL must not create dropped items");
+
+        inventory.setExtractionMode(0, ItemExtractionMode.KEEP_1);
+        menu.clicked(0, 1, ClickType.THROW, player);
+        List<ItemEntity> drops = helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D);
+        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 499_936, "Ctrl+Q must remove at most one normal stack");
+        helper.assertValueEqual(droppedItemCount(drops, Items.CLAY), 64, "Ctrl+Q must drop exactly one normal stack");
+        helper.assertValueEqual(drops.stream().filter(entity -> entity.getItem().is(Items.CLAY)).count(), 1L, "Ctrl+Q must create at most one clay item entity");
+
+        menu.clicked(0, 0, ClickType.THROW, player);
+        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 499_935, "Q must remove exactly one stored item");
+        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D), Items.CLAY), 65, "Q must add exactly one dropped item");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void docked_and_ender_linked_storage_throw_is_bounded(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        BlockPos relativeDockPos = new BlockPos(1, 1, 1);
+        BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
+        helper.setBlock(relativeDockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        if (!(helper.getLevel().getBlockEntity(absoluteDockPos) instanceof DeepNullDockBlockEntity dock)) {
+            helper.fail("Expected DeepNull Dock block entity at " + relativeDockPos);
+            return;
+        }
+
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        DeepNullInventory dockInventory = dock.createInventory();
+        if (dockInventory == null) {
+            helper.fail("Expected docked DeepNull inventory");
+            return;
+        }
+        dockInventory.setStackInSlot(0, new ItemStack(Items.CLAY, 500_000));
+        dockInventory.setExtractionMode(0, ItemExtractionMode.KEEP_ALL);
+
+        DeepNullMenu dockMenu = DeepNullMenu.forDock(1, player.getInventory(), dock);
+        dockMenu.clicked(0, 1, ClickType.THROW, player);
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 499_936, "Docked Ctrl+Q must be bounded while retaining dock extraction semantics");
+        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Docked Ctrl+Q must drop one normal stack");
+        helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D).forEach(ItemEntity::discard);
+
+        ItemStack heldNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        player.getInventory().setItem(0, heldNull);
+        DeepNullInventory heldInventory = new DeepNullInventory(DeepNullTier.EMERALD, heldNull, helper.getLevel().registryAccess(), null);
+        ItemStack enderUpgrade = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
+        EnderUpgradeItem.setLink(enderUpgrade, helper.getLevel().dimension(), absoluteDockPos, false, DeepNullTier.EMERALD);
+        heldInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), enderUpgrade);
+
+        DeepNullMenu linkedMenu = DeepNullMenu.forItem(2, player.getInventory(), 0, DeepNullTier.EMERALD);
+        linkedMenu.clicked(0, 1, ClickType.THROW, player);
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 499_872, "Ender-linked Ctrl+Q must remove only one normal stack from the dock");
+        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Ender-linked Ctrl+Q must create one bounded drop");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dampnull_fluid_transfers_preserve_rejected_and_partial_contents(GameTestHelper helper) {
+        DeepNullInventory inventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
+        inventory.fillFluid(0, new FluidStack(Fluids.WATER, 4_000), false);
+
+        FluidTank partialTarget = new FluidTank(1_000);
+        helper.assertTrue(inventory.transferFluidsToTarget(partialTarget), "A partial target should accept available fluid");
+        helper.assertValueEqual(partialTarget.getFluidAmount(), 1_000, "The target should receive exactly its capacity");
+        helper.assertValueEqual(inventory.getFluidInSlot(0).getAmount(), 3_000, "Partial transfer must preserve the unaccepted DampNull fluid");
+
+        FluidTank rejectingTarget = new FluidTank(1_000);
+        rejectingTarget.setFluid(new FluidStack(Fluids.LAVA, 1_000));
+        helper.assertFalse(inventory.transferFluidsToTarget(rejectingTarget), "A full mismatched tank should reject the transfer");
+        helper.assertValueEqual(inventory.getFluidInSlot(0).getAmount(), 3_000, "Rejected transfer must not consume DampNull fluid");
+        helper.assertValueEqual(rejectingTarget.getFluid().getAmount(), 1_000, "Rejected transfer must not alter the target tank");
+
+        DeepNullInventory receivingInventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
+        receivingInventory.fillFluid(0, new FluidStack(Fluids.WATER, 1_000), false);
+        FluidTank source = new FluidTank(4_000);
+        source.setFluid(new FluidStack(Fluids.WATER, 3_000));
+        helper.assertTrue(receivingInventory.transferFluidsFromTargetMatching(source), "Matching pull should transfer fluid into the DampNull");
+        helper.assertValueEqual(receivingInventory.getFluidInSlot(0).getAmount(), 4_000, "Pulled fluid must be conserved in the DampNull");
+        helper.assertTrue(source.isEmpty(), "Successful pull must remove only the transferred source fluid");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void item_merge_sort_selection_metadata_and_extraction_undo_are_stable(GameTestHelper helper) {
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.REDSTONE);
+        int capacity = inventory.getSlotLimit(0);
+        ItemStack namedCobble = new ItemStack(Items.COBBLESTONE, 20);
+        namedCobble.set(DataComponents.CUSTOM_NAME, Component.literal("Stable source"));
+        ItemStack matchingCobble = namedCobble.copyWithCount(capacity - 5);
+        inventory.setStackInSlot(2, namedCobble);
+        inventory.setStackInSlot(5, matchingCobble);
+        inventory.setSelectedSlot(2);
+        inventory.setExtractionSetting(2, ItemExtractionMode.CUSTOM, 7);
+
+        helper.assertTrue(inventory.mergeSlot(2, 5), "Matching item and component stacks should merge partially");
+        helper.assertValueEqual(inventory.getStackInSlot(2).getCount(), 15, "Partial merge source remainder");
+        helper.assertValueEqual(inventory.getStackInSlot(5).getCount(), capacity, "Partial merge destination capacity");
+        helper.assertValueEqual(inventory.getSelectedSlot(), 5, "Source selection should follow a merge to its destination");
+
+        ItemStack mismatched = new ItemStack(Items.COBBLESTONE, 1);
+        mismatched.set(DataComponents.CUSTOM_NAME, Component.literal("Different components"));
+        inventory.setStackInSlot(8, mismatched);
+        helper.assertFalse(inventory.mergeSlot(8, 5), "Different components must not merge");
+
+        inventory.setSelectedSlot(2);
+        helper.assertTrue(inventory.compactItemSlots(), "DeepNull Sorting should pack occupied entries into gaps");
+        helper.assertValueEqual(inventory.getStackInSlot(0).getHoverName().getString(), "Stable source", "Sorting should preserve the first entry and its metadata");
+        helper.assertValueEqual(inventory.getExtractionMode(0), ItemExtractionMode.CUSTOM, "Sorting should move extraction metadata with its entry");
+        helper.assertValueEqual(inventory.getExtractionMinimum(0), 7, "Sorting should preserve custom extraction amounts");
+        helper.assertValueEqual(inventory.getSelectedSlot(), 0, "Selection should follow its sorted entry");
+
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack menuStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        player.getInventory().setItem(0, menuStack);
+        DeepNullMenu menu = DeepNullMenu.forItem(32, player.getInventory(), 0, DeepNullTier.REDSTONE, DeepNullMenu.ViewMode.MAIN);
+        menu.getDankInventory().setStackInSlot(0, new ItemStack(Items.STONE, 8));
+        menu.getDankInventory().setStackInSlot(1, new ItemStack(Items.DIRT, 8));
+        menu.getDankInventory().setExtractionSetting(0, ItemExtractionMode.KEEP_1, 1);
+        menu.getDankInventory().setExtractionSetting(1, ItemExtractionMode.KEEP_16, 16);
+        helper.assertTrue(menu.beginExtractionEdit(40L, 0, true), "Apply All should begin with a complete occupied-entry snapshot");
+        helper.assertTrue(menu.setExtractionEdit(40L, ItemExtractionMode.CUSTOM, 37), "Apply All should update all snapshotted entries");
+        helper.assertValueEqual(menu.getDankInventory().getExtractionMinimum(1), 37, "Apply All custom amount");
+        helper.assertTrue(menu.undoExtractionEdit(40L), "Undo should restore the complete snapshot");
+        helper.assertValueEqual(menu.getDankInventory().getExtractionMode(0), ItemExtractionMode.KEEP_1, "Undo slot 0 mode");
+        helper.assertValueEqual(menu.getDankInventory().getExtractionMode(1), ItemExtractionMode.KEEP_16, "Undo slot 1 mode");
+        helper.assertTrue(menu.beginExtractionEdit(41L, 0, true), "A newer extraction edit should replace the completed session");
+        helper.assertFalse(menu.setExtractionEdit(40L, ItemExtractionMode.KEEP_ALL, 0), "A stale update must be rejected");
+        helper.assertTrue(menu.setExtractionEdit(41L, ItemExtractionMode.KEEP_ALL, 0), "A stale update must not cancel the active session");
+        helper.assertFalse(menu.undoExtractionEdit(40L), "A stale undo must be rejected");
+        helper.assertTrue(menu.undoExtractionEdit(41L), "A stale undo must not erase the active rollback snapshot");
+        helper.assertTrue(menu.invalidateExtractionEdit(41L), "Closing should invalidate the active extraction edit");
+        helper.assertFalse(menu.setExtractionEdit(41L, ItemExtractionMode.KEEP_ALL, 0), "Invalidated edits must reject stale updates");
+        helper.assertTrue(menu.beginExtractionEdit(42L, 0, true), "An edit should begin against the current handheld Null instance");
+        player.getInventory().setItem(0, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        helper.assertFalse(menu.setExtractionEdit(42L, ItemExtractionMode.KEEP_NONE, 0), "Replacing the source Null must invalidate its edit session");
+        helper.assertFalse(menu.undoExtractionEdit(42L), "An invalidated source must not retain a stale undo path");
+        helper.assertTrue(menu.acceptStorageActionNonce(1L), "First action nonce should be accepted");
+        helper.assertFalse(menu.acceptStorageActionNonce(1L), "Replayed action nonce should be rejected");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dampnull_swap_merge_clear_and_type_boundaries_persist(GameTestHelper helper) {
+        DeepNullInventory fluidInventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
+        fluidInventory.fillFluid(0, new FluidStack(Fluids.WATER, 4_000), false);
+        fluidInventory.fillFluid(1, new FluidStack(Fluids.WATER, 2_000), false);
+        fluidInventory.setSelectedSlot(0);
+        helper.assertTrue(fluidInventory.mergeTankSlot(0, 1), "Matching fluids should merge");
+        helper.assertValueEqual(fluidInventory.getFluidInSlot(1).getAmount(), 6_000, "Merged fluid amount");
+        helper.assertValueEqual(fluidInventory.getSelectedSlot(), 1, "Fluid source selection should follow the merge");
+        helper.assertTrue(fluidInventory.moveTankSlot(1, 2), "Fluid tanks should swap with empty tanks");
+        helper.assertTrue(fluidInventory.getFluidInSlot(1).isEmpty(), "Swap should empty the old tank");
+        helper.assertValueEqual(fluidInventory.getFluidInSlot(2).getAmount(), 6_000, "Swap should preserve the fluid amount");
+
+        DeepNullInventory fluidReload = new DeepNullInventory(DeepNullTier.REDSTONE, fluidInventory.backingStack(), helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(fluidReload.getFluidInSlot(2).getAmount(), 6_000, "Fluid swap should survive save and reload");
+        helper.assertTrue(fluidReload.clearFluidSlot(2), "Destructive fluid clear should accept occupied tanks");
+        helper.assertTrue(fluidReload.getFluidInSlot(2).isEmpty(), "Destructive fluid clear should void contents");
+
+        DeepNullInventory chemicalInventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
+        chemicalInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.GAS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.GAS));
+        StoredChemical steam = new StoredChemical("mekanism:steam", 3_000L, "mekanism:chemical/steam", 0xFFBBDDEE, "chemical.mekanism.steam", true);
+        StoredChemical oxygen = new StoredChemical("mekanism:oxygen", 1_000L, "mekanism:chemical/oxygen", 0xFF88AACC, "chemical.mekanism.oxygen", true);
+        helper.assertTrue(steam.isSameChemical(steam.copyWithAmount(1L)), "Chemical identity comparisons must ignore amount");
+        helper.assertFalse(steam.isSameChemical(oxygen), "Chemical identity comparisons must reject cross-type conversion");
+        helper.assertValueEqual(steam.copyWithAmount(9L).tint(), 0xFFBBDDEE, "Chemical copies should preserve tint");
+        if (!net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
+            helper.succeed();
+            return;
+        }
+        helper.assertTrue(chemicalInventory.setChemicalInSlot(0, steam), "Chemical storage should retain its identity and tint");
+        helper.assertTrue(chemicalInventory.setChemicalInSlot(1, steam.copyWithAmount(2_000L)), "Matching chemical target");
+        helper.assertTrue(chemicalInventory.mergeTankSlot(0, 1), "Matching chemicals should merge without conversion");
+        helper.assertValueEqual(chemicalInventory.getChemicalInSlot(1).amount(), 5_000L, "Merged chemical amount");
+        helper.assertValueEqual(chemicalInventory.getChemicalInSlot(1).tint(), 0xFFBBDDEE, "Chemical tint should survive merging");
+        helper.assertTrue(chemicalInventory.setChemicalInSlot(2, oxygen), "Different chemical target");
+        helper.assertFalse(chemicalInventory.mergeTankSlot(1, 2), "Different chemicals must not merge");
+
+        DeepNullInventory chemicalReload = new DeepNullInventory(DeepNullTier.REDSTONE, chemicalInventory.backingStack(), helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(chemicalReload.getChemicalInSlot(1).chemicalId(), "mekanism:steam", "Chemical identity should survive save and reload");
+        helper.assertValueEqual(chemicalReload.getChemicalInSlot(1).tint(), 0xFFBBDDEE, "Chemical tint should survive save and reload");
+        helper.succeed();
+    }
+
+    private static int droppedItemCount(List<ItemEntity> drops, Item item) {
+        return drops.stream()
+                .filter(entity -> entity.getItem().is(item))
+                .mapToInt(entity -> entity.getItem().getCount())
+                .sum();
+    }
+
+    /** A single-tank fluid handler for the transfer tests. */
+    private static final class FluidTank implements net.neoforged.neoforge.fluids.capability.IFluidHandler {
+        private final int capacity;
+        private FluidStack fluid = FluidStack.EMPTY;
+
+        private FluidTank(int capacity) {
+            this.capacity = capacity;
+        }
+
+        void setFluid(FluidStack stack) {
+            fluid = stack.copy();
+        }
+
+        FluidStack getFluid() {
+            return fluid;
+        }
+
+        int getFluidAmount() {
+            return fluid.getAmount();
+        }
+
+        boolean isEmpty() {
+            return fluid.isEmpty();
+        }
+
+        @Override
+        public int getTanks() {
+            return 1;
+        }
+
+        @Override
+        public FluidStack getFluidInTank(int tank) {
+            return fluid;
+        }
+
+        @Override
+        public int getTankCapacity(int tank) {
+            return capacity;
+        }
+
+        @Override
+        public boolean isFluidValid(int tank, FluidStack stack) {
+            return true;
+        }
+
+        @Override
+        public int fill(FluidStack resource, FluidAction action) {
+            if (resource.isEmpty() || (!fluid.isEmpty() && !FluidStack.isSameFluidSameComponents(fluid, resource))) {
+                return 0;
+            }
+            int filled = Math.min(capacity - fluid.getAmount(), resource.getAmount());
+            if (filled > 0 && !action.simulate()) {
+                fluid = resource.copyWithAmount(fluid.getAmount() + filled);
+            }
+            return filled;
+        }
+
+        @Override
+        public FluidStack drain(FluidStack resource, FluidAction action) {
+            if (resource.isEmpty() || fluid.isEmpty() || !FluidStack.isSameFluidSameComponents(fluid, resource)) {
+                return FluidStack.EMPTY;
+            }
+            return drain(resource.getAmount(), action);
+        }
+
+        @Override
+        public FluidStack drain(int maxDrain, FluidAction action) {
+            int drained = Math.min(maxDrain, fluid.getAmount());
+            if (drained <= 0) {
+                return FluidStack.EMPTY;
+            }
+            FluidStack result = fluid.copyWithAmount(drained);
+            if (!action.simulate()) {
+                fluid = fluid.getAmount() == drained ? FluidStack.EMPTY : fluid.copyWithAmount(fluid.getAmount() - drained);
+            }
+            return result;
+        }
     }
 }
