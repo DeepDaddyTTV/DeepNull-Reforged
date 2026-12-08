@@ -20,7 +20,6 @@ import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import dev.deepdaddyttv.deepnullreforged.platform.items.IItemHandler;
 import dev.deepdaddyttv.deepnullreforged.platform.items.EmptyHandler;
-import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
 import dev.deepdaddyttv.deepnullreforged.platform.items.ItemStackHandler;
 
 import javax.annotation.Nonnull;
@@ -42,41 +41,11 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
         }
     };
 
-    /** Docked DeepNull storage as automation sees it: the default Keep 1 mode extracts everything (main line). */
-    private final IItemHandler dockItems = new IItemHandler() {
-        private IItemHandler nested() {
-            ItemStack nested = getNull();
-            return nested.getItem() instanceof DeepNullItem ? ((DeepNullItem) nested.getItem()).createHandler(nested) : EmptyHandler.INSTANCE;
-        }
-
-        @Override
-        public int getSlots() { return nested().getSlots(); }
-
-        @Nonnull
-        @Override
-        public ItemStack getStackInSlot(int slot) { return nested().getStackInSlot(slot); }
-
-        @Nonnull
-        @Override
-        public ItemStack insertItem(int slot, @Nonnull ItemStack stack, boolean simulate) {
-            return nested().insertItem(slot, stack, simulate);
-        }
-
-        @Nonnull
-        @Override
-        public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            IItemHandler nested = nested();
-            return nested instanceof DeepNullItemHandler
-                    ? ((DeepNullItemHandler) nested).extractItemForDockAutomation(slot, amount, simulate)
-                    : nested.extractItem(slot, amount, simulate);
-        }
-
-        @Override
-        public int getSlotLimit(int slot) { return nested().getSlotLimit(slot); }
-
-        @Override
-        public boolean isItemValid(int slot, @Nonnull ItemStack stack) { return nested().isItemValid(slot, stack); }
-    };
+    /** The docked DeepNull's own handler, so automation follows each slot's extraction setting. */
+    private IItemHandler dockItems() {
+        ItemStack nested = getNull();
+        return nested.getItem() instanceof DeepNullItem ? ((DeepNullItem) nested.getItem()).createHandler(nested) : EmptyHandler.INSTANCE;
+    }
 
     /** Transactions snapshot the docked Null's NBT; the Null's handlers live entirely in that tag. */
     private final StorageState nullState = new StorageState() {
@@ -114,7 +83,7 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
             changed();
         }
     };
-    private final Storage<ItemVariant> dockItemStorage = new ItemHandlerStorage(() -> dockItems, nullState);
+    private final Storage<ItemVariant> dockItemStorage = new ItemHandlerStorage(this::dockItems, nullState);
     private final Storage<ItemVariant> holderStorage = new ItemHandlerStorage(() -> holder, holderState);
     private final Storage<FluidVariant> dockFluidStorage = new FluidHandlerStorage(() -> {
         ItemStack nested = getNull();
