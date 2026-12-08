@@ -3,7 +3,8 @@ plugins {
     id 'maven-publish'
 }
 
-version = mod_version
+// Jar names follow deepnull-reforged-<mod version>-<loader>-<Minecraft version>.jar on every branch.
+version = "${mod_version}-fabric-${minecraft_version}"
 group = mod_group_id
 
 base {
