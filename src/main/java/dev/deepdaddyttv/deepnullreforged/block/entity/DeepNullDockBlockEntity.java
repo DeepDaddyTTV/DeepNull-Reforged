@@ -118,6 +118,17 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return autoExportEnabled;
     }
 
+    public DockState snapshotState() {
+        return new DockState(storedDeepNull.copy(), generatorBuffer.copy(), autoExportEnabled);
+    }
+
+    public void restoreState(DockState state) {
+        this.storedDeepNull = state.storedDeepNull().copy();
+        this.generatorBuffer = state.generatorBuffer().copy();
+        this.autoExportEnabled = state.autoExportEnabled();
+        setChangedAndSync(true);
+    }
+
     public static void serverTick(Level level, BlockPos pos, BlockState state, DeepNullDockBlockEntity dock) {
         if (!dock.hasStoredDeepNull()) {
             return;
@@ -339,6 +350,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     private static boolean hasGeneratorUpgrade(DeepNullInventory inventory) {
         return inventory.hasStoneGeneratorUpgrade() || inventory.hasObsidianGeneratorUpgrade();
+    }
+
+    public record DockState(ItemStack storedDeepNull, ItemStack generatorBuffer, boolean autoExportEnabled) {
     }
 
     private static final class DockAutomationHandler implements IItemHandlerModifiable {
