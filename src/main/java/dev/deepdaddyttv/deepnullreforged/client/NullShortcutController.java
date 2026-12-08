@@ -258,6 +258,26 @@ final class NullShortcutController {
                 : screenWidth - titleX;
     }
 
+    /**
+     * Widest the title may draw from {@code titleX} (relative to {@code left}) without running under the rail
+     * as it is actually laid out: whichever anchor shows, and however high the screen sits.
+     */
+    int titleWidthClearOfRail(int left, int top, int width, int height, List<Action> actions, @Nullable Rect2i panel,
+                              int titleX, int titleY, int lineHeight) {
+        int fit = titleFitWidth(top, width, titleX);
+        if (actions.isEmpty()) {
+            return fit;
+        }
+        Rect2i rail = railArea(left, top, width, height, actions, panel);
+        int titleTop = top + titleY;
+        boolean sharesRow = rail.getY() < titleTop + lineHeight && titleTop < rail.getY() + rail.getHeight();
+        int titleLeft = left + titleX;
+        if (sharesRow && rail.getX() + rail.getWidth() > titleLeft) {
+            fit = Math.min(fit, rail.getX() - titleLeft - HEADER_TITLE_GAP);
+        }
+        return Math.max(1, fit);
+    }
+
     private Anchor visibleAnchor(Anchor anchor, int left, int top, int width, int height, List<Action> actions, @Nullable Rect2i panel) {
         if (panel != null) {
             Rect2i rail = railArea(anchor, left, top, width, height, actions.size(), rightTabClearance);

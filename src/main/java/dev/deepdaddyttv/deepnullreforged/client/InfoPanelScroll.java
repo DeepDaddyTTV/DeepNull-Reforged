@@ -52,12 +52,32 @@ final class InfoPanelScroll {
         return Math.max(1, (int) Math.floor(maxWidth / (double) scale + 1.0E-4));
     }
 
+    /**
+     * Shrinks {@code scale} just enough that the longest single word fits on one line, so the wrap only
+     * ever breaks at spaces ("Cobblestone" never becomes "Cobblest / one" in a narrow panel).
+     */
+    static float wholeWordScale(Font font, Component text, int maxWidth, float scale) {
+        int longest = 0;
+        for (String word : text.getString().split("\\s+")) {
+            longest = Math.max(longest, font.width(word));
+        }
+        return fitScale(longest, maxWidth, scale);
+    }
+
+    static float fitScale(int longestWordWidth, int maxWidth, float scale) {
+        if (longestWordWidth <= 0 || longestWordWidth * (double) scale <= maxWidth) {
+            return scale;
+        }
+        return Math.max(0.25F, (float) (Math.max(1, maxWidth) / (double) longestWordWidth) - 1.0E-4F);
+    }
+
     static int lineAdvance(int lines, int lineHeight, float scale) {
         return (int) Math.ceil(lines * lineHeight * (double) scale - 1.0E-4);
     }
 
     static int drawWrapped(GuiGraphics graphics, Font font, Component text, int x, int y, int maxWidth,
                            int color, int lineHeight, float scale) {
+        scale = wholeWordScale(font, text, maxWidth, scale);
         List<FormattedCharSequence> lines = font.split(text, wrapWidth(maxWidth, scale));
         graphics.pose().pushPose();
         graphics.pose().translate((float) x, (float) y, 0.0F);
