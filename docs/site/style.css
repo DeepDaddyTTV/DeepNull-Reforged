@@ -95,7 +95,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 32px; pa
 .doc { max-width: 820px; }
 .dochead { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
 .dochead h1 { font-size: clamp(34px, 5vw, 52px); margin: 0; color: #fff; text-shadow: 0 3px 0 #35005c; }
-.hicon { image-rendering: pixelated; filter: drop-shadow(0 3px 0 #0009); }
+.hicon { flex: none; image-rendering: pixelated; filter: drop-shadow(0 3px 0 #0009); }
 .home .dochead { display: none; }
 .doc h2 { font-size: 30px; margin: 44px 0 12px; padding-bottom: 8px; border-bottom: 2px solid var(--line); color: var(--mag2); }
 .doc h3 { font-size: 22px; margin: 30px 0 8px; color: var(--gold); }
@@ -174,3 +174,23 @@ td[data-tier]::before { content: ""; display: inline-block; width: 10px; height:
   .doc h2 { font-size: 26px; }
 }
 @media (prefers-reduced-motion: reduce) { .hero-bg { display: none; } .side, .lineup img { transition: none; } }
+
+/* Loader and version switch */
+.edswitch { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 22px; padding: 8px; background: var(--slot); border: 1px solid var(--line); border-radius: 10px; width: fit-content; max-width: 100%; }
+.home .edswitch { margin-top: 0; }
+.edswitch .seg { display: flex; border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; }
+.edswitch .seg button { all: unset; cursor: pointer; padding: 7px 14px; font: 700 15px "Pixelify Sans", sans-serif; color: var(--mute); }
+.edswitch .seg button + button { border-left: 1px solid var(--line2); }
+.edswitch .seg button:hover { color: var(--ink); background: var(--bg2); }
+.edswitch .seg button[aria-pressed=true] { background: var(--mag); color: #1a0326; }
+.edswitch .seg button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.edswitch select { font: 14px Inter, sans-serif; background: var(--bg2); color: var(--ink); border: 1px solid var(--line2); border-radius: 8px; padding: 7px 10px; }
+.edswitch .all { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mute); cursor: pointer; }
+.edswitch.showing-all .seg, .edswitch.showing-all select { opacity: .45; }
+
+/* Version notes */
+.doc blockquote.ed { position: relative; background: #1b1030; border: 1px solid var(--line2); border-left: 4px solid var(--mag); padding-top: 30px; }
+.doc blockquote.ed p { color: #eadcff; }
+.doc blockquote.ed p + p { margin-top: 8px; }
+.ed-tag { position: absolute; top: 8px; left: 14px; font: 700 13px "Pixelify Sans", sans-serif; color: var(--mag2); letter-spacing: .02em; }
+.ed[hidden] { display: none; }
