@@ -932,6 +932,17 @@ public final class OpenIssueRegressions implements ModInitializer {
         require(menu.slots.get(menu.slots.size() - 9).mayPickup(player), "dock menu locked the hotbar");
         dock.removeNull();
         require(!menu.stillValid(player), "menu stayed open after the Null left");
+        // Shift + right-click with an item in hand takes the Null back (vanilla skips Block.use there).
+        ItemStack again = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        dock.insertNull(again);
+        when(player.isSecondaryUseActive()).thenReturn(true);
+        when(player.getItemInHand(InteractionHand.MAIN_HAND)).thenReturn(new ItemStack(Items.DIRT));
+        when(player.addItem(any(ItemStack.class))).thenReturn(true);
+        net.minecraft.world.phys.BlockHitResult hit = new net.minecraft.world.phys.BlockHitResult(
+                net.minecraft.world.phys.Vec3.ZERO, Direction.UP, BlockPos.ZERO, false);
+        net.minecraft.world.InteractionResult result = dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock
+                .sneakRetrieve(player, level, InteractionHand.MAIN_HAND, hit);
+        require(result.consumesAction() && dock.getNull().isEmpty(), "Shift + right-click with an item did not take the Null back: " + result + " " + dock.getNull());
     }
     private void upgradeRules() {
         ItemStack iron = new ItemStack(ModContent.DEEP_NULLS[2].get());

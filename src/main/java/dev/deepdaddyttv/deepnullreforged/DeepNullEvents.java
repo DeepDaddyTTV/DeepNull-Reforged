@@ -37,6 +37,7 @@ public final class DeepNullEvents {
 
     public static void register() {
         ServerPlayerEvents.COPY_FROM.register((original, clone, alive) -> DeepNullPlayerState.copyForClone(original, clone));
+        dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock.registerSneakRetrieval();
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (hand != InteractionHand.MAIN_HAND || world.isClientSide) return InteractionResultHolder.pass(ItemStack.EMPTY);
             return onInstallUpgrade(player)
