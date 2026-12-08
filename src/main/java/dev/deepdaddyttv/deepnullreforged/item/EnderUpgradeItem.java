@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
@@ -23,6 +24,8 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 
 public class EnderUpgradeItem extends DeepNullUpgradeItem {
     private static final String LINK_DIMENSION_TAG = "LinkDimension";
@@ -31,6 +34,7 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
     private static final String LINK_Z_TAG = "LinkZ";
     private static final String LINK_FLUID_ONLY_TAG = "LinkFluidOnly";
     private static final String LINK_TIER_TAG = "LinkTier";
+    private static final String CHANNEL_TAG = "Channel";
 
     public EnderUpgradeItem(Properties properties) {
         super(DeepNullUpgradeType.ENDER, properties);
@@ -49,13 +53,15 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
         }
 
         if (!context.getLevel().isClientSide) {
-            setLink(
-                    context.getItemInHand(),
-                    context.getLevel().dimension(),
-                    dock.getBlockPos(),
-                    storedNullItem instanceof DampNullItem,
-                    storedNullItem.tier()
-            );
+            UUID previous = getChannel(context.getItemInHand());
+            UUID channel = DeepNullInventory.linkDockedNull(dock, context.getItemInHand());
+            if (channel == null) {
+                return InteractionResult.FAIL;
+            }
+            if (previous != null && !previous.equals(channel)) {
+                context.getPlayer().displayClientMessage(
+                        Component.translatable("upgrade.ender_upgrade.relink_warning").withStyle(ChatFormatting.GOLD), false);
+            }
             context.getPlayer().displayClientMessage(
                     Component.translatable(
                             "upgrade.ender_upgrade.linked_message",
@@ -73,38 +79,106 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
-        LinkData link = getLink(stack);
-        if (link == null) {
+        UUID channel = getChannel(stack);
+        LinkData legacy = getLink(stack);
+        if (channel == null && legacy == null) {
             tooltipComponents.add(Component.translatable("upgrade.ender_upgrade.unlinked").withStyle(ChatFormatting.DARK_GRAY));
             return;
         }
+        if (channel == null) {
+            tooltipComponents.add(Component.translatable(
+                    "upgrade.ender_upgrade.linked",
+                    linkedTargetName(legacy.fluidOnly(), legacy.tier()),
+                    legacy.pos().getX(),
+                    legacy.pos().getY(),
+                    legacy.pos().getZ()
+            ).withStyle(ChatFormatting.DARK_AQUA));
+            return;
+        }
         tooltipComponents.add(Component.translatable(
-                "upgrade.ender_upgrade.linked",
-                linkedTargetName(link.fluidOnly(), link.tier()),
-                link.pos().getX(),
-                link.pos().getY(),
-                link.pos().getZ()
+                "upgrade.ender_upgrade.channel",
+                linkedTargetName(linkedFluidOnly(stack), linkedTier(stack))
         ).withStyle(ChatFormatting.DARK_AQUA));
+        if (tooltipFlag.isAdvanced()) {
+            tooltipComponents.add(Component.translatable("upgrade.ender_upgrade.channel_id", shortChannelCode(channel))
+                    .withStyle(ChatFormatting.DARK_GRAY));
+        }
     }
 
     @Override
     protected MutableComponent upgradeKindLabel(ItemStack stack) {
-        LinkData link = getLink(stack);
-        if (link != null) {
-            return link.fluidOnly()
+        if (isLinked(stack)) {
+            return linkedFluidOnly(stack)
                     ? Component.translatable("upgrade.kind.dampnull")
                     : Component.translatable("upgrade.kind.deepnull");
         }
         return super.upgradeKindLabel(stack);
     }
 
+    /** True when the card is on a channel, or still holds an old dock link waiting to convert. */
     public static boolean isLinked(ItemStack stack) {
-        return getLink(stack) != null;
+        return getChannel(stack) != null || getLink(stack) != null;
     }
 
     public static boolean matchesNull(ItemStack stack, DeepNullTier tier, boolean fluidOnly) {
-        LinkData link = getLink(stack);
-        return link != null && link.tier() == tier && link.fluidOnly() == fluidOnly;
+        return isLinked(stack) && linkedTier(stack) == tier && linkedFluidOnly(stack) == fluidOnly;
+    }
+
+    public static @Nullable UUID getChannel(ItemStack stack) {
+        if (stack.isEmpty() || !(stack.getItem() instanceof EnderUpgradeItem)) {
+            return null;
+        }
+        String value = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getString(CHANNEL_TAG);
+        if (value.isEmpty()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    /** Points the card at a channel. Any old channel or dock link on the card is dropped. */
+    public static void setChannel(ItemStack stack, UUID channel, boolean fluidOnly, DeepNullTier tier) {
+        clearLink(stack);
+        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        tag.putString(CHANNEL_TAG, channel.toString());
+        tag.putBoolean(LINK_FLUID_ONLY_TAG, fluidOnly);
+        tag.putInt(LINK_TIER_TAG, tier.ordinalId());
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    public static boolean linkedFluidOnly(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getBoolean(LINK_FLUID_ONLY_TAG);
+    }
+
+    public static DeepNullTier linkedTier(ItemStack stack) {
+        return DeepNullTier.byId(stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getInt(LINK_TIER_TAG));
+    }
+
+    /** First eight hex digits of the channel ID, shown under Advanced Tooltips. */
+    public static String shortChannelCode(UUID channel) {
+        String hex = channel.toString().replace("-", "").toUpperCase(Locale.ROOT);
+        return hex.substring(0, 4) + "-" + hex.substring(4, 8);
+    }
+
+    /**
+     * The anvil result for copying a card: a linked card on the left and a blank Ender Upgrade on the right
+     * give a second card on the same channel. Returns empty when the inputs are not a copy.
+     */
+    public static ItemStack anvilCopy(ItemStack left, ItemStack right) {
+        if (left.getCount() != 1 || getChannel(left) == null
+                || right.isEmpty() || !(right.getItem() instanceof EnderUpgradeItem) || isLinked(right)) {
+            return ItemStack.EMPTY;
+        }
+        return left.copyWithCount(1);
+    }
+
+    /** True when the two cards point at the same channel. */
+    public static boolean sameChannel(ItemStack first, ItemStack second) {
+        UUID a = getChannel(first);
+        return a != null && a.equals(getChannel(second));
     }
 
     public static @Nullable LinkData getLink(ItemStack stack) {
@@ -124,6 +198,7 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
 
     public static void setLink(ItemStack stack, ResourceKey<Level> dimension, BlockPos pos, boolean fluidOnly, DeepNullTier tier) {
         CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        tag.remove(CHANNEL_TAG);
         tag.putString(LINK_DIMENSION_TAG, dimension.location().toString());
         tag.putInt(LINK_X_TAG, pos.getX());
         tag.putInt(LINK_Y_TAG, pos.getY());
@@ -141,7 +216,12 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
         tag.remove(LINK_Z_TAG);
         tag.remove(LINK_FLUID_ONLY_TAG);
         tag.remove(LINK_TIER_TAG);
-        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        tag.remove(CHANNEL_TAG);
+        if (tag.isEmpty()) {
+            stack.remove(DataComponents.CUSTOM_DATA);
+        } else {
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        }
     }
 
     private static Component linkedTargetName(boolean fluidOnly, DeepNullTier tier) {
@@ -150,6 +230,7 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
                 : Component.translatable(tier.displayTranslationKey());
     }
 
+    /** An old dock-position link from before channels. It converts to a channel on first server-side use. */
     public record LinkData(ResourceKey<Level> dimension, BlockPos pos, boolean fluidOnly, DeepNullTier tier) {
     }
 }

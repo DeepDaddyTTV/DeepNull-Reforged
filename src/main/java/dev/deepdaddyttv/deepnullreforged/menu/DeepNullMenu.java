@@ -467,6 +467,19 @@ public class DeepNullMenu extends AbstractContainerMenu {
         return true;
     }
 
+    /** Unlinks the open Null's Ender channel and tells the player where the items went. */
+    public boolean unlinkEnderChannel(net.minecraft.world.entity.player.Player player) {
+        DeepNullInventory.UnlinkResult result = dankInventory.unlinkChannel(player);
+        String key = switch (result) {
+            case UNLINKED_TO_ORIGINAL -> "upgrade.ender_upgrade.unlinked_to_original";
+            case UNLINKED_HERE -> "upgrade.ender_upgrade.unlinked_here";
+            case TANKS_IN_THE_WAY -> "upgrade.ender_upgrade.unlink_tanks_full";
+            case NOT_LINKED -> "upgrade.ender_upgrade.unlink_not_linked";
+        };
+        player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(key));
+        return result == DeepNullInventory.UnlinkResult.UNLINKED_TO_ORIGINAL || result == DeepNullInventory.UnlinkResult.UNLINKED_HERE;
+    }
+
     public boolean setChargingEnabled(boolean chargingEnabled) {
         if (!hasEnergyUpgrade()) {
             return false;
