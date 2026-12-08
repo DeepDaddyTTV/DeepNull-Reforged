@@ -2,6 +2,7 @@ package dev.deepdaddyttv.deepnullreforged.block.entity;
 
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
@@ -105,6 +106,10 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         }
         workbench.tickCrafting();
         workbench.tickSync();
+        if (level.getGameTime() % 5L == Math.floorMod(pos.hashCode(), 5)
+                && DeepNullInventory.peekHasAnyUpgrade(workbench.items.getStackInSlot(NULL_SLOT), DeepNullUpgradeType.ENDER)) {
+            workbench.createNullInventory();
+        }
     }
 
     public ItemStackHandler getItemHandler() {

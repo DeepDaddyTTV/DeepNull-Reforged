@@ -8,6 +8,7 @@ import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenuOpener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -98,6 +99,10 @@ public class DeepNullDockBlock extends BaseEntityBlock {
 
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
+        // Minecraft calls this even for an empty stack; let useWithoutItem handle empty-hand clicks.
+        if (stack.isEmpty()) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
         if (!(level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
@@ -112,6 +117,18 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
 
+        if (dock.hasStoredDeepNull() && player.isShiftKeyDown()) {
+            if (level.isClientSide) {
+                dock.setStoredDeepNullClient(ItemStack.EMPTY);
+            } else {
+                ItemStack stored = dock.removeStoredDeepNull();
+                if (!player.addItem(stored)) {
+                    player.drop(stored, false);
+                }
+            }
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
+
         if (dock.hasStoredDeepNull()) {
             ItemStack updatedContainer = transferFluidContainerWithDockedDampNull(dock, stack, level.isClientSide);
             if (updatedContainer != null) {
@@ -122,7 +139,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             }
         }
 
-        if (dock.hasStoredDeepNull() && player instanceof ServerPlayer serverPlayer && !player.isShiftKeyDown()) {
+        if (dock.hasStoredDeepNull() && player instanceof ServerPlayer serverPlayer) {
             DeepNullMenuOpener.openDock(serverPlayer, dock);
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
@@ -132,23 +149,26 @@ public class DeepNullDockBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
-        if (!(level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock) || !dock.hasStoredDeepNull()) {
+        if (!(level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock)) {
             return InteractionResult.PASS;
         }
 
         if (player.isShiftKeyDown()) {
-            if (level.isClientSide) {
-                dock.setStoredDeepNullClient(ItemStack.EMPTY);
-            } else {
-                ItemStack stored = dock.removeStoredDeepNull();
-                if (!player.addItem(stored)) {
-                    player.drop(stored, false);
+            if (!level.isClientSide) {
+                boolean enabled = dock.toggleAutoExport();
+                Component message = Component.translatable(
+                        enabled ? "message.deepnullreforged.auto_export_on" : "message.deepnullreforged.auto_export_off"
+                );
+                if (player instanceof ServerPlayer serverPlayer) {
+                    serverPlayer.displayClientMessage(message, true);
+                } else {
+                    player.sendSystemMessage(message);
                 }
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
-        if (player instanceof ServerPlayer serverPlayer) {
+        if (dock.hasStoredDeepNull() && player instanceof ServerPlayer serverPlayer) {
             DeepNullMenuOpener.openDock(serverPlayer, dock);
             return InteractionResult.sidedSuccess(level.isClientSide);
         }

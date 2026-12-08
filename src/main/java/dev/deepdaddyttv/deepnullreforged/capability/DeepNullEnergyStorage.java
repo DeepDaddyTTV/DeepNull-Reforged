@@ -4,17 +4,24 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 public final class DeepNullEnergyStorage implements IEnergyStorage {
     private final Supplier<@Nullable DeepNullInventory> inventorySupplier;
+    private final BooleanSupplier canExtract;
 
     public DeepNullEnergyStorage(DeepNullInventory inventory) {
         this(() -> inventory);
     }
 
     public DeepNullEnergyStorage(Supplier<@Nullable DeepNullInventory> inventorySupplier) {
+        this(inventorySupplier, () -> true);
+    }
+
+    public DeepNullEnergyStorage(Supplier<@Nullable DeepNullInventory> inventorySupplier, BooleanSupplier canExtract) {
         this.inventorySupplier = inventorySupplier;
+        this.canExtract = canExtract;
     }
 
     @Override
@@ -29,7 +36,7 @@ public final class DeepNullEnergyStorage implements IEnergyStorage {
     @Override
     public int extractEnergy(int maxExtract, boolean simulate) {
         DeepNullInventory inventory = currentInventory();
-        if (inventory == null) {
+        if (inventory == null || !canExtract.getAsBoolean()) {
             return 0;
         }
         return inventory.extractEnergy(maxExtract, simulate);
@@ -50,7 +57,7 @@ public final class DeepNullEnergyStorage implements IEnergyStorage {
     @Override
     public boolean canExtract() {
         DeepNullInventory inventory = currentInventory();
-        if (inventory == null) {
+        if (inventory == null || !canExtract.getAsBoolean()) {
             return false;
         }
         return inventory.hasEnergyUpgrade() && inventory.getEnergyTransferRate() > 0;

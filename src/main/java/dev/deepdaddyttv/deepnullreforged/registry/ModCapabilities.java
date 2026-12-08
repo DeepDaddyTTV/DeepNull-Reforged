@@ -168,7 +168,7 @@ public final class ModCapabilities {
         if (inventory == null || !inventory.supportsFluidStorage()) {
             return null;
         }
-        return new DeepNullFluidHandler(dock::createInventory, dock::getStoredDeepNull);
+        return new DeepNullFluidHandler(dock::createInventory, dock::getStoredDeepNull, dock::isAutoExportEnabled);
     }
 
     private static @Nullable IEnergyStorage createDockEntityEnergyStorage(DeepNullDockBlockEntity dock, @Nullable Direction side) {
@@ -176,7 +176,7 @@ public final class ModCapabilities {
         if (inventory == null || !inventory.hasEnergyUpgrade()) {
             return null;
         }
-        return new DeepNullEnergyStorage(dock::createInventory);
+        return new DeepNullEnergyStorage(dock::createInventory, dock::isAutoExportEnabled);
     }
 
     private static @Nullable IItemHandler createDockHandler(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity, @Nullable Direction side) {

@@ -7,6 +7,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 public final class DeepNullFluidHandler implements IFluidHandlerItem {
@@ -14,6 +15,7 @@ public final class DeepNullFluidHandler implements IFluidHandlerItem {
     private final Supplier<ItemStack> containerSupplier;
     private final int fixedTank;
     private final boolean singleSelectedTankView;
+    private final BooleanSupplier canExtract;
 
     public DeepNullFluidHandler(DeepNullInventory inventory, ItemStack container) {
         this(() -> inventory, () -> container, -1, false);
@@ -39,7 +41,22 @@ public final class DeepNullFluidHandler implements IFluidHandlerItem {
         this(inventorySupplier, containerSupplier, -1, singleSelectedTankView);
     }
 
+    public DeepNullFluidHandler(Supplier<@Nullable DeepNullInventory> inventorySupplier, Supplier<ItemStack> containerSupplier, BooleanSupplier canExtract) {
+        this(inventorySupplier, containerSupplier, -1, false, canExtract);
+    }
+
     public DeepNullFluidHandler(Supplier<@Nullable DeepNullInventory> inventorySupplier, Supplier<ItemStack> containerSupplier, int fixedTank, boolean singleSelectedTankView) {
+        this(inventorySupplier, containerSupplier, fixedTank, singleSelectedTankView, () -> true);
+    }
+
+    public DeepNullFluidHandler(
+            Supplier<@Nullable DeepNullInventory> inventorySupplier,
+            Supplier<ItemStack> containerSupplier,
+            int fixedTank,
+            boolean singleSelectedTankView,
+            BooleanSupplier canExtract
+    ) {
+        this.canExtract = canExtract;
         this.inventorySupplier = inventorySupplier;
         this.containerSupplier = containerSupplier;
         this.fixedTank = fixedTank;
@@ -126,7 +143,7 @@ public final class DeepNullFluidHandler implements IFluidHandlerItem {
     @Override
     public FluidStack drain(FluidStack resource, FluidAction action) {
         DeepNullInventory inventory = currentInventory();
-        if (inventory == null) {
+        if (inventory == null || !canExtract.getAsBoolean()) {
             return FluidStack.EMPTY;
         }
         if (fixedTank >= 0) {
@@ -153,7 +170,7 @@ public final class DeepNullFluidHandler implements IFluidHandlerItem {
     @Override
     public FluidStack drain(int maxDrain, FluidAction action) {
         DeepNullInventory inventory = currentInventory();
-        if (inventory == null) {
+        if (inventory == null || !canExtract.getAsBoolean()) {
             return FluidStack.EMPTY;
         }
         if (fixedTank >= 0) {
