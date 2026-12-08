@@ -1,0 +1,497 @@
+package dev.deepdaddyttv.deepnullreforged.block.entity;
+
+import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock;
+import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullConfiguration;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullStyle;
+import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
+import dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem;
+import dev.deepdaddyttv.deepnullreforged.platform.items.IItemHandler;
+import dev.deepdaddyttv.deepnullreforged.platform.items.IItemHandlerModifiable;
+import dev.deepdaddyttv.deepnullreforged.platform.items.ItemStackHandler;
+import dev.deepdaddyttv.deepnullreforged.platform.transfer.ItemHandlerStorage;
+import dev.deepdaddyttv.deepnullreforged.platform.transfer.StorageState;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
+import dev.deepdaddyttv.deepnullreforged.registry.ModContent;
+import net.fabricmc.fabric.api.block.entity.BlockEntityClientSerializable;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.TickableBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+import javax.annotation.Nullable;
+
+/** The Null Workbench machine: crafts on the Craft tab, backs up and restores settings on Sync, restyles on Style. */
+public class NullWorkbenchBlockEntity extends BlockEntity implements TickableBlockEntity, BlockEntityClientSerializable {
+    public static final int INPUT_SLOT_START = 0;
+    public static final int INPUT_SLOT_COUNT = 4;
+    public static final int OUTPUT_SLOT = 4;
+    public static final int NULL_SLOT = 5;
+    public static final int SYNCHRONIZER_SLOT = 6;
+    public static final int SYNC_NULL_OUTPUT_SLOT = 7;
+    public static final int SYNC_SYNCHRONIZER_OUTPUT_SLOT = 8;
+    public static final int STYLE_MODIFIER_SLOT = 9;
+    public static final int SLOT_COUNT = 10;
+    private static final int CRAFT_DURATION = 72;
+    private static final int SYNC_DURATION = 60;
+    private static final String ITEMS_TAG = "Items";
+    private static final String CRAFT_PROGRESS_TAG = "CraftProgress";
+    private static final String CRAFT_DURATION_TAG = "CraftDuration";
+    private static final String SYNC_PROGRESS_TAG = "SyncProgress";
+    private static final String SYNC_ACTION_TAG = "SyncAction";
+
+    private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
+        @Override
+        public void deserializeNBT(CompoundTag nbt) {
+            super.deserializeNBT(nbt);
+            if (stacks.size() != SLOT_COUNT) {
+                net.minecraft.core.NonNullList<ItemStack> loaded = stacks;
+                setSize(SLOT_COUNT);
+                for (int slot = 0; slot < Math.min(SLOT_COUNT, loaded.size()); slot++) stacks.set(slot, loaded.get(slot));
+            }
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            craftProgress = 0;
+            syncProgress = 0;
+            syncAction = SyncAction.NONE;
+            setChangedAndSync();
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return slot == NULL_SLOT || slot == SYNCHRONIZER_SLOT || slot == SYNC_NULL_OUTPUT_SLOT || slot == SYNC_SYNCHRONIZER_OUTPUT_SLOT ? 1 : 64;
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            if (slot >= INPUT_SLOT_START && slot < INPUT_SLOT_START + INPUT_SLOT_COUNT) return true;
+            if (slot == NULL_SLOT) return DeepNullStyle.isNull(stack);
+            if (slot == SYNCHRONIZER_SLOT) return stack.getItem() == ModContent.SYNCHRONIZER.get();
+            if (slot == STYLE_MODIFIER_SLOT) return StyleGlassVariant.isSupportedModifier(stack);
+            return false;
+        }
+    };
+
+    private int craftProgress;
+    private int craftDuration = CRAFT_DURATION;
+    private int syncProgress;
+    private SyncAction syncAction = SyncAction.NONE;
+    private final IItemHandler automationHandler = new AutomationItemHandler();
+    // Snapshots hold the whole machine state, so an aborted transfer also restores the progress it reset.
+    private final StorageState automationState = new StorageState() {
+        @Override
+        public CompoundTag capture() {
+            return writeState(new CompoundTag());
+        }
+
+        @Override
+        public void restore(CompoundTag snapshot) {
+            readState(snapshot);
+        }
+
+        @Override
+        public void commit() {
+            setChangedAndSync();
+        }
+    };
+    private final Storage<ItemVariant> automationStorage = new ItemHandlerStorage(() -> automationHandler, automationState);
+
+    public NullWorkbenchBlockEntity() {
+        super(ModContent.NULL_WORKBENCH_TILE.get());
+    }
+
+    @Override
+    public void tick() {
+        if (level == null || level.isClientSide) return;
+        BlockState state = getBlockState();
+        if (!(state.getBlock() instanceof NullWorkbenchBlock) || state.getValue(NullWorkbenchBlock.PART) != NullWorkbenchPart.MAIN) return;
+        tickCrafting();
+        tickSync();
+    }
+
+    /** Transfer API view for hoppers and pipes, on either half of the workbench. */
+    @Nullable
+    public Storage<ItemVariant> getAutomationStorage() {
+        NullWorkbenchBlockEntity main = mainWorkbench();
+        return main == null ? null : main.automationStorage;
+    }
+
+    /** This block entity on the main half, or the main half's when this one sits on the extension. */
+    @Nullable
+    public NullWorkbenchBlockEntity mainWorkbench() {
+        BlockState state = getBlockState();
+        if (!(state.getBlock() instanceof NullWorkbenchBlock) || state.getValue(NullWorkbenchBlock.PART) == NullWorkbenchPart.MAIN) return this;
+        if (level == null) return null;
+        BlockEntity main = level.getBlockEntity(NullWorkbenchBlock.resolveMainPos(state, worldPosition));
+        return main instanceof NullWorkbenchBlockEntity ? (NullWorkbenchBlockEntity) main : null;
+    }
+
+    public ItemStackHandler getItemHandler() {
+        return items;
+    }
+
+    /** Hoppers and pipes: insert into the four inputs, extract from the inputs and the output. */
+    public IItemHandler getAutomationHandler() {
+        return automationHandler;
+    }
+
+    public static void registerStorages() {
+        ItemStorage.SIDED.registerForBlockEntity((workbench, side) -> workbench.getAutomationStorage(), ModContent.NULL_WORKBENCH_TILE.get());
+    }
+
+    public int getCraftProgress() {
+        return craftProgress;
+    }
+
+    public int getCraftDuration() {
+        return craftDuration;
+    }
+
+    public int getSyncProgress() {
+        return syncProgress;
+    }
+
+    public int getSyncDuration() {
+        return SYNC_DURATION;
+    }
+
+    public boolean isSyncing() {
+        return syncAction != SyncAction.NONE;
+    }
+
+    public Component getSyncStatus() {
+        switch (syncAction) {
+            case BACKUP: return new TranslatableComponent("container.deepnullreforged.null_workbench.backup");
+            case RESTORE: return new TranslatableComponent("container.deepnullreforged.null_workbench.restore");
+            default: return TextComponent.EMPTY;
+        }
+    }
+
+    public ItemStack getStackInSlot(int slot) {
+        return items.getStackInSlot(slot);
+    }
+
+    public boolean startBackup() {
+        if (isSyncing() || !canBackup()) return false;
+        syncAction = SyncAction.BACKUP;
+        syncProgress = 0;
+        setChangedAndSync();
+        return true;
+    }
+
+    public boolean startRestore() {
+        if (isSyncing() || !canRestore()) return false;
+        syncAction = SyncAction.RESTORE;
+        syncProgress = 0;
+        setChangedAndSync();
+        return true;
+    }
+
+    public boolean canBackup() {
+        ItemStack nullStack = items.getStackInSlot(NULL_SLOT);
+        ItemStack synchronizer = items.getStackInSlot(SYNCHRONIZER_SLOT);
+        return DeepNullStyle.isNull(nullStack) && !synchronizer.isEmpty() && canSyncOutput(nullStack, synchronizer);
+    }
+
+    public boolean canRestore() {
+        ItemStack nullStack = items.getStackInSlot(NULL_SLOT);
+        ItemStack synchronizer = items.getStackInSlot(SYNCHRONIZER_SLOT);
+        return DeepNullStyle.isNull(nullStack)
+                && !synchronizer.isEmpty()
+                && SynchronizerItem.hasConfiguration(synchronizer)
+                && SynchronizerItem.matchesNullType(synchronizer, DeepNullStyle.isDampNull(nullStack))
+                && canSyncOutput(nullStack, synchronizer);
+    }
+
+    public boolean applyStyleColors(int frameColor, int glassColor) {
+        ItemStack input = items.getStackInSlot(NULL_SLOT);
+        if (!DeepNullStyle.isNull(input)) return false;
+        ItemStack modifier = items.getStackInSlot(STYLE_MODIFIER_SLOT);
+        StyleGlassVariant variant = modifier.isEmpty() ? DeepNullStyle.variant(input) : StyleGlassVariant.fromModifier(input, modifier);
+        if (!modifier.isEmpty() && variant == StyleGlassVariant.DEFAULT) return false;
+        ItemStack styled = input.copy();
+        DeepNullStyle.setStyle(styled, frameColor, glassColor, variant);
+        if (!modifier.isEmpty()) {
+            ItemStack remaining = modifier.copy();
+            remaining.shrink(1);
+            items.setStackInSlot(STYLE_MODIFIER_SLOT, remaining.isEmpty() ? ItemStack.EMPTY : remaining);
+        }
+        items.setStackInSlot(NULL_SLOT, styled);
+        setChangedAndSync();
+        return true;
+    }
+
+    public boolean resetStyleColors() {
+        ItemStack input = items.getStackInSlot(NULL_SLOT);
+        if (!DeepNullStyle.isNull(input)) return false;
+        ItemStack styled = input.copy();
+        DeepNullStyle.resetStyle(styled);
+        items.setStackInSlot(NULL_SLOT, styled);
+        setChangedAndSync();
+        return true;
+    }
+
+    public void setChangedAndSync() {
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            if (level instanceof ServerLevel) sync();
+        }
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag root) {
+        super.save(root);
+        return writeState(root);
+    }
+
+    @Override
+    public void load(BlockState state, CompoundTag root) {
+        super.load(state, root);
+        readState(root);
+    }
+
+    @Override
+    public CompoundTag toClientTag(CompoundTag root) {
+        return writeState(root);
+    }
+
+    @Override
+    public void fromClientTag(CompoundTag root) {
+        readState(root);
+    }
+
+    private CompoundTag writeState(CompoundTag root) {
+        root.put(ITEMS_TAG, items.serializeNBT());
+        root.putInt(CRAFT_PROGRESS_TAG, craftProgress);
+        root.putInt(CRAFT_DURATION_TAG, craftDuration);
+        root.putInt(SYNC_PROGRESS_TAG, syncProgress);
+        root.putInt(SYNC_ACTION_TAG, syncAction.ordinal());
+        return root;
+    }
+
+    private void readState(CompoundTag root) {
+        items.deserializeNBT(root.getCompound(ITEMS_TAG));
+        craftProgress = root.getInt(CRAFT_PROGRESS_TAG);
+        craftDuration = root.contains(CRAFT_DURATION_TAG) ? root.getInt(CRAFT_DURATION_TAG) : CRAFT_DURATION;
+        syncProgress = root.getInt(SYNC_PROGRESS_TAG);
+        syncAction = SyncAction.byId(root.getInt(SYNC_ACTION_TAG));
+    }
+
+    private void tickCrafting() {
+        NullWorkbenchRecipes.CraftRecipe recipe = findCraftRecipe();
+        if (recipe == null || !canOutput(recipe.result())) {
+            if (craftProgress != 0) {
+                craftProgress = 0;
+                setChangedAndSync();
+            }
+            return;
+        }
+        craftDuration = CRAFT_DURATION;
+        craftProgress++;
+        if (craftProgress < craftDuration) {
+            setChanged();
+            return;
+        }
+        consumeIngredients(recipe);
+        ItemStack output = items.getStackInSlot(OUTPUT_SLOT);
+        if (output.isEmpty()) {
+            items.setStackInSlot(OUTPUT_SLOT, recipe.result().copy());
+        } else {
+            ItemStack grown = output.copy();
+            grown.grow(recipe.result().getCount());
+            items.setStackInSlot(OUTPUT_SLOT, grown);
+        }
+        craftProgress = 0;
+        setChangedAndSync();
+    }
+
+    private void tickSync() {
+        if (syncAction == SyncAction.NONE) return;
+        if ((syncAction == SyncAction.BACKUP && !canBackup()) || (syncAction == SyncAction.RESTORE && !canRestore())) {
+            syncAction = SyncAction.NONE;
+            syncProgress = 0;
+            setChangedAndSync();
+            return;
+        }
+        syncProgress++;
+        if (syncProgress < SYNC_DURATION) {
+            setChanged();
+            return;
+        }
+        SyncAction action = syncAction;
+        if (action == SyncAction.BACKUP) performBackup();
+        if (action == SyncAction.RESTORE) performRestore();
+        syncProgress = 0;
+        syncAction = SyncAction.NONE;
+        setChangedAndSync();
+    }
+
+    private void performBackup() {
+        ItemStack nullStack = items.getStackInSlot(NULL_SLOT);
+        ItemStack synchronizer = items.getStackInSlot(SYNCHRONIZER_SLOT);
+        if (!DeepNullStyle.isNull(nullStack) || synchronizer.isEmpty()) return;
+        ItemStack outputNull = nullStack.copy();
+        ItemStack outputSynchronizer = synchronizer.copy();
+        SynchronizerItem.storeConfiguration(outputSynchronizer, DeepNullConfiguration.export(nullStack),
+                DeepNullStyle.tier(nullStack), DeepNullStyle.isDampNull(nullStack));
+        if (!canSyncOutput(outputNull, outputSynchronizer)) return;
+        items.setStackInSlot(NULL_SLOT, ItemStack.EMPTY);
+        items.setStackInSlot(SYNCHRONIZER_SLOT, ItemStack.EMPTY);
+        mergeIntoSlot(SYNC_NULL_OUTPUT_SLOT, outputNull);
+        mergeIntoSlot(SYNC_SYNCHRONIZER_OUTPUT_SLOT, outputSynchronizer);
+    }
+
+    private void performRestore() {
+        ItemStack nullStack = items.getStackInSlot(NULL_SLOT);
+        ItemStack synchronizer = items.getStackInSlot(SYNCHRONIZER_SLOT);
+        CompoundTag configuration = SynchronizerItem.getConfiguration(synchronizer);
+        if (!DeepNullStyle.isNull(nullStack) || configuration == null) return;
+        ItemStack outputNull = nullStack.copy();
+        DeepNullConfiguration.apply(outputNull, configuration);
+        ItemStack outputSynchronizer = synchronizer.copy();
+        if (!canSyncOutput(outputNull, outputSynchronizer)) return;
+        items.setStackInSlot(NULL_SLOT, ItemStack.EMPTY);
+        items.setStackInSlot(SYNCHRONIZER_SLOT, ItemStack.EMPTY);
+        mergeIntoSlot(SYNC_NULL_OUTPUT_SLOT, outputNull);
+        mergeIntoSlot(SYNC_SYNCHRONIZER_OUTPUT_SLOT, outputSynchronizer);
+    }
+
+    private boolean canOutput(ItemStack result) {
+        ItemStack output = items.getStackInSlot(OUTPUT_SLOT);
+        if (output.isEmpty()) return true;
+        return sameItemAndTag(output, result) && output.getCount() + result.getCount() <= output.getMaxStackSize();
+    }
+
+    private boolean canSyncOutput(ItemStack nullResult, ItemStack synchronizerResult) {
+        return canPlaceSyncOutput(SYNC_NULL_OUTPUT_SLOT, nullResult) && canPlaceSyncOutput(SYNC_SYNCHRONIZER_OUTPUT_SLOT, synchronizerResult);
+    }
+
+    private boolean canPlaceSyncOutput(int slot, ItemStack result) {
+        if (result.isEmpty()) return true;
+        ItemStack existing = items.getStackInSlot(slot);
+        if (existing.isEmpty()) return true;
+        return sameItemAndTag(existing, result) && existing.getCount() + result.getCount() <= Math.min(existing.getMaxStackSize(), items.getSlotLimit(slot));
+    }
+
+    private void mergeIntoSlot(int slot, ItemStack result) {
+        if (result.isEmpty()) return;
+        ItemStack existing = items.getStackInSlot(slot);
+        if (existing.isEmpty()) {
+            items.setStackInSlot(slot, result.copy());
+            return;
+        }
+        ItemStack grown = existing.copy();
+        grown.grow(result.getCount());
+        items.setStackInSlot(slot, grown);
+    }
+
+    private static boolean sameItemAndTag(ItemStack first, ItemStack second) {
+        return ItemStack.isSame(first, second) && ItemStack.tagMatches(first, second);
+    }
+
+    private void consumeIngredients(NullWorkbenchRecipes.CraftRecipe recipe) {
+        boolean[] consumed = new boolean[INPUT_SLOT_COUNT];
+        for (NullWorkbenchRecipes.IngredientCount ingredient : recipe.ingredients()) {
+            for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
+                if (consumed[slot - INPUT_SLOT_START]) continue;
+                ItemStack stack = items.getStackInSlot(slot);
+                if (ingredient.matches(stack)) {
+                    ItemStack remaining = stack.copy();
+                    remaining.shrink(ingredient.stack().getCount());
+                    items.setStackInSlot(slot, remaining.isEmpty() ? ItemStack.EMPTY : remaining);
+                    consumed[slot - INPUT_SLOT_START] = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    @Nullable
+    private NullWorkbenchRecipes.CraftRecipe findCraftRecipe() {
+        for (NullWorkbenchRecipes.CraftRecipe recipe : NullWorkbenchRecipes.all()) {
+            if (matches(recipe)) return recipe;
+        }
+        return null;
+    }
+
+    private boolean matches(NullWorkbenchRecipes.CraftRecipe recipe) {
+        boolean[] used = new boolean[INPUT_SLOT_COUNT];
+        for (NullWorkbenchRecipes.IngredientCount ingredient : recipe.ingredients()) {
+            boolean matched = false;
+            for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
+                if (used[slot - INPUT_SLOT_START]) continue;
+                if (ingredient.matches(items.getStackInSlot(slot))) {
+                    used[slot - INPUT_SLOT_START] = true;
+                    matched = true;
+                    break;
+                }
+            }
+            if (!matched) return false;
+        }
+        for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
+            if (!used[slot - INPUT_SLOT_START] && !items.getStackInSlot(slot).isEmpty()) return false;
+        }
+        return true;
+    }
+
+    public enum SyncAction {
+        NONE,
+        BACKUP,
+        RESTORE;
+
+        public static SyncAction byId(int id) {
+            SyncAction[] values = values();
+            return id >= 0 && id < values.length ? values[id] : NONE;
+        }
+    }
+
+    private final class AutomationItemHandler implements IItemHandlerModifiable {
+        @Override
+        public int getSlots() {
+            return INPUT_SLOT_COUNT + 1;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return slot >= 0 && slot < getSlots() ? items.getStackInSlot(slot) : ItemStack.EMPTY;
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            if (slot < INPUT_SLOT_START || slot >= INPUT_SLOT_START + INPUT_SLOT_COUNT) return stack;
+            return items.insertItem(slot, stack, simulate);
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            if (slot < INPUT_SLOT_START || slot > OUTPUT_SLOT) return ItemStack.EMPTY;
+            return items.extractItem(slot, amount, simulate);
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return slot >= 0 && slot <= OUTPUT_SLOT ? items.getSlotLimit(slot) : 0;
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return slot >= INPUT_SLOT_START && slot < INPUT_SLOT_START + INPUT_SLOT_COUNT && items.isItemValid(slot, stack);
+        }
+
+        @Override
+        public void setStackInSlot(int slot, ItemStack stack) {
+            if (slot >= 0 && slot <= OUTPUT_SLOT) items.setStackInSlot(slot, stack);
+        }
+    }
+}

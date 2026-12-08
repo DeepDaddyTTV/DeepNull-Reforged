@@ -7,12 +7,20 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.screenhandler.v1.ScreenRegistry;
+import dev.deepdaddyttv.deepnullreforged.client.render.NullWorkbenchRenderer;
+import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
+import net.fabricmc.fabric.api.client.rendereregistry.v1.BlockEntityRendererRegistry;
+import net.minecraft.client.renderer.RenderType;
 
 @Environment(EnvType.CLIENT)
 public final class DeepNullReforgedClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ScreenRegistry.register(ModContent.DEEP_NULL_MENU.get(), DeepNullScreen::new);
+        ScreenRegistry.register(ModContent.NULL_WORKBENCH_MENU.get(), NullWorkbenchScreen::new);
+        BlockEntityRendererRegistry.INSTANCE.register(ModContent.NULL_WORKBENCH_TILE.get(), NullWorkbenchRenderer::new);
+        BlockRenderLayerMap.INSTANCE.putBlock(ModContent.NULL_WORKBENCH.get(), RenderType.translucent());
+        DeepNullStyleClient.register();
         ClientKeys.register();
         ClientChannelBridge.registerClientReceiver(DeepNullNetwork.CHANNEL);
         ClientGameEvents.register();

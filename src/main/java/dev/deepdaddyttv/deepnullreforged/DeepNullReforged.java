@@ -21,6 +21,7 @@ public final class DeepNullReforged implements ModInitializer {
         DeepNullNetwork.register();
         DeepNullEvents.register();
         dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity.registerStorages();
+        dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity.registerStorages();
         dev.deepdaddyttv.deepnullreforged.platform.energy.RebornEnergyBridge.register();
     }
 

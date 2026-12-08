@@ -4,6 +4,12 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock;
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem;
+import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
+import net.fabricmc.fabric.api.object.builder.v1.block.FabricBlockSettings;
+import net.fabricmc.fabric.api.tool.attribute.v1.FabricToolTags;
+import net.minecraft.world.level.material.MaterialColor;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
@@ -39,7 +45,8 @@ public final class ModContent {
     public static final RegistryObject<DeepNullDockBlock> DEEP_NULL_DOCK = BLOCKS.register("deepnull_dock",
             () -> new DeepNullDockBlock(BlockBehaviour.Properties.of(Material.METAL).strength(2.0F, 60.0F).sound(SoundType.METAL).noOcclusion()));
     public static final RegistryObject<Block> NULL_WORKBENCH = BLOCKS.register("null_workbench",
-            () -> new NullWorkbenchBlock(BlockBehaviour.Properties.of(Material.WOOD).strength(2.5F).sound(SoundType.WOOD)));
+            () -> new NullWorkbenchBlock(FabricBlockSettings.of(Material.METAL, MaterialColor.WOOD).strength(5.0F, 6.0F)
+                    .requiresTool().breakByTool(FabricToolTags.PICKAXES).noOcclusion()));
 
     @SuppressWarnings("unchecked")
     public static final RegistryObject<Item>[] DEEP_NULLS = new RegistryObject[7];
@@ -58,6 +65,8 @@ public final class ModContent {
 
     public static final RegistryObject<BlockEntityType<DeepNullDockBlockEntity>> DEEP_NULL_DOCK_TILE;
     public static final RegistryObject<MenuType<DeepNullMenu>> DEEP_NULL_MENU;
+    public static final RegistryObject<BlockEntityType<NullWorkbenchBlockEntity>> NULL_WORKBENCH_TILE;
+    public static final RegistryObject<MenuType<NullWorkbenchMenu>> NULL_WORKBENCH_MENU;
     public static final RegistryObject<RecipeSerializer<?>> DEEP_NULL_UPGRADE_RECIPE;
     public static final RegistryObject<RecipeSerializer<?>> DAMP_NULL_UPGRADE_RECIPE;
     public static final RegistryObject<RecipeSerializer<?>> SYNCHRONIZER_CLEAR_RECIPE;
@@ -76,7 +85,7 @@ public final class ModContent {
         FILTER = ITEMS.register("filter", () -> new Item(itemProperties()));
         UPGRADE_CORE = ITEMS.register("upgrade_core", () -> new Item(itemProperties()));
         ENDER_UPGRADE_CORE = ITEMS.register("ender_upgrade_core", () -> new Item(itemProperties()));
-        SYNCHRONIZER = ITEMS.register("synchronizer", () -> new Item(itemProperties().stacksTo(1)));
+        SYNCHRONIZER = ITEMS.register("synchronizer", () -> new SynchronizerItem(itemProperties()));
 
         registerUpgrade("filter_upgrade");
         registerUpgrade("fluid_upgrade");
@@ -98,6 +107,10 @@ public final class ModContent {
 
         DEEP_NULL_DOCK_TILE = TILES.register("deepnull_dock",
                 () -> BlockEntityType.Builder.of(DeepNullDockBlockEntity::new, DEEP_NULL_DOCK.get()).build(null));
+        NULL_WORKBENCH_TILE = TILES.register("null_workbench",
+                () -> BlockEntityType.Builder.of(NullWorkbenchBlockEntity::new, NULL_WORKBENCH.get()).build(null));
+        NULL_WORKBENCH_MENU = RegistryObject.of(DeepNullReforged.id("null_workbench"),
+                ScreenHandlerRegistry.registerExtended(DeepNullReforged.id("null_workbench"), NullWorkbenchMenu::fromNetwork));
         DEEP_NULL_MENU = RegistryObject.of(DeepNullReforged.id("deep_null"),
                 ScreenHandlerRegistry.registerExtended(DeepNullReforged.id("deep_null"), DeepNullMenu::fromNetwork));
         DEEP_NULL_UPGRADE_RECIPE = RECIPES.register("deepnull_upgrade",

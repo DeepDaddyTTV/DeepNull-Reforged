@@ -11,10 +11,12 @@ import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
+import dev.deepdaddyttv.deepnullreforged.client.NullWorkbenchScreen;
+import me.shedaniel.math.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 
-/** REI information pages and the Null Workbench crafting station. Loaded only when REI is installed. */
+/** REI information pages and the Null Workbench's Craft tab recipes. Loaded only when REI is installed. */
 public final class DeepNullReiPlugin implements REIPluginV0 {
     @Override
     public ResourceLocation getPluginIdentifier() {
@@ -22,7 +24,13 @@ public final class DeepNullReiPlugin implements REIPluginV0 {
     }
 
     @Override
+    public void registerPluginCategories(RecipeHelper recipeHelper) {
+        recipeHelper.registerCategory(new NullWorkbenchReiCategory());
+    }
+
+    @Override
     public void registerRecipeDisplays(RecipeHelper recipeHelper) {
+        for (NullWorkbenchReiCategory.Display display : NullWorkbenchReiCategory.displays()) recipeHelper.registerDisplay(display);
         List<EntryStack> deepNulls = new ArrayList<EntryStack>();
         List<EntryStack> dampNulls = new ArrayList<EntryStack>();
         for (int i = 0; i < 7; i++) {
@@ -45,7 +53,9 @@ public final class DeepNullReiPlugin implements REIPluginV0 {
 
     @Override
     public void registerOthers(RecipeHelper recipeHelper) {
-        recipeHelper.registerWorkingStations(BuiltinPlugin.CRAFTING,
+        recipeHelper.registerWorkingStations(NullWorkbenchReiCategory.ID,
                 EntryStack.create(new ItemStack(ModContent.NULL_WORKBENCH_ITEM.get())));
+        // The Craft tab's progress bar opens the recipe list.
+        recipeHelper.registerContainerClickArea(new Rectangle(61, 93, 133, 26), NullWorkbenchScreen.class, NullWorkbenchReiCategory.ID);
     }
 }
