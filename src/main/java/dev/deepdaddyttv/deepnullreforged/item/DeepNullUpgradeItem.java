@@ -26,7 +26,7 @@ public class DeepNullUpgradeItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag tooltipFlag) {
-        builder.accept(Component.translatable("upgrade." + type.itemId() + ".desc").withStyle(ChatFormatting.GRAY));
+        acceptWrapped(builder, Component.translatable("upgrade." + type.itemId() + ".desc"), ChatFormatting.GRAY);
         builder.accept(upgradeKindLabel(stack).withStyle(ChatFormatting.GRAY));
         builder.accept(Component.translatable("upgrade." + type.itemId() + ".tiers", supportedTierLabel()).withStyle(ChatFormatting.DARK_GRAY));
     }
@@ -47,5 +47,12 @@ public class DeepNullUpgradeItem extends Item {
             case DEEP_ENERGY -> Component.translatable("upgrade.tiers.emerald_only");
             case AUTO_FEEDING, AUTO_SMELTING, BASIC_COMPRESSION, ADVANCED_COMPRESSION, STONEWORKS, STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS, ENDER -> Component.translatable("upgrade.tiers.every_tier");
         };
+    }
+
+    /** Adds a long description as several tooltip lines, broken between words. */
+    protected static void acceptWrapped(Consumer<Component> builder, Component text, ChatFormatting style) {
+        for (String line : TooltipWrap.wrapWords(text.getString(), TooltipWrap.WIDTH)) {
+            builder.accept(Component.literal(line).withStyle(style));
+        }
     }
 }
