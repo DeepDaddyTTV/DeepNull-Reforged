@@ -1,6 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.block.entity;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
+import dev.deepdaddyttv.deepnullreforged.capability.DockTransferStorages;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
@@ -35,6 +36,10 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private ItemStack storedDeepNull = ItemStack.EMPTY;
     private ItemStack generatorBuffer = ItemStack.EMPTY;
     private final IItemHandler automationHandler = new DockAutomationHandler(this);
+    private final DockTransferStorages transferStorages = new DockTransferStorages(this);
+
+    public record DockState(ItemStack storedDeepNull, ItemStack generatorBuffer) {
+    }
 
     public DeepNullDockBlockEntity(BlockPos pos, BlockState blockState) {
         super(ModBlockEntities.DEEP_NULL_DOCK.get(), pos, blockState);
@@ -91,6 +96,20 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     public IItemHandler getAutomationHandler(@Nullable Direction side) {
         return automationHandler;
+    }
+
+    public DockTransferStorages getTransferStorages() {
+        return transferStorages;
+    }
+
+    public DockState snapshotState() {
+        return new DockState(storedDeepNull.copy(), generatorBuffer.copy());
+    }
+
+    public void restoreState(DockState state) {
+        storedDeepNull = state.storedDeepNull().copy();
+        generatorBuffer = state.generatorBuffer().copy();
+        setChangedAndSync(false);
     }
 
     public boolean exposesGeneratorBuffer() {
