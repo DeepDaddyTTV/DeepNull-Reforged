@@ -32,14 +32,14 @@ The mod is built around:
 - strong automation support through Fabric transfer integration and compatible APIs
 - dock-based integration for item, fluid, energy, and compatible chemical systems
 - upgrade-driven customization for storage, filtering, feeding, smelting, compression, transfer behavior, generation, and styling
-- companion documentation through both the GitHub wiki and optional GuideME integration
+- companion documentation through both the online wiki and optional GuideME integration
 
 ## Project Links
 
 - [CurseForge](https://www.curseforge.com/minecraft/mc-mods/deepnull-reforged)
 - [Modrinth](https://modrinth.com/mod/deepnull-reforged)
 - [GitHub Releases](https://github.com/DeepDaddyTTV/DeepNull-Reforged/releases)
-- [GitHub Wiki](https://github.com/DeepDaddyTTV/DeepNull-Reforged/wiki)
+- [Wiki](https://deepdaddyttv.github.io/DeepNull-Reforged/)
 - [Issue Tracker](https://github.com/DeepDaddyTTV/DeepNull-Reforged/issues)
 
 ## Downloads
@@ -160,15 +160,15 @@ If you find a bug or want to suggest an improvement:
 
 ## Wiki
 
-The full user-facing documentation is available on the GitHub wiki:
+The full user-facing documentation is available on the wiki:
 
-- [Home](https://github.com/DeepDaddyTTV/DeepNull-Reforged/wiki)
-- [DeepNulls](https://github.com/DeepDaddyTTV/DeepNull-Reforged/wiki/DeepNulls)
-- [DampNulls](https://github.com/DeepDaddyTTV/DeepNull-Reforged/wiki/DampNulls)
-- [Upgrades](https://github.com/DeepDaddyTTV/DeepNull-Reforged/wiki/Upgrades)
-- [Items](https://github.com/DeepDaddyTTV/DeepNull-Reforged/wiki/Items)
-- [Controls, JEI, and Automation](https://github.com/DeepDaddyTTV/DeepNull-Reforged/wiki/Controls-JEI-and-Automation)
-- [Config and Settings](https://github.com/DeepDaddyTTV/DeepNull-Reforged/wiki/Config-and-Settings)
+- [Home](https://deepdaddyttv.github.io/DeepNull-Reforged/)
+- [DeepNulls](https://deepdaddyttv.github.io/DeepNull-Reforged/DeepNulls/)
+- [DampNulls](https://deepdaddyttv.github.io/DeepNull-Reforged/DampNulls/)
+- [Upgrades](https://deepdaddyttv.github.io/DeepNull-Reforged/Upgrades/)
+- [Items](https://deepdaddyttv.github.io/DeepNull-Reforged/Items/)
+- [Controls, JEI, and Automation](https://deepdaddyttv.github.io/DeepNull-Reforged/Controls-JEI-and-Automation/)
+- [Config and Settings](https://deepdaddyttv.github.io/DeepNull-Reforged/Config-and-Settings/)
 
 ## Building
 
