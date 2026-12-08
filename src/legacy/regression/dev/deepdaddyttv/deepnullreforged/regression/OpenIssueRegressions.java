@@ -110,6 +110,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "storage/custom extraction editor sets, applies to all and undoes", this::extractionEditor);
         check(failures, "dock/Shift-right-click with a held item takes the docked Null back", this::dockSneakRetrieve);
         check(failures, "workbench/DampNull craft refuses held items and keeps upgrades", this::workbenchDampNullKeepsContents);
+        check(failures, "workbench/shift-clicking an input out cancels the craft", this::workbenchShiftClickCancels);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
         java.nio.file.Files.createDirectories(report.getParent());
@@ -1090,6 +1091,22 @@ public final class OpenIssueRegressions implements IDataProvider {
         require(damp.getItem() == ModContent.DAMP_NULLS[2].get(), "an empty Null with a DampNull-safe upgrade made nothing");
         require(DeepNullUpgrades.has(damp, DeepNullUpgradeType.ENDER), "the Ender Upgrade did not carry over");
         require(items.getStackInSlot(0).isEmpty() && items.getStackInSlot(1).isEmpty(), "the inputs were not used");
+    }
+
+    private void workbenchShiftClickCancels() {
+        PlayerEntity player = player();
+        player.level = mock(World.class);
+        NullWorkbenchBlockEntity bench = workbench();
+        net.minecraftforge.items.IItemHandlerModifiable items = (net.minecraftforge.items.IItemHandlerModifiable) bench.getItemHandler();
+        dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu menu = new dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu(0, player.inventory, bench);
+        items.setStackInSlot(0, new ItemStack(ModContent.DEEP_NULLS[2].get()));
+        items.setStackInSlot(1, new ItemStack(ModContent.UPGRADES.get("fluid_upgrade").get()));
+        tick(bench, 40);
+        require(bench.getCraftProgress() == 40, "DampNull craft did not start");
+        menu.clicked(0, 0, net.minecraft.inventory.container.ClickType.QUICK_MOVE, player);
+        require(items.getStackInSlot(0).isEmpty(), "shift-click left the Null in the input");
+        tick(bench, 80);
+        require(items.getStackInSlot(4).isEmpty(), "the craft finished after its Null was shift-clicked out");
     }
 
 }
