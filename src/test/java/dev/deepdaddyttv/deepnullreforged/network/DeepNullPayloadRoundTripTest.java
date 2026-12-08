@@ -1,8 +1,8 @@
 package dev.deepdaddyttv.deepnullreforged.network;
 
 import io.netty.buffer.Unpooled;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import dev.deepdaddyttv.deepnullreforged.compat.StreamCodec;
+import net.minecraft.network.FriendlyByteBuf;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,8 +28,8 @@ class DeepNullPayloadRoundTripTest {
         assertEquals(result, roundTrip(DeepNullPayloads.ExtractionEditResultPayload.STREAM_CODEC, result));
     }
 
-    private static <T> T roundTrip(net.minecraft.network.codec.StreamCodec<RegistryFriendlyByteBuf, T> codec, T value) {
-        RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+    private static <T> T roundTrip(StreamCodec<FriendlyByteBuf, T> codec, T value) {
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
         try {
             codec.encode(buffer, value);
             return codec.decode(buffer);

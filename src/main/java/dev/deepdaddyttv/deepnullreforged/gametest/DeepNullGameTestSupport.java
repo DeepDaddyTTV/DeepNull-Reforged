@@ -13,7 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import com.mojang.authlib.GameProfile;
-import net.neoforged.neoforge.common.util.FakePlayer;
+import net.minecraftforge.common.util.FakePlayer;
 
 import java.util.Collections;
 import java.util.Map;
@@ -114,7 +114,7 @@ final class DeepNullGameTestSupport {
                 new GameProfile(UUID.randomUUID(), "DNTest" + TEST_PLAYER_IDS.incrementAndGet())));
         player.getInventory().clearContent();
         player.containerMenu = player.inventoryMenu;
-        player.moveTo(helper.absolutePos(new BlockPos(1, 1, 1)).getX() + 0.5D, helper.absolutePos(new BlockPos(1, 1, 1)).getY(), helper.absolutePos(new BlockPos(1, 1, 1)).getZ() + 0.5D);
+        player.setPos(helper.absolutePos(new BlockPos(1, 1, 1)).getX() + 0.5D, helper.absolutePos(new BlockPos(1, 1, 1)).getY(), helper.absolutePos(new BlockPos(1, 1, 1)).getZ() + 0.5D);
         return player;
     }
 

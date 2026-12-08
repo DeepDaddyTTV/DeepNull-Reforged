@@ -7,11 +7,11 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.transfer.IRecipeTransferError;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandler;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
-import net.neoforged.neoforge.network.PacketDistributor;
+import dev.deepdaddyttv.deepnullreforged.compat.PacketDistributor;
 
 import java.util.Optional;
 
@@ -53,7 +53,7 @@ public final class NullWorkbenchRecipeTransferHandler implements IRecipeTransfer
         if (doTransfer) {
             PacketDistributor.sendToServer(new NullWorkbenchPayloads.TransferRecipePayload(
                     container.getBlockPos(),
-                    BuiltInRegistries.ITEM.getKey(recipe.result().getItem()),
+                    ForgeRegistries.ITEMS.getKey(recipe.result().getItem()),
                     maxTransfer
             ));
         }

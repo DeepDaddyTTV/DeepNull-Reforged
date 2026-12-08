@@ -1,20 +1,21 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
+
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullHudState;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullContentMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoredChemical;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import dev.deepdaddyttv.deepnullreforged.compat.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,7 +29,7 @@ public final class DeepNullHudRenderer {
     private DeepNullHudRenderer() {
     }
 
-    public static void render(GuiGraphics guiGraphics, DeltaTracker deltaTracker) {
+    public static void render(GuiGraphics guiGraphics, float partialTick) {
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
         if (player == null || minecraft.screen != null || !DeepNullConfig.isHudEnabled()) {
@@ -59,7 +60,7 @@ public final class DeepNullHudRenderer {
 
         appendWrapped(detailLines, font, Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(selectedSlot + 1)), PANEL_WIDTH - 34);
         if (fluidMode) {
-            Component contentName = !selectedFluid.isEmpty() ? selectedFluid.getHoverName() : selectedChemical.getHoverName();
+            Component contentName = !selectedFluid.isEmpty() ? selectedFluid.getDisplayName() : selectedChemical.getHoverName();
             nameLines = font.split(contentName, PANEL_WIDTH - 34);
             appendWrapped(detailLines, font, label("dn.amount.desc", Component.literal(fluidAmountText(inventory, selectedFluid, selectedChemical))), PANEL_WIDTH - 34);
             appendWrapped(detailLines, font, label("dn.capacity.desc", Component.literal(fluidCapacityText(inventory))), PANEL_WIDTH - 34);
@@ -85,7 +86,7 @@ public final class DeepNullHudRenderer {
         guiGraphics.drawString(font, held.stack().getHoverName(), x + PADDING, y + 4, 0xFFFFFFFF, false);
 
         if (!fluidMode) {
-            guiGraphics.renderItem(selectedStack.copyWithCount(1), x + PADDING, y + HEADER_HEIGHT + PADDING);
+            guiGraphics.renderItem(Stacks.copyWithCount(selectedStack, 1), x + PADDING, y + HEADER_HEIGHT + PADDING);
             guiGraphics.renderItemDecorations(font, selectedStack, x + PADDING, y + HEADER_HEIGHT + PADDING);
         }
 

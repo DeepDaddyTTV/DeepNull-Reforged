@@ -1,26 +1,28 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.compat.ButtonBuilder;
+
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import dev.deepdaddyttv.deepnullreforged.compat.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import dev.deepdaddyttv.deepnullreforged.compat.CompatContainerScreen;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
-import net.neoforged.neoforge.network.PacketDistributor;
+import dev.deepdaddyttv.deepnullreforged.compat.PacketDistributor;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu> {
+public class DeepNullUpgradeScreen extends CompatContainerScreen<DeepNullMenu> {
     private static final ResourceLocation BACKGROUND_TEXTURE = DeepNullReforged.id("textures/gui/deepnull_upgrade.png");
     private static final ResourceLocation ENERGY_BACKGROUND_TEXTURE = DeepNullReforged.id("textures/gui/deepnull_upgrade_energy.png");
     private static final ResourceLocation ENERGY_FILL_TEXTURE = DeepNullReforged.id("textures/gui/deepnull_upgrade_energy_fill.png");
@@ -56,18 +58,18 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     protected void init() {
         super.init();
 
-        addRenderableWidget(Button.builder(Component.translatable("dn.back.desc"), button ->
+        addRenderableWidget(ButtonBuilder.builder(Component.translatable("dn.back.desc"), button ->
                         PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.MAIN.ordinal())))
                 .bounds(leftPos, topPos - 20, 50, 18)
                 .build());
 
-        filterButton = Button.builder(Component.translatable("dn.configure_filter.desc"), button ->
+        filterButton = ButtonBuilder.builder(Component.translatable("dn.configure_filter.desc"), button ->
                         PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.FILTER.ordinal())))
                 .bounds(leftPos + 55, topPos - 20, 146, 18)
                 .build();
         addRenderableWidget(filterButton);
 
-        autoSmeltButton = Button.builder(Component.translatable("dn.configure_auto_smelt.desc"), button ->
+        autoSmeltButton = ButtonBuilder.builder(Component.translatable("dn.configure_auto_smelt.desc"), button ->
                         PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.AUTO_SMELT_FILTER.ordinal())))
                 .bounds(leftPos + 55, topPos - 20, 146, 18)
                 .build();
@@ -245,20 +247,20 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         autoSmeltButton.active = hasAutoSmelt;
 
         if (hasFilter && hasAutoSmelt) {
-            filterButton.setPosition(leftPos + 55, topPos - 20);
+            { filterButton.x = leftPos + 55; filterButton.y = topPos - 20; }
             filterButton.setWidth(71);
-            autoSmeltButton.setPosition(leftPos + 130, topPos - 20);
+            { autoSmeltButton.x = leftPos + 130; autoSmeltButton.y = topPos - 20; }
             autoSmeltButton.setWidth(71);
             return;
         }
 
         if (hasFilter) {
-            filterButton.setPosition(leftPos + 55, topPos - 20);
+            { filterButton.x = leftPos + 55; filterButton.y = topPos - 20; }
             filterButton.setWidth(146);
         }
 
         if (hasAutoSmelt) {
-            autoSmeltButton.setPosition(leftPos + 55, topPos - 20);
+            { autoSmeltButton.x = leftPos + 55; autoSmeltButton.y = topPos - 20; }
             autoSmeltButton.setWidth(146);
         }
     }

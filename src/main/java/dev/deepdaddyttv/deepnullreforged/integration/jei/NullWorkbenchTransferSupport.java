@@ -3,7 +3,7 @@ package dev.deepdaddyttv.deepnullreforged.integration.jei;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -17,7 +17,7 @@ public final class NullWorkbenchTransferSupport {
 
     public static NullWorkbenchRecipes.CraftRecipe findRecipe(ResourceLocation resultItemId) {
         for (NullWorkbenchRecipes.CraftRecipe recipe : NullWorkbenchRecipes.all()) {
-            ResourceLocation id = BuiltInRegistries.ITEM.getKey(recipe.result().getItem());
+            ResourceLocation id = ForgeRegistries.ITEMS.getKey(recipe.result().getItem());
             if (Objects.equals(id, resultItemId)) {
                 return recipe;
             }

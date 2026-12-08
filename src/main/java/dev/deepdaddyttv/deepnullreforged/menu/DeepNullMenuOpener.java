@@ -1,5 +1,9 @@
 package dev.deepdaddyttv.deepnullreforged.menu;
 
+import net.minecraftforge.network.NetworkHooks;
+
+import dev.deepdaddyttv.deepnullreforged.compat.ByteBufCodecs;
+
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
@@ -24,7 +28,7 @@ public final class DeepNullMenuOpener {
             return;
         }
 
-        DeepNullInventory deepNullInventory = new DeepNullInventory(deepNullItem.tier(), stack, player.level().registryAccess(), null);
+        DeepNullInventory deepNullInventory = new DeepNullInventory(deepNullItem.tier(), stack, player.level.registryAccess(), null);
         openHeldItem(player, inventory, inventorySlot, preferredView(deepNullInventory));
     }
 
@@ -39,9 +43,9 @@ public final class DeepNullMenuOpener {
         }
 
         DeepNullTier tier = deepNullItem.tier();
-        DeepNullInventory deepNullInventory = new DeepNullInventory(tier, stack, player.level().registryAccess(), null);
+        DeepNullInventory deepNullInventory = new DeepNullInventory(tier, stack, player.level.registryAccess(), null);
         DeepNullMenu.ViewMode normalizedView = normalizeView(viewMode, deepNullInventory);
-        player.openMenu(new SimpleMenuProvider(
+        NetworkHooks.openScreen(player, new SimpleMenuProvider(
                 (containerId, playerInventory, livingPlayer) -> DeepNullMenu.forItem(containerId, playerInventory, inventorySlot, tier, normalizedView),
                 stack.getHoverName()
         ), buffer -> {
@@ -53,7 +57,7 @@ public final class DeepNullMenuOpener {
             buffer.writeVarInt(upgradeMask(deepNullInventory));
             buffer.writeVarInt(deepNullInventory.getEnergyStored());
             buffer.writeBoolean(deepNullInventory.isChargingEnabled());
-            ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, new ItemStack(stack.getItem()));
+            ByteBufCodecs.ITEM_STACK.encode(buffer, new ItemStack(stack.getItem()));
         });
     }
 
@@ -70,7 +74,7 @@ public final class DeepNullMenuOpener {
         DeepNullTier tier = dock.getTier();
         DeepNullInventory inventory = dock.createInventory();
         DeepNullMenu.ViewMode normalizedView = normalizeView(viewMode, inventory);
-        player.openMenu(new SimpleMenuProvider(
+        NetworkHooks.openScreen(player, new SimpleMenuProvider(
                 (containerId, playerInventory, livingPlayer) -> DeepNullMenu.forDock(containerId, playerInventory, dock, normalizedView),
                 Component.translatable("block." + DeepNullReforged.MODID + ".deepnull_dock")
         ), buffer -> {
@@ -82,7 +86,7 @@ public final class DeepNullMenuOpener {
             buffer.writeVarInt(inventory == null ? 0 : upgradeMask(inventory));
             buffer.writeVarInt(inventory == null ? 0 : inventory.getEnergyStored());
             buffer.writeBoolean(inventory != null && inventory.isChargingEnabled());
-            ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, new ItemStack(dock.getStoredDeepNull().getItem()));
+            ByteBufCodecs.ITEM_STACK.encode(buffer, new ItemStack(dock.getStoredDeepNull().getItem()));
         });
     }
 

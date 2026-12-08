@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import dev.deepdaddyttv.deepnullreforged.compat.GameTestAsserts;
+
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -9,9 +11,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import net.minecraft.gametest.framework.GameTest;
-import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 
@@ -83,20 +85,20 @@ public final class DockEnergyGameTests {
         dock.createInventory().receiveEnergy(rate, false);
         dock.createInventory().receiveEnergy(rate, false);
         int start = dock.createInventory().getEnergyStored();
-        helper.assertTrue(start > 0, "The docked Null starts charged");
+        GameTestAsserts.assertTrue(helper, start > 0, "The docked Null starts charged");
 
         Receiver small = new Receiver(rate / 4);
         Receiver large = new Receiver(Integer.MAX_VALUE);
         int sent = dock.pushEnergyTo(List.of(small, large));
-        helper.assertValueEqual(small.stored, rate / 4, "A small receiver takes only what fits");
-        helper.assertTrue(large.stored <= rate, "Each receiver gets at most the transfer rate per tick");
-        helper.assertValueEqual(sent, small.stored + large.stored, "Reported energy matches what arrived");
-        helper.assertValueEqual(dock.createInventory().getEnergyStored(), start - sent, "Energy leaves the Null exactly once");
+        GameTestAsserts.assertValueEqual(helper, small.stored, rate / 4, "A small receiver takes only what fits");
+        GameTestAsserts.assertTrue(helper, large.stored <= rate, "Each receiver gets at most the transfer rate per tick");
+        GameTestAsserts.assertValueEqual(helper, sent, small.stored + large.stored, "Reported energy matches what arrived");
+        GameTestAsserts.assertValueEqual(helper, dock.createInventory().getEnergyStored(), start - sent, "Energy leaves the Null exactly once");
 
         Receiver full = new Receiver(0);
         int before = dock.createInventory().getEnergyStored();
-        helper.assertValueEqual(dock.pushEnergyTo(List.of(full)), 0, "A full receiver takes nothing");
-        helper.assertValueEqual(dock.createInventory().getEnergyStored(), before, "Nothing is lost when no one accepts");
+        GameTestAsserts.assertValueEqual(helper, dock.pushEnergyTo(List.of(full)), 0, "A full receiver takes nothing");
+        GameTestAsserts.assertValueEqual(helper, dock.createInventory().getEnergyStored(), before, "Nothing is lost when no one accepts");
         helper.succeed();
     }
 
@@ -107,9 +109,9 @@ public final class DockEnergyGameTests {
         var neighbor = energyDock(helper, new BlockPos(2, 1, 1), 0);
         source.setAutoExportEnabled(true);
         int before = source.createInventory().getEnergyStored();
-        helper.assertValueEqual(source.pushEnergy(helper.getLevel(), helper.absolutePos(new BlockPos(1, 1, 1))), 0, "Docks never push into other docks");
-        helper.assertValueEqual(source.createInventory().getEnergyStored(), before, "The source keeps its energy");
-        helper.assertValueEqual(neighbor.createInventory().getEnergyStored(), 0, "The neighbouring dock gets nothing");
+        GameTestAsserts.assertValueEqual(helper, source.pushEnergy(helper.getLevel(), helper.absolutePos(new BlockPos(1, 1, 1))), 0, "Docks never push into other docks");
+        GameTestAsserts.assertValueEqual(helper, source.createInventory().getEnergyStored(), before, "The source keeps its energy");
+        GameTestAsserts.assertValueEqual(helper, neighbor.createInventory().getEnergyStored(), 0, "The neighbouring dock gets nothing");
         helper.succeed();
     }
     /**
@@ -135,11 +137,11 @@ public final class DockEnergyGameTests {
             dock.pushEnergyTo(List.of(sink));
             total += System.nanoTime() - start;
         }
-        helper.assertValueEqual(dock.createInventory().getEnergyStored(), 0, "The Null's saved energy matches what left it");
+        GameTestAsserts.assertValueEqual(helper, dock.createInventory().getEnergyStored(), 0, "The Null's saved energy matches what left it");
         double micros = total / 1000.0 / iterations;
         dev.deepdaddyttv.deepnullreforged.DeepNullReforged.LOGGER.info("Dock energy push: {} us per tick on a full Emerald DeepNull", String.format(java.util.Locale.ROOT, "%.1f", micros));
-        helper.assertValueEqual((long) sink.stored, (long) rate * iterations, "Every push delivered the full rate");
-        helper.assertTrue(micros < 1_000, "Energy push must cost well under a millisecond per tick, was " + micros + " us");
+        GameTestAsserts.assertValueEqual(helper, (long) sink.stored, (long) rate * iterations, "Every push delivered the full rate");
+        GameTestAsserts.assertTrue(helper, micros < 1_000, "Energy push must cost well under a millisecond per tick, was " + micros + " us");
         helper.succeed();
     }
 
@@ -167,19 +169,19 @@ public final class DockEnergyGameTests {
         }
         double micros = (System.nanoTime() - start) / 1000.0 / iterations;
         dev.deepdaddyttv.deepnullreforged.DeepNullReforged.LOGGER.info("Docked storage scan: {} us per full scan of {} slots", String.format(java.util.Locale.ROOT, "%.1f", micros), handler.getSlots());
-        helper.assertTrue(checksum > 0, "The scan saw the stored items");
-        helper.assertTrue(micros < 1_000, "A full external-storage scan must cost well under a millisecond, was " + micros + " us");
+        GameTestAsserts.assertTrue(helper, checksum > 0, "The scan saw the stored items");
+        GameTestAsserts.assertTrue(helper, micros < 1_000, "A full external-storage scan must cost well under a millisecond, was " + micros + " us");
         helper.succeed();
     }
 
     private static void fillWithNamedStacks(DeepNullInventory inventory) {
-        var items = net.minecraft.core.registries.BuiltInRegistries.ITEM.stream()
+        var items = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValues().stream()
                 .filter(item -> item != net.minecraft.world.item.Items.AIR && !(item instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem))
                 .limit(inventory.getSlots())
                 .toList();
         for (int slot = 0; slot < inventory.getSlots() && slot < items.size(); slot++) {
             net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(items.get(slot), 1_000);
-            stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Benchmark stack " + slot));
+            stack.setHoverName(net.minecraft.network.chat.Component.literal("Benchmark stack " + slot));
             inventory.setStackInSlot(slot, stack);
         }
     }

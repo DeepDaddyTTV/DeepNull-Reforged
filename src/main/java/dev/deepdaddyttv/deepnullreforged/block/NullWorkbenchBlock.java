@@ -1,6 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.block;
 
-import com.mojang.serialization.MapCodec;
+import net.minecraftforge.network.NetworkHooks;
+
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
@@ -28,12 +29,13 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.Material;
+import net.minecraft.world.level.material.MaterialColor;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.common.ItemAbilities;
+import net.minecraftforge.common.ToolActions;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumMap;
@@ -41,7 +43,6 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 
 public class NullWorkbenchBlock extends BaseEntityBlock {
-    public static final MapCodec<NullWorkbenchBlock> CODEC = simpleCodec(NullWorkbenchBlock::new);
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final EnumProperty<NullWorkbenchPart> PART = EnumProperty.create("part", NullWorkbenchPart.class);
     private static final VoxelShape MAIN_NORTH_SHAPE = Shapes.or(
@@ -59,7 +60,7 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
     private static final Map<Direction, VoxelShape> EXTENSION_SHAPES = createShapes(EXTENSION_NORTH_SHAPE);
 
     public NullWorkbenchBlock() {
-        this(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).requiresCorrectToolForDrops().strength(5.0F, 6.0F).noOcclusion());
+        this(BlockBehaviour.Properties.of(Material.WOOD, MaterialColor.WOOD).requiresCorrectToolForDrops().strength(5.0F, 6.0F).noOcclusion());
     }
 
     private NullWorkbenchBlock(BlockBehaviour.Properties properties) {
@@ -67,11 +68,6 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
         registerDefaultState(stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
                 .setValue(PART, NullWorkbenchPart.MAIN));
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override
@@ -105,7 +101,7 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         Direction facing = state.getValue(FACING).getOpposite();
         return state.getValue(PART) == NullWorkbenchPart.MAIN
                 ? MAIN_SHAPES.getOrDefault(facing, MAIN_NORTH_SHAPE)
@@ -113,17 +109,17 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return getShape(state, level, pos, context);
     }
 
     @Override
-    protected float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+    public float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
         float hardness = state.getDestroySpeed(level, pos);
         if (hardness == -1.0F) {
             return 0.0F;
         }
-        boolean pickaxeLikeTool = player.getMainHandItem().canPerformAction(ItemAbilities.PICKAXE_DIG);
+        boolean pickaxeLikeTool = player.getMainHandItem().canPerformAction(ToolActions.PICKAXE_DIG);
         float destroySpeed;
         try {
             destroySpeed = player.getDestroySpeed(state);
@@ -137,6 +133,13 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
     }
 
     @Override
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
+        if (hand != InteractionHand.MAIN_HAND) {
+            return InteractionResult.PASS;
+        }
+        return useWithoutItem(state, level, pos, player, hitResult);
+    }
+
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (level.isClientSide || !(player instanceof ServerPlayer serverPlayer)) {
             return InteractionResult.sidedSuccess(level.isClientSide);
@@ -156,12 +159,12 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
                 return new NullWorkbenchMenu(containerId, inventory, workbench);
             }
         };
-        serverPlayer.openMenu(provider, buf -> buf.writeBlockPos(mainPos));
+        NetworkHooks.openScreen(serverPlayer, provider, buf -> buf.writeBlockPos(mainPos));
         return InteractionResult.CONSUME;
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (state.is(newState.getBlock())) {
             super.onRemove(state, level, pos, newState, movedByPiston);
             return;

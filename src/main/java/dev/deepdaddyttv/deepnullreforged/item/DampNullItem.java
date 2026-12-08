@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
+import org.jetbrains.annotations.Nullable;
+
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoredChemical;
@@ -16,8 +18,8 @@ public class DampNullItem extends DeepNullItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        DeepNullInventory inventory = new DeepNullInventory(tier(), stack, context.registries(), null);
+    public void appendHoverText(ItemStack stack, @Nullable net.minecraft.world.level.Level level, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+        DeepNullInventory inventory = new DeepNullInventory(tier(), stack, (level == null ? null : level.registryAccess()), null);
         tooltipComponents.add(Component.translatable("dn.number_of_tanks.desc")
                 .append(Component.literal(": " + tier().dampNullTankCount()).withStyle(ChatFormatting.GRAY)));
         String capacity = tier().creative() ? Component.translatable("dn.infinite.desc").getString() : Integer.toString(tier().fluidCapacity() / 1000);
@@ -27,7 +29,7 @@ public class DampNullItem extends DeepNullItem {
         if (inventory.hasAnyFluid()) {
             tooltipComponents.add(Component.translatable("dn.fluid.desc")
                     .append(": ")
-                    .append(inventory.getSelectedFluid().getHoverName())
+                    .append(inventory.getSelectedFluid().getDisplayName())
                     .withStyle(ChatFormatting.GRAY));
         } else if (inventory.hasAnyChemical()) {
             StoredChemical selectedChemical = inventory.getSelectedChemical();

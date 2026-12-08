@@ -18,20 +18,19 @@ import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenuOpener;
 import dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.FriendlyByteBuf;
+import dev.deepdaddyttv.deepnullreforged.compat.ByteBufCodecs;
+import dev.deepdaddyttv.deepnullreforged.compat.StreamCodec;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import dev.deepdaddyttv.deepnullreforged.compat.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.fluids.FluidStack;
+import dev.deepdaddyttv.deepnullreforged.compat.PayloadRegistrar;
+import dev.deepdaddyttv.deepnullreforged.compat.PacketDistributor;
+import net.minecraftforge.fluids.FluidStack;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
@@ -46,7 +45,7 @@ public final class DeepNullPayloads {
         return new CustomPacketPayload.Type<>(DeepNullReforged.id(path));
     }
 
-    public static void register(RegisterPayloadHandlersEvent event) {
+    public static void register(PayloadRegistrar.Event event) {
         var registrar = event.registrar("4");
         registrar.playToClient(FluidContentsPayload.TYPE, FluidContentsPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> handleClientFluidContents(payload)));
@@ -260,7 +259,7 @@ public final class DeepNullPayloads {
             return;
         }
 
-        if (menu.getDockPos() != null && player.level().getBlockEntity(menu.getDockPos()) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
+        if (menu.getDockPos() != null && player.level.getBlockEntity(menu.getDockPos()) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
             syncDockContentMode(dock, viewMode);
             DeepNullMenuOpener.openDock(player, dock, viewMode);
         }
@@ -271,7 +270,7 @@ public final class DeepNullPayloads {
             return;
         }
 
-        DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), stack, player.level().registryAccess(), null);
+        DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), stack, player.level.registryAccess(), null);
         if (inventory.isFluidOnly()) {
             inventory.setContentMode(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullContentMode.FLUIDS);
             return;
@@ -300,7 +299,7 @@ public final class DeepNullPayloads {
             return;
         }
 
-        DeepNullInventory dankInventory = new DeepNullInventory(deepNullItem.tier(), stack, player.level().registryAccess(), null);
+        DeepNullInventory dankInventory = new DeepNullInventory(deepNullItem.tier(), stack, player.level.registryAccess(), null);
         dankInventory.setSelectedSlot(payload.selectedSlot());
     }
 
@@ -598,7 +597,7 @@ public final class DeepNullPayloads {
             return;
         }
 
-        DeepNullInventory deepNullInventory = new DeepNullInventory(deepNullItem.tier(), stack, player.level().registryAccess(), null);
+        DeepNullInventory deepNullInventory = new DeepNullInventory(deepNullItem.tier(), stack, player.level.registryAccess(), null);
         action.accept(deepNullInventory);
     }
 
@@ -606,14 +605,10 @@ public final class DeepNullPayloads {
         if (!DeepNullConfig.enableJeiCraftingTransfer()) {
             return;
         }
-        RecipeHolder<?> recipeHolder = player.serverLevel().getRecipeManager().byKey(payload.recipeId()).orElse(null);
-        if (!(recipeHolder instanceof RecipeHolder<?> rawHolder) || !(rawHolder.value() instanceof CraftingRecipe)) {
+        if (!(player.getLevel().getRecipeManager().byKey(payload.recipeId()).orElse(null) instanceof CraftingRecipe craftingRecipe)) {
             return;
         }
-
-        @SuppressWarnings("unchecked")
-        RecipeHolder<CraftingRecipe> craftingRecipeHolder = (RecipeHolder<CraftingRecipe>) rawHolder;
-        DeepNullCraftingTransferSupport.executeTransfer(player.containerMenu, player, craftingRecipeHolder, payload.maxTransfer());
+        DeepNullCraftingTransferSupport.executeTransfer(player.containerMenu, player, craftingRecipe, payload.maxTransfer());
     }
 
     private static void handleCraftingReturn(CraftingReturnPayload payload, ServerPlayer player) {
@@ -637,14 +632,14 @@ public final class DeepNullPayloads {
             List<StoredChemical> chemicals
     ) implements CustomPacketPayload {
         public static final Type<FluidContentsPayload> TYPE = payloadType("deep_null_fluid_contents");
-        public static final StreamCodec<RegistryFriendlyByteBuf, FluidContentsPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, FluidContentsPayload> STREAM_CODEC =
                 StreamCodec.ofMember(FluidContentsPayload::encode, FluidContentsPayload::decode);
 
-        private static FluidContentsPayload decode(RegistryFriendlyByteBuf buffer) {
+        private static FluidContentsPayload decode(FriendlyByteBuf buffer) {
             return new FluidContentsPayload(buffer.readVarInt(), readFluidStacks(buffer), readChemicalStacks(buffer));
         }
 
-        private void encode(RegistryFriendlyByteBuf buffer) {
+        private void encode(FriendlyByteBuf buffer) {
             buffer.writeVarInt(containerId);
             writeFluidStacks(buffer, fluids);
             writeChemicalStacks(buffer, chemicals);
@@ -656,12 +651,12 @@ public final class DeepNullPayloads {
         }
     }
 
-    private static List<FluidStack> readFluidStacks(RegistryFriendlyByteBuf buffer) {
+    private static List<FluidStack> readFluidStacks(FriendlyByteBuf buffer) {
         int encodedCount = Math.max(0, buffer.readVarInt());
         int acceptedCount = Math.min(encodedCount, MAX_TANK_CONTENTS);
         List<FluidStack> fluids = new ArrayList<>(acceptedCount);
         for (int index = 0; index < encodedCount; index++) {
-            FluidStack fluidStack = FluidStack.OPTIONAL_STREAM_CODEC.decode(buffer);
+            FluidStack fluidStack = ByteBufCodecs.FLUID_STACK.decode(buffer);
             if (index < acceptedCount) {
                 fluids.add(fluidStack.isEmpty() ? FluidStack.EMPTY : fluidStack.copy());
             }
@@ -669,16 +664,16 @@ public final class DeepNullPayloads {
         return List.copyOf(fluids);
     }
 
-    private static void writeFluidStacks(RegistryFriendlyByteBuf buffer, List<FluidStack> fluids) {
+    private static void writeFluidStacks(FriendlyByteBuf buffer, List<FluidStack> fluids) {
         int encodedCount = Math.min(fluids == null ? 0 : fluids.size(), MAX_TANK_CONTENTS);
         buffer.writeVarInt(encodedCount);
         for (int index = 0; index < encodedCount; index++) {
             FluidStack fluidStack = fluids.get(index);
-            FluidStack.OPTIONAL_STREAM_CODEC.encode(buffer, fluidStack == null ? FluidStack.EMPTY : fluidStack);
+            ByteBufCodecs.FLUID_STACK.encode(buffer, fluidStack == null ? FluidStack.EMPTY : fluidStack);
         }
     }
 
-    private static List<StoredChemical> readChemicalStacks(RegistryFriendlyByteBuf buffer) {
+    private static List<StoredChemical> readChemicalStacks(FriendlyByteBuf buffer) {
         int encodedCount = Math.max(0, buffer.readVarInt());
         int acceptedCount = Math.min(encodedCount, MAX_TANK_CONTENTS);
         List<StoredChemical> chemicals = new ArrayList<>(acceptedCount);
@@ -691,7 +686,7 @@ public final class DeepNullPayloads {
         return List.copyOf(chemicals);
     }
 
-    private static void writeChemicalStacks(RegistryFriendlyByteBuf buffer, List<StoredChemical> chemicals) {
+    private static void writeChemicalStacks(FriendlyByteBuf buffer, List<StoredChemical> chemicals) {
         int encodedCount = Math.min(chemicals == null ? 0 : chemicals.size(), MAX_TANK_CONTENTS);
         buffer.writeVarInt(encodedCount);
         for (int index = 0; index < encodedCount; index++) {
@@ -699,7 +694,7 @@ public final class DeepNullPayloads {
         }
     }
 
-    private static StoredChemical readChemical(RegistryFriendlyByteBuf buffer) {
+    private static StoredChemical readChemical(FriendlyByteBuf buffer) {
         StoredChemical chemical = new StoredChemical(
                 buffer.readUtf(),
                 buffer.readVarLong(),
@@ -711,7 +706,7 @@ public final class DeepNullPayloads {
         return chemical.isEmpty() ? StoredChemical.EMPTY : chemical;
     }
 
-    private static void writeChemical(RegistryFriendlyByteBuf buffer, StoredChemical chemical) {
+    private static void writeChemical(FriendlyByteBuf buffer, StoredChemical chemical) {
         StoredChemical value = chemical == null ? StoredChemical.EMPTY : chemical;
         buffer.writeUtf(value.chemicalId());
         buffer.writeVarLong(Math.max(0L, value.amount()));
@@ -723,7 +718,7 @@ public final class DeepNullPayloads {
 
     public record OpenItemMenuPayload(int inventorySlot) implements CustomPacketPayload {
         public static final Type<OpenItemMenuPayload> TYPE = payloadType("open_item_menu");
-        public static final StreamCodec<RegistryFriendlyByteBuf, OpenItemMenuPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, OpenItemMenuPayload> STREAM_CODEC =
                 StreamCodec.composite(ByteBufCodecs.VAR_INT, OpenItemMenuPayload::inventorySlot, OpenItemMenuPayload::new);
 
         @Override
@@ -734,7 +729,7 @@ public final class DeepNullPayloads {
 
     public record OpenMenuViewPayload(int viewId) implements CustomPacketPayload {
         public static final Type<OpenMenuViewPayload> TYPE = payloadType("open_menu_view");
-        public static final StreamCodec<RegistryFriendlyByteBuf, OpenMenuViewPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, OpenMenuViewPayload> STREAM_CODEC =
                 StreamCodec.composite(ByteBufCodecs.VAR_INT, OpenMenuViewPayload::viewId, OpenMenuViewPayload::new);
 
         @Override
@@ -745,7 +740,7 @@ public final class DeepNullPayloads {
 
     public record SetSelectedSlotPayload(int inventorySlot, int selectedSlot) implements CustomPacketPayload {
         public static final Type<SetSelectedSlotPayload> TYPE = payloadType("set_selected_slot");
-        public static final StreamCodec<RegistryFriendlyByteBuf, SetSelectedSlotPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, SetSelectedSlotPayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT,
                         SetSelectedSlotPayload::inventorySlot,
@@ -762,7 +757,7 @@ public final class DeepNullPayloads {
 
     public record MenuSlotActionPayload(int slot, int actionId) implements CustomPacketPayload {
         public static final Type<MenuSlotActionPayload> TYPE = payloadType("menu_slot_action");
-        public static final StreamCodec<RegistryFriendlyByteBuf, MenuSlotActionPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, MenuSlotActionPayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT,
                         MenuSlotActionPayload::slot,
@@ -779,7 +774,7 @@ public final class DeepNullPayloads {
 
     public record MenuLockPayload(boolean locked) implements CustomPacketPayload {
         public static final Type<MenuLockPayload> TYPE = payloadType("menu_lock");
-        public static final StreamCodec<RegistryFriendlyByteBuf, MenuLockPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, MenuLockPayload> STREAM_CODEC =
                 StreamCodec.composite(ByteBufCodecs.BOOL, MenuLockPayload::locked, MenuLockPayload::new);
 
         @Override
@@ -792,7 +787,7 @@ public final class DeepNullPayloads {
     public record MenuEnderUnlinkPayload() implements CustomPacketPayload {
         public static final MenuEnderUnlinkPayload INSTANCE = new MenuEnderUnlinkPayload();
         public static final Type<MenuEnderUnlinkPayload> TYPE = payloadType("menu_ender_unlink");
-        public static final StreamCodec<RegistryFriendlyByteBuf, MenuEnderUnlinkPayload> STREAM_CODEC = StreamCodec.unit(INSTANCE);
+        public static final StreamCodec<FriendlyByteBuf, MenuEnderUnlinkPayload> STREAM_CODEC = StreamCodec.unit(INSTANCE);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -802,7 +797,7 @@ public final class DeepNullPayloads {
 
     public record MenuChargingPayload(boolean chargingEnabled) implements CustomPacketPayload {
         public static final Type<MenuChargingPayload> TYPE = payloadType("menu_charging");
-        public static final StreamCodec<RegistryFriendlyByteBuf, MenuChargingPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, MenuChargingPayload> STREAM_CODEC =
                 StreamCodec.composite(ByteBufCodecs.BOOL, MenuChargingPayload::chargingEnabled, MenuChargingPayload::new);
 
         @Override
@@ -813,7 +808,7 @@ public final class DeepNullPayloads {
 
     public record MenuTransferModePayload(int modeId) implements CustomPacketPayload {
         public static final Type<MenuTransferModePayload> TYPE = payloadType("menu_transfer_mode");
-        public static final StreamCodec<RegistryFriendlyByteBuf, MenuTransferModePayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, MenuTransferModePayload> STREAM_CODEC =
                 StreamCodec.composite(ByteBufCodecs.VAR_INT, MenuTransferModePayload::modeId, MenuTransferModePayload::new);
 
         @Override
@@ -824,7 +819,7 @@ public final class DeepNullPayloads {
 
     public record MenuTransferDirectionPayload(int modeId) implements CustomPacketPayload {
         public static final Type<MenuTransferDirectionPayload> TYPE = payloadType("menu_transfer_direction");
-        public static final StreamCodec<RegistryFriendlyByteBuf, MenuTransferDirectionPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, MenuTransferDirectionPayload> STREAM_CODEC =
                 StreamCodec.composite(ByteBufCodecs.VAR_INT, MenuTransferDirectionPayload::modeId, MenuTransferDirectionPayload::new);
 
         @Override
@@ -835,7 +830,7 @@ public final class DeepNullPayloads {
 
     public record MenuReorderPayload(int fromSlot, int toSlot) implements CustomPacketPayload {
         public static final Type<MenuReorderPayload> TYPE = payloadType("menu_reorder");
-        public static final StreamCodec<RegistryFriendlyByteBuf, MenuReorderPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, MenuReorderPayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT,
                         MenuReorderPayload::fromSlot,
@@ -859,7 +854,7 @@ public final class DeepNullPayloads {
             int targetSlot
     ) implements CustomPacketPayload {
         public static final Type<StorageActionRequestPayload> TYPE = payloadType("storage_action_request");
-        public static final StreamCodec<RegistryFriendlyByteBuf, StorageActionRequestPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, StorageActionRequestPayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT,
                         StorageActionRequestPayload::containerId,
@@ -892,7 +887,7 @@ public final class DeepNullPayloads {
             boolean success
     ) implements CustomPacketPayload {
         public static final Type<StorageActionResultPayload> TYPE = payloadType("storage_action_result");
-        public static final StreamCodec<RegistryFriendlyByteBuf, StorageActionResultPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, StorageActionResultPayload> STREAM_CODEC =
                 StreamCodec.of(
                         (buf, payload) -> {
                             buf.writeVarInt(payload.containerId());
@@ -922,7 +917,7 @@ public final class DeepNullPayloads {
 
     public record ExtractionEditBeginPayload(int containerId, long editId, int slot, boolean applyAll) implements CustomPacketPayload {
         public static final Type<ExtractionEditBeginPayload> TYPE = payloadType("extraction_edit_begin");
-        public static final StreamCodec<RegistryFriendlyByteBuf, ExtractionEditBeginPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, ExtractionEditBeginPayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT, ExtractionEditBeginPayload::containerId,
                         ByteBufCodecs.VAR_LONG, ExtractionEditBeginPayload::editId,
@@ -939,7 +934,7 @@ public final class DeepNullPayloads {
 
     public record ExtractionEditSetPayload(int containerId, long editId, int modeId, int customAmount) implements CustomPacketPayload {
         public static final Type<ExtractionEditSetPayload> TYPE = payloadType("extraction_edit_set");
-        public static final StreamCodec<RegistryFriendlyByteBuf, ExtractionEditSetPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, ExtractionEditSetPayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT, ExtractionEditSetPayload::containerId,
                         ByteBufCodecs.VAR_LONG, ExtractionEditSetPayload::editId,
@@ -956,7 +951,7 @@ public final class DeepNullPayloads {
 
     public record ExtractionEditUndoPayload(int containerId, long editId) implements CustomPacketPayload {
         public static final Type<ExtractionEditUndoPayload> TYPE = payloadType("extraction_edit_undo");
-        public static final StreamCodec<RegistryFriendlyByteBuf, ExtractionEditUndoPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, ExtractionEditUndoPayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT, ExtractionEditUndoPayload::containerId,
                         ByteBufCodecs.VAR_LONG, ExtractionEditUndoPayload::editId,
@@ -971,7 +966,7 @@ public final class DeepNullPayloads {
 
     public record ExtractionEditInvalidatePayload(int containerId, long editId) implements CustomPacketPayload {
         public static final Type<ExtractionEditInvalidatePayload> TYPE = payloadType("extraction_edit_invalidate");
-        public static final StreamCodec<RegistryFriendlyByteBuf, ExtractionEditInvalidatePayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, ExtractionEditInvalidatePayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT, ExtractionEditInvalidatePayload::containerId,
                         ByteBufCodecs.VAR_LONG, ExtractionEditInvalidatePayload::editId,
@@ -986,7 +981,7 @@ public final class DeepNullPayloads {
 
     public record ExtractionEditResultPayload(int containerId, long editId, int operationId, boolean success, int modeId, int minimum) implements CustomPacketPayload {
         public static final Type<ExtractionEditResultPayload> TYPE = payloadType("extraction_edit_result");
-        public static final StreamCodec<RegistryFriendlyByteBuf, ExtractionEditResultPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, ExtractionEditResultPayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT, ExtractionEditResultPayload::containerId,
                         ByteBufCodecs.VAR_LONG, ExtractionEditResultPayload::editId,
@@ -1031,7 +1026,7 @@ public final class DeepNullPayloads {
 
     public record MenuFilterModePayload(int modeId) implements CustomPacketPayload {
         public static final Type<MenuFilterModePayload> TYPE = payloadType("menu_filter_mode");
-        public static final StreamCodec<RegistryFriendlyByteBuf, MenuFilterModePayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, MenuFilterModePayload> STREAM_CODEC =
                 StreamCodec.composite(ByteBufCodecs.VAR_INT, MenuFilterModePayload::modeId, MenuFilterModePayload::new);
 
         @Override
@@ -1042,11 +1037,11 @@ public final class DeepNullPayloads {
 
     public record MenuFilterSlotPayload(int slot, ItemStack stack) implements CustomPacketPayload {
         public static final Type<MenuFilterSlotPayload> TYPE = payloadType("menu_filter_slot");
-        public static final StreamCodec<RegistryFriendlyByteBuf, MenuFilterSlotPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, MenuFilterSlotPayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT,
                         MenuFilterSlotPayload::slot,
-                        ItemStack.OPTIONAL_STREAM_CODEC,
+                        ByteBufCodecs.ITEM_STACK,
                         MenuFilterSlotPayload::stack,
                         MenuFilterSlotPayload::new
                 );
@@ -1059,7 +1054,7 @@ public final class DeepNullPayloads {
 
     public record MenuStoneVariantPayload(int variantId) implements CustomPacketPayload {
         public static final Type<MenuStoneVariantPayload> TYPE = payloadType("menu_stone_variant");
-        public static final StreamCodec<RegistryFriendlyByteBuf, MenuStoneVariantPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, MenuStoneVariantPayload> STREAM_CODEC =
                 StreamCodec.composite(ByteBufCodecs.VAR_INT, MenuStoneVariantPayload::variantId, MenuStoneVariantPayload::new);
 
         @Override
@@ -1070,7 +1065,7 @@ public final class DeepNullPayloads {
 
     public record MenuStoneworksAmountPayload(int amount) implements CustomPacketPayload {
         public static final Type<MenuStoneworksAmountPayload> TYPE = payloadType("menu_stoneworks_amount");
-        public static final StreamCodec<RegistryFriendlyByteBuf, MenuStoneworksAmountPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, MenuStoneworksAmountPayload> STREAM_CODEC =
                 StreamCodec.composite(ByteBufCodecs.VAR_INT, MenuStoneworksAmountPayload::amount, MenuStoneworksAmountPayload::new);
 
         @Override
@@ -1081,7 +1076,7 @@ public final class DeepNullPayloads {
 
     public record MenuCustomExtractionPayload(int slot, int amount, boolean applyAll) implements CustomPacketPayload {
         public static final Type<MenuCustomExtractionPayload> TYPE = payloadType("menu_custom_extraction");
-        public static final StreamCodec<RegistryFriendlyByteBuf, MenuCustomExtractionPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, MenuCustomExtractionPayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT,
                         MenuCustomExtractionPayload::slot,
@@ -1100,7 +1095,7 @@ public final class DeepNullPayloads {
 
     public record MenuStoneworksTogglePayload(int materialId) implements CustomPacketPayload {
         public static final Type<MenuStoneworksTogglePayload> TYPE = payloadType("menu_stoneworks_toggle");
-        public static final StreamCodec<RegistryFriendlyByteBuf, MenuStoneworksTogglePayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, MenuStoneworksTogglePayload> STREAM_CODEC =
                 StreamCodec.composite(ByteBufCodecs.VAR_INT, MenuStoneworksTogglePayload::materialId, MenuStoneworksTogglePayload::new);
 
         @Override
@@ -1111,7 +1106,7 @@ public final class DeepNullPayloads {
 
     public record HeldTransferModePayload(int inventorySlot, int modeId) implements CustomPacketPayload {
         public static final Type<HeldTransferModePayload> TYPE = payloadType("held_transfer_mode");
-        public static final StreamCodec<RegistryFriendlyByteBuf, HeldTransferModePayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, HeldTransferModePayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT,
                         HeldTransferModePayload::inventorySlot,
@@ -1128,7 +1123,7 @@ public final class DeepNullPayloads {
 
     public record HeldTransferDirectionPayload(int inventorySlot, int modeId) implements CustomPacketPayload {
         public static final Type<HeldTransferDirectionPayload> TYPE = payloadType("held_transfer_direction");
-        public static final StreamCodec<RegistryFriendlyByteBuf, HeldTransferDirectionPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, HeldTransferDirectionPayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT,
                         HeldTransferDirectionPayload::inventorySlot,
@@ -1145,7 +1140,7 @@ public final class DeepNullPayloads {
 
     public record HeldSpongeTogglePayload(int inventorySlot, boolean enabled) implements CustomPacketPayload {
         public static final Type<HeldSpongeTogglePayload> TYPE = payloadType("held_sponge_toggle");
-        public static final StreamCodec<RegistryFriendlyByteBuf, HeldSpongeTogglePayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, HeldSpongeTogglePayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT,
                         HeldSpongeTogglePayload::inventorySlot,
@@ -1162,7 +1157,7 @@ public final class DeepNullPayloads {
 
     public record HeldAutoPickupPayload(int inventorySlot, boolean enabled) implements CustomPacketPayload {
         public static final Type<HeldAutoPickupPayload> TYPE = payloadType("held_auto_pickup");
-        public static final StreamCodec<RegistryFriendlyByteBuf, HeldAutoPickupPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, HeldAutoPickupPayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT,
                         HeldAutoPickupPayload::inventorySlot,
@@ -1180,7 +1175,7 @@ public final class DeepNullPayloads {
     public static final class ToggleGlobalAutoPickupPayload implements CustomPacketPayload {
         public static final ToggleGlobalAutoPickupPayload INSTANCE = new ToggleGlobalAutoPickupPayload();
         public static final Type<ToggleGlobalAutoPickupPayload> TYPE = payloadType("toggle_global_auto_pickup");
-        public static final StreamCodec<RegistryFriendlyByteBuf, ToggleGlobalAutoPickupPayload> STREAM_CODEC = StreamCodec.unit(INSTANCE);
+        public static final StreamCodec<FriendlyByteBuf, ToggleGlobalAutoPickupPayload> STREAM_CODEC = StreamCodec.unit(INSTANCE);
 
         private ToggleGlobalAutoPickupPayload() {
         }
@@ -1193,7 +1188,7 @@ public final class DeepNullPayloads {
 
     public record HeldAutoFeedingPayload(int inventorySlot, boolean enabled) implements CustomPacketPayload {
         public static final Type<HeldAutoFeedingPayload> TYPE = payloadType("held_auto_feeding");
-        public static final StreamCodec<RegistryFriendlyByteBuf, HeldAutoFeedingPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, HeldAutoFeedingPayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT,
                         HeldAutoFeedingPayload::inventorySlot,
@@ -1210,7 +1205,7 @@ public final class DeepNullPayloads {
 
     public record HeldAutoSmeltingPayload(int inventorySlot, boolean enabled) implements CustomPacketPayload {
         public static final Type<HeldAutoSmeltingPayload> TYPE = payloadType("held_auto_smelting");
-        public static final StreamCodec<RegistryFriendlyByteBuf, HeldAutoSmeltingPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, HeldAutoSmeltingPayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT,
                         HeldAutoSmeltingPayload::inventorySlot,
@@ -1227,7 +1222,7 @@ public final class DeepNullPayloads {
 
     public record HeldStoneVariantPayload(int inventorySlot, int variantId) implements CustomPacketPayload {
         public static final Type<HeldStoneVariantPayload> TYPE = payloadType("held_stone_variant");
-        public static final StreamCodec<RegistryFriendlyByteBuf, HeldStoneVariantPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, HeldStoneVariantPayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT,
                         HeldStoneVariantPayload::inventorySlot,
@@ -1244,9 +1239,9 @@ public final class DeepNullPayloads {
 
     public record CraftingTransferPayload(ResourceLocation recipeId, boolean maxTransfer) implements CustomPacketPayload {
         public static final Type<CraftingTransferPayload> TYPE = payloadType("crafting_transfer");
-        public static final StreamCodec<RegistryFriendlyByteBuf, CraftingTransferPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, CraftingTransferPayload> STREAM_CODEC =
                 StreamCodec.composite(
-                        ResourceLocation.STREAM_CODEC,
+                        ByteBufCodecs.RESOURCE_LOCATION,
                         CraftingTransferPayload::recipeId,
                         ByteBufCodecs.BOOL,
                         CraftingTransferPayload::maxTransfer,
@@ -1261,11 +1256,11 @@ public final class DeepNullPayloads {
 
     public record CraftingReturnPayload(int containerId, java.util.List<ItemStack> craftContents) implements CustomPacketPayload {
         public static final Type<CraftingReturnPayload> TYPE = payloadType("crafting_return");
-        public static final StreamCodec<RegistryFriendlyByteBuf, CraftingReturnPayload> STREAM_CODEC =
+        public static final StreamCodec<FriendlyByteBuf, CraftingReturnPayload> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.VAR_INT,
                         CraftingReturnPayload::containerId,
-                        ItemStack.OPTIONAL_LIST_STREAM_CODEC,
+                        ByteBufCodecs.ITEM_STACK_LIST,
                         CraftingReturnPayload::craftContents,
                         CraftingReturnPayload::new
                 );

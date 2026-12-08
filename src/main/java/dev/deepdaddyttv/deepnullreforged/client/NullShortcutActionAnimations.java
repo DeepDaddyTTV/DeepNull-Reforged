@@ -1,7 +1,9 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
+
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import dev.deepdaddyttv.deepnullreforged.compat.GuiGraphics;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -170,7 +172,7 @@ final class NullShortcutActionAnimations {
         graphics.pose().pushPose();
         graphics.pose().translate(transform.centerX, transform.centerY, 0.0F);
         graphics.pose().scale(transform.scale, transform.scale, 1.0F);
-        graphics.renderItem(stack.copyWithCount(1), -8, -8);
+        graphics.renderItem(Stacks.copyWithCount(stack, 1), -8, -8);
         if (stack.getCount() > 1) {
             String count = DeepNullCountFormatter.formatCompact(stack.getCount());
             graphics.drawString(font, count, 9 - font.width(count), 1, 0xFFFFFFFF, true);

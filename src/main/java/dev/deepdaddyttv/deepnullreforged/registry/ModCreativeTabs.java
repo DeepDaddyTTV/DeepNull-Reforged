@@ -1,65 +1,74 @@
 package dev.deepdaddyttv.deepnullreforged.registry;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
+import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.CreativeModeTab;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.fml.ModList;
 
 public final class ModCreativeTabs {
-    public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, DeepNullReforged.MODID);
+    public static final CreativeModeTab DEEP_NULL_TAB = new CreativeModeTab(DeepNullReforged.MODID) {
+        @Override
+        public ItemStack makeIcon() {
+            return ModItems.REDSTONE_DEEP_NULL.get().getDefaultInstance();
+        }
 
-    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> DEEP_NULL_TAB = CREATIVE_MODE_TABS.register(DeepNullReforged.MODID, () -> CreativeModeTab.builder()
-            .title(Component.translatable("itemGroup." + DeepNullReforged.MODID))
-            .icon(() -> ModItems.REDSTONE_DEEP_NULL.get().getDefaultInstance())
-            .displayItems((parameters, output) -> {
-                output.accept(ModItems.REDSTONE_DEEP_NULL.get());
-                output.accept(ModItems.LAPIS_DEEP_NULL.get());
-                output.accept(ModItems.IRON_DEEP_NULL.get());
-                output.accept(ModItems.GOLD_DEEP_NULL.get());
-                output.accept(ModItems.DIAMOND_DEEP_NULL.get());
-                output.accept(ModItems.EMERALD_DEEP_NULL.get());
-                output.accept(ModItems.CREATIVE_DEEP_NULL.get());
-                output.accept(ModItems.REDSTONE_DAMP_NULL.get());
-                output.accept(ModItems.LAPIS_DAMP_NULL.get());
-                output.accept(ModItems.IRON_DAMP_NULL.get());
-                output.accept(ModItems.GOLD_DAMP_NULL.get());
-                output.accept(ModItems.DIAMOND_DAMP_NULL.get());
-                output.accept(ModItems.EMERALD_DAMP_NULL.get());
-                output.accept(ModItems.CREATIVE_DAMP_NULL.get());
-                output.accept(ModItems.REDSTONE_PANEL.get());
-                output.accept(ModItems.LAPIS_PANEL.get());
-                output.accept(ModItems.IRON_PANEL.get());
-                output.accept(ModItems.GOLD_PANEL.get());
-                output.accept(ModItems.DIAMOND_PANEL.get());
-                output.accept(ModItems.EMERALD_PANEL.get());
-                output.accept(ModItems.FILTER.get());
-                output.accept(ModItems.UPGRADE_CORE.get());
-                output.accept(ModItems.ENDER_UPGRADE_CORE.get());
-                output.accept(ModItems.SYNCHRONIZER.get());
-                output.accept(ModItems.FILTER_UPGRADE.get());
-                output.accept(ModItems.FLUID_UPGRADE.get());
-                output.accept(ModItems.ENERGY_UPGRADE.get());
-                output.accept(ModItems.DEEP_ENERGY_UPGRADE.get());
-                output.accept(ModItems.AUTO_FEEDING_UPGRADE.get());
-                output.accept(ModItems.AUTO_SMELTING_UPGRADE.get());
-                output.accept(ModItems.BASIC_COMPRESSION_UPGRADE.get());
-                output.accept(ModItems.ADVANCED_COMPRESSION_UPGRADE.get());
-                output.accept(ModItems.STONEWORKS_UPGRADE.get());
-                output.accept(ModItems.STONE_GENERATOR_UPGRADE.get());
-                output.accept(ModItems.OBSIDIAN_GENERATOR_UPGRADE.get());
-                output.accept(ModItems.SPONGE_UPGRADE.get());
-                if (ModList.get().isLoaded("mekanism")) {
-                    output.accept(ModItems.GAS_UPGRADE.get());
-                }
-                output.accept(ModItems.ENDER_UPGRADE.get());
-                output.accept(ModItems.DEEP_NULL_DOCK.get());
-                output.accept(ModItems.NULL_WORKBENCH.get());
-            })
-            .build());
+        @Override
+        public void fillItemList(NonNullList<ItemStack> output) {
+            fill(output);
+        }
+    };
 
     private ModCreativeTabs() {
+    }
+
+    private static void fill(NonNullList<ItemStack> output) {
+        add(output, ModItems.REDSTONE_DEEP_NULL.get());
+        add(output, ModItems.LAPIS_DEEP_NULL.get());
+        add(output, ModItems.IRON_DEEP_NULL.get());
+        add(output, ModItems.GOLD_DEEP_NULL.get());
+        add(output, ModItems.DIAMOND_DEEP_NULL.get());
+        add(output, ModItems.EMERALD_DEEP_NULL.get());
+        add(output, ModItems.CREATIVE_DEEP_NULL.get());
+        add(output, ModItems.REDSTONE_DAMP_NULL.get());
+        add(output, ModItems.LAPIS_DAMP_NULL.get());
+        add(output, ModItems.IRON_DAMP_NULL.get());
+        add(output, ModItems.GOLD_DAMP_NULL.get());
+        add(output, ModItems.DIAMOND_DAMP_NULL.get());
+        add(output, ModItems.EMERALD_DAMP_NULL.get());
+        add(output, ModItems.CREATIVE_DAMP_NULL.get());
+        add(output, ModItems.REDSTONE_PANEL.get());
+        add(output, ModItems.LAPIS_PANEL.get());
+        add(output, ModItems.IRON_PANEL.get());
+        add(output, ModItems.GOLD_PANEL.get());
+        add(output, ModItems.DIAMOND_PANEL.get());
+        add(output, ModItems.EMERALD_PANEL.get());
+        add(output, ModItems.FILTER.get());
+        add(output, ModItems.UPGRADE_CORE.get());
+        add(output, ModItems.ENDER_UPGRADE_CORE.get());
+        add(output, ModItems.SYNCHRONIZER.get());
+        add(output, ModItems.FILTER_UPGRADE.get());
+        add(output, ModItems.FLUID_UPGRADE.get());
+        add(output, ModItems.ENERGY_UPGRADE.get());
+        add(output, ModItems.DEEP_ENERGY_UPGRADE.get());
+        add(output, ModItems.AUTO_FEEDING_UPGRADE.get());
+        add(output, ModItems.AUTO_SMELTING_UPGRADE.get());
+        add(output, ModItems.BASIC_COMPRESSION_UPGRADE.get());
+        add(output, ModItems.ADVANCED_COMPRESSION_UPGRADE.get());
+        add(output, ModItems.STONEWORKS_UPGRADE.get());
+        add(output, ModItems.STONE_GENERATOR_UPGRADE.get());
+        add(output, ModItems.OBSIDIAN_GENERATOR_UPGRADE.get());
+        add(output, ModItems.SPONGE_UPGRADE.get());
+        if (ModList.get().isLoaded("mekanism")) {
+            add(output, ModItems.GAS_UPGRADE.get());
+        }
+        add(output, ModItems.ENDER_UPGRADE.get());
+        add(output, ModItems.DEEP_NULL_DOCK.get());
+        add(output, ModItems.NULL_WORKBENCH.get());
+    }
+
+    private static void add(NonNullList<ItemStack> output, Item item) {
+        item.fillItemCategory(DEEP_NULL_TAB, output);
     }
 }

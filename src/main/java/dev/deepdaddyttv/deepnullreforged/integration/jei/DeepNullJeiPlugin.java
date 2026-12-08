@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.integration.jei;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
+
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.client.DeepNullFluidScreen;
@@ -19,15 +21,13 @@ import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.MenuType;
@@ -128,28 +128,28 @@ public final class DeepNullJeiPlugin implements IModPlugin {
         );
     }
 
-    private static List<RecipeHolder<CraftingRecipe>> createDeepNullUpgradeDisplayRecipes(IRecipeRegistration registration) {
-        List<RecipeHolder<CraftingRecipe>> recipes = new ArrayList<>();
+    private static List<CraftingRecipe> createDeepNullUpgradeDisplayRecipes(IRecipeRegistration registration) {
+        List<CraftingRecipe> recipes = new ArrayList<>();
         for (DeepNullTier tier : List.of(DeepNullTier.REDSTONE, DeepNullTier.LAPIS, DeepNullTier.IRON, DeepNullTier.GOLD, DeepNullTier.DIAMOND)) {
             DeepNullTier nextTier = tier.next();
             CraftingRecipe recipe = registration.getVanillaRecipeFactory()
-                    .createShapedRecipeBuilder(CraftingBookCategory.MISC, List.of(deepNullStack(nextTier)))
+                    .createShapedRecipeBuilder(List.of(deepNullStack(nextTier)))
                     .pattern(" a ")
                     .pattern("aca")
                     .pattern(" a ")
                     .define('a', Ingredient.of(panelStack(nextTier)))
                     .define('c', Ingredient.of(deepNullStack(tier)))
                     .build();
-            recipes.add(new RecipeHolder<>(DeepNullReforged.id("jei/deepnull_upgrade/" + tier.deepNullId()), recipe));
+            recipes.add(recipe);
         }
         return recipes;
     }
 
-    private static List<RecipeHolder<CraftingRecipe>> createDampNullUpgradeDisplayRecipes(IRecipeRegistration registration) {
-        List<RecipeHolder<CraftingRecipe>> recipes = new ArrayList<>();
+    private static List<CraftingRecipe> createDampNullUpgradeDisplayRecipes(IRecipeRegistration registration) {
+        List<CraftingRecipe> recipes = new ArrayList<>();
 
         CraftingRecipe tierOneRecipe = registration.getVanillaRecipeFactory()
-                .createShapedRecipeBuilder(CraftingBookCategory.MISC, List.of(dampNullStack(DeepNullTier.REDSTONE)))
+                .createShapedRecipeBuilder(List.of(dampNullStack(DeepNullTier.REDSTONE)))
                 .pattern("bab")
                 .pattern("aca")
                 .pattern("bab")
@@ -157,12 +157,12 @@ public final class DeepNullJeiPlugin implements IModPlugin {
                 .define('b', Ingredient.of(new ItemStack(Items.BUCKET)))
                 .define('c', Ingredient.of(new ItemStack(ModItems.FLUID_UPGRADE.get())))
                 .build();
-        recipes.add(new RecipeHolder<>(DeepNullReforged.id("jei/dampnull_upgrade/" + DeepNullTier.REDSTONE.dampNullId()), tierOneRecipe));
+        recipes.add(tierOneRecipe);
 
         for (DeepNullTier tier : List.of(DeepNullTier.REDSTONE, DeepNullTier.LAPIS, DeepNullTier.IRON, DeepNullTier.GOLD, DeepNullTier.DIAMOND)) {
             DeepNullTier nextTier = tier.next();
             CraftingRecipe recipe = registration.getVanillaRecipeFactory()
-                    .createShapedRecipeBuilder(CraftingBookCategory.MISC, List.of(dampNullStack(nextTier)))
+                    .createShapedRecipeBuilder(List.of(dampNullStack(nextTier)))
                     .pattern("bab")
                     .pattern("aca")
                     .pattern("bab")
@@ -170,17 +170,17 @@ public final class DeepNullJeiPlugin implements IModPlugin {
                     .define('b', Ingredient.of(new ItemStack(Items.BUCKET)))
                     .define('c', Ingredient.of(dampNullStack(tier)))
                     .build();
-            recipes.add(new RecipeHolder<>(DeepNullReforged.id("jei/dampnull_upgrade/" + tier.dampNullId()), recipe));
+            recipes.add(recipe);
         }
         return recipes;
     }
 
-    private static List<RecipeHolder<CraftingRecipe>> createAutomationDisplayRecipes(IRecipeRegistration registration) {
-        List<RecipeHolder<CraftingRecipe>> recipes = new ArrayList<>();
+    private static List<CraftingRecipe> createAutomationDisplayRecipes(IRecipeRegistration registration) {
+        List<CraftingRecipe> recipes = new ArrayList<>();
 
         for (StoneGeneratorVariant variant : StoneGeneratorVariant.values()) {
             CraftingRecipe recipe = registration.getVanillaRecipeFactory()
-                    .createShapedRecipeBuilder(CraftingBookCategory.MISC, List.of(variant.stack()))
+                    .createShapedRecipeBuilder(List.of(variant.stack()))
                     .pattern("wl")
                     .pattern("su")
                     .define('w', Ingredient.of(new ItemStack(Items.WATER_BUCKET)))
@@ -188,11 +188,11 @@ public final class DeepNullJeiPlugin implements IModPlugin {
                     .define('s', Ingredient.of(new ItemStack(ModItems.STONE_GENERATOR_UPGRADE.get())))
                     .define('u', Ingredient.of(new ItemStack(ModItems.UPGRADE_CORE.get())))
                     .build();
-            recipes.add(new RecipeHolder<>(DeepNullReforged.id("jei/stone_generator/" + variant.id()), recipe));
+            recipes.add(recipe);
         }
 
         CraftingRecipe obsidianRecipe = registration.getVanillaRecipeFactory()
-                .createShapedRecipeBuilder(CraftingBookCategory.MISC, List.of(new ItemStack(Items.OBSIDIAN)))
+                .createShapedRecipeBuilder(List.of(new ItemStack(Items.OBSIDIAN)))
                 .pattern("wl")
                 .pattern("ou")
                 .define('w', Ingredient.of(new ItemStack(Items.WATER_BUCKET)))
@@ -200,7 +200,7 @@ public final class DeepNullJeiPlugin implements IModPlugin {
                 .define('o', Ingredient.of(new ItemStack(ModItems.OBSIDIAN_GENERATOR_UPGRADE.get())))
                 .define('u', Ingredient.of(new ItemStack(ModItems.UPGRADE_CORE.get())))
                 .build();
-        recipes.add(new RecipeHolder<>(DeepNullReforged.id("jei/obsidian_generator/obsidian"), obsidianRecipe));
+        recipes.add(obsidianRecipe);
 
         recipes.add(stoneworksRecipe(registration, "dirt", new ItemStack(Items.DIRT),
                 Ingredient.of(new ItemStack(ModItems.STONEWORKS_UPGRADE.get())),
@@ -221,7 +221,7 @@ public final class DeepNullJeiPlugin implements IModPlugin {
                 Ingredient.of(new ItemStack(ModItems.AUTO_SMELTING_UPGRADE.get()))));
 
         for (ItemStack dustStack : resolveDustDisplayStacks()) {
-            ResourceLocation dustId = BuiltInRegistries.ITEM.getKey(dustStack.getItem());
+            ResourceLocation dustId = ForgeRegistries.ITEMS.getKey(dustStack.getItem());
             recipes.add(stoneworksRecipe(registration, "dust_" + dustId.getNamespace(),
                     dustStack,
                     Ingredient.of(new ItemStack(ModItems.STONEWORKS_UPGRADE.get())),
@@ -231,7 +231,7 @@ public final class DeepNullJeiPlugin implements IModPlugin {
         return recipes;
     }
 
-    private static RecipeHolder<CraftingRecipe> stoneworksRecipe(
+    private static CraftingRecipe stoneworksRecipe(
             IRecipeRegistration registration,
             String id,
             ItemStack output,
@@ -239,16 +239,16 @@ public final class DeepNullJeiPlugin implements IModPlugin {
             Ingredient bottom
     ) {
         CraftingRecipe recipe = registration.getVanillaRecipeFactory()
-                .createShapedRecipeBuilder(CraftingBookCategory.MISC, List.of(output))
+                .createShapedRecipeBuilder(List.of(output))
                 .pattern("a")
                 .pattern("b")
                 .define('a', top)
                 .define('b', bottom)
                 .build();
-        return new RecipeHolder<>(DeepNullReforged.id("jei/stoneworks/" + id), recipe);
+        return recipe;
     }
 
-    private static RecipeHolder<CraftingRecipe> stoneworksRecipe(
+    private static CraftingRecipe stoneworksRecipe(
             IRecipeRegistration registration,
             String id,
             ItemStack output,
@@ -257,23 +257,23 @@ public final class DeepNullJeiPlugin implements IModPlugin {
             Ingredient topRight
     ) {
         CraftingRecipe recipe = registration.getVanillaRecipeFactory()
-                .createShapedRecipeBuilder(CraftingBookCategory.MISC, List.of(output))
+                .createShapedRecipeBuilder(List.of(output))
                 .pattern("ab")
                 .pattern("c ")
                 .define('a', topLeft)
                 .define('b', topRight)
                 .define('c', bottomLeft)
                 .build();
-        return new RecipeHolder<>(DeepNullReforged.id("jei/stoneworks/" + id), recipe);
+        return recipe;
     }
 
     private static List<ItemStack> resolveDustDisplayStacks() {
         List<ItemStack> dustStacks = new ArrayList<>();
-        for (var item : BuiltInRegistries.ITEM) {
+        for (var item : ForgeRegistries.ITEMS) {
             if (!(item instanceof BlockItem)) {
                 continue;
             }
-            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
+            ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(item);
             if (!itemId.getPath().equalsIgnoreCase("dust")) {
                 continue;
             }

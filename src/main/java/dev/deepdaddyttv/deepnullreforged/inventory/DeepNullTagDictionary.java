@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.inventory;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
+
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -20,10 +22,10 @@ public final class DeepNullTagDictionary {
         if (storedStack.isEmpty() || incomingStack.isEmpty()) {
             return false;
         }
-        if (ItemStack.isSameItemSameComponents(storedStack, incomingStack)) {
+        if (Stacks.isSameItemSameComponents(storedStack, incomingStack)) {
             return true;
         }
-        if (ItemStack.isSameItem(storedStack, incomingStack)) {
+        if (Stacks.isSameItem(storedStack, incomingStack)) {
             return false;
         }
 

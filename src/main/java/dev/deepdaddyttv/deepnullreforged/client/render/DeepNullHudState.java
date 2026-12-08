@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client.render;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
+
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.client.ClientDeepNullAccess;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullContentMode;
@@ -7,7 +9,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.StoredChemical;
 import net.minecraft.Util;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
 
 public final class DeepNullHudState {
     private static HudKey lastKey = HudKey.EMPTY;
@@ -47,9 +49,9 @@ public final class DeepNullHudState {
 
             return new HudKey(
                     held.inventorySlot(),
-                    ItemStack.hashItemAndComponents(held.stack()),
+                    Stacks.hashItemAndComponents(held.stack()),
                     preview.selectedSlot(),
-                    ItemStack.hashItemAndComponents(preview.itemStack()),
+                    Stacks.hashItemAndComponents(preview.itemStack()),
                     selectedFluid.isEmpty() ? 0 : selectedFluid.hashCode(),
                     selectedChemical.isEmpty() ? 0 : 31 * selectedChemical.chemicalId().hashCode() + Long.hashCode(selectedChemical.amount()),
                     preview.contentMode()

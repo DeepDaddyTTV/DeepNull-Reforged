@@ -1,10 +1,12 @@
 package dev.deepdaddyttv.deepnullreforged.integration.mekanism;
 
+import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
+
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoredChemical;
 import mekanism.api.Action;
-import mekanism.api.chemical.ChemicalStack;
-import mekanism.api.chemical.IChemicalHandler;
+import mekanism.api.chemical.gas.GasStack;
+import mekanism.api.chemical.gas.IGasHandler;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.context.UseOnContext;
 import org.jetbrains.annotations.Nullable;
@@ -17,7 +19,7 @@ public final class MekanismTransferCompat {
         if (!inventory.supportsChemicalStorage()) {
             return null;
         }
-        IChemicalHandler target = MekanismCompat.getBlockChemicalHandler(context);
+        IGasHandler target = MekanismCompat.getBlockChemicalHandler(context);
         if (target == null) {
             return null;
         }
@@ -36,7 +38,7 @@ public final class MekanismTransferCompat {
         return moved ? InteractionResult.sidedSuccess(false) : InteractionResult.FAIL;
     }
 
-    public static boolean moveChemicalsToTarget(DeepNullInventory inventory, IChemicalHandler target) {
+    public static boolean moveChemicalsToTarget(DeepNullInventory inventory, IGasHandler target) {
         if (inventory.getTransferOutputMode().isLocked()) {
             return false;
         }
@@ -50,7 +52,7 @@ public final class MekanismTransferCompat {
                     continue;
                 }
 
-                ChemicalStack chemical = MekanismCompat.toChemicalStack(inventory, stored);
+                GasStack chemical = MekanismCompat.toChemicalStack(inventory, stored);
                 if (chemical.isEmpty()) {
                     continue;
                 }
@@ -58,7 +60,7 @@ public final class MekanismTransferCompat {
                     continue;
                 }
 
-                ChemicalStack remainder = target.insertChemical(chemical.copy(), Action.SIMULATE);
+                GasStack remainder = target.insertChemical(chemical.copy(), Action.SIMULATE);
                 long inserted = chemical.getAmount() - remainder.getAmount();
                 if (inserted <= 0L) {
                     continue;
@@ -69,7 +71,7 @@ public final class MekanismTransferCompat {
                     continue;
                 }
 
-                ChemicalStack acceptedRemainder = target.insertChemical(MekanismCompat.toChemicalStack(inventory, drained), Action.EXECUTE);
+                GasStack acceptedRemainder = target.insertChemical(MekanismCompat.toChemicalStack(inventory, drained), Action.EXECUTE);
                 long accepted = drained.amount() - acceptedRemainder.getAmount();
                 if (accepted <= 0L) {
                     inventory.fillChemical(slot, drained, false);
@@ -77,7 +79,7 @@ public final class MekanismTransferCompat {
                 }
 
                 if (accepted < drained.amount()) {
-                    inventory.fillChemical(slot, drained.copyWithAmount(drained.amount() - accepted), false);
+                    inventory.fillChemical(slot, Stacks.copyWithAmount(drained, drained.amount() - accepted), false);
                 }
                 movedAny = true;
                 progressed = true;
@@ -86,23 +88,23 @@ public final class MekanismTransferCompat {
         return movedAny;
     }
 
-    private static boolean targetContainsMatchingChemical(IChemicalHandler target, ChemicalStack candidate) {
-        for (int tank = 0; tank < target.getChemicalTanks(); tank++) {
-            ChemicalStack targetStack = target.getChemicalInTank(tank);
-            if (!targetStack.isEmpty() && ChemicalStack.isSameChemical(targetStack, candidate)) {
+    private static boolean targetContainsMatchingChemical(IGasHandler target, GasStack candidate) {
+        for (int tank = 0; tank < target.getTanks(); tank++) {
+            GasStack targetStack = target.getChemicalInTank(tank);
+            if (!targetStack.isEmpty() && targetStack.isTypeEqual(candidate)) {
                 return true;
             }
         }
         return false;
     }
 
-    public static boolean moveChemicalsFromTarget(DeepNullInventory inventory, IChemicalHandler target) {
+    public static boolean moveChemicalsFromTarget(DeepNullInventory inventory, IGasHandler target) {
         boolean movedAny = false;
         boolean progressed;
         do {
             progressed = false;
-            for (int tank = 0; tank < target.getChemicalTanks(); tank++) {
-                ChemicalStack available = target.getChemicalInTank(tank);
+            for (int tank = 0; tank < target.getTanks(); tank++) {
+                GasStack available = target.getChemicalInTank(tank);
                 if (available.isEmpty()) {
                     continue;
                 }
@@ -117,7 +119,7 @@ public final class MekanismTransferCompat {
                     continue;
                 }
 
-                ChemicalStack drained = target.extractChemical(tank, accepted, Action.EXECUTE);
+                GasStack drained = target.extractChemical(tank, accepted, Action.EXECUTE);
                 if (drained.isEmpty()) {
                     continue;
                 }
@@ -129,7 +131,7 @@ public final class MekanismTransferCompat {
                 }
 
                 if (inserted < drained.getAmount()) {
-                    target.insertChemical(drained.copyWithAmount(drained.getAmount() - inserted), Action.EXECUTE);
+                    target.insertChemical(MekanismCompat.copyWithAmount(drained, drained.getAmount() - inserted), Action.EXECUTE);
                 }
                 if (inventory.getSelectedChemical().isEmpty()) {
                     inventory.setSelectedSlot(targetSlot);

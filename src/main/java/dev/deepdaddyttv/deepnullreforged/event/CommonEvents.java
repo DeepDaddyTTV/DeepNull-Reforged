@@ -9,12 +9,11 @@ import dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
-import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
-import net.neoforged.neoforge.common.util.TriState;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.event.entity.item.ItemTossEvent;
+import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerContainerEvent;
 
 public final class CommonEvents {
     private static final int THROWN_ITEM_PICKUP_DELAY_TICKS = 20 * 5;
@@ -26,17 +25,17 @@ public final class CommonEvents {
         if (!canDeepNullAutoPickup(player, itemEntity.getItem())) {
             return;
         }
-        itemEntity.setThrower(player);
+        itemEntity.setThrower(player.getUUID());
         itemEntity.setPickUpDelay(THROWN_ITEM_PICKUP_DELAY_TICKS);
     }
 
     @SubscribeEvent
-    public void onItemPickup(ItemEntityPickupEvent.Pre event) {
-        Player player = event.getPlayer();
+    public void onItemPickup(EntityItemPickupEvent event) {
+        Player player = event.getEntity();
         if (!DeepNullPlayerState.isGlobalAutoPickupEnabled(player)) {
             return;
         }
-        ItemEntity itemEntity = event.getItemEntity();
+        ItemEntity itemEntity = event.getItem();
         if (itemEntity.hasPickUpDelay()) {
             return;
         }
@@ -55,7 +54,7 @@ public final class CommonEvents {
                 continue;
             }
 
-            DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), candidate, player.level().registryAccess(), null);
+            DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), candidate, player.level.registryAccess(), null);
             if (!inventory.isAutoPickupEnabled()) {
                 continue;
             }
@@ -75,7 +74,7 @@ public final class CommonEvents {
 
         if (remaining.isEmpty() || voidOverflow) {
             itemEntity.discard();
-            event.setCanPickup(TriState.FALSE);
+            event.setCanceled(true);
         } else {
             itemEntity.setItem(remaining);
         }
@@ -93,7 +92,7 @@ public final class CommonEvents {
                 continue;
             }
 
-            DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), candidate, player.level().registryAccess(), null);
+            DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), candidate, player.level.registryAccess(), null);
             if (!inventory.isAutoPickupEnabled()) {
                 continue;
             }
