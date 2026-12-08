@@ -14,8 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(AbstractContainerScreen.class)
 abstract class AbstractContainerScreenMixin {
-    @Inject(method = "extractSlot", at = @At("HEAD"), cancellable = true)
-    private void deepnullreforged$suppressStorageSlot(GuiGraphics graphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
+    @Inject(method = "renderSlot", at = @At("HEAD"), cancellable = true)
+    private void deepnullreforged$suppressStorageSlot(GuiGraphics graphics, Slot slot, CallbackInfo ci) {
         if ((Object) this instanceof DeepNullScreen deepNullScreen && deepNullScreen.suppressesStorageSlotContents(slot)) {
             ci.cancel();
         }
