@@ -1,7 +1,11 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
+import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
+import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
@@ -184,5 +188,63 @@ public final class NullWorkbenchRegressionGameTests {
             case EMERALD -> Items.GREEN_DYE;
             case CREATIVE -> throw new IllegalArgumentException("Creative tier has no crafting recipe");
         };
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void workbench_refreshes_an_inserted_ender_linked_null(GameTestHelper helper) {
+        BlockPos relativeDockPos = new BlockPos(3, 1, 1);
+        BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
+        helper.setBlock(relativeDockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        if (!(helper.getLevel().getBlockEntity(absoluteDockPos) instanceof DeepNullDockBlockEntity dock)) {
+            helper.fail("Expected DeepNull Dock block entity at " + relativeDockPos);
+            return;
+        }
+
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        DeepNullInventory dockInventory = dock.createInventory();
+        if (dockInventory == null) {
+            helper.fail("Docked DeepNull inventory was not created");
+            return;
+        }
+        dockInventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 4));
+        dockInventory.setSelectedSlot(0);
+
+        ItemStack linkedNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        DeepNullInventory linkedInventory = new DeepNullInventory(DeepNullTier.REDSTONE, linkedNull, helper.getLevel().registryAccess(), null);
+        linkedInventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE));
+        linkedInventory.setSelectedSlot(0);
+        ItemStack enderUpgrade = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
+        EnderUpgradeItem.setLink(enderUpgrade, helper.getLevel().dimension(), absoluteDockPos, false, DeepNullTier.REDSTONE);
+        linkedInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), enderUpgrade);
+
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, linkedNull);
+        DeepNullInventory changedDock = dock.createInventory();
+        changedDock.setStackInSlot(0, new ItemStack(Items.DIRT, 7));
+        changedDock.setSelectedSlot(0);
+        helper.assertTrue(
+                DeepNullInventory.peekSelectedForRender(linkedNull, false, helper.getLevel().registryAccess()).itemStack().is(Items.COBBLESTONE),
+                "Workbench Null mirror should begin stale before its refresh tick"
+        );
+
+        BlockPos absoluteWorkbenchPos = helper.absolutePos(WORKBENCH_POS);
+        long phase = Math.floorMod(absoluteWorkbenchPos.hashCode(), 5);
+        long delay = Math.floorMod(phase - helper.getLevel().getGameTime(), 5);
+        helper.runAfterDelay(delay == 0L ? 5L : delay, () -> {
+            NullWorkbenchBlockEntity.serverTick(
+                    helper.getLevel(),
+                    absoluteWorkbenchPos,
+                    helper.getLevel().getBlockState(absoluteWorkbenchPos),
+                    workbench
+            );
+            DeepNullInventory.SelectedRenderPreview refreshed = DeepNullInventory.peekSelectedForRender(
+                    workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT),
+                    false,
+                    helper.getLevel().registryAccess()
+            );
+            helper.assertTrue(refreshed.itemStack().is(Items.DIRT), "Workbench should refresh linked Null contents while it remains inserted");
+            helper.assertValueEqual(refreshed.itemStack().getCount(), 7, "Workbench linked preview should preserve the docked count");
+            helper.succeed();
+        });
     }
 }
