@@ -47,7 +47,13 @@ public final class ModCapabilities {
             DeepNullInventory inventory = createInventory(stack);
             return inventory != null && inventory.hasEnergyUpgrade() ? new NullItemEnergyStorage(context) : null;
         });
-        EnergyStorage.SIDED.registerForBlockEntity((dock, side) -> new NullDockEnergyStorage(dock), ModBlockEntities.DEEP_NULL_DOCK.get());
+        // Expose docks to other mods' pipes, hoppers and storage networks through the Fabric Transfer API.
+        ItemStorage.SIDED.registerForBlockEntity(
+                (dock, side) -> dock.getTransferStorages().items(), ModBlockEntities.DEEP_NULL_DOCK.get());
+        FluidStorage.SIDED.registerForBlockEntity(
+                (dock, side) -> dock.getTransferStorages().fluids(), ModBlockEntities.DEEP_NULL_DOCK.get());
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (dock, side) -> dock.getTransferStorages().energy(), ModBlockEntities.DEEP_NULL_DOCK.get());
     }
 
     private static final class NullItemEnergyStorage implements EnergyStorage {
@@ -78,31 +84,6 @@ public final class ModCapabilities {
         @Override public long extract(long amount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) { return transfer(amount, false, transaction); }
         @Override public long getAmount() { DeepNullInventory inventory = inventory(); return inventory == null ? 0 : inventory.getEnergyStored(); }
         @Override public long getCapacity() { DeepNullInventory inventory = inventory(); return inventory == null ? 0 : inventory.getEnergyCapacity(); }
-    }
-
-    private static final class NullDockEnergyStorage extends net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant<ItemStack> implements EnergyStorage {
-        private final DeepNullDockBlockEntity dock;
-
-        private NullDockEnergyStorage(DeepNullDockBlockEntity dock) { this.dock = dock; }
-        @Override protected ItemStack createSnapshot() { return dock.getStoredDeepNull().copy(); }
-        @Override protected void readSnapshot(ItemStack snapshot) {
-            dock.getStoredDeepNull().set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
-                    snapshot.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY));
-            dock.markStoredDeepNullChanged();
-        }
-
-        private long transfer(long amount, boolean insert, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) {
-            if (amount < 0) throw new IllegalArgumentException("Negative energy transfer");
-            DeepNullInventory inventory = dock.createInventory();
-            if (inventory == null) return 0;
-            updateSnapshots(transaction);
-            return insert ? inventory.receiveEnergy(toInt(amount), false) : inventory.extractEnergy(toInt(amount), false);
-        }
-
-        @Override public long insert(long amount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) { return transfer(amount, true, transaction); }
-        @Override public long extract(long amount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) { return transfer(amount, false, transaction); }
-        @Override public long getAmount() { DeepNullInventory inventory = dock.createInventory(); return inventory == null ? 0 : inventory.getEnergyStored(); }
-        @Override public long getCapacity() { DeepNullInventory inventory = dock.createInventory(); return inventory == null ? 0 : inventory.getEnergyCapacity(); }
     }
 
     public static @Nullable IItemHandler getItemHandler(ItemStack stack) {
@@ -309,7 +290,8 @@ public final class ModCapabilities {
             if (stack.isEmpty()) {
                 return ItemStack.EMPTY;
             }
-            return stack.copyWithCount(Math.min(stack.getCount(), stack.getMaxStackSize()));
+            // Expose the full stored count so automation round-trips cannot collapse it to one vanilla stack.
+            return stack.copy();
         }
 
         @Override
