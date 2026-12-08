@@ -38,6 +38,54 @@ class NullControlsTest {
     }
 
     @Test
+    void titleStaysClearOfTheTopRailWhereverItSits() {
+        var controller = new NullShortcutController(8);
+        var actions = java.util.List.of(NullShortcutController.Action.values());
+        for (int top = 0; top <= 40; top++) {
+            var rail = controller.railArea(69, top, 202, 246, actions, null);
+            int fit = controller.titleWidthClearOfRail(69, top, 202, 246, actions, null, 7, 6, 9);
+            boolean sharesRow = rail.getY() < top + 6 + 9 && top + 6 < rail.getY() + rail.getHeight();
+            if (sharesRow) {
+                assertTrue(69 + 7 + fit <= rail.getX(), "title runs under the rail at top " + top);
+            }
+        }
+    }
+
+    @Test
+    void aTopRailThatWouldShareTheTitleBarMovesToTheLeftWhenThereIsRoom() {
+        var top = NullShortcutController.Anchor.TOP;
+        // Scale 3: the screen sits 5 px from the top with room beside it, so the rail leaves the title bar.
+        assertEquals(NullShortcutController.Anchor.LEFT, NullShortcutController.visibleAnchor(top, 85, 5, 176, 222, 5, 8, null));
+        // Scale 2: room above the screen, so the rail stays on top.
+        assertEquals(top, NullShortcutController.visibleAnchor(top, 120, 40, 176, 222, 5, 8, null));
+        // No room beside it: the rail shares the title bar as before.
+        assertEquals(top, NullShortcutController.visibleAnchor(top, 30, 5, 176, 222, 5, 8, null));
+        // The Info panel open on the left keeps the rail off it.
+        assertEquals(top, NullShortcutController.visibleAnchor(top, 85, 5, 176, 222, 5, 8, new Rect2i(4, 10, 80, 160)));
+        var controller = new NullShortcutController(8);
+        var actions = java.util.List.of(NullShortcutController.Action.values());
+        assertEquals(176 - 7, controller.titleWidthClearOfRail(85, 5, 176, 222, actions, null, 7, 6, 9));
+    }
+
+    @Test
+    void longTitlesCoverTheTitleDecorationAndShortOnesKeepIt() {
+        assertFalse(TitleBarDecoration.titleCrosses(TitleBarDecoration.STANDARD_X, 7, 74));
+        assertTrue(TitleBarDecoration.titleCrosses(TitleBarDecoration.STANDARD_X, 7, 121));
+        assertFalse(TitleBarDecoration.titleCrosses(TitleBarDecoration.WIDE_X, 7, 121));
+    }
+
+    @Test
+    void unlinkOptionStaysInsideTheUpgradesScreen() {
+        int left = 100;
+        int width = 202;
+        for (int slotX = 8; slotX <= width - 26; slotX += 18) {
+            int x = DeepNullUpgradeScreen.unlinkX(left, width, slotX);
+            assertTrue(x >= left && x + 44 <= left + width, "Unlink at slot " + slotX + " runs off the screen");
+            assertTrue(x + 44 <= left + slotX || x >= left + slotX + 16, "Unlink covers its own slot at " + slotX);
+        }
+    }
+
+    @Test
     void aWordWiderThanThePanelShrinksTheTextInsteadOfBreaking() {
         assertEquals(1F, InfoPanelScroll.fitScale(40, 44, 1F));
         assertEquals(2F / 3F, InfoPanelScroll.fitScale(60, 44, 2F / 3F));

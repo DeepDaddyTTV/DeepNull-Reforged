@@ -31,6 +31,8 @@ import dev.deepdaddyttv.deepnullreforged.compat.Capabilities;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.IItemHandlerModifiable;
 import net.minecraftforge.items.ItemHandlerHelper;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraftforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraftforge.energy.IEnergyStorage;
@@ -69,7 +71,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private ItemStack cachedStack;
     private CustomData cachedData;
     private DeepNullInventory cachedInventory;
-    private BlockCapabilityCache<?, ?> @Nullable [] energyTargets;
+    private net.minecraftforge.common.util.LazyOptional<IEnergyStorage> @Nullable [] energyTargets;
     private @Nullable ItemStack energyCacheStack;
     private @Nullable CustomData energyCacheData;
     private int cachedEnergy;
@@ -188,6 +190,28 @@ public class DeepNullDockBlockEntity extends BlockEntity {
      * The water is not used up.
      */
     public static boolean hasNearbyWaterDampNull(Level level, BlockPos pos) {
+        return nearbyWaterDampNull(level, pos, DeepNullInventory.STONEWORKS_CLAY_WATER) != null;
+    }
+
+    /** Water for Stoneworks clay, drawn from a docked water DampNull touching this dock (corners included). */
+    public static DeepNullInventory.StoneworksWater nearbyStoneworksWater(Level level, BlockPos pos) {
+        return new DeepNullInventory.StoneworksWater() {
+            @Override
+            public boolean has(int amount) {
+                return nearbyWaterDampNull(level, pos, amount) != null;
+            }
+
+            @Override
+            public void use(int amount) {
+                DeepNullInventory damp = nearbyWaterDampNull(level, pos, amount);
+                if (damp != null) {
+                    damp.drainFluid(new FluidStack(Fluids.WATER, amount), false);
+                }
+            }
+        };
+    }
+
+    private static @Nullable DeepNullInventory nearbyWaterDampNull(Level level, BlockPos pos, int amount) {
         for (BlockPos neighbor : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) {
             if (neighbor.equals(pos) || !level.isLoaded(neighbor)) {
                 continue;
@@ -195,12 +219,12 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (level.getBlockEntity(neighbor) instanceof DeepNullDockBlockEntity other
                     && other.getStoredDeepNull().getItem() instanceof DampNullItem) {
                 DeepNullInventory dampInventory = other.createInventory();
-                if (dampInventory != null && dampInventory.containsFluidAmountAtLeast(net.minecraft.world.level.material.Fluids.WATER, net.minecraftforge.fluids.FluidAttributes.BUCKET_VOLUME)) {
-                    return true;
+                if (dampInventory != null && dampInventory.containsFluidAmountAtLeast(Fluids.WATER, amount)) {
+                    return dampInventory;
                 }
             }
         }
-        return false;
+        return null;
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, DeepNullDockBlockEntity dock) {
@@ -225,7 +249,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
             DeepNullInventory inventory = dock.createInventory();
             if (inventory != null && inventory.hasStoneworksUpgrade()) {
-                inventory.runStoneworksCycle(hasNearbyWaterDampNull(level, pos));
+                inventory.runStoneworksCycle(nearbyStoneworksWater(level, pos));
             }
             return;
         }
@@ -404,22 +428,39 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         if (cachedEnergy <= 0 || cachedEnergyRate <= 0 || !(level instanceof ServerLevel serverLevel)) {
             return 0;
         }
+        int sides = Direction.values().length;
         if (energyTargets == null) {
-            energyTargets = new BlockCapabilityCache[Direction.values().length];
-            for (Direction direction : Direction.values()) {
-                energyTargets[direction.ordinal()] = BlockCapabilityCache.create(
-                        Capabilities.EnergyStorage.BLOCK, serverLevel, pos.relative(direction), direction.getOpposite());
-            }
+            // One cache per side for the facing side, and one for the side-less lookup some energy mods expose instead.
+            @SuppressWarnings("unchecked")
+            net.minecraftforge.common.util.LazyOptional<IEnergyStorage>[] created = new net.minecraftforge.common.util.LazyOptional[sides * 2];
+            energyTargets = created;
         }
         List<IEnergyStorage> targets = new ArrayList<>(6);
         for (Direction direction : Direction.values()) {
-            @SuppressWarnings("unchecked")
-            IEnergyStorage target = ((BlockCapabilityCache<IEnergyStorage, Direction>) energyTargets[direction.ordinal()]).getCapability();
-            if (target != null && !(level.getBlockEntity(pos.relative(direction)) instanceof DeepNullDockBlockEntity)) {
+            BlockPos targetPos = pos.relative(direction);
+            // Forge capability results stay valid until the neighbour invalidates them, so only re-query then.
+            IEnergyStorage target = cachedEnergyTarget(serverLevel, targetPos, direction.ordinal(), direction.getOpposite());
+            if (target == null) {
+                target = cachedEnergyTarget(serverLevel, targetPos, sides + direction.ordinal(), null);
+            }
+            if (target != null) {
                 targets.add(target);
             }
         }
         return pushEnergyTo(targets);
+    }
+
+    @Nullable
+    private IEnergyStorage cachedEnergyTarget(ServerLevel serverLevel, BlockPos targetPos, int slot, @Nullable Direction side) {
+        net.minecraftforge.common.util.LazyOptional<IEnergyStorage> cached = energyTargets[slot];
+        if (cached == null || !cached.isPresent()) {
+            BlockEntity neighbour = serverLevel.isLoaded(targetPos) ? serverLevel.getBlockEntity(targetPos) : null;
+            cached = neighbour == null || neighbour instanceof DeepNullDockBlockEntity
+                    ? net.minecraftforge.common.util.LazyOptional.empty()
+                    : neighbour.getCapability(Capabilities.EnergyStorage.BLOCK, side);
+            energyTargets[slot] = cached;
+        }
+        return cached.resolve().orElse(null);
     }
 
     /**
