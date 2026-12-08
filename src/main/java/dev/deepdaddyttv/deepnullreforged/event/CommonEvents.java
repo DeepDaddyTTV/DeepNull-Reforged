@@ -15,6 +15,29 @@ public final class CommonEvents {
     }
 
     public static void register() {
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register(CommonEvents::onUseBlock);
+    }
+
+    /**
+     * Minecraft skips a block's use when the player sneaks with an item in hand, so a crouching
+     * right-click on a filled dock would place or use the held item instead of taking the Null back.
+     * Let the dock handle it; an empty dock keeps the normal behaviour.
+     */
+    static net.minecraft.world.InteractionResult onUseBlock(Player player, net.minecraft.world.level.Level level,
+            net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
+        if (player.isSpectator() || !player.isSecondaryUseActive()) {
+            return net.minecraft.world.InteractionResult.PASS;
+        }
+        ItemStack stack = player.getItemInHand(hand);
+        if (stack.isEmpty()) {
+            return net.minecraft.world.InteractionResult.PASS;
+        }
+        net.minecraft.core.BlockPos pos = hit.getBlockPos();
+        if (!(level.getBlockEntity(pos) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock)
+                || !dock.hasStoredDeepNull()) {
+            return net.minecraft.world.InteractionResult.PASS;
+        }
+        return level.getBlockState(pos).useItemOn(stack, level, player, hand, hit);
     }
 
     public static void markPlayerTossedItem(Player player, ItemEntity itemEntity) {
