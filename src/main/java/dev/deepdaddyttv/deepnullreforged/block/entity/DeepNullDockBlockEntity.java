@@ -31,16 +31,16 @@ import org.jetbrains.annotations.Nullable;
 public class DeepNullDockBlockEntity extends BlockEntity {
     private static final String STORED_DANK_TAG = "StoredDeepNull";
     private static final String GENERATOR_BUFFER_TAG = "GeneratorBuffer";
+    private static final String AUTO_EXPORT_TAG = "AutoExport";
     private static final int EMPTY_DOCK_SLOT = 0;
     private static final int GENERATOR_BUFFER_SLOT = 0;
 
     private ItemStack storedDeepNull = ItemStack.EMPTY;
     private ItemStack generatorBuffer = ItemStack.EMPTY;
+    private boolean autoExportEnabled;
     private final IItemHandler automationHandler = new DockAutomationHandler(this);
     private final DockTransferStorages transferStorages = new DockTransferStorages(this);
 
-    public record DockState(ItemStack storedDeepNull, ItemStack generatorBuffer) {
-    }
 
     public DeepNullDockBlockEntity(BlockPos pos, BlockState blockState) {
         super(ModBlockEntities.DEEP_NULL_DOCK.get(), pos, blockState);
@@ -103,16 +103,6 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return transferStorages;
     }
 
-    public DockState snapshotState() {
-        return new DockState(storedDeepNull.copy(), generatorBuffer.copy());
-    }
-
-    public void restoreState(DockState state) {
-        storedDeepNull = state.storedDeepNull().copy();
-        generatorBuffer = state.generatorBuffer().copy();
-        setChangedAndSync(false);
-    }
-
     public boolean exposesGeneratorBuffer() {
         DeepNullInventory inventory = createInventory();
         return inventory != null && inventory.isFluidOnly() && hasGeneratorUpgrade(inventory);
@@ -120,6 +110,34 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     public ItemStack getGeneratorBuffer() {
         return generatorBuffer;
+    }
+
+    public boolean isAutoExportEnabled() {
+        return autoExportEnabled;
+    }
+
+    public void setAutoExportEnabled(boolean enabled) {
+        if (autoExportEnabled == enabled) {
+            return;
+        }
+        autoExportEnabled = enabled;
+        setChangedAndSync(true);
+    }
+
+    public boolean toggleAutoExport() {
+        setAutoExportEnabled(!autoExportEnabled);
+        return autoExportEnabled;
+    }
+
+    public DockState snapshotState() {
+        return new DockState(storedDeepNull.copy(), generatorBuffer.copy(), autoExportEnabled);
+    }
+
+    public void restoreState(DockState state) {
+        this.storedDeepNull = state.storedDeepNull().copy();
+        this.generatorBuffer = state.generatorBuffer().copy();
+        this.autoExportEnabled = state.autoExportEnabled();
+        setChangedAndSync(false);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, DeepNullDockBlockEntity dock) {
@@ -189,6 +207,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         if (!generatorBuffer.isEmpty()) {
             output.store(GENERATOR_BUFFER_TAG, ItemStack.OPTIONAL_CODEC, generatorBuffer);
         }
+        output.putBoolean(AUTO_EXPORT_TAG, autoExportEnabled);
     }
 
     @Override
@@ -198,6 +217,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 .orElse(ItemStack.EMPTY);
         generatorBuffer = input.read(GENERATOR_BUFFER_TAG, ItemStack.OPTIONAL_CODEC)
                 .orElse(ItemStack.EMPTY);
+        autoExportEnabled = input.getBooleanOr(AUTO_EXPORT_TAG, false);
     }
 
     @Override
@@ -302,7 +322,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     private void pushGeneratorBuffer(Level level, BlockPos pos) {
-        if (!exposesGeneratorBuffer() || generatorBuffer.isEmpty()) {
+        if (!autoExportEnabled || !exposesGeneratorBuffer() || generatorBuffer.isEmpty()) {
             return;
         }
 
@@ -339,6 +359,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     private static boolean hasGeneratorUpgrade(DeepNullInventory inventory) {
         return inventory.hasStoneGeneratorUpgrade() || inventory.hasObsidianGeneratorUpgrade();
+    }
+
+    public record DockState(ItemStack storedDeepNull, ItemStack generatorBuffer, boolean autoExportEnabled) {
     }
 
     private static final class DockAutomationHandler implements IItemHandlerModifiable {
@@ -398,6 +421,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            if (!dock.autoExportEnabled) {
+                return ItemStack.EMPTY;
+            }
             DeepNullInventory inventory = dock.createInventory();
             if (inventory == null) {
                 return ItemStack.EMPTY;
