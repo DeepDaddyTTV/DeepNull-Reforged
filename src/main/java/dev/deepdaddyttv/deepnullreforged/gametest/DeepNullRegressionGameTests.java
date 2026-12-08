@@ -1127,6 +1127,37 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dock_crouch_click_with_item_in_hand_takes_the_docked_null(GameTestHelper helper) {
+        BlockPos relativePos = new BlockPos(1, 1, 1);
+        helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
+        BlockPos pos = helper.absolutePos(relativePos);
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(pos);
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        ItemStack head = new ItemStack(Items.CREEPER_HEAD);
+        player.setItemInHand(InteractionHand.MAIN_HAND, head);
+        player.setShiftKeyDown(true);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        try {
+            // Goes through the real interaction path, which skips block use when sneaking with an item.
+            GameTestAsserts.assertTrue(helper, player.gameMode.useItemOn(player, helper.getLevel(), head,
+                    InteractionHand.MAIN_HAND, hit).consumesAction(), "Crouch click with an item must reach the dock");
+            GameTestAsserts.assertFalse(helper, dock.hasStoredDeepNull(), "The docked Null comes out");
+            GameTestAsserts.assertTrue(helper, helper.getLevel().getBlockState(pos.above()).isAir(), "The held creeper head is not placed");
+            GameTestAsserts.assertTrue(helper, player.getMainHandItem().is(Items.CREEPER_HEAD), "The creeper head stays in hand");
+            boolean gotNull = false;
+            for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+                gotNull |= player.getInventory().getItem(slot).getItem() instanceof DeepNullItem;
+            }
+            GameTestAsserts.assertTrue(helper, gotNull, "The player gets the Null");
+        } finally {
+            player.setShiftKeyDown(false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void dock_empty_hand_crouch_click_preserves_docked_null(GameTestHelper helper) {
         assertDockEmptyHandToggle(helper, true);
     }
