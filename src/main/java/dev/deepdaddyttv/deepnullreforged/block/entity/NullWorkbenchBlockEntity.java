@@ -528,6 +528,9 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             return null;
         }
         ItemStack result = recipe.result().copy();
+        if (source.hasCustomHoverName()) {
+            result.setHoverName(source.getHoverName());
+        }
         DeepNullInventory resultInventory = new DeepNullInventory(dampNullItem.tier(), result, level.registryAccess(), null);
         IItemHandlerModifiable from = sourceInventory.getUpgradeHandler();
         IItemHandlerModifiable to = resultInventory.getUpgradeHandler();
