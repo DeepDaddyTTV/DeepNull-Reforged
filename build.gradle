@@ -62,6 +62,8 @@ dependencies {
     }
 
     modCompileOnly("me.shedaniel:RoughlyEnoughItems-api:${rei_version}") { transitive = false }
+    // REI's widget API uses Point and Rectangle from Cloth's basic-math.
+    modCompileOnly("me.shedaniel.cloth:basic-math:0.5.1") { transitive = false }
     compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
     implementation 'com.electronwill.night-config:core:3.6.5'
     implementation 'com.electronwill.night-config:toml:3.6.5'

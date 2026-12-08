@@ -1,3 +1,23 @@
 {
-  "parent": "deepnullreforged:item/deep_null_base_6"
+  "parent": "deepnullreforged:item/deep_null_base_6",
+  "overrides": [
+    {
+      "predicate": {
+        "deepnullreforged:style": 0.1
+      },
+      "model": "deepnullreforged:item/deep_null_styled"
+    },
+    {
+      "predicate": {
+        "deepnullreforged:style": 0.2
+      },
+      "model": "deepnullreforged:item/deep_null_creeper_styled"
+    },
+    {
+      "predicate": {
+        "deepnullreforged:style": 0.3
+      },
+      "model": "deepnullreforged:item/deep_null_pickaxe_styled"
+    }
+  ]
 }
