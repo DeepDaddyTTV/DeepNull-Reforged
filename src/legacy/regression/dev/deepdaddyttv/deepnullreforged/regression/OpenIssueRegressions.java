@@ -397,7 +397,12 @@ public final class OpenIssueRegressions implements IDataProvider {
         require(handler.setCustomExtractionMinimum(0, 16) && handler.getExtractionMode(0)
                 == dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_16, "16 did not snap to Keep 16");
         handler.extractItemIgnoreExtractionMode(0, 10, false);
-        require(handler.getExtractionMode(0) == dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_1, "emptied slot kept its mode");
+        require(handler.getExtractionMode(0) == dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_16, "emptied slot forgot its mode");
+        handler.setCustomExtractionMinimum(0, 5);
+        DeepNullItemHandler reopened = ((DeepNullItem) bag.getItem()).createHandler(ItemStack.of(bag.save(new CompoundNBT())));
+        require(reopened.getExtractionMinimum(0) == 5, "empty slot's custom amount lost on reload");
+        reopened.insertItem(0, new ItemStack(Items.DIRT, 20), false);
+        require(reopened.extractItem(0, 64, true).getCount() == 15, "refilled slot ignored the remembered amount");
     }
     private void extractionPaths() {
         PlayerEntity player = player();
@@ -683,6 +688,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         DeepNullItemHandler sourceHandler = ((DeepNullItem) source.getItem()).createHandler(source);
         sourceHandler.insertItem(3, new ItemStack(Items.COBBLESTONE, 100), false);
         sourceHandler.setExtractionMode(3, dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_ALL);
+        sourceHandler.setExtractionMode(5, dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_64);
         source.getOrCreateTag().putInt(DeepNullItem.SELECTED_SLOT_TAG, 3);
         DeepNullData.setFlag(source, DeepNullData.AUTO_PICKUP, false);
         DeepNullStyle.setStyle(source, 0x123456, 0x654321, StyleGlassVariant.PICKAXE);
@@ -711,6 +717,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         DeepNullItemHandler restoredHandler = ((DeepNullItem) restored.getItem()).createHandler(restored);
         require(restoredHandler.getStackInSlot(3).getItem() == Items.DIRT && restoredHandler.getStackInSlot(3).getCount() == 7, "restore changed contents");
         require(restoredHandler.getExtractionMode(3) == dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_ALL, "extraction mode not restored");
+        require(restoredHandler.getExtractionMode(5) == dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_64, "mode on an empty slot not restored");
         require(restored.getTag().getInt(DeepNullItem.SELECTED_SLOT_TAG) == 3 && !DeepNullData.isAutoPickupEnabled(restored), "toggles not restored");
         require(DeepNullStyle.frameColor(restored) == 0x123456 && DeepNullStyle.variant(restored) == StyleGlassVariant.PICKAXE, "style not restored");
         require(SynchronizerItem.hasConfiguration(items.getStackInSlot(8)), "restore used up the Synchronizer settings");
