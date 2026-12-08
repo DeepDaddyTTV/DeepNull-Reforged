@@ -142,6 +142,8 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     @Override
     protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
         guiGraphics.blit(backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        TitleBarDecoration.coverForTitle(guiGraphics, backgroundTexture, leftPos, topPos, TitleBarDecoration.STANDARD_X,
+                titleLabelX, Math.min(font.width(title), titleRoom()));
         renderSelectedTank(guiGraphics);
         renderTankContents(guiGraphics);
         renderTankActionContents(guiGraphics);
@@ -156,9 +158,12 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
 
     @Override
     protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        InfoPanelScroll.fittedText(guiGraphics, font, title, titleLabelX, titleLabelY,
-                shortcutController.titleWidthClearOfRail(leftPos, topPos, imageWidth, imageHeight, SHORTCUT_ACTIONS,
-                        getInfoPanelArea(), titleLabelX, titleLabelY, font.lineHeight), 0xFFFFFFFF);
+        InfoPanelScroll.fittedText(guiGraphics, font, title, titleLabelX, titleLabelY, titleRoom(), 0xFFFFFFFF);
+    }
+
+    private int titleRoom() {
+        return shortcutController.titleWidthClearOfRail(leftPos, topPos, imageWidth, imageHeight, SHORTCUT_ACTIONS,
+                getInfoPanelArea(), titleLabelX, titleLabelY, font.lineHeight);
     }
 
     @Override
