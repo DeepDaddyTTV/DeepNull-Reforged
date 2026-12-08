@@ -62,9 +62,20 @@ public final class DeepNullReforged {
                 @Override
                 public void run() {
                     ScreenManager.register(ModContent.DEEP_NULL_MENU.get(), DeepNullScreen::new);
+                    ScreenManager.register(ModContent.NULL_WORKBENCH_MENU.get(), dev.deepdaddyttv.deepnullreforged.client.NullWorkbenchScreen::new);
+                    net.minecraftforge.fml.client.registry.ClientRegistry.bindTileEntityRenderer(ModContent.NULL_WORKBENCH_TILE.get(),
+                            dev.deepdaddyttv.deepnullreforged.client.render.NullWorkbenchRenderer::new);
+                    net.minecraft.client.renderer.RenderTypeLookup.setRenderLayer(ModContent.NULL_WORKBENCH.get(),
+                            net.minecraft.client.renderer.RenderType.translucent());
+                    dev.deepdaddyttv.deepnullreforged.client.DeepNullStyleClient.registerModelProperties();
                     dev.deepdaddyttv.deepnullreforged.client.ClientKeys.register();
                 }
             });
+        }
+
+        @net.minecraftforge.eventbus.api.SubscribeEvent
+        public static void onItemColors(net.minecraftforge.client.event.ColorHandlerEvent.Item event) {
+            dev.deepdaddyttv.deepnullreforged.client.DeepNullStyleClient.registerColors(event.getItemColors());
         }
     }
 }

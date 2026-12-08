@@ -3,6 +3,11 @@ package dev.deepdaddyttv.deepnullreforged.regression;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullStyle;
+import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
+import dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem;
+import net.minecraft.block.BlockState;
 import dev.deepdaddyttv.deepnullreforged.capability.DampNullFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -84,6 +89,10 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "modes/extraction keeps back the slot amount and persists", this::extractionModes);
         check(failures, "modes/shift-click and dock automation keep the extraction amount", this::extractionPaths);
         check(failures, "modes/slot clicks cycle extraction and placement, placement gates use", this::modeClicks);
+        check(failures, "workbench/craft tab makes Nulls, panels and DampNulls", this::workbenchCraft);
+        check(failures, "workbench/sync backs up and restores settings, keeps contents", this::workbenchSync);
+        check(failures, "workbench/style applies colours and glass, reset clears them", this::workbenchStyle);
+        check(failures, "workbench/automation fills inputs, empties output, simulations change nothing", this::workbenchAutomation);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
         java.nio.file.Files.createDirectories(report.getParent());
@@ -610,5 +619,132 @@ public final class OpenIssueRegressions implements IDataProvider {
             ModContent.DEEP_NULL_DOCK.get().onRemove(ModContent.DEEP_NULL_DOCK.get().defaultBlockState(), world, BlockPos.ZERO, Blocks.AIR.defaultBlockState(), false);
             verify(world, times(1)).addFreshEntity(any(Entity.class));
         }
+    }
+
+    // ---- Null Workbench ----
+    private static NullWorkbenchBlockEntity workbench() {
+        BlockState state = ModContent.NULL_WORKBENCH.get().defaultBlockState();
+        World level = mock(World.class);
+        when(level.getBlockState(any(BlockPos.class))).thenReturn(state);
+        NullWorkbenchBlockEntity bench = new NullWorkbenchBlockEntity();
+        bench.setLevelAndPosition(level, BlockPos.ZERO);
+        field(bench, TileEntity.class, "blockState", state);
+        return bench;
+    }
+    private static void tick(NullWorkbenchBlockEntity bench, int ticks) {
+        for (int i = 0; i < ticks; i++) bench.tick();
+    }
+    private void workbenchCraft() {
+        NullWorkbenchBlockEntity bench = workbench();
+        IItemHandler items = bench.getItemHandler();
+        items.insertItem(0, new ItemStack(Items.REDSTONE, 20), false);
+        items.insertItem(1, new ItemStack(Items.COAL_BLOCK, 10), false);
+        items.insertItem(2, new ItemStack(Items.GLASS), false);
+        items.insertItem(3, new ItemStack(Items.RED_DYE), false);
+        tick(bench, 71);
+        require(items.getStackInSlot(4).isEmpty() && bench.getCraftProgress() == 71, "crafted before 72 ticks");
+        tick(bench, 1);
+        require(items.getStackInSlot(4).getItem() == ModContent.DEEP_NULLS[0].get(), "no Redstone DeepNull made");
+        require(items.getStackInSlot(0).getCount() == 4 && items.getStackInSlot(1).isEmpty()
+                && items.getStackInSlot(2).isEmpty() && items.getStackInSlot(3).isEmpty(), "wrong ingredients used");
+        tick(bench, 100);
+        require(items.getStackInSlot(4).getCount() == 1, "crafted without a full recipe");
+        items.extractItem(4, 1, false);
+        items.insertItem(0, new ItemStack(ModContent.DEEP_NULLS[2].get()), false);
+        ((net.minecraftforge.items.IItemHandlerModifiable) items).setStackInSlot(0, new ItemStack(ModContent.DEEP_NULLS[2].get()));
+        items.insertItem(1, new ItemStack(ModContent.UPGRADES.get("fluid_upgrade").get()), false);
+        tick(bench, 72);
+        require(items.getStackInSlot(4).getItem() == ModContent.DAMP_NULLS[2].get(), "no Iron DampNull made");
+        items.insertItem(0, new ItemStack(Items.DIAMOND, 16), false);
+        items.insertItem(1, new ItemStack(Items.COAL_BLOCK, 10), false);
+        items.insertItem(2, new ItemStack(Items.GLASS_PANE), false);
+        items.insertItem(3, new ItemStack(Items.CYAN_DYE), false);
+        tick(bench, 72);
+        require(items.getStackInSlot(4).getItem() == ModContent.DAMP_NULLS[2].get(), "crafted onto a different output");
+        items.extractItem(4, 1, false);
+        tick(bench, 72);
+        require(items.getStackInSlot(4).getItem() == ModContent.PANELS[4].get() && items.getStackInSlot(4).getCount() == 5, "no Diamond panels made");
+    }
+    private void workbenchSync() {
+        NullWorkbenchBlockEntity bench = workbench();
+        IItemHandler items = bench.getItemHandler();
+        ItemStack source = new ItemStack(ModContent.DEEP_NULLS[4].get());
+        DeepNullItemHandler sourceHandler = ((DeepNullItem) source.getItem()).createHandler(source);
+        sourceHandler.insertItem(3, new ItemStack(Items.COBBLESTONE, 100), false);
+        sourceHandler.setExtractionMode(3, dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_ALL);
+        source.getOrCreateTag().putInt(DeepNullItem.SELECTED_SLOT_TAG, 3);
+        DeepNullData.setFlag(source, DeepNullData.AUTO_PICKUP, false);
+        DeepNullStyle.setStyle(source, 0x123456, 0x654321, StyleGlassVariant.PICKAXE);
+        require(!items.insertItem(5, new ItemStack(Items.DIRT), true).isEmpty(), "Null slot took dirt");
+        items.insertItem(5, source.copy(), false);
+        items.insertItem(6, new ItemStack(ModContent.SYNCHRONIZER.get()), false);
+        require(!bench.canRestore() && bench.startBackup(), "backup did not start");
+        tick(bench, 60);
+        ItemStack synchronizer = items.getStackInSlot(8);
+        require(SynchronizerItem.hasConfiguration(synchronizer) && SynchronizerItem.matchesNullType(synchronizer, false), "Synchronizer holds no DeepNull settings");
+        require(ItemStack.matches(items.getStackInSlot(7), source), "backup changed the Null");
+        require(items.getStackInSlot(5).isEmpty() && items.getStackInSlot(6).isEmpty(), "inputs not moved to outputs");
+
+        ItemStack target = new ItemStack(ModContent.DEEP_NULLS[4].get());
+        DeepNullItemHandler targetHandler = ((DeepNullItem) target.getItem()).createHandler(target);
+        targetHandler.insertItem(3, new ItemStack(Items.DIRT, 7), false);
+        ((net.minecraftforge.items.IItemHandlerModifiable) items).setStackInSlot(8, ItemStack.EMPTY);
+        ((net.minecraftforge.items.IItemHandlerModifiable) items).setStackInSlot(7, ItemStack.EMPTY);
+        items.insertItem(5, target, false);
+        items.insertItem(6, synchronizer.copy(), false);
+        require(bench.startRestore(), "restore did not start");
+        tick(bench, 59);
+        require(items.getStackInSlot(7).isEmpty(), "restore finished early");
+        tick(bench, 1);
+        ItemStack restored = items.getStackInSlot(7);
+        DeepNullItemHandler restoredHandler = ((DeepNullItem) restored.getItem()).createHandler(restored);
+        require(restoredHandler.getStackInSlot(3).getItem() == Items.DIRT && restoredHandler.getStackInSlot(3).getCount() == 7, "restore changed contents");
+        require(restoredHandler.getExtractionMode(3) == dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_ALL, "extraction mode not restored");
+        require(restored.getTag().getInt(DeepNullItem.SELECTED_SLOT_TAG) == 3 && !DeepNullData.isAutoPickupEnabled(restored), "toggles not restored");
+        require(DeepNullStyle.frameColor(restored) == 0x123456 && DeepNullStyle.variant(restored) == StyleGlassVariant.PICKAXE, "style not restored");
+        require(SynchronizerItem.hasConfiguration(items.getStackInSlot(8)), "restore used up the Synchronizer settings");
+
+        ItemStack damp = new ItemStack(ModContent.DAMP_NULLS[4].get());
+        ((net.minecraftforge.items.IItemHandlerModifiable) items).setStackInSlot(7, ItemStack.EMPTY);
+        ((net.minecraftforge.items.IItemHandlerModifiable) items).setStackInSlot(6, items.getStackInSlot(8).copy());
+        ((net.minecraftforge.items.IItemHandlerModifiable) items).setStackInSlot(8, ItemStack.EMPTY);
+        items.insertItem(5, damp, false);
+        require(!bench.canRestore(), "DeepNull settings restore onto a DampNull");
+    }
+    private void workbenchStyle() {
+        NullWorkbenchBlockEntity bench = workbench();
+        IItemHandler items = bench.getItemHandler();
+        items.insertItem(5, new ItemStack(ModContent.DEEP_NULLS[1].get()), false);
+        require(DeepNullStyle.modelValue(items.getStackInSlot(5)) == 0.0F, "plain Null uses styled model");
+        require(!items.insertItem(9, new ItemStack(Items.DIRT), true).isEmpty(), "style slot took dirt");
+        items.insertItem(9, new ItemStack(Items.CREEPER_HEAD, 2), false);
+        require(bench.applyStyleColors(0xFF0000, 0x00FF00), "style not applied");
+        ItemStack styled = items.getStackInSlot(5);
+        require(DeepNullStyle.variant(styled) == StyleGlassVariant.CREEPER && DeepNullStyle.glassColor(styled) == 0x00FF00
+                && DeepNullStyle.modelValue(styled) == StyleGlassVariant.CREEPER.modelValue(), "creeper style missing");
+        require(items.getStackInSlot(9).getCount() == 1, "modifier not consumed once");
+        require(bench.resetStyleColors() && !DeepNullStyle.hasCustomStyle(items.getStackInSlot(5)) && !items.getStackInSlot(5).hasTag(), "reset left style data");
+        ((net.minecraftforge.items.IItemHandlerModifiable) items).setStackInSlot(5, new ItemStack(ModContent.DAMP_NULLS[1].get()));
+        require(!bench.applyStyleColors(0xFF0000, 0x00FF00), "creeper glass applied to a DampNull");
+        ((net.minecraftforge.items.IItemHandlerModifiable) items).setStackInSlot(9, new ItemStack(Items.COD));
+        require(bench.applyStyleColors(0xFFFFFF, 0x0000FF) && DeepNullStyle.variant(items.getStackInSlot(5)) == StyleGlassVariant.FISH, "fish glass missing");
+    }
+    private void workbenchAutomation() {
+        NullWorkbenchBlockEntity bench = workbench();
+        IItemHandler items = bench.getItemHandler();
+        IItemHandler automation = bench.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, Direction.DOWN).orElseThrow(AssertionError::new);
+        require(automation.insertItem(0, new ItemStack(Items.REDSTONE, 16), false).isEmpty(), "inputs refused redstone");
+        require(automation.insertItem(1, new ItemStack(Items.COAL_BLOCK, 10), false).isEmpty(), "inputs refused coal");
+        automation.insertItem(2, new ItemStack(Items.GLASS), false);
+        automation.insertItem(3, new ItemStack(Items.RED_DYE), false);
+        require(!automation.insertItem(4, new ItemStack(Items.REDSTONE), false).isEmpty(), "automation inserted into the output");
+        tick(bench, 30);
+        automation.insertItem(0, new ItemStack(Items.REDSTONE), true);
+        require(bench.getCraftProgress() == 30 && items.getStackInSlot(0).getCount() == 16, "simulated insert changed the machine");
+        tick(bench, 42);
+        require(automation.extractItem(4, 1, false).getItem() == ModContent.DEEP_NULLS[0].get(), "output not extractable");
+        require(items.getStackInSlot(4).isEmpty(), "output still present");
+        items.insertItem(5, new ItemStack(ModContent.DEEP_NULLS[0].get()), false);
+        require(automation.getSlots() == 5 && automation.extractItem(5, 1, false).isEmpty(), "automation pulled the styled Null");
     }
 }
