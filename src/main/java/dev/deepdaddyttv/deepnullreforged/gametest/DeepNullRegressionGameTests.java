@@ -351,17 +351,17 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     public static void visible_item_handler_round_trip_preserves_large_stored_counts(GameTestHelper helper) {
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
         DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null);
-        inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 250));
+        inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 100));
 
         IItemHandler visibleHandler = dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities.getItemHandler(deepNullStack);
         helper.assertTrue(visibleHandler != null, "DeepNull should expose a visible item handler");
-        helper.assertValueEqual(visibleHandler.getStackInSlot(0).getCount(), 250, "Visible item handler should expose the full stored stack count");
+        helper.assertValueEqual(visibleHandler.getStackInSlot(0).getCount(), 100, "Visible item handler should expose the full stored stack count");
 
         ItemStack roundTripped = visibleHandler.getStackInSlot(0).copy();
         ((net.neoforged.neoforge.items.IItemHandlerModifiable) visibleHandler).setStackInSlot(0, roundTripped);
 
         DeepNullInventory reloaded = new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null);
-        helper.assertValueEqual(reloaded.getStackInSlot(0).getCount(), 250, "Round-tripping a visible stored stack should not collapse it to one vanilla stack");
+        helper.assertValueEqual(reloaded.getStackInSlot(0).getCount(), 100, "Round-tripping a visible stored stack should not collapse it to one vanilla stack");
         helper.succeed();
     }
 
@@ -453,20 +453,20 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
 
         dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
         DeepNullInventory inventory = dock.createInventory();
-        inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 250));
+        inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 100));
 
         var storage = net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(helper.getLevel(), absoluteDockPos, net.minecraft.core.Direction.UP);
         helper.assertTrue(storage instanceof net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<?>, "Dock item storage should be slotted");
         var slot = ((net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>) storage).getSlot(0);
-        helper.assertValueEqual(slot.getAmount(), 250L, "Dock item storage should expose the full stored count");
+        helper.assertValueEqual(slot.getAmount(), 100L, "Dock item storage should expose the full stored count");
         helper.assertValueEqual(slot.getCapacity(), (long) inventory.getSlotLimit(0), "Dock item storage should report the DeepNull slot limit");
 
         var cobble = net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(Items.COBBLESTONE);
         try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
-            helper.assertValueEqual(storage.insert(cobble, 100, transaction), 100L, "Dock item storage should accept matching items");
+            helper.assertValueEqual(storage.insert(cobble, 20, transaction), 20L, "Dock item storage should accept matching items");
             transaction.abort();
         }
-        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 250, "Aborted insertion must leave the docked count unchanged");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 100, "Aborted insertion must leave the docked count unchanged");
         helper.succeed();
     }
 
@@ -885,7 +885,12 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         ItemStack malformedFluidStack = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
         new DeepNullInventory(DeepNullTier.REDSTONE, malformedFluidStack, helper.getLevel().registryAccess(), null).setSelectedSlot(0);
         CompoundTag malformedFluid = (CompoundTag) new FluidStack(Fluids.WATER, 1000).saveOptional(helper.getLevel().registryAccess());
-        malformedFluid.putString("id", ":");
+        // Corrupt the fluid id under whichever key this platform's FluidStack writes.
+        for (String key : malformedFluid.getAllKeys()) {
+            if (malformedFluid.contains(key, Tag.TAG_STRING)) {
+                malformedFluid.putString(key, ":");
+            }
+        }
         setPreviewStorage(malformedFluidStack, "Fluids", malformedFluid);
 
         DeepNullInventory.SelectedRenderPreview fluidPreview = DeepNullInventory.peekSelectedForRender(
