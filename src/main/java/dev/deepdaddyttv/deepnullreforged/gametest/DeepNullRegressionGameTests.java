@@ -929,6 +929,57 @@ public final class DeepNullRegressionGameTests {
         });
     }
 
+    public static void docked_stoneworks_ignores_a_nearby_players_dampnull(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 1, 1);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        DeepNullInventory docked = dock.createInventory();
+        docked.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.STONEWORKS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.STONEWORKS));
+        docked.setStoneworksTargetStacks(4);
+        docked.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        docked.setStoneworksMonitoring(StoneworksMaterial.CLAY, true);
+
+        // A player three blocks away carries a water DampNull and, in its own slot, a Stoneworks Null.
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        BlockPos near = helper.absolutePos(new BlockPos(4, 1, 1));
+        player.setPos(near.getX() + 0.5D, near.getY(), near.getZ() + 0.5D);
+        ItemStack damp = DeepNullGameTestSupport.dampNullStack(DeepNullTier.EMERALD);
+        new DeepNullInventory(DeepNullTier.EMERALD, damp, helper.getLevel().registryAccess(), null)
+                .fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+        player.getInventory().setItem(0, damp);
+        ItemStack carried = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        DeepNullInventory carriedInventory = new DeepNullInventory(DeepNullTier.EMERALD, carried, helper.getLevel().registryAccess(), null);
+        carriedInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.STONEWORKS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.STONEWORKS));
+        carriedInventory.setStoneworksTargetStacks(4);
+        carriedInventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        carriedInventory.setStoneworksMonitoring(StoneworksMaterial.CLAY, true);
+        player.getInventory().setItem(1, carried);
+
+        for (int tick = 1; tick <= 45; tick++) {
+            helper.runAfterDelay(tick, () -> {
+                for (int slot = 0; slot < 2; slot++) {
+                    ItemStack stack = player.getInventory().getItem(slot);
+                    stack.getItem().inventoryTick(stack, helper.getLevel(), player, null);
+                }
+            });
+        }
+        helper.runAfterDelay(46, () -> {
+            helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(dock.createInventory(), Items.CLAY), 0,
+                    "A docked Stoneworks Null never draws water from a nearby player");
+            helper.assertTrue(DeepNullGameTestSupport.storedItemCount(dock.createInventory(), Items.DIRT) > 0, "The dock still makes dirt");
+            ItemStack carriedNow = player.getInventory().getItem(1);
+            int carriedClay = DeepNullGameTestSupport.storedItemCount(
+                    new DeepNullInventory(DeepNullTier.EMERALD, carriedNow, helper.getLevel().registryAccess(), null), Items.CLAY);
+            helper.assertTrue(carriedClay > 0, "A carried Stoneworks Null uses its own player's DampNull");
+            int water = new DeepNullInventory(DeepNullTier.EMERALD, player.getInventory().getItem(0), helper.getLevel().registryAccess(), null)
+                    .getFluidInSlot(0).getAmount();
+            helper.assertValueEqual(water, FluidType.BUCKET_VOLUME - carriedClay * DeepNullInventory.STONEWORKS_CLAY_WATER,
+                    "Only the carried Null's clay used the player's water");
+            helper.succeed();
+        });
+    }
+
     public static void stoneworks_target_allows_full_integer_range(GameTestHelper helper) {
         DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.EMERALD);
         inventory.setStoneworksTargetStacks(Integer.MAX_VALUE);
