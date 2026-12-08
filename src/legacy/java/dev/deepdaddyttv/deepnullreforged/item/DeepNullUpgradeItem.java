@@ -24,6 +24,12 @@ public class DeepNullUpgradeItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable World world, List<ITextComponent> tooltip, ITooltipFlag flag) {
-        tooltip.add(new TranslationTextComponent("upgrade." + upgradeId + ".desc"));
+        ITextComponent description = new TranslationTextComponent("upgrade." + upgradeId + ".desc");
+        // Tooltips are built on the client; 1.16.5 does not wrap them on its own (main-line wrapping).
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
+            dev.deepdaddyttv.deepnullreforged.client.TooltipWrap.add(tooltip, description);
+        } else {
+            tooltip.add(description);
+        }
     }
 }
