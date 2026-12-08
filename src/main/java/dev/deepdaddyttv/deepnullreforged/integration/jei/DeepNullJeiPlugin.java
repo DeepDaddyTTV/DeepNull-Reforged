@@ -36,7 +36,6 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.MenuType;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -102,14 +101,14 @@ public final class DeepNullJeiPlugin implements IModPlugin {
             @Override
             public List<Rect2i> getGuiExtraAreas(DeepNullScreen screen) {
                 Rect2i area = screen.getInfoPanelArea();
-                return area == null ? Collections.emptyList() : List.of(area);
+                return area == null ? List.of(screen.getShortcutRailArea()) : List.of(area, screen.getShortcutRailArea());
             }
         });
         registration.addGuiContainerHandler(DeepNullFluidScreen.class, new mezz.jei.api.gui.handlers.IGuiContainerHandler<>() {
             @Override
             public List<Rect2i> getGuiExtraAreas(DeepNullFluidScreen screen) {
                 Rect2i area = screen.getInfoPanelArea();
-                return area == null ? Collections.emptyList() : List.of(area);
+                return area == null ? List.of(screen.getShortcutRailArea()) : List.of(area, screen.getShortcutRailArea());
             }
         });
     }

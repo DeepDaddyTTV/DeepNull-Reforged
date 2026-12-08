@@ -70,19 +70,20 @@ public class DeepNullMenu extends AbstractContainerMenu {
             BlockPos dockPos,
             int syncedUpgradeMask,
             int syncedEnergyStored,
-            boolean syncedChargingEnabled
+            boolean syncedChargingEnabled,
+            ItemStack expectedItem
     ) {
         public static final StreamCodec<RegistryFriendlyByteBuf, OpenData> STREAM_CODEC = StreamCodec.of(
                 OpenData::encode,
                 OpenData::decode
         );
 
-        public static OpenData forItem(DeepNullTier tier, ViewMode viewMode, int inventorySlot, int upgradeMask, int energyStored, boolean chargingEnabled, BlockPos dockPos) {
-            return new OpenData(SourceType.ITEM.ordinal(), viewMode.ordinal(), tier.ordinalId(), inventorySlot, dockPos, upgradeMask, energyStored, chargingEnabled);
+        public static OpenData forItem(DeepNullTier tier, ViewMode viewMode, int inventorySlot, int upgradeMask, int energyStored, boolean chargingEnabled, BlockPos dockPos, ItemStack expectedItem) {
+            return new OpenData(SourceType.ITEM.ordinal(), viewMode.ordinal(), tier.ordinalId(), inventorySlot, dockPos, upgradeMask, energyStored, chargingEnabled, expectedItem);
         }
 
-        public static OpenData forDock(DeepNullTier tier, ViewMode viewMode, BlockPos dockPos, int upgradeMask, int energyStored, boolean chargingEnabled) {
-            return new OpenData(SourceType.DOCK.ordinal(), viewMode.ordinal(), tier.ordinalId(), -1, dockPos, upgradeMask, energyStored, chargingEnabled);
+        public static OpenData forDock(DeepNullTier tier, ViewMode viewMode, BlockPos dockPos, int upgradeMask, int energyStored, boolean chargingEnabled, ItemStack expectedItem) {
+            return new OpenData(SourceType.DOCK.ordinal(), viewMode.ordinal(), tier.ordinalId(), -1, dockPos, upgradeMask, energyStored, chargingEnabled, expectedItem);
         }
 
         public SourceType sourceType() {
@@ -108,6 +109,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
             ByteBufCodecs.VAR_INT.encode(buffer, data.syncedUpgradeMask);
             ByteBufCodecs.VAR_INT.encode(buffer, data.syncedEnergyStored);
             ByteBufCodecs.BOOL.encode(buffer, data.syncedChargingEnabled);
+            ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, data.expectedItem);
         }
 
         private static OpenData decode(RegistryFriendlyByteBuf buffer) {
@@ -119,7 +121,8 @@ public class DeepNullMenu extends AbstractContainerMenu {
                     BlockPos.STREAM_CODEC.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
-                    ByteBufCodecs.BOOL.decode(buffer)
+                    ByteBufCodecs.BOOL.decode(buffer),
+                    ItemStack.OPTIONAL_STREAM_CODEC.decode(buffer)
             );
         }
     }
@@ -165,7 +168,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 null,
                 upgradeMask(inventory),
                 inventory.getEnergyStored(),
-                inventory.isChargingEnabled()
+                inventory.isChargingEnabled(), ItemStack.EMPTY
         );
     }
 
@@ -186,7 +189,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 dock.getBlockPos(),
                 inventory == null ? 0 : upgradeMask(inventory),
                 inventory == null ? 0 : inventory.getEnergyStored(),
-                inventory != null && inventory.isChargingEnabled()
+                inventory != null && inventory.isChargingEnabled(), ItemStack.EMPTY
         );
     }
 
@@ -202,7 +205,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 openData.dockPos(),
                 openData.syncedUpgradeMask(),
                 openData.syncedEnergyStored(),
-                openData.syncedChargingEnabled()
+                openData.syncedChargingEnabled(), openData.expectedItem()
         );
     }
 
@@ -217,7 +220,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
             @Nullable BlockPos dockPos,
             int syncedUpgradeMask,
             int syncedEnergyStored,
-            boolean syncedChargingEnabled
+            boolean syncedChargingEnabled, ItemStack expectedItem
     ) {
         super(ModMenus.DEEP_NULL_MENU.get(), containerId);
         this.sourceType = sourceType;
@@ -226,7 +229,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
         this.inventorySlot = inventorySlot;
         this.dockPos = dockPos;
         this.dankInventory = inventory == null
-                ? resolveClientInventory(playerInventory, sourceType, tier, inventorySlot, dockPos)
+                ? resolveClientInventory(playerInventory, sourceType, tier, inventorySlot, dockPos, expectedItem)
                 : inventory;
         this.visibleUpgradeTypes = resolveVisibleUpgradeTypes();
         this.fluidSlotContainer = new SimpleContainer(tier.slotCount());
@@ -946,13 +949,14 @@ public class DeepNullMenu extends AbstractContainerMenu {
         }
 
         if (isFluidStorageView()) {
-            ItemStack updated = tryStoreFluidFromContainer(stackInSlot, -1, true);
-            if (ItemStack.matches(updated, stackInSlot)) {
+            FluidDeposit deposit = tryStoreFluidFromContainer(stackInSlot, -1, true);
+            if (deposit == null) {
                 return ItemStack.EMPTY;
             }
-            slot.set(updated);
+            slot.set(deposit.remaining());
+            deposit.returnOverflow(player);
             slot.setChanged();
-            slot.onTake(player, updated);
+            slot.onTake(player, original.copyWithCount(1));
             broadcastChanges();
             return original;
         }
@@ -1007,9 +1011,10 @@ public class DeepNullMenu extends AbstractContainerMenu {
         if (isFluidStorageView() && clickType == ContainerInput.PICKUP && slotId >= 0 && slotId < storageSlotCount) {
             ItemStack carried = getCarried();
             if (!carried.isEmpty()) {
-                ItemStack updated = tryStoreFluidFromContainer(carried, slotId, false);
-                if (!ItemStack.matches(updated, carried)) {
-                    setCarried(updated);
+                FluidDeposit deposit = tryStoreFluidFromContainer(carried, slotId, false);
+                if (deposit != null) {
+                    setCarried(deposit.remaining());
+                    deposit.returnOverflow(player);
                     broadcastChanges();
                     return;
                 }
@@ -1197,9 +1202,17 @@ public class DeepNullMenu extends AbstractContainerMenu {
         return -1;
     }
 
-    private ItemStack tryStoreFluidFromContainer(ItemStack stack, int preferredSlot, boolean allowFirstEmptyFallback) {
-        if (!dankInventory.supportsFluidStorage() || stack.getCount() != 1) {
-            return stack;
+    private record FluidDeposit(ItemStack remaining, ItemStack overflow) {
+        void returnOverflow(Player player) {
+            if (!overflow.isEmpty() && !player.getInventory().add(overflow) && !player.level().isClientSide()) {
+                player.drop(overflow, false);
+            }
+        }
+    }
+
+    private @Nullable FluidDeposit tryStoreFluidFromContainer(ItemStack stack, int preferredSlot, boolean allowFirstEmptyFallback) {
+        if (!dankInventory.supportsFluidStorage() || stack.isEmpty()) {
+            return null;
         }
 
         ItemStack working = stack.copyWithCount(1);
@@ -1208,27 +1221,26 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 ? FluidStack.EMPTY
                 : FluidUtil.getFluidContained(working).orElseGet(() -> firstFluidIn(itemHandler));
         if (contained.isEmpty()) {
-            return stack;
+            return null;
         }
 
         int targetSlot = resolveFluidTargetSlot(contained, preferredSlot, allowFirstEmptyFallback);
         if (targetSlot < 0) {
-            return stack;
+            return null;
         }
 
         DeepNullFluidHandler targetHandler = new DeepNullFluidHandler(dankInventory, ItemStack.EMPTY, targetSlot);
         FluidStack transferred = FluidUtil.tryFluidTransfer(targetHandler, itemHandler, contained.getAmount(), true);
         if (transferred.isEmpty()) {
-            return stack;
+            return null;
         }
 
         if (dankInventory.getSelectedSlot() != targetSlot) {
             dankInventory.setSelectedSlot(targetSlot);
         }
-        if (stack.getCount() == 1) {
-            return itemHandler.getContainer();
-        }
-        return stack;
+        ItemStack result = itemHandler.getContainer();
+        return stack.getCount() == 1 ? new FluidDeposit(result, ItemStack.EMPTY)
+                : new FluidDeposit(stack.copyWithCount(stack.getCount() - 1), result);
     }
 
     private int resolveFluidTargetSlot(FluidStack contained, int preferredSlot, boolean allowFirstEmptyFallback) {
@@ -1275,25 +1287,20 @@ public class DeepNullMenu extends AbstractContainerMenu {
             SourceType sourceType,
             DeepNullTier tier,
             int inventorySlot,
-            @Nullable BlockPos dockPos
+            @Nullable BlockPos dockPos, ItemStack expectedItem
     ) {
-        if (sourceType == SourceType.ITEM) {
-            if (inventorySlot >= 0 && inventorySlot < playerInventory.getContainerSize()) {
-                ItemStack stack = playerInventory.getItem(inventorySlot);
-                if (stack.getItem() instanceof DeepNullItem deepNullItem) {
-                    return new DeepNullInventory(deepNullItem.tier(), stack, playerInventory.player.level().registryAccess(), null);
-                }
-            }
-            return DeepNullInventory.client(tier);
+        ItemStack local = ItemStack.EMPTY;
+        if (sourceType == SourceType.ITEM && inventorySlot >= 0 && inventorySlot < playerInventory.getContainerSize()) {
+            local = playerInventory.getItem(inventorySlot);
+        } else if (sourceType == SourceType.DOCK && dockPos != null
+                && playerInventory.player.level().getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock
+                && dock.getStoredDeepNull().is(expectedItem.getItem())) {
+            var inventory = dock.createInventory();
+            if (inventory != null) return inventory;
         }
-
-        if (dockPos != null && playerInventory.player.level().getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock) {
-            DeepNullInventory inventory = dock.createInventory();
-            if (inventory != null) {
-                return inventory;
-            }
-        }
-        return DeepNullInventory.client(tier);
+        // The menu-open packet can arrive before the held item or dock update.
+        return new DeepNullInventory(tier, local.is(expectedItem.getItem()) ? local : expectedItem,
+                playerInventory.player.level().registryAccess(), null);
     }
 
     private static final class LockedPlayerSlot extends Slot {
@@ -1326,6 +1333,11 @@ public class DeepNullMenu extends AbstractContainerMenu {
     public static final class FluidStorageSlot extends Slot {
         private FluidStorageSlot(SimpleContainer container, int slot, int xPosition, int yPosition) {
             super(container, slot, xPosition, yPosition);
+        }
+
+        @Override
+        public boolean isHighlightable() {
+            return false; // The fluid screen highlights the tank window, not the 16x16 item slot.
         }
 
         @Override

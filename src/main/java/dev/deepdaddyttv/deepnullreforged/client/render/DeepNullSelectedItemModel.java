@@ -13,7 +13,6 @@ import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullPanelItem;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemModel;
@@ -290,12 +289,8 @@ public final class DeepNullSelectedItemModel implements ItemModel {
     }
 
     private static @Nullable ContainedCubeRenderData fluidRenderData(FluidStack storedFluid) {
-        TextureAtlasSprite sprite = ClientFluidRendering.getStillSprite(storedFluid);
-        if (sprite == null) {
-            return null;
-        }
-
-        return ContainedCubeRenderData.from(sprite, ensureOpaque(ClientFluidRendering.getTint(storedFluid)));
+        StoredFluidVisual visual = StoredFluidVisual.of(storedFluid);
+        return visual.sprite() == null ? null : ContainedCubeRenderData.from(visual.sprite(), visual.tint());
     }
 
     private static @Nullable ContainedCubeRenderData chemicalRenderData(StoredChemical storedChemical) {
@@ -309,6 +304,7 @@ public final class DeepNullSelectedItemModel implements ItemModel {
     private static int ensureOpaque(int tint) {
         return (tint >>> 24) == 0 ? tint | 0xFF000000 : tint;
     }
+
 
     private static boolean isFullBlockItem(ItemStack stack) {
         if (!(stack.getItem() instanceof BlockItem blockItem)) {

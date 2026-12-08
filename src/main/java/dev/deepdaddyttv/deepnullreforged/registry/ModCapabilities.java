@@ -21,6 +21,8 @@ import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -45,10 +47,20 @@ public final class ModCapabilities {
     }
 
     public static void register() {
-        EnergyStorage.ITEM.registerFallback((stack, context) -> {
-            DeepNullInventory inventory = createInventory(stack);
-            return inventory != null && inventory.hasEnergyUpgrade() ? new NullItemEnergyStorage(context) : null;
-        });
+        EnergyStorage.ITEM.registerFallback((stack, context) ->
+                stack.getItem() instanceof DeepNullItem
+                        && DeepNullInventory.peekHasAnyUpgrade(stack, DeepNullUpgradeType.ENERGY, DeepNullUpgradeType.DEEP_ENERGY)
+                        ? new NullItemEnergyStorage(context) : null);
+        ItemStorage.ITEM.registerForItems(
+                (stack, context) -> new HeldNullItemStorage(context, stack.getItem()),
+                ModItems.REDSTONE_DEEP_NULL.get(),
+                ModItems.LAPIS_DEEP_NULL.get(),
+                ModItems.IRON_DEEP_NULL.get(),
+                ModItems.GOLD_DEEP_NULL.get(),
+                ModItems.DIAMOND_DEEP_NULL.get(),
+                ModItems.EMERALD_DEEP_NULL.get(),
+                ModItems.CREATIVE_DEEP_NULL.get()
+        );
         // Expose docks to other mods' pipes, hoppers and storage networks through the Fabric Transfer API.
         ItemStorage.SIDED.registerForBlockEntity(
                 (dock, side) -> dock.getTransferStorages().items(), ModBlockEntities.DEEP_NULL_DOCK.get());
@@ -72,10 +84,12 @@ public final class ModCapabilities {
         private long transfer(long amount, boolean insert, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) {
             if (amount < 0) throw new IllegalArgumentException("Negative energy transfer");
             DeepNullInventory inventory = inventory();
-            if (inventory == null || context.getAmount() != 1) return 0;
-            int moved = insert ? inventory.receiveEnergy(toInt(amount), false) : inventory.extractEnergy(toInt(amount), false);
-            if (moved == 0) return 0;
+            if (inventory == null || context.getAmount() != 1 || amount == 0) return 0;
             try (Transaction nested = transaction.openNested()) {
+                // An Ender-linked Null writes its channel directly; roll that back with the caller's transaction.
+                inventory.snapshotLinkedStorage(nested);
+                int moved = insert ? inventory.receiveEnergy(toInt(amount), false) : inventory.extractEnergy(toInt(amount), false);
+                if (moved == 0) return 0;
                 if (context.exchange(ItemVariant.of(inventory.backingStack()), 1, nested) != 1) return 0;
                 nested.commit();
                 return moved;
@@ -86,6 +100,130 @@ public final class ModCapabilities {
         @Override public long extract(long amount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) { return transfer(amount, false, transaction); }
         @Override public long getAmount() { DeepNullInventory inventory = inventory(); return inventory == null ? 0 : inventory.getEnergyStored(); }
         @Override public long getCapacity() { DeepNullInventory inventory = inventory(); return inventory == null ? 0 : inventory.getEnergyCapacity(); }
+    }
+
+    /**
+     * Item storage for a held DeepNull. Each change is made on a copy of the Null in the caller's
+     * transaction, then exchanged back into the context, so aborted transfers leave the Null untouched.
+     */
+    private static final class HeldNullItemStorage implements SlottedStorage<ItemVariant> {
+        private final ContainerItemContext context;
+        private final net.minecraft.world.item.Item item;
+
+        private HeldNullItemStorage(ContainerItemContext context, net.minecraft.world.item.Item item) {
+            this.context = context;
+            this.item = item;
+        }
+
+        private ItemStack current() {
+            ItemVariant variant = context.getItemVariant();
+            return context.getAmount() == 1 && variant.isOf(item) ? variant.toStack(1) : ItemStack.EMPTY;
+        }
+
+        private @Nullable DeepNullInventory inventory() {
+            ItemStack stack = current();
+            DeepNullInventory inventory = stack.isEmpty() ? null : createInventory(stack);
+            return inventory == null || inventory.isFluidOnly() ? null : inventory;
+        }
+
+        @Override
+        public int getSlotCount() {
+            return item instanceof DeepNullItem deepNullItem && !current().isEmpty() ? deepNullItem.tier().slotCount() : 0;
+        }
+
+        @Override
+        public SingleSlotStorage<ItemVariant> getSlot(int slot) {
+            return new Slot(slot);
+        }
+
+        @Override
+        public long insert(ItemVariant resource, long maxAmount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) {
+            long inserted = 0;
+            for (int slot = 0; slot < getSlotCount() && inserted < maxAmount; slot++) {
+                inserted += move(slot, resource, maxAmount - inserted, transaction, true);
+            }
+            return inserted;
+        }
+
+        @Override
+        public long extract(ItemVariant resource, long maxAmount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) {
+            long extracted = 0;
+            for (int slot = 0; slot < getSlotCount() && extracted < maxAmount; slot++) {
+                extracted += move(slot, resource, maxAmount - extracted, transaction, false);
+            }
+            return extracted;
+        }
+
+        @Override
+        public java.util.Iterator<StorageView<ItemVariant>> iterator() {
+            List<StorageView<ItemVariant>> views = new ArrayList<>();
+            for (int slot = 0; slot < getSlotCount(); slot++) {
+                views.add(new Slot(slot));
+            }
+            return views.iterator();
+        }
+
+        private long move(int slot, ItemVariant resource, long maxAmount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction, boolean insert) {
+            if (resource.isBlank() || maxAmount <= 0) return 0;
+            ItemStack working = current();
+            DeepNullInventory inventory = working.isEmpty() ? null : createInventory(working);
+            if (inventory == null || inventory.isFluidOnly() || slot < 0 || slot >= inventory.getSlots()) return 0;
+            if (!insert && !resource.matches(inventory.getStackInSlot(slot))) return 0;
+            int amount = toInt(maxAmount);
+            try (Transaction nested = transaction.openNested()) {
+                inventory.snapshotLinkedStorage(nested);
+                int moved = insert
+                        ? amount - inventory.insertItem(slot, resource.toStack(amount), false).getCount()
+                        : inventory.extractItem(slot, amount, false).getCount();
+                if (moved <= 0 || context.exchange(ItemVariant.of(inventory.backingStack()), 1, nested) != 1) return 0;
+                nested.commit();
+                return moved;
+            }
+        }
+
+        private final class Slot implements SingleSlotStorage<ItemVariant> {
+            private final int slot;
+
+            private Slot(int slot) {
+                this.slot = slot;
+            }
+
+            private ItemStack stored() {
+                DeepNullInventory inventory = inventory();
+                return inventory == null || slot < 0 || slot >= inventory.getSlots() ? ItemStack.EMPTY : inventory.getStackInSlot(slot);
+            }
+
+            @Override
+            public long insert(ItemVariant resource, long maxAmount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) {
+                return move(slot, resource, maxAmount, transaction, true);
+            }
+
+            @Override
+            public long extract(ItemVariant resource, long maxAmount, net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext transaction) {
+                return move(slot, resource, maxAmount, transaction, false);
+            }
+
+            @Override
+            public boolean isResourceBlank() {
+                return stored().isEmpty();
+            }
+
+            @Override
+            public ItemVariant getResource() {
+                return ItemVariant.of(stored());
+            }
+
+            @Override
+            public long getAmount() {
+                return stored().getCount();
+            }
+
+            @Override
+            public long getCapacity() {
+                DeepNullInventory inventory = inventory();
+                return inventory == null || slot < 0 || slot >= inventory.getSlots() ? 0 : inventory.getSlotLimit(slot);
+            }
+        }
     }
 
     public static @Nullable IItemHandler getItemHandler(ItemStack stack) {
