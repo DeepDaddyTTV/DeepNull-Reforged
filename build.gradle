@@ -13,6 +13,11 @@ base {
     archivesName = artifact_name
 }
 
+// JAR name: deepnull-reforged-<mod version>-<loader>-<Minecraft version>.jar
+tasks.withType(AbstractArchiveTask).configureEach {
+    archiveVersion = "${mod_version}-forge-${minecraft_version}"
+}
+
 // Minecraft 1.19.2 ships Java 17.
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
