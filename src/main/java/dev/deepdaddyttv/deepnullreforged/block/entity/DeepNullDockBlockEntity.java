@@ -153,7 +153,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         CustomData data = storedDeepNull.get(DataComponents.CUSTOM_DATA);
         if (cachedInventory != null && cachedStack == storedDeepNull && cachedData == data) return cachedInventory;
         DeepNullInventory inventory = createInventory();
-        cachedInventory = inventory != null && !inventory.hasUpgrade(DeepNullUpgradeType.ENDER) ? inventory : null;
+        cachedInventory = inventory != null && !inventory.isOnEnderChannel() ? inventory : null;
         cachedStack = storedDeepNull;
         cachedData = storedDeepNull.get(DataComponents.CUSTOM_DATA);
         return inventory;
