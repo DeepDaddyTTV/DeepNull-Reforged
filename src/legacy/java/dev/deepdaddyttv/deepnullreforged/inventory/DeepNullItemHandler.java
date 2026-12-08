@@ -204,6 +204,94 @@ public class DeepNullItemHandler extends ItemStackHandler {
         return true;
     }
 
+    /** Sets one slot's extraction mode and custom amount together (the custom extraction editor). */
+    public boolean setExtractionSetting(int slot, ItemExtractionMode mode, int customAmount) {
+        refresh();
+        validateSlotIndex(slot);
+        ItemExtractionMode next = mode == null ? ItemExtractionMode.KEEP_1 : mode;
+        int nextAmount = next == ItemExtractionMode.CUSTOM ? Math.max(0, Math.min(getSlotLimit(slot), customAmount)) : 0;
+        if (extractionModes[slot] == next && customExtractionAmounts[slot] == nextAmount) return false;
+        extractionModes[slot] = next;
+        customExtractionAmounts[slot] = nextAmount;
+        saveOwner();
+        return true;
+    }
+
+    /** Swaps two slots with their settings; the selected slot follows its item. */
+    public boolean moveSlot(int fromSlot, int toSlot) {
+        refresh();
+        validateSlotIndex(fromSlot);
+        validateSlotIndex(toSlot);
+        if (fromSlot == toSlot) return false;
+        ItemStack fromStack = stacks.get(fromSlot);
+        ItemStack toStack = stacks.get(toSlot);
+        if (fromStack.isEmpty() && toStack.isEmpty()) return false;
+        stacks.set(fromSlot, toStack);
+        stacks.set(toSlot, fromStack);
+        ItemExtractionMode extraction = extractionModes[fromSlot];
+        extractionModes[fromSlot] = extractionModes[toSlot];
+        extractionModes[toSlot] = extraction;
+        int custom = customExtractionAmounts[fromSlot];
+        customExtractionAmounts[fromSlot] = customExtractionAmounts[toSlot];
+        customExtractionAmounts[toSlot] = custom;
+        ItemPlacementMode placement = placementModes[fromSlot];
+        placementModes[fromSlot] = placementModes[toSlot];
+        placementModes[toSlot] = placement;
+        int selected = getSelectedSlot();
+        if (selected == fromSlot) setSelectedSlotTag(toSlot);
+        else if (selected == toSlot) setSelectedSlotTag(fromSlot);
+        saveOwner();
+        return true;
+    }
+
+    /** Moves as much of one stack as fits onto a matching stack. */
+    public boolean mergeSlot(int fromSlot, int toSlot) {
+        refresh();
+        validateSlotIndex(fromSlot);
+        validateSlotIndex(toSlot);
+        if (fromSlot == toSlot) return false;
+        ItemStack fromStack = stacks.get(fromSlot);
+        ItemStack toStack = stacks.get(toSlot);
+        if (!canStack(fromStack, toStack)) return false;
+        int moved = Math.min(Math.max(0, getSlotLimit(toSlot) - toStack.getCount()), fromStack.getCount());
+        if (moved <= 0) return false;
+        toStack.grow(moved);
+        fromStack.shrink(moved);
+        if (fromStack.isEmpty()) stacks.set(fromSlot, ItemStack.EMPTY);
+        if (getSelectedSlot() == fromSlot) setSelectedSlotTag(toSlot);
+        saveOwner();
+        return true;
+    }
+
+    /** DeepNull Sorting: closes the gaps by moving later stacks into empty slots, keeping their order. */
+    public boolean compactItemSlots() {
+        refresh();
+        boolean changed = false;
+        for (int target = 0; target < getSlots(); target++) {
+            if (!stacks.get(target).isEmpty()) continue;
+            int source = -1;
+            for (int slot = target + 1; slot < getSlots(); slot++) {
+                if (!stacks.get(slot).isEmpty()) {
+                    source = slot;
+                    break;
+                }
+            }
+            if (source < 0) break;
+            changed |= moveSlot(source, target);
+        }
+        return changed;
+    }
+
+    public int getSelectedSlot() {
+        CompoundNBT tag = owner.getTag();
+        // An unset tag means slot 0, as everywhere else the selection is read.
+        return tag == null ? 0 : tag.getInt(DeepNullItem.SELECTED_SLOT_TAG);
+    }
+
+    private void setSelectedSlotTag(int slot) {
+        if (owner.getItem() instanceof DeepNullItem) owner.getOrCreateTag().putInt(DeepNullItem.SELECTED_SLOT_TAG, slot);
+    }
+
     public void cycleExtractionMode(int slot, boolean forward) {
         setExtractionMode(slot, getExtractionMode(slot).cycle(forward));
     }

@@ -11,6 +11,7 @@ import net.minecraft.block.BlockState;
 import dev.deepdaddyttv.deepnullreforged.capability.DampNullFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
@@ -105,6 +106,8 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "workbench/automation fills inputs, empties output, simulations change nothing", this::workbenchAutomation);
         check(failures, "workbench/style Reset and replaced glass hand back the style item", this::workbenchStyleRefund);
         check(failures, "workbench/shift-click fills the open tab's slots", this::workbenchTabShiftClick);
+        check(failures, "storage/swap, merge, sort, clear, select and cycle shortcuts", this::storageShortcuts);
+        check(failures, "storage/custom extraction editor sets, applies to all and undoes", this::extractionEditor);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
         java.nio.file.Files.createDirectories(report.getParent());
@@ -958,4 +961,83 @@ public final class OpenIssueRegressions implements IDataProvider {
         menu.quickMoveStack(player, hotbar);
         require(!items.getStackInSlot(9).isEmpty(), "Style tab did not take the style item");
     }
+    private DeepNullMenu heldMenu(PlayerEntity player, ItemStack bag, DeepNullItemHandler handler) {
+        player.inventory.setItem(0, bag);
+        when(player.getItemInHand(Hand.MAIN_HAND)).thenReturn(bag);
+        return new DeepNullMenu(3, player.inventory, handler, Hand.MAIN_HAND, DeepNullTier.REDSTONE);
+    }
+    private static boolean action(DeepNullMenu menu, long nonce, dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction action, int source, int target) {
+        return dev.deepdaddyttv.deepnullreforged.network.StorageActionPacket.apply(menu,
+                new dev.deepdaddyttv.deepnullreforged.network.StorageActionPacket(menu.containerId, nonce, action.id(), source, target));
+    }
+    private void storageShortcuts() {
+        PlayerEntity player = player();
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[0].get());
+        DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        handler.insertItem(0, new ItemStack(Items.COBBLESTONE, 40), false);
+        handler.insertItem(2, new ItemStack(Items.COBBLESTONE, 20), false);
+        handler.insertItem(4, new ItemStack(Items.DIRT, 10), false);
+        handler.setExtractionMode(0, ItemExtractionMode.KEEP_16);
+        handler.setCustomExtractionMinimum(4, 7);
+        bag.getOrCreateTag().putInt(DeepNullItem.SELECTED_SLOT_TAG, 0);
+        DeepNullMenu menu = heldMenu(player, bag, handler);
+        dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction swap = dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction.SWAP;
+        require(action(menu, 1, swap, 0, 1), "swap into an empty slot failed");
+        require(handler.getStackInSlot(1).getCount() == 40 && handler.getStackInSlot(0).isEmpty(), "swap moved the wrong stacks");
+        require(handler.getExtractionMode(1) == ItemExtractionMode.KEEP_16, "swap left the extraction mode behind");
+        require(handler.getSelectedSlot() == 1, "selection did not follow the swapped item");
+        require(!action(menu, 1, swap, 1, 0), "a replayed nonce was accepted");
+        require(action(menu, 2, dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction.MERGE, 2, 1), "merge failed");
+        require(handler.getStackInSlot(1).getCount() == 60 && handler.getStackInSlot(2).isEmpty(), "merge moved the wrong amount");
+        require(!action(menu, 3, dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction.MERGE, 4, 1), "merged different items");
+        require(!action(menu, 4, dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction.SORT, 1, 1), "sorted from an occupied slot");
+        require(action(menu, 5, dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction.SORT, 0, 0), "sort failed");
+        require(handler.getStackInSlot(0).getCount() == 60 && handler.getStackInSlot(1).getItem() == Items.DIRT
+                && handler.getStackInSlot(4).isEmpty(), "sort did not close the gaps in order");
+        require(handler.getExtractionMode(1) == ItemExtractionMode.CUSTOM && handler.getExtractionMinimum(1) == 7, "sort dropped slot settings");
+        require(!action(menu, 6, dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction.CLEAR, 0, 1), "clear accepted two slots");
+        require(action(menu, 7, dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction.CLEAR, 1, 1), "clear failed");
+        require(handler.getStackInSlot(1).isEmpty(), "clear left the stack");
+        require(action(menu, 8, dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction.CYCLE_FORWARD, 0, 0), "cycle failed");
+        require(handler.getExtractionMode(0) == ItemExtractionMode.KEEP_64, "cycle went to the wrong mode");
+        require(!action(menu, 9, dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction.SELECT, 3, 3), "selected an empty slot");
+        require(action(menu, 10, dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction.SELECT, 0, 0) && handler.getSelectedSlot() == 0, "select failed");
+        require(!dev.deepdaddyttv.deepnullreforged.network.StorageActionPacket.apply(menu,
+                new dev.deepdaddyttv.deepnullreforged.network.StorageActionPacket(menu.containerId + 1, 11, swap.id(), 0, 1)), "acted on another container");
+    }
+    private static dev.deepdaddyttv.deepnullreforged.network.ExtractionEditResultPacket edit(DeepNullMenu menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket packet) {
+        return dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.apply(menu, packet);
+    }
+    private void extractionEditor() {
+        PlayerEntity player = player();
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[0].get());
+        DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        handler.insertItem(0, new ItemStack(Items.COBBLESTONE, 100), false);
+        handler.insertItem(1, new ItemStack(Items.DIRT, 100), false);
+        handler.setExtractionMode(1, ItemExtractionMode.KEEP_ALL);
+        DeepNullMenu menu = heldMenu(player, bag, handler);
+        int id = menu.containerId;
+        dev.deepdaddyttv.deepnullreforged.network.ExtractionEditResultPacket begin = edit(menu,
+                dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.begin(id, 1, 0, false));
+        require(begin.success && begin.modeId == ItemExtractionMode.KEEP_1.protocolId() && begin.minimum == 1, "begin did not report the slot's limit");
+        require(edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.set(id, 1, ItemExtractionMode.CUSTOM, 37)).success, "set failed");
+        require(handler.getExtractionMode(0) == ItemExtractionMode.CUSTOM && handler.getExtractionMinimum(0) == 37, "custom amount not applied");
+        require(handler.getExtractionMode(1) == ItemExtractionMode.KEEP_ALL, "single-slot edit changed another slot");
+        require(edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.simple(id, 1, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.UNDO)).success, "undo failed");
+        require(handler.getExtractionMode(0) == ItemExtractionMode.KEEP_1, "undo did not restore the limit");
+        require(!edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.begin(id, 1, 0, true)).success, "reused an edit id");
+        require(edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.begin(id, 2, 0, true)).success, "Apply All begin failed");
+        require(edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.set(id, 2, ItemExtractionMode.KEEP_NONE, 0)).success, "Apply All set failed");
+        require(handler.getExtractionMode(0) == ItemExtractionMode.KEEP_NONE && handler.getExtractionMode(1) == ItemExtractionMode.KEEP_NONE, "Apply All missed a slot");
+        require(edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.simple(id, 2, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.UNDO)).success, "Apply All undo failed");
+        require(handler.getExtractionMode(0) == ItemExtractionMode.KEEP_1 && handler.getExtractionMode(1) == ItemExtractionMode.KEEP_ALL, "Apply All undo did not restore each slot");
+        handler.setStackInSlot(1, new ItemStack(Items.SAND, 5));
+        require(!edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.set(id, 2, ItemExtractionMode.KEEP_64, 0)).success, "edit survived a changed slot");
+        require(handler.getExtractionMode(0) == ItemExtractionMode.KEEP_1, "a stale edit changed settings");
+        require(edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.begin(id, 3, 0, false)).success
+                && edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.simple(id, 3, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.INVALIDATE)).success
+                && !edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.set(id, 3, ItemExtractionMode.KEEP_64, 0)).success,
+                "an invalidated edit still applied");
+    }
+
 }
