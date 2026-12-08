@@ -69,6 +69,54 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void world_bucket_pickups_fill_matching_tanks(GameTestHelper helper) throws Exception {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        var stack = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
+        var inventory = new DeepNullInventory(DeepNullTier.REDSTONE, stack, helper.getLevel().registryAccess(), null);
+        var pickup = dev.deepdaddyttv.deepnullreforged.item.DeepNullItem.class.getDeclaredMethod(
+                "tryPickUpSourceFluid", net.minecraft.world.level.Level.class,
+                net.minecraft.world.entity.player.Player.class, ItemStack.class, DeepNullInventory.class,
+                BlockPos.class, net.minecraft.core.Direction.class);
+        pickup.setAccessible(true);
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        for (int i = 0; i < 17; i++) {
+            helper.getLevel().setBlock(pos, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 3);
+            pickup.invoke(null, helper.getLevel(), player, stack, inventory, pos, net.minecraft.core.Direction.UP);
+        }
+        helper.assertValueEqual(inventory.getFluidInSlot(0).getAmount(), 16000, "First tank should fill before overflow");
+        helper.assertValueEqual(inventory.getFluidInSlot(1).getAmount(), 1000, "Only overflow should enter the second tank");
+        helper.assertTrue(inventory.getFluidInSlot(0).getFluid() == Fluids.WATER, "Bucket fluid must be the source variant");
+        var lava = net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(new ItemStack(Items.LAVA_BUCKET)).orElseThrow();
+        helper.assertTrue(lava.getFluid() == Fluids.LAVA, "Lava buckets must also use the source variant");
+        var legacy = new FluidStack(Fluids.FLOWING_WATER, 3000).save();
+        var restored = FluidStack.parseOptional(helper.getLevel().registryAccess(), legacy);
+        helper.assertTrue(restored.getFluid() == Fluids.WATER, "Existing flowing-water tanks must migrate to source water");
+        helper.assertValueEqual(restored.getAmount(), 3000, "Migration must retain every stored millibucket");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void sponge_pickups_reuse_matching_tank(GameTestHelper helper) throws Exception {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        var stack = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
+        var inventory = new DeepNullInventory(DeepNullTier.REDSTONE, stack, helper.getLevel().registryAccess(), null);
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.SPONGE.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.SPONGE));
+        var sponge = dev.deepdaddyttv.deepnullreforged.item.DeepNullItem.class.getDeclaredMethod(
+                "tryUseSpongeAbsorption", net.minecraft.world.level.Level.class,
+                net.minecraft.world.entity.player.Player.class, ItemStack.class, DeepNullInventory.class, BlockPos.class);
+        sponge.setAccessible(true);
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        for (int i = 0; i < 3; i++) {
+            helper.getLevel().setBlock(pos, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 3);
+            sponge.invoke(null, helper.getLevel(), player, stack, inventory, pos);
+        }
+        helper.assertValueEqual(inventory.getFluidInSlot(0).getAmount(), 3000, "Sponge must fill the matching tank");
+        helper.assertTrue(inventory.getFluidInSlot(1).isEmpty(), "Sponge must leave other tanks empty");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void tier_support_matrix_and_defaults_stay_stable(GameTestHelper helper) {
         DeepNullInventory deepRedstone = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.REDSTONE);
         DeepNullInventory deepIron = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.IRON);
