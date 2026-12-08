@@ -167,6 +167,29 @@ public class DeepNullItemHandler extends ItemStackHandler {
         return remainder.isEmpty();
     }
 
+    /** Next occupied slot after {@code current} in the given direction, wrapping; main-line selection order. */
+    public int findNextOccupiedSlot(int current, boolean forward) {
+        int slots = getSlots();
+        if (slots == 0) return -1;
+        if (current < 0 || current >= slots) {
+            for (int slot = 0; slot < slots; slot++) if (!getStackInSlot(slot).isEmpty()) return slot;
+            return Math.max(0, Math.min(slots - 1, current));
+        }
+        for (int offset = 1; offset <= slots; offset++) {
+            int slot = forward ? (current + offset) % slots : Math.floorMod(current - offset, slots);
+            if (!getStackInSlot(slot).isEmpty()) return slot;
+        }
+        return current;
+    }
+
+    /** Slot holding the same item and tag, else the same item; -1 when none (pick-block selection). */
+    public int findMatchingSlot(ItemStack stack) {
+        if (stack.isEmpty()) return -1;
+        for (int slot = 0; slot < getSlots(); slot++) if (canStack(getStackInSlot(slot), stack)) return slot;
+        for (int slot = 0; slot < getSlots(); slot++) if (ItemStack.isSame(getStackInSlot(slot), stack)) return slot;
+        return -1;
+    }
+
     private static boolean canStack(ItemStack first, ItemStack second) {
         return !first.isEmpty() && !second.isEmpty() && ItemStack.isSame(first, second) && ItemStack.tagMatches(first, second);
     }

@@ -62,6 +62,7 @@ public final class DeepNullReforged {
                 @Override
                 public void run() {
                     ScreenManager.register(ModContent.DEEP_NULL_MENU.get(), DeepNullScreen::new);
+                    dev.deepdaddyttv.deepnullreforged.client.ClientKeys.register();
                 }
             });
         }

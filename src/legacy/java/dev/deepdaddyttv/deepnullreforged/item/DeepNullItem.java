@@ -95,13 +95,18 @@ public class DeepNullItem extends Item {
                 }
             }
         }
-        if (!world.isClientSide && player instanceof ServerPlayerEntity) {
-            NetworkHooks.openGui((ServerPlayerEntity) player, new DeepNullMenuProvider(stack, hand, tier), buffer -> {
-                buffer.writeByte(hand == Hand.MAIN_HAND ? 0 : 1);
-                buffer.writeByte(tier.id());
-            });
-        }
+        if (!world.isClientSide && player instanceof ServerPlayerEntity) openMenu((ServerPlayerEntity) player, hand);
         return ActionResult.sidedSuccess(stack, world.isClientSide);
+    }
+
+    /** Opens the storage menu for the Null held in {@code hand}. */
+    public void openMenu(ServerPlayerEntity player, final Hand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (stack.getItem() != this) return;
+        NetworkHooks.openGui(player, new DeepNullMenuProvider(stack, hand, tier), buffer -> {
+            buffer.writeByte(hand == Hand.MAIN_HAND ? 0 : 1);
+            buffer.writeByte(tier.id());
+        });
     }
 
     @Override

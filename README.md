@@ -46,6 +46,7 @@ The 1.16.5 port includes:
 - multi-tank DampNull fluid storage, fluid capability transfer, source pickup/placement, and Sponge Upgrade absorption
 - a dock that exposes the inserted Null's item, fluid, or energy capability to Forge-compatible automation
 - tier upgrades that preserve stored NBT, energy storage, auto-feeding, auto-smelting, 2x2/3x3 compression, stone/obsidian generation, synchronizer backup/restore, and JEI information/crafting integration
+- main-line hotkeys (all unbound by default): open the hotbar DeepNull, next/previous stored item, toggle HUD, per-Null auto-pickup, global auto-pickup, auto-feeding and auto-smelting; Shift+scroll and pick-block select stored items in either hand; and the selection HUD panel
 - client, common and server config files (`deepnullreforged-client.toml`, `deepnullreforged-common.toml`, and the per-world `serverconfig/deepnullreforged-server.toml`) with the main-line feature toggles and per-tier capacity, tank, energy, generator and sponge values
 - Java 8 and Forge `36.2.42` compatibility
 

@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.inventory;
 
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.nbt.ListNBT;
@@ -28,6 +29,32 @@ public final class DeepNullData {
         upgrades.add(StringNBT.valueOf(id));
         stack.getOrCreateTag().put(UPGRADES, upgrades);
         return true;
+    }
+
+    public static final String AUTO_PICKUP = "AutoPickup";
+    public static final String AUTO_FEEDING = "AutoFeeding";
+    public static final String AUTO_SMELTING = "AutoSmelting";
+
+    /** Per-Null auto-pickup; unset Nulls follow the common config default. */
+    public static boolean isAutoPickupEnabled(ItemStack stack) {
+        return flag(stack, AUTO_PICKUP, DeepNullConfig.defaultAutoPickupEnabled());
+    }
+
+    public static boolean isAutoFeedingEnabled(ItemStack stack) {
+        return flag(stack, AUTO_FEEDING, DeepNullConfig.defaultAutoFeedingEnabled());
+    }
+
+    public static boolean isAutoSmeltingEnabled(ItemStack stack) {
+        return flag(stack, AUTO_SMELTING, DeepNullConfig.defaultAutoSmeltingEnabled());
+    }
+
+    public static void setFlag(ItemStack stack, String key, boolean value) {
+        stack.getOrCreateTag().putBoolean(key, value);
+    }
+
+    private static boolean flag(ItemStack stack, String key, boolean fallback) {
+        CompoundNBT tag = stack.getTag();
+        return tag != null && tag.contains(key, Constants.NBT.TAG_BYTE) ? tag.getBoolean(key) : fallback;
     }
 
     public static ListNBT upgrades(ItemStack stack) {
