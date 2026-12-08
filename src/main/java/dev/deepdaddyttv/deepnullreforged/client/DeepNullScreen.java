@@ -278,7 +278,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         InfoPanelScroll.fittedText(graphics, font, title, titleLabelX, titleLabelY,
-                NullShortcutController.titleFitWidth(topPos, baseImageWidth, titleLabelX), 0xFFFFFFFF);
+                shortcutController.titleWidthClearOfRail(leftPos, topPos, baseImageWidth, imageHeight, SHORTCUT_ACTIONS,
+                        getInfoPanelArea(), titleLabelX, titleLabelY, font.lineHeight), 0xFFFFFFFF);
         graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFFFFFFFF, false);
     }
 
@@ -963,6 +964,18 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     public Rect2i getShortcutRailArea() {
         return shortcutController.railArea(leftPos, topPos, baseImageWidth, imageHeight, SHORTCUT_ACTIONS, getInfoPanelArea());
+    }
+
+    /** The column of side tabs (Info, Output mode, Upgrades, Charging, Stoneworks) on the screen's right edge. */
+    public Rect2i getSideTabArea() {
+        int bottom = topPos + 80 + TAB_BUTTON_HEIGHT;
+        if (menu.hasEnergyUpgrade()) {
+            bottom = topPos + 101 + TAB_BUTTON_HEIGHT;
+        }
+        if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS)) {
+            bottom = stoneworksButtonY() + TAB_BUTTON_HEIGHT;
+        }
+        return new Rect2i(leftPos + baseImageWidth - 1, topPos + 38, TAB_BUTTON_WIDTH, bottom - (topPos + 38));
     }
 
     private void renderStoneworksPanel(GuiGraphics graphics) {
