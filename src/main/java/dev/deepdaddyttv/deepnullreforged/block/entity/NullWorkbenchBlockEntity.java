@@ -25,6 +25,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -220,6 +221,11 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     public boolean applyStyleColors(int frameColor, int glassColor) {
+        return applyStyleColors(frameColor, glassColor, null);
+    }
+
+    /** Applies colours, and a glass variant when a style item is in its slot. The item replaced is handed back. */
+    public boolean applyStyleColors(int frameColor, int glassColor, @Nullable Player player) {
         ItemStack input = items.getStackInSlot(NULL_SLOT);
         if (!(input.getItem() instanceof DeepNullItem deepNullItem) || level == null || !items.getStackInSlot(OUTPUT_SLOT).isEmpty()) {
             return false;
@@ -239,6 +245,8 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             ItemStack remaining = modifier.copy();
             remaining.shrink(1);
             items.setStackInSlot(STYLE_MODIFIER_SLOT, remaining.isEmpty() ? ItemStack.EMPTY : remaining);
+            refund(DeepNullInventory.takeStyleModifier(styled), player);
+            DeepNullInventory.rememberStyleModifier(styled, modifier);
         }
         items.setStackInSlot(OUTPUT_SLOT, styled);
         setChangedAndSync();
@@ -246,6 +254,14 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     public boolean resetStyleColors() {
+        return resetStyleColors(null);
+    }
+
+    /**
+     * Puts the Null's style back to default and hands back the item that gave it its glass variant. The item goes
+     * to the player, not the style slot, so the next Apply uses nothing unless the player puts a new item in.
+     */
+    public boolean resetStyleColors(@Nullable Player player) {
         ItemStack input = items.getStackInSlot(NULL_SLOT);
         if (!(input.getItem() instanceof DeepNullItem deepNullItem) || level == null || !items.getStackInSlot(OUTPUT_SLOT).isEmpty()) {
             return false;
@@ -253,10 +269,23 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         ItemStack styled = input.copy();
         DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), styled, level.registryAccess(), null);
         inventory.resetStyleColors();
+        refund(DeepNullInventory.takeStyleModifier(styled), player);
         items.setStackInSlot(NULL_SLOT, ItemStack.EMPTY);
         items.setStackInSlot(OUTPUT_SLOT, styled);
         setChangedAndSync();
         return true;
+    }
+
+    private void refund(ItemStack stack, @Nullable Player player) {
+        if (stack.isEmpty() || level == null) {
+            return;
+        }
+        if (player != null) {
+            player.getInventory().placeItemBackInInventory(stack);
+        } else {
+            net.minecraft.world.Containers.dropItemStack(level, worldPosition.getX() + 0.5D, worldPosition.getY() + 1.0D,
+                    worldPosition.getZ() + 0.5D, stack);
+        }
     }
 
     public @Nullable DeepNullInventory createNullInventory() {

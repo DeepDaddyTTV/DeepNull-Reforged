@@ -96,6 +96,82 @@ public final class NullWorkbenchRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void workbench_style_reset_refunds_the_glass_item(GameTestHelper helper) {
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.deepNullStack(DeepNullTier.DIAMOND));
+        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.CREEPER_HEAD));
+        GameTestAsserts.assertTrue(helper, workbench.applyStyleColors(0x112233, 0x445566, player), "Apply with a creeper head");
+        styledBackToInput(workbench);
+        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.IRON_PICKAXE));
+        GameTestAsserts.assertTrue(helper, workbench.applyStyleColors(0x112233, 0x445566, player), "Apply with a pickaxe over the creeper glass");
+        styledBackToInput(workbench);
+        GameTestAsserts.assertValueEqual(helper, countInInventory(player, Items.CREEPER_HEAD), 1, "Replacing a glass variant hands back the item it used");
+
+        GameTestAsserts.assertTrue(helper, workbench.resetStyleColors(player), "Reset");
+        ItemStack reset = styledBackToInput(workbench);
+        GameTestAsserts.assertValueEqual(helper, DeepNullInventory.getStyleVariant(reset), StyleGlassVariant.DEFAULT, "Reset clears the glass variant");
+        GameTestAsserts.assertValueEqual(helper, countInInventory(player, Items.IRON_PICKAXE), 1, "Reset hands back the pickaxe");
+        GameTestAsserts.assertTrue(helper, workbench.getItemHandler().getStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT).isEmpty(), "The refund goes to the player, not the style slot");
+
+        GameTestAsserts.assertTrue(helper, workbench.applyStyleColors(0x778899, 0x112233, player), "Apply right after Reset");
+        ItemStack again = styledBackToInput(workbench);
+        GameTestAsserts.assertValueEqual(helper, DeepNullInventory.getStyleVariant(again), StyleGlassVariant.DEFAULT, "No glass variant without a new item");
+        GameTestAsserts.assertValueEqual(helper, countInInventory(player, Items.IRON_PICKAXE), 1, "Apply after Reset uses nothing");
+        GameTestAsserts.assertTrue(helper, workbench.resetStyleColors(player), "A second Reset");
+        GameTestAsserts.assertValueEqual(helper, countInInventory(player, Items.IRON_PICKAXE), 1, "A second Reset refunds nothing more");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void workbench_shift_click_fills_the_open_tab(GameTestHelper helper) {
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        NullWorkbenchMenu menu = new NullWorkbenchMenu(0, player.getInventory(), workbench);
+        int playerSlot = menu.slots.size() - 9; // first hotbar slot
+        player.getInventory().setItem(0, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        menu.quickMoveStack(player, playerSlot);
+        GameTestAsserts.assertTrue(helper, workbench.getItemHandler().getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START).getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem,
+                "On the Craft tab a Null goes into the Craft grid");
+        GameTestAsserts.assertTrue(helper, workbench.getItemHandler().getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT).isEmpty(), "Not into the hidden Sync slot");
+
+        GameTestAsserts.assertTrue(helper, menu.clickMenuButton(player, NullWorkbenchMenu.BUTTON_TAB_BASE + NullWorkbenchMenu.TAB_SYNC), "Switch to Sync");
+        player.getInventory().setItem(0, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        menu.quickMoveStack(player, playerSlot);
+        GameTestAsserts.assertFalse(helper, workbench.getItemHandler().getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT).isEmpty(), "On the Sync tab a Null goes into the Null slot");
+
+        GameTestAsserts.assertTrue(helper, menu.clickMenuButton(player, NullWorkbenchMenu.BUTTON_TAB_BASE + NullWorkbenchMenu.TAB_STYLE), "Switch to Style");
+        player.getInventory().setItem(0, new ItemStack(ModItems.SYNCHRONIZER.get()));
+        menu.quickMoveStack(player, playerSlot);
+        GameTestAsserts.assertTrue(helper, workbench.getItemHandler().getStackInSlot(NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT).isEmpty(), "The Style tab has no slot for a Synchronizer");
+        GameTestAsserts.assertFalse(helper, player.getInventory().getItem(0).isEmpty(), "So it stays with the player");
+        player.getInventory().setItem(0, new ItemStack(Items.CREEPER_HEAD));
+        menu.quickMoveStack(player, playerSlot);
+        GameTestAsserts.assertFalse(helper, workbench.getItemHandler().getStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT).isEmpty(), "A style item goes into the style slot");
+        helper.succeed();
+    }
+
+    /** On this line Apply and Reset put the Null in the output slot; move it back so the next step can use it. */
+    private static ItemStack styledBackToInput(NullWorkbenchBlockEntity workbench) {
+        ItemStack styled = workbench.getItemHandler().getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT);
+        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT, ItemStack.EMPTY);
+        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, styled);
+        return styled;
+    }
+
+    private static int countInInventory(net.minecraft.world.entity.player.Player player, net.minecraft.world.item.Item item) {
+        int count = 0;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            if (player.getInventory().getItem(slot).is(item)) {
+                count += player.getInventory().getItem(slot).getCount();
+            }
+        }
+        return count;
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void workbench_backup_and_restore_round_trip(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         ItemStack sourceNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
