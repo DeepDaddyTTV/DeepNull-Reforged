@@ -10,6 +10,7 @@ import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.CustomData;
@@ -34,6 +35,9 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class DeepNullDockBlockEntity extends BlockEntity {
     private static final String STORED_DANK_TAG = "StoredDeepNull";
@@ -239,6 +243,10 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         ItemStack storedDeepNull = dock.getStoredDeepNull();
         boolean fluidOnly = storedDeepNull.getItem() instanceof DampNullItem;
 
+        if (dock.autoExportEnabled && DeepNullInventory.peekHasAnyUpgrade(storedDeepNull, DeepNullUpgradeType.ENERGY, DeepNullUpgradeType.DEEP_ENERGY)) {
+            dock.pushEnergy(level, pos);
+        }
+
         if (!fluidOnly) {
             if (!dock.generatorBuffer.isEmpty()) {
                 dock.generatorBuffer = ItemStack.EMPTY;
@@ -422,6 +430,63 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             setChangedAndSync(false);
         }
         return remainder(stack, inserted);
+    }
+
+    /**
+     * With Auto-Export on, sends the docked Null's energy into neighbouring blocks that accept it, up to the Null's
+     * transfer rate per neighbour each tick. Other Docking Stations are skipped so two docks never trade energy back
+     * and forth.
+     *
+     * @return the energy sent this tick
+     */
+    public int pushEnergy(Level level, BlockPos pos) {
+        List<EnergyHandler> targets = new ArrayList<>(6);
+        for (Direction direction : Direction.values()) {
+            BlockPos neighbor = pos.relative(direction);
+            if (!level.isLoaded(neighbor) || level.getBlockEntity(neighbor) instanceof DeepNullDockBlockEntity) {
+                continue;
+            }
+            EnergyHandler target = level.getCapability(Capabilities.Energy.BLOCK, neighbor, direction.getOpposite());
+            if (target != null) {
+                targets.add(target);
+            }
+        }
+        if (targets.isEmpty()) {
+            return 0;
+        }
+        return pushEnergyInto(createInventory(), targets);
+    }
+
+    /** Sends energy from {@code inventory} into each target in turn, up to the transfer rate per target. */
+    public static int pushEnergyInto(@Nullable DeepNullInventory inventory, List<EnergyHandler> targets) {
+        if (inventory == null || !inventory.hasEnergyUpgrade()) {
+            return 0;
+        }
+        int sent = 0;
+        for (EnergyHandler target : targets) {
+            int offer = inventory.extractEnergy(inventory.getEnergyTransferRate(), true);
+            if (offer <= 0) {
+                break;
+            }
+            int accepted;
+            try (Transaction simulation = Transaction.openRoot()) {
+                accepted = target.insert(offer, simulation);
+            }
+            if (accepted <= 0) {
+                continue;
+            }
+            int extracted = inventory.extractEnergy(accepted, false);
+            int received;
+            try (Transaction transfer = Transaction.openRoot()) {
+                received = target.insert(extracted, transfer);
+                transfer.commit();
+            }
+            if (received < extracted) {
+                inventory.receiveEnergy(extracted - received, false);
+            }
+            sent += received;
+        }
+        return sent;
     }
 
     private void pushGeneratorBuffer(Level level, BlockPos pos) {
