@@ -1,6 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.inventory;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
+import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
@@ -29,6 +30,7 @@ import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
@@ -47,6 +49,7 @@ import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -73,6 +76,8 @@ public class DeepNullInventory extends ItemStackHandler {
     private static final String ENDER_MIRROR_ITEMS_TAG = "EnderMirrorItems";
     private static final String ENDER_MIRROR_FLUIDS_TAG = "EnderMirrorFluids";
     private static final String ENDER_MIRROR_CHEMICALS_TAG = "EnderMirrorChemicals";
+    // Set on a Null that started an Ender channel from a Docking Station: it stays on that channel without a card.
+    private static final String ENDER_CHANNEL_TAG = "EnderChannel";
     private static final String ENERGY_TAG = "Energy";
     private static final String CHARGING_TAG = "Charging";
     private static final String TRANSFER_LOCKED_TAG = "TransferLocked";
@@ -150,6 +155,10 @@ public class DeepNullInventory extends ItemStackHandler {
     private int glassColor = DEFAULT_STYLE_COLOR;
     private StyleGlassVariant styleVariant = StyleGlassVariant.DEFAULT;
     private boolean pendingLinkCleanup;
+    // The channel this Null started from a dock, if any. A Null with a linked card uses the card's channel instead.
+    private @Nullable UUID originChannel;
+    // True while the storage lists hold a channel's contents instead of this Null's own.
+    private boolean showingLinkedStorage;
 
     public DeepNullInventory(DeepNullTier tier, ItemStack backingStack, @Nullable HolderLookup.Provider registries, @Nullable Runnable changeListener) {
         this(tier, backingStack, () -> registries, changeListener);
@@ -257,6 +266,9 @@ public class DeepNullInventory extends ItemStackHandler {
             return false;
         }
         for (DeepNullUpgradeType type : types) {
+            if (type == DeepNullUpgradeType.ENDER && root.contains(ENDER_CHANNEL_TAG)) {
+                return true;
+            }
             ItemStack upgradeStack = peekUpgradeEntry(root, type.slot());
             if (!upgradeStack.isEmpty() && upgradeStack.getItem() instanceof DeepNullUpgradeItem upgradeItem && upgradeItem.type() == type) {
                 return true;
@@ -315,7 +327,7 @@ public class DeepNullInventory extends ItemStackHandler {
 
     private static boolean isEnderMirrorLinked(CompoundTag root) {
         ItemStack enderUpgrade = peekUpgradeEntry(root, DeepNullUpgradeType.ENDER.slot());
-        return !enderUpgrade.isEmpty() && EnderUpgradeItem.isLinked(enderUpgrade);
+        return root.contains(ENDER_CHANNEL_TAG) || (!enderUpgrade.isEmpty() && EnderUpgradeItem.isLinked(enderUpgrade));
     }
 
     /**
@@ -2576,6 +2588,7 @@ public class DeepNullInventory extends ItemStackHandler {
             return;
         }
         CompoundTag root = tag.getCompoundOrEmpty(ROOT_TAG);
+        originChannel = EnderChannels.parseUuid(root.getStringOr(ENDER_CHANNEL_TAG, ""));
         readPrimaryStorageFromRoot(registries, root);
         if (hasCompound(root, UPGRADES_TAG)) {
             upgradeHandler.deserializeNBT(registries, root.getCompoundOrEmpty(UPGRADES_TAG));
@@ -2621,11 +2634,11 @@ public class DeepNullInventory extends ItemStackHandler {
             styleVariant = StyleGlassVariant.DEFAULT;
         }
 
-        LinkedDockSource linkedSource = resolveLinkedDockSource(true);
-        if (linkedSource != null) {
-            overlayLinkedStorage(registries, linkedSource.dock().getStoredDeepNull());
+        EnderChannels.Channel channel = resolveChannel(true);
+        if (channel != null) {
+            overlayChannelStorage(registries, channel);
             cacheLinkedStorageLocallyIfChanged(registries);
-        } else if (EnderUpgradeItem.isLinked(getEnderUpgradeStack())) {
+        } else if (isOnEnderChannel()) {
             overlayMirrorStorageFromRoot(registries, root);
         }
 
@@ -2652,14 +2665,24 @@ public class DeepNullInventory extends ItemStackHandler {
 
         CompoundTag tag = backingStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         CompoundTag root = tag.getCompound(ROOT_TAG).map(CompoundTag::copy).orElseGet(CompoundTag::new);
-        LinkedDockSource linkedSource = resolveLinkedDockSource(false);
+        EnderChannels.Channel channel = resolveChannel(false);
 
         writeLocalStateToRoot(root, registries);
-        if (linkedSource != null) {
+        if (originChannel != null) {
+            root.putString(ENDER_CHANNEL_TAG, originChannel.toString());
+        } else {
+            root.remove(ENDER_CHANNEL_TAG);
+        }
+        if (channel != null) {
             writeMirrorStorageToRoot(root, registries);
             CustomData.update(DataComponents.CUSTOM_DATA, backingStack, customTag -> customTag.put(ROOT_TAG, root));
-            writeLinkedStorage(registries, linkedSource);
+            writeChannelStorage(registries, channel);
         } else {
+            if (showingLinkedStorage) {
+                // The lists hold a channel's view (the card was removed, the channel is gone, or it cannot be
+                // reached from here). That view must never be saved as this Null's own items.
+                readPrimaryStorageFromRoot(registries, root);
+            }
             writePrimaryStorageToRoot(root, registries);
             clearMirrorStorage(root);
             CustomData.update(DataComponents.CUSTOM_DATA, backingStack, customTag -> customTag.put(ROOT_TAG, root));
@@ -2671,6 +2694,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     private void readPrimaryStorageFromRoot(HolderLookup.Provider registries, CompoundTag root) {
+        showingLinkedStorage = false;
         clearStorageContents();
         if (!fluidOnly) {
             if (hasList(root, ITEMS_TAG)) {
@@ -2694,16 +2718,13 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    private void overlayLinkedStorage(HolderLookup.Provider registries, ItemStack sourceStack) {
-        CompoundTag sourceTag = sourceStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        if (!hasCompound(sourceTag, ROOT_TAG)) {
-            clearStorageContents();
-            return;
-        }
-        readStorageFromRoot(registries, sourceTag.getCompoundOrEmpty(ROOT_TAG), ITEMS_TAG, FLUIDS_TAG, CHEMICALS_TAG);
+    private void overlayChannelStorage(HolderLookup.Provider registries, EnderChannels.Channel channel) {
+        showingLinkedStorage = true;
+        readStorageFromRoot(registries, channel.storage(), ITEMS_TAG, FLUIDS_TAG, CHEMICALS_TAG);
     }
 
     private void overlayMirrorStorageFromRoot(HolderLookup.Provider registries, CompoundTag root) {
+        showingLinkedStorage = true;
         readStorageFromRoot(registries, root, ENDER_MIRROR_ITEMS_TAG, ENDER_MIRROR_FLUIDS_TAG, ENDER_MIRROR_CHEMICALS_TAG);
     }
 
@@ -2871,23 +2892,18 @@ public class DeepNullInventory extends ItemStackHandler {
         root.remove(ENDER_MIRROR_CHEMICALS_TAG);
     }
 
-    private void writeLinkedStorage(HolderLookup.Provider registries, LinkedDockSource linkedSource) {
-        ItemStack sourceStack = linkedSource.dock().getStoredDeepNull();
-        if (sourceStack.isEmpty()) {
-            return;
+    private void writeChannelStorage(HolderLookup.Provider registries, EnderChannels.Channel channel) {
+        CompoundTag storage = channel.storage().copy();
+        if (!fluidOnly) {
+            putOrRemoveList(storage, ITEMS_TAG, writeStoredItemList(registries, stacks));
         }
-        CustomData.update(DataComponents.CUSTOM_DATA, sourceStack, tag -> {
-            CompoundTag root = tag.getCompound(ROOT_TAG).map(CompoundTag::copy).orElseGet(CompoundTag::new);
-            if (!fluidOnly) {
-                root.put(ITEMS_TAG, writeStoredItemList(registries, stacks));
-            }
-            if (supportsFluidStorage()) {
-                putOrRemoveList(root, FLUIDS_TAG, writeFluidList(registries, fluidStacks));
-                putOrRemoveList(root, CHEMICALS_TAG, writeChemicalList(chemicalStacks));
-            }
-            tag.put(ROOT_TAG, root);
-        });
-        linkedSource.dock().markStoredDeepNullChanged();
+        if (supportsFluidStorage()) {
+            putOrRemoveList(storage, FLUIDS_TAG, writeFluidList(registries, fluidStacks));
+            putOrRemoveList(storage, CHEMICALS_TAG, writeChemicalList(chemicalStacks));
+        }
+        if (!storage.equals(channel.storage())) {
+            channel.setStorage(storage);
+        }
     }
 
     private void cacheLinkedStorageLocallyIfChanged(HolderLookup.Provider registries) {
@@ -2931,55 +2947,345 @@ public class DeepNullInventory extends ItemStackHandler {
         return upgradeHandler.getStackInSlot(DeepNullUpgradeType.ENDER.slot());
     }
 
-    private @Nullable LinkedDockSource resolveLinkedDockSource(boolean clearInvalidLink) {
-        ItemStack enderUpgrade = getEnderUpgradeStack();
-        EnderUpgradeItem.LinkData link = EnderUpgradeItem.getLink(enderUpgrade);
+    public void snapshotLinkedStorage(net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext tx) {
+        EnderChannels.Channel channel = resolveChannel(false);
+        if (channel != null) channel.snapshot(tx);
+    }
+
+    /** True when this Null is on an Ender channel, through a linked card or as the Null the channel started from. */
+    public boolean isOnEnderChannel() {
+        return originChannel != null || EnderUpgradeItem.matchesNull(getEnderUpgradeStack(), tier, fluidOnly);
+    }
+
+    /** The channel this Null shows, or null when it has none, it cannot be reached, or this is not the server thread. */
+    public @Nullable UUID getEnderChannelId() {
+        EnderChannels.Channel channel = resolveChannel(false);
+        return channel == null ? null : channel.id();
+    }
+
+    private @Nullable EnderChannels.Channel resolveChannel(boolean allowMutation) {
+        EnderChannels channels = EnderChannels.get();
+        if (channels == null) {
+            return null;
+        }
+        ItemStack card = getEnderUpgradeStack();
+        UUID id = null;
+        if (!card.isEmpty() && EnderUpgradeItem.isLinked(card)) {
+            if (!EnderUpgradeItem.matchesNull(card, tier, fluidOnly)) {
+                return null;
+            }
+            id = EnderUpgradeItem.getChannel(card);
+            if (id == null) {
+                if (!allowMutation) {
+                    return null;
+                }
+                id = migrateLegacyLink(channels, card);
+            }
+        }
+        if (id == null) {
+            id = originChannel;
+        }
+        if (id == null) {
+            return null;
+        }
+        EnderChannels.Channel channel = channels.channel(id);
+        if (channel != null && channel.matches(tier, fluidOnly)) {
+            return channel;
+        }
+        if (allowMutation) {
+            // The channel was unlinked elsewhere: this Null and its card go back to being unlinked.
+            if (id.equals(EnderUpgradeItem.getChannel(card))) {
+                EnderUpgradeItem.clearLink(card);
+            }
+            if (id.equals(originChannel)) {
+                originChannel = null;
+            }
+            pendingLinkCleanup = true;
+        }
+        return null;
+    }
+
+    // Converts a card that still holds an old dock-position link. The docked Null becomes the channel's
+    // original Null, and every old card pointing at that dock ends up on the same channel.
+    private @Nullable UUID migrateLegacyLink(EnderChannels channels, ItemStack card) {
+        EnderUpgradeItem.LinkData link = EnderUpgradeItem.getLink(card);
         if (link == null) {
             return null;
         }
-
-        if (!EnderUpgradeItem.matchesNull(enderUpgrade, tier, fluidOnly)) {
-            return null;
+        pendingLinkCleanup = true;
+        UUID existing = channels.legacyChannel(link.dimension(), link.pos());
+        if (existing != null) {
+            EnderUpgradeItem.setChannel(card, existing, link.fluidOnly(), link.tier());
+            return existing;
         }
-
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        if (server == null) {
+        Level level = server == null ? null : server.getLevel(link.dimension());
+        UUID created = level != null && level.getBlockEntity(link.pos()) instanceof DeepNullDockBlockEntity dock
+                ? startChannelFromDock(channels, dock)
+                : null;
+        if (created == null || !channels.channel(created).matches(link.tier(), link.fluidOnly())) {
+            EnderUpgradeItem.clearLink(card);
             return null;
         }
-
-        Level level = server.getLevel(link.dimension());
-        if (level == null) {
-            invalidateEnderLink(enderUpgrade, clearInvalidLink);
-            return null;
-        }
-        if (!server.isSameThread()) {
-            // Client-side render reconstruction on an integrated server must never load chunks.
-            return null;
-        }
-        if (!(level.getBlockEntity(link.pos()) instanceof DeepNullDockBlockEntity dock) || !dock.hasStoredDeepNull()) {
-            invalidateEnderLink(enderUpgrade, clearInvalidLink);
-            return null;
-        }
-        if (!(dock.getStoredDeepNull().getItem() instanceof DeepNullItem linkedItem)) {
-            invalidateEnderLink(enderUpgrade, clearInvalidLink);
-            return null;
-        }
-
-        boolean linkedFluidOnly = linkedItem instanceof DampNullItem;
-        if (linkedFluidOnly != fluidOnly || linkedItem.tier() != tier || linkedFluidOnly != link.fluidOnly() || linkedItem.tier() != link.tier()) {
-            invalidateEnderLink(enderUpgrade, clearInvalidLink);
-            return null;
-        }
-
-        return new LinkedDockSource(dock);
+        channels.rememberLegacyChannel(link.dimension(), link.pos(), created);
+        EnderUpgradeItem.setChannel(card, created, link.fluidOnly(), link.tier());
+        return created;
     }
 
-    private void invalidateEnderLink(ItemStack enderUpgrade, boolean clearInvalidLink) {
-        if (!clearInvalidLink) {
-            return;
+    /**
+     * Links a card to the Null docked at {@code dock}. If that Null is not on a channel yet, a new channel is
+     * made, the Null's items move into it, and the Null becomes the channel's original Null.
+     *
+     * @return the channel the card now points at, or null when nothing was linked
+     */
+    public static @Nullable UUID linkDockedNull(DeepNullDockBlockEntity dock, ItemStack card) {
+        EnderChannels channels = EnderChannels.get();
+        if (channels == null || !(dock.getStoredDeepNull().getItem() instanceof DeepNullItem nullItem)) {
+            return null;
         }
-        EnderUpgradeItem.clearLink(enderUpgrade);
-        pendingLinkCleanup = true;
+        UUID id = startChannelFromDock(channels, dock);
+        if (id == null) {
+            return null;
+        }
+        EnderUpgradeItem.setChannel(card, id, nullItem instanceof DampNullItem, nullItem.tier());
+        return id;
+    }
+
+    private static @Nullable UUID startChannelFromDock(EnderChannels channels, DeepNullDockBlockEntity dock) {
+        ItemStack nullStack = dock.getStoredDeepNull();
+        Level level = dock.getLevel();
+        if (level == null || nullStack.isEmpty() || !(nullStack.getItem() instanceof DeepNullItem nullItem)) {
+            return null;
+        }
+        boolean nullFluidOnly = nullItem instanceof DampNullItem;
+        CompoundTag tag = nullStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag root = hasCompound(tag, ROOT_TAG) ? tag.getCompoundOrEmpty(ROOT_TAG).copy() : new CompoundTag();
+
+        // Already on a channel: through its own card, or as an original Null. Share that channel.
+        ItemStack installedCard = peekUpgradeEntry(root, DeepNullUpgradeType.ENDER.slot());
+        UUID existing = EnderUpgradeItem.getChannel(installedCard);
+        if (existing == null) {
+            existing = EnderChannels.parseUuid(root.getStringOr(ENDER_CHANNEL_TAG, ""));
+        }
+        if (existing != null && channels.channel(existing) != null) {
+            return existing;
+        }
+
+        EnderChannels.Channel channel = channels.create(nullFluidOnly, nullItem.tier(), level.dimension(), dock.getBlockPos());
+        CompoundTag storage = new CompoundTag();
+        if (hasList(root, ITEMS_TAG)) {
+            storage.put(ITEMS_TAG, root.getListOrEmpty(ITEMS_TAG).copy());
+            root.remove(ITEMS_TAG);
+        } else if (hasCompound(root, ITEMS_TAG)) {
+            storage.put(ITEMS_TAG, root.getCompoundOrEmpty(ITEMS_TAG).getListOrEmpty("Items").copy());
+            root.remove(ITEMS_TAG);
+        }
+        if (hasList(root, FLUIDS_TAG)) {
+            storage.put(FLUIDS_TAG, root.getListOrEmpty(FLUIDS_TAG).copy());
+            root.remove(FLUIDS_TAG);
+        }
+        if (hasList(root, CHEMICALS_TAG)) {
+            storage.put(CHEMICALS_TAG, root.getListOrEmpty(CHEMICALS_TAG).copy());
+            root.remove(CHEMICALS_TAG);
+        }
+        root.remove(ENDER_MIRROR_ITEMS_TAG);
+        root.remove(ENDER_MIRROR_FLUIDS_TAG);
+        root.remove(ENDER_MIRROR_CHEMICALS_TAG);
+        root.putString(ENDER_CHANNEL_TAG, channel.id().toString());
+        channel.setStorage(storage);
+        CustomData.update(DataComponents.CUSTOM_DATA, nullStack, customTag -> customTag.put(ROOT_TAG, root));
+        dock.markStoredDeepNullChanged();
+        return channel.id();
+    }
+
+    /** Result of {@link #unlinkChannel}. */
+    public enum UnlinkResult {
+        UNLINKED_TO_ORIGINAL,
+        UNLINKED_HERE,
+        NOT_LINKED,
+        TANKS_IN_THE_WAY
+    }
+
+    /**
+     * Ends this Null's channel. Its items go to the channel's original Null if it is still docked where the
+     * channel started, otherwise into this Null. Items that do not fit drop at the player. The channel is
+     * deleted, so every card on it becomes blank.
+     */
+    public UnlinkResult unlinkChannel(@Nullable Player player) {
+        HolderLookup.Provider registries = registriesSupplier.get();
+        EnderChannels channels = EnderChannels.get();
+        EnderChannels.Channel channel = resolveChannel(false);
+        if (registries == null || channels == null || channel == null) {
+            return UnlinkResult.NOT_LINKED;
+        }
+        UUID id = channel.id();
+        CompoundTag contents = channel.storage().copy();
+        DeepNullDockBlockEntity originDock = originDockHolding(channel);
+        boolean isOriginal = originDock != null && originDock.getStoredDeepNull() == backingStack;
+        boolean toOriginal = originDock != null && !isOriginal;
+        CompoundTag targetRoot = toOriginal ? rootCopy(originDock.getStoredDeepNull()) : currentRoot();
+        if (!tanksFree(registries, targetRoot, contents, initialTankCount(toOriginal ? originDock.getStoredDeepNull() : backingStack))) {
+            return UnlinkResult.TANKS_IN_THE_WAY;
+        }
+
+        // Leave the channel first, so this Null shows its own storage again.
+        ItemStack card = getEnderUpgradeStack();
+        if (id.equals(EnderUpgradeItem.getChannel(card))) {
+            EnderUpgradeItem.clearLink(card);
+        }
+        if (id.equals(originChannel)) {
+            originChannel = null;
+        }
+        readPrimaryStorageFromRoot(registries, currentRoot());
+
+        DeepNullInventory target;
+        if (toOriginal) {
+            ItemStack originStack = originDock.getStoredDeepNull();
+            CustomData.update(DataComponents.CUSTOM_DATA, originStack, customTag -> {
+                if (hasCompound(customTag, ROOT_TAG)) {
+                    customTag.getCompoundOrEmpty(ROOT_TAG).remove(ENDER_CHANNEL_TAG);
+                }
+            });
+            channels.remove(id);
+            target = originDock.createInventory();
+            if (target == null) {
+                target = this;
+                toOriginal = false;
+            }
+        } else {
+            channels.remove(id);
+            target = this;
+        }
+        List<ItemStack> leftovers = target.depositChannelContents(registries, contents);
+        target.save();
+        if (target != this) {
+            save();
+        }
+        dropLeftovers(leftovers, player, toOriginal ? originDock : null);
+        return toOriginal || isOriginal ? UnlinkResult.UNLINKED_TO_ORIGINAL : UnlinkResult.UNLINKED_HERE;
+    }
+
+    private CompoundTag currentRoot() {
+        return rootCopy(backingStack);
+    }
+
+    private static CompoundTag rootCopy(ItemStack nullStack) {
+        CompoundTag tag = nullStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        return hasCompound(tag, ROOT_TAG) ? tag.getCompoundOrEmpty(ROOT_TAG).copy() : new CompoundTag();
+    }
+
+    private static int initialTankCount(ItemStack nullStack) {
+        return nullStack.getItem() instanceof DeepNullItem item ? Math.max(item.tier().dampNullTankCount(), 1) : 1;
+    }
+
+    // Every non-empty tank in the channel needs an empty tank at the same index in the target's own storage.
+    private static boolean tanksFree(HolderLookup.Provider registries, CompoundTag ownRoot, CompoundTag contents, int tankCount) {
+        int size = Math.max(tankCount, Math.max(ownRoot.getListOrEmpty(FLUIDS_TAG).size(), contents.getListOrEmpty(FLUIDS_TAG).size()) + 64);
+        NonNullList<FluidStack> incomingFluids = NonNullList.withSize(size, FluidStack.EMPTY);
+        NonNullList<StoredChemical> incomingChemicals = NonNullList.withSize(size, StoredChemical.EMPTY);
+        NonNullList<FluidStack> ownFluids = NonNullList.withSize(size, FluidStack.EMPTY);
+        NonNullList<StoredChemical> ownChemicals = NonNullList.withSize(size, StoredChemical.EMPTY);
+        readFluidList(registries, contents.getListOrEmpty(FLUIDS_TAG), incomingFluids);
+        readChemicalList(contents.getListOrEmpty(CHEMICALS_TAG), incomingChemicals);
+        readFluidList(registries, ownRoot.getListOrEmpty(FLUIDS_TAG), ownFluids);
+        readChemicalList(ownRoot.getListOrEmpty(CHEMICALS_TAG), ownChemicals);
+        for (int tank = 0; tank < size; tank++) {
+            boolean incoming = !incomingFluids.get(tank).isEmpty() || !incomingChemicals.get(tank).isEmpty();
+            boolean occupied = !ownFluids.get(tank).isEmpty() || !ownChemicals.get(tank).isEmpty();
+            if (incoming && occupied) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static @Nullable DeepNullDockBlockEntity originDockHolding(EnderChannels.Channel channel) {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (server == null || channel.originDimension() == null || channel.originPos() == null) {
+            return null;
+        }
+        Level level = server.getLevel(channel.originDimension());
+        if (level == null || !level.isLoaded(channel.originPos())
+                || !(level.getBlockEntity(channel.originPos()) instanceof DeepNullDockBlockEntity dock)) {
+            return null;
+        }
+        CompoundTag root = getRootTagView(dock.getStoredDeepNull());
+        if (root == null || !channel.id().toString().equals(root.getStringOr(ENDER_CHANNEL_TAG, ""))) {
+            return null;
+        }
+        return dock;
+    }
+
+    private List<ItemStack> depositChannelContents(HolderLookup.Provider registries, CompoundTag contents) {
+        List<ItemStack> leftovers = new ArrayList<>();
+        if (supportsFluidStorage()) {
+            NonNullList<FluidStack> fluids = NonNullList.withSize(fluidStacks.size(), FluidStack.EMPTY);
+            NonNullList<StoredChemical> chemicals = NonNullList.withSize(chemicalStacks.size(), StoredChemical.EMPTY);
+            readFluidList(registries, contents.getListOrEmpty(FLUIDS_TAG), fluids);
+            readChemicalList(contents.getListOrEmpty(CHEMICALS_TAG), chemicals);
+            for (int tank = 0; tank < fluids.size(); tank++) {
+                if (!fluids.get(tank).isEmpty()) {
+                    fluidStacks.set(tank, fluids.get(tank));
+                }
+                if (!chemicals.get(tank).isEmpty()) {
+                    chemicalStacks.set(tank, chemicals.get(tank));
+                }
+            }
+        }
+        if (!fluidOnly) {
+            NonNullList<ItemStack> incoming = NonNullList.withSize(tier.slotCount(), ItemStack.EMPTY);
+            readStoredItemList(registries, contents.getListOrEmpty(ITEMS_TAG), incoming);
+            for (ItemStack stack : incoming) {
+                ItemStack remaining = stack.copy();
+                for (int slot = 0; slot < getSlots() && !remaining.isEmpty(); slot++) {
+                    remaining = insertStoredStack(slot, remaining);
+                }
+                if (!remaining.isEmpty()) {
+                    mergeOverflowStack(leftovers, remaining);
+                }
+            }
+        }
+        return leftovers;
+    }
+
+    // Places a stack straight into a slot, ignoring filters and locks: these items already belonged here.
+    private ItemStack insertStoredStack(int slot, ItemStack stack) {
+        ItemStack existing = stacks.get(slot);
+        int limit = getSlotLimit(slot);
+        if (existing.isEmpty()) {
+            int moved = Math.min(limit, stack.getCount());
+            stacks.set(slot, stack.copyWithCount(moved));
+            return stack.copyWithCount(stack.getCount() - moved);
+        }
+        if (!ItemStack.isSameItemSameComponents(existing, stack)) {
+            return stack;
+        }
+        int moved = Math.min(limit - existing.getCount(), stack.getCount());
+        if (moved <= 0) {
+            return stack;
+        }
+        existing.grow(moved);
+        return stack.copyWithCount(stack.getCount() - moved);
+    }
+
+    private static void dropLeftovers(List<ItemStack> leftovers, @Nullable Player player, @Nullable DeepNullDockBlockEntity dock) {
+        for (ItemStack stack : leftovers) {
+            if (stack.isEmpty()) {
+                continue;
+            }
+            if (player != null) {
+                if (!player.getInventory().add(stack)) {
+                    player.drop(stack, false);
+                }
+            } else if (dock != null && dock.getLevel() != null) {
+                ItemEntity entity = new ItemEntity(dock.getLevel(), dock.getBlockPos().getX() + 0.5D,
+                        dock.getBlockPos().getY() + 1.0D, dock.getBlockPos().getZ() + 0.5D, stack);
+                entity.setDefaultPickUpDelay();
+                dock.getLevel().addFreshEntity(entity);
+            } else {
+                DeepNullReforged.LOGGER.warn("Unlinked Ender channel left {} with nowhere to go", stack);
+            }
+        }
     }
 
     private void sanitizeState() {
@@ -3986,35 +4292,63 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
+    // A linked card was just installed: move this Null's own items into the channel. Whatever does not fit
+    // stays as this Null's own (hidden while the card is in, back when it comes out), so nothing is copied.
     private void mergeLinkedItemStorageOnEnderInstall() {
         if (fluidOnly) {
             return;
         }
-
         HolderLookup.Provider registries = registriesSupplier.get();
-        LinkedDockSource linkedSource = resolveLinkedDockSource(false);
-        if (registries == null || linkedSource == null) {
+        EnderChannels.Channel channel = resolveChannel(true);
+        if (registries == null || channel == null) {
             return;
         }
 
-        DeepNullInventory target = linkedSource.dock().createInventory();
-        if (target == null || target.isFluidOnly()) {
-            return;
+        CompoundTag own = currentRoot();
+        NonNullList<ItemStack> ownItems = NonNullList.withSize(tier.slotCount(), ItemStack.EMPTY);
+        if (hasList(own, ITEMS_TAG)) {
+            readStoredItemList(registries, own.getListOrEmpty(ITEMS_TAG), ownItems);
+        } else if (hasCompound(own, ITEMS_TAG)) {
+            readStoredItemList(registries, own.getCompoundOrEmpty(ITEMS_TAG).getListOrEmpty("Items"), ownItems);
         }
 
-        List<ItemStack> overflow = new ArrayList<>();
-        for (ItemStack sourceStack : stacks) {
+        NonNullList<ItemStack> channelItems = NonNullList.withSize(tier.slotCount(), ItemStack.EMPTY);
+        readStoredItemList(registries, channel.storage().getListOrEmpty(ITEMS_TAG), channelItems);
+        DeepNullInventory scratch = scratchOver(channelItems);
+        List<ItemStack> leftovers = new ArrayList<>();
+        for (ItemStack sourceStack : ownItems) {
             ItemStack remaining = sourceStack.copy();
-            for (int slot = 0; slot < target.getSlots() && !remaining.isEmpty(); slot++) {
-                remaining = target.insertItem(slot, remaining, false);
+            for (int slot = 0; slot < scratch.getSlots() && !remaining.isEmpty(); slot++) {
+                remaining = scratch.insertStoredStack(slot, remaining);
             }
             if (!remaining.isEmpty()) {
-                mergeOverflowStack(overflow, remaining);
+                leftovers.add(remaining);
             }
         }
 
-        overlayLinkedStorage(registries, linkedSource.dock().getStoredDeepNull());
-        dropLinkedOverflow(linkedSource.dock(), overflow);
+        CompoundTag storage = channel.storage().copy();
+        putOrRemoveList(storage, ITEMS_TAG, writeStoredItemList(registries, scratch.stacks));
+        channel.setStorage(storage);
+
+        NonNullList<ItemStack> remainingOwn = NonNullList.withSize(tier.slotCount(), ItemStack.EMPTY);
+        for (int index = 0; index < leftovers.size() && index < remainingOwn.size(); index++) {
+            remainingOwn.set(index, leftovers.get(index));
+        }
+        ListTag ownList = writeStoredItemList(registries, remainingOwn);
+        CustomData.update(DataComponents.CUSTOM_DATA, backingStack, customTag -> {
+            CompoundTag root = hasCompound(customTag, ROOT_TAG) ? customTag.getCompoundOrEmpty(ROOT_TAG) : new CompoundTag();
+            root.put(ITEMS_TAG, ownList);
+            customTag.put(ROOT_TAG, root);
+        });
+        overlayChannelStorage(registries, channel);
+    }
+
+    private DeepNullInventory scratchOver(NonNullList<ItemStack> contents) {
+        DeepNullInventory scratch = new DeepNullInventory(tier, ItemStack.EMPTY, () -> null, null);
+        for (int slot = 0; slot < contents.size() && slot < scratch.stacks.size(); slot++) {
+            scratch.stacks.set(slot, contents.get(slot));
+        }
+        return scratch;
     }
 
     private static void mergeOverflowStack(List<ItemStack> overflow, ItemStack remainder) {
@@ -4025,24 +4359,6 @@ public class DeepNullInventory extends ItemStackHandler {
             }
         }
         overflow.add(remainder.copy());
-    }
-
-    private static void dropLinkedOverflow(DeepNullDockBlockEntity dock, List<ItemStack> overflow) {
-        Level level = dock.getLevel();
-        if (level == null || level.isClientSide()) {
-            return;
-        }
-        for (ItemStack stack : overflow) {
-            ItemEntity entity = new ItemEntity(
-                    level,
-                    dock.getBlockPos().getX() + 0.5D,
-                    dock.getBlockPos().getY() + 1.0D,
-                    dock.getBlockPos().getZ() + 0.5D,
-                    stack
-            );
-            entity.setDefaultPickUpDelay();
-            level.addFreshEntity(entity);
-        }
     }
 
     private int initialFluidSlotCount() {
@@ -4080,6 +4396,4 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    private record LinkedDockSource(DeepNullDockBlockEntity dock) {
-    }
 }
