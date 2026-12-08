@@ -7,6 +7,7 @@ import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem;
 import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
+import dev.deepdaddyttv.deepnullreforged.menu.DeepNullUpgradeMenu;
 import net.minecraft.block.material.MaterialColor;
 import net.minecraftforge.common.ToolType;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -68,6 +69,7 @@ public final class ModContent {
     public static final RegistryObject<ContainerType<DeepNullMenu>> DEEP_NULL_MENU;
     public static final RegistryObject<TileEntityType<NullWorkbenchBlockEntity>> NULL_WORKBENCH_TILE;
     public static final RegistryObject<ContainerType<NullWorkbenchMenu>> NULL_WORKBENCH_MENU;
+    public static final RegistryObject<ContainerType<DeepNullUpgradeMenu>> DEEP_NULL_UPGRADE_MENU;
     public static final RegistryObject<IRecipeSerializer<?>> DEEP_NULL_UPGRADE_RECIPE;
     public static final RegistryObject<IRecipeSerializer<?>> DAMP_NULL_UPGRADE_RECIPE;
     public static final RegistryObject<IRecipeSerializer<?>> SYNCHRONIZER_CLEAR_RECIPE;
@@ -114,6 +116,8 @@ public final class ModContent {
                 () -> IForgeContainerType.create(NullWorkbenchMenu::fromNetwork));
         DEEP_NULL_MENU = MENUS.register("deep_null",
                 () -> IForgeContainerType.create(DeepNullMenu::fromNetwork));
+        DEEP_NULL_UPGRADE_MENU = MENUS.register("deep_null_upgrades",
+                () -> IForgeContainerType.create(DeepNullUpgradeMenu::fromNetwork));
         DEEP_NULL_UPGRADE_RECIPE = RECIPES.register("deepnull_upgrade",
                 () -> new SpecialRecipeSerializer<DeepNullUpgradeRecipe>(DeepNullUpgradeRecipe::new));
         DAMP_NULL_UPGRADE_RECIPE = RECIPES.register("dampnull_upgrade",

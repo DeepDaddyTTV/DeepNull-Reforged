@@ -1,0 +1,89 @@
+package dev.deepdaddyttv.deepnullreforged.network;
+
+import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
+import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
+import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenuProvider;
+import dev.deepdaddyttv.deepnullreforged.menu.DeepNullUpgradeMenu;
+import net.minecraftforge.fml.network.NetworkEvent;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.entity.player.ServerPlayerEntity;
+import net.minecraft.util.Hand;
+import net.minecraft.inventory.container.Container;
+import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
+
+import javax.annotation.Nullable;
+import java.util.function.Supplier;
+
+/** Switches an open Null screen between its storage view and its Upgrades view, for the same held or docked Null. */
+public final class OpenMenuViewPacket {
+    public static final int MAIN = 0;
+    public static final int UPGRADES = 1;
+
+    private final int view;
+
+    public OpenMenuViewPacket(int view) {
+        this.view = view;
+    }
+
+    public static void encode(OpenMenuViewPacket message, PacketBuffer buffer) {
+        buffer.writeVarInt(message.view);
+    }
+
+    public static OpenMenuViewPacket decode(PacketBuffer buffer) {
+        return new OpenMenuViewPacket(buffer.readVarInt());
+    }
+
+    public static void handle(final OpenMenuViewPacket message, Supplier<NetworkEvent.Context> contextSupplier) {
+        final NetworkEvent.Context context = contextSupplier.get();
+        context.enqueueWork(new Runnable() {
+            @Override
+            public void run() {
+                ServerPlayerEntity player = context.getSender();
+                if (player != null) apply(player, message.view);
+            }
+        });
+        context.setPacketHandled(true);
+    }
+
+    public static void apply(ServerPlayerEntity player, int view) {
+        Container open = player.containerMenu;
+        // Closing a menu drops what the cursor holds, so the view only changes with an empty cursor.
+        if (!player.inventory.getCarried().isEmpty() || !open.stillValid(player)) return;
+        BlockPos dockPos;
+        Hand hand;
+        if (open instanceof DeepNullMenu) {
+            dockPos = ((DeepNullMenu) open).getDockPos();
+            hand = ((DeepNullMenu) open).getHand();
+        } else if (open instanceof DeepNullUpgradeMenu) {
+            dockPos = ((DeepNullUpgradeMenu) open).getDockPos();
+            hand = ((DeepNullUpgradeMenu) open).getHand();
+        } else {
+            return;
+        }
+
+        DeepNullDockBlockEntity dock = dockPos == null ? null : dock(player, dockPos);
+        if (dockPos != null && dock == null) return;
+        if (view == UPGRADES) {
+            if (dock != null) DeepNullUpgradeMenu.openDocked(player, dock); else DeepNullUpgradeMenu.openHeld(player, hand);
+        } else if (view == MAIN) {
+            ItemStack target = dock != null ? dock.getNull() : player.getItemInHand(hand);
+            if (!(target.getItem() instanceof DeepNullItem)) {
+                // DampNulls have no storage screen to go back to yet.
+                player.closeContainer();
+            } else if (dock != null) {
+                DeepNullMenuProvider.openDock(player, dock);
+            } else {
+                ((DeepNullItem) target.getItem()).openMenu(player, hand);
+            }
+        }
+    }
+
+    @Nullable
+    private static DeepNullDockBlockEntity dock(ServerPlayerEntity player, BlockPos pos) {
+        TileEntity tile = player.level.getBlockEntity(pos);
+        return tile instanceof DeepNullDockBlockEntity ? (DeepNullDockBlockEntity) tile : null;
+    }
+}

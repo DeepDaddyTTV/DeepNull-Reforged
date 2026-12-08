@@ -1,6 +1,8 @@
 package dev.deepdaddyttv.deepnullreforged;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
@@ -21,9 +23,7 @@ import net.minecraft.item.Items;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.registry.ModContent;
-import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.util.Hand;
-import net.minecraft.util.text.StringTextComponent;
 import net.minecraft.util.text.TextFormatting;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
@@ -125,16 +125,14 @@ public class DeepNullEvents {
         ItemStack nullStack = player.getMainHandItem();
         ItemStack upgradeStack = player.getOffhandItem();
         if (!(nullStack.getItem() instanceof DeepNullItem || nullStack.getItem() instanceof DampNullItem)) return;
-        if (!(upgradeStack.getItem() instanceof DeepNullUpgradeItem)) return;
-
-        String id = ((DeepNullUpgradeItem) upgradeStack.getItem()).getUpgradeId();
-        if (DeepNullData.addUpgrade(nullStack, id)) {
-            // Named from the upgrade id: the offhand stack may be empty once it is consumed.
-            if (!player.abilities.instabuild) upgradeStack.shrink(1);
-            player.displayClientMessage(new net.minecraft.util.text.TranslationTextComponent("upgrade." + id + ".installed")
-                    .withStyle(TextFormatting.GREEN), false);
-            event.setCanceled(true);
-        }
+        // The tier must accept the upgrade and its slot must be free (main line).
+        dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType type = dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.typeOf(upgradeStack);
+        if (type == null || !dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.install(nullStack, type)) return;
+        // Named from the upgrade id: the offhand stack may be empty once it is consumed.
+        if (!player.abilities.instabuild) upgradeStack.shrink(1);
+        player.displayClientMessage(new net.minecraft.util.text.TranslationTextComponent("upgrade." + type.itemId() + ".installed")
+                .withStyle(TextFormatting.GREEN), false);
+        event.setCanceled(true);
     }
 
     @SubscribeEvent

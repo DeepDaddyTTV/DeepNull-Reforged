@@ -76,7 +76,7 @@ public class DeepNullDockBlockEntity extends TileEntity implements ITickableTile
             return fluidCapability.cast();
         }
         if (capability == CapabilityEnergy.ENERGY && nested.getItem() instanceof DeepNullItem
-                && DeepNullData.hasUpgrade(nested, "energy_upgrade")) {
+                && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.hasEnergy(nested)) {
             return energyCapability.cast();
         }
         return super.getCapability(capability, side);
@@ -141,7 +141,7 @@ public class DeepNullDockBlockEntity extends TileEntity implements ITickableTile
     public void tick() {
         if (level == null || level.isClientSide || !autoExportEnabled) return;
         ItemStack nested = getNull();
-        if (nested.getItem() instanceof DeepNullItem && DeepNullData.hasUpgrade(nested, "energy_upgrade")) pushEnergy();
+        if (nested.getItem() instanceof DeepNullItem && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.hasEnergy(nested)) pushEnergy();
     }
 
     /**
@@ -306,7 +306,7 @@ public class DeepNullDockBlockEntity extends TileEntity implements ITickableTile
     private final class DockEnergyStorage implements IEnergyStorage {
         private IEnergyStorage storage() {
             ItemStack nested = getNull();
-            return nested.getItem() instanceof DeepNullItem && DeepNullData.hasUpgrade(nested, "energy_upgrade")
+            return nested.getItem() instanceof DeepNullItem && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.hasEnergy(nested)
                     ? ((DeepNullItem) nested.getItem()).createEnergyStorage(nested) : null;
         }
 
