@@ -371,6 +371,62 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void construction_stick_accounts_for_survival_placements(GameTestHelper helper) {
+        if (!net.neoforged.fml.ModList.get().isLoaded("constructionstick")) {
+            helper.succeed();
+            return;
+        }
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        BlockPos face = helper.absolutePos(new BlockPos(1, 2, 1));
+        player.setPos(face.getX() + 0.5, face.getY() - 1, face.getZ() + 3.5);
+        player.setYRot(180);
+        player.setXRot(0);
+        Item stick = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("constructionstick:diamond_stick"));
+        ItemStack tool = new ItemStack(stick);
+        player.setItemInHand(InteractionHand.MAIN_HAND, tool);
+        var hit = new BlockHitResult(Vec3.atCenterOf(face).add(0, 0, 0.5), Direction.SOUTH, face, false);
+        var nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        var inv = new DeepNullInventory(DeepNullTier.EMERALD, nullStack, helper.getLevel().registryAccess(), null);
+        inv.setStackInSlot(0, new ItemStack(Items.QUARTZ_BLOCK, 317));
+        for (boolean withNull : new boolean[]{false, true}) {
+            player.getInventory().setItem(10, withNull ? ItemStack.EMPTY : new ItemStack(Items.QUARTZ_BLOCK, 16));
+            player.setItemInHand(InteractionHand.OFF_HAND, withNull ? nullStack : ItemStack.EMPTY);
+            for (int dx = -1; dx <= 1; dx++) {
+                helper.getLevel().setBlockAndUpdate(face.offset(dx, 0, 0), Blocks.QUARTZ_BLOCK.defaultBlockState());
+                helper.getLevel().setBlockAndUpdate(face.offset(dx, 0, 1), Blocks.AIR.defaultBlockState());
+            }
+            tool.getItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+            for (int dx = -1; dx <= 1; dx++) helper.assertTrue(helper.getLevel().getBlockState(face.offset(dx, 0, 1)).is(Blocks.QUARTZ_BLOCK), "Stick should place three blocks");
+            if (withNull) {
+                var actual = new DeepNullInventory(DeepNullTier.EMERALD, player.getOffhandItem(), helper.getLevel().registryAccess(), null);
+                helper.assertValueEqual(actual.getStackInSlot(0).getCount(), 314, "Three stored quartz consumed");
+            } else {
+                helper.assertValueEqual(player.getInventory().countItem(Items.QUARTZ_BLOCK), 13, "Control: three loose quartz consumed");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void held_item_handler_debits_the_actual_offhand_null(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack stack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        player.setItemInHand(InteractionHand.OFF_HAND, stack);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.EMERALD, stack, helper.getLevel().registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(Items.QUARTZ_BLOCK, 317));
+        var handler = player.getOffhandItem().getCapability(Capabilities.ItemHandler.ITEM);
+        helper.assertTrue(handler != null, "Held Null exposes an item handler");
+        helper.assertValueEqual(handler.extractItem(0, 3, true).getCount(), 3, "Simulated extraction offered");
+        helper.assertValueEqual(new DeepNullInventory(DeepNullTier.EMERALD, player.getOffhandItem(), helper.getLevel().registryAccess(), null)
+                .getStackInSlot(0).getCount(), 317, "Simulation leaves stock alone");
+        helper.assertValueEqual(handler.extractItem(0, 3, false).getCount(), 3, "Construction Sticks extraction");
+        helper.assertValueEqual(new DeepNullInventory(DeepNullTier.EMERALD, player.getOffhandItem(), helper.getLevel().registryAccess(), null)
+                .getStackInSlot(0).getCount(), 314, "Three placements must debit the actual offhand Null");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void dampnull_menu_stacked_bucket_click_conserves_contents(GameTestHelper helper) {
         verifyMenuBucketAccounting(helper, Items.WATER_BUCKET);
         if (net.neoforged.fml.ModList.get().isLoaded("allthemodium")) {
