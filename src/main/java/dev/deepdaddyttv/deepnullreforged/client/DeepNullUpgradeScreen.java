@@ -113,7 +113,13 @@ public class DeepNullUpgradeScreen extends CompatContainerScreen<DeepNullMenu> {
     }
 
     private int unlinkX() {
-        return leftPos + unlinkSlot.x + 18;
+        return unlinkX(leftPos, imageWidth, unlinkSlot.x);
+    }
+
+    /** Right of the slot, or left of it when the right side would run past the screen's edge. */
+    static int unlinkX(int left, int width, int slotX) {
+        int right = left + slotX + 18;
+        return right + UNLINK_WIDTH <= left + width - 4 ? right : left + slotX - 2 - UNLINK_WIDTH;
     }
 
     private int unlinkY() {
