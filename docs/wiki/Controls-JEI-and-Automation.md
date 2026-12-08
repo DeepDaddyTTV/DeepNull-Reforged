@@ -1,6 +1,6 @@
 # Controls, JEI, and Automation
 
-This page covers controls, transfer behavior, JEI integration, and docking automation.
+This page covers controls, transfer behavior, JEI, EMI and REI integration, and docking automation.
 
 ## Hotkeys
 
@@ -57,7 +57,9 @@ Supported targets include:
 - vanilla crafting tables
 - compatible modded crafting menus with a normal crafting matrix
 
-If this causes trouble with a modded crafting table, set `enableJeiCraftingTransfer` to `false` in the common config. JEI then handles crafting grids on its own, and the Null Workbench keeps its JEI transfer.
+EMI and REI fill the same grids the same way: their recipe fill button takes what it needs from your inventory and carried DeepNulls. With EMI, a fill the inventory can cover on its own, and crafting straight to the cursor or inventory, stay with EMI.
+
+If this causes trouble with a modded crafting table, set `enableJeiCraftingTransfer` to `false` in the common config. JEI, EMI and REI then handle crafting grids on their own, and the Null Workbench keeps its JEI transfer.
 
 The Null Workbench also has its own JEI recipe category for reduced-cost workbench recipes.
 

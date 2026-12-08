@@ -215,8 +215,8 @@ public final class DeepNullConfig {
         COMMON_ENABLE_CRAFTINGTWEAKS_RETURN_INTEGRATION = COMMON_BUILDER.comment("Enable the Crafting Tweaks clear-grid integration that returns JEI-filled ingredients back into DeepNulls instead of normal player inventory.")
                 .define("enableCraftingTweaksReturnIntegration", true);
         COMMON_ENABLE_JEI_CRAFTING_TRANSFER = COMMON_BUILDER.comment(
-                        "Let JEI's recipe transfer button pull ingredients out of carried DeepNulls into the inventory and Crafting Table grids.",
-                        "Set to false to leave crafting grids to JEI's own transfer, for example when it misbehaves with modded crafting tables.",
+                        "Let the JEI, EMI and REI recipe transfer buttons pull ingredients out of carried DeepNulls into the inventory and Crafting Table grids.",
+                        "Set to false to leave crafting grids to their own transfer, for example when it misbehaves with modded crafting tables.",
                         "Takes effect the next time you join a world. The Null Workbench keeps its own JEI transfer either way.")
                 .define("enableJeiCraftingTransfer", true);
         COMMON_BUILDER.pop();

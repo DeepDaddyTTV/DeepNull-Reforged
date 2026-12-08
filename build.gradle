@@ -21,6 +21,10 @@ repositories {
         filter { includeGroup 'maven.modrinth' }
     }
     exclusiveContent {
+        forRepository { maven { url = 'https://maven.shedaniel.me/' } }
+        filter { includeGroup 'me.shedaniel'; includeGroup 'me.shedaniel.cloth'; includeGroup 'dev.architectury' }
+    }
+    exclusiveContent {
         forRepository { maven { url = 'https://maven.ladysnake.org/releases' } }
         filter { includeGroup 'org.ladysnake.cardinal-components-api' }
     }
@@ -31,14 +35,11 @@ repositories {
 }
 
 def includeRefinedStorageRuntime = providers.gradleProperty("includeRefinedStorageRuntime").map(Boolean.&parseBoolean).orElse(false)
+def includeEmiRuntime = providers.gradleProperty("includeEmiRuntime").map(Boolean.&parseBoolean).orElse(false)
 def includeTrinketsRuntime = providers.gradleProperty("includeTrinketsRuntime").map(Boolean.&parseBoolean).orElse(false)
 if (includeRefinedStorageRuntime.get()) {
     // Runtime dependencies of the Refined Storage Fabric jar.
     repositories {
-        exclusiveContent {
-            forRepository { maven { url = 'https://maven.shedaniel.me/' } }
-            filter { includeGroup 'me.shedaniel.cloth'; includeGroup 'me.shedaniel' }
-        }
         exclusiveContent {
             forRepository { maven { url = 'https://maven.terraformersmc.com/releases/' } }
             filter { includeGroup 'com.terraformersmc' }
@@ -98,10 +99,16 @@ dependencies {
     modCompileOnly "com.refinedmods.refinedstorage:refinedstorage-common-api:${refinedstorage_version}"
     // ItemResource and FluidResource are not in the API jar.
     modCompileOnly("com.refinedmods.refinedstorage:refinedstorage-common:${refinedstorage_version}") { transitive = false }
+    modCompileOnly "maven.modrinth:emi:${emi_version}"
+    modCompileOnly("me.shedaniel:RoughlyEnoughItems-api-fabric:${rei_version}") { transitive = false }
+    modCompileOnly("me.shedaniel:RoughlyEnoughItems-default-plugin-fabric:${rei_version}") { transitive = false }
     modCompileOnly "maven.modrinth:trinkets:${trinkets_version}"
     // Trinkets bundles Cardinal Components; its API types are needed to compile against TrinketComponent.
     modCompileOnly("org.ladysnake.cardinal-components-api:cardinal-components-base:${cardinal_components_version}") { transitive = false }
     modCompileOnly("org.ladysnake.cardinal-components-api:cardinal-components-entity:${cardinal_components_version}") { transitive = false }
+    if (includeEmiRuntime.get()) {
+        modLocalRuntime "maven.modrinth:emi:${emi_version}"
+    }
     if (includeTrinketsRuntime.get()) {
         modLocalRuntime "maven.modrinth:trinkets:${trinkets_version}"
         modLocalRuntime("org.ladysnake.cardinal-components-api:cardinal-components-base:${cardinal_components_version}") { transitive = false }
