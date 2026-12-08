@@ -56,6 +56,12 @@ base {
     archivesName = artifact_name
 }
 
+// Release file names: deepnull-reforged-<mod version>-<loader>-<Minecraft version>.jar,
+// e.g. deepnull-reforged-4.3.0-neoforge-26.1.jar. The mod and Maven versions stay mod_version.
+tasks.withType(AbstractArchiveTask).configureEach {
+    archiveVersion = "${mod_version}-neoforge-${minecraft_version}"
+}
+
 // Minecraft 26.1 ships Java 25.
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
