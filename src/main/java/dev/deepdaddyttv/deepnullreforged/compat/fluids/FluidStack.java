@@ -3,7 +3,9 @@ package dev.deepdaddyttv.deepnullreforged.compat.fluids;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
@@ -13,6 +15,25 @@ public final class FluidStack {
     private static final String AMOUNT_TAG = "Amount";
 
     public static final FluidStack EMPTY = new FluidStack(Fluids.EMPTY, 0);
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, FluidStack> OPTIONAL_STREAM_CODEC = StreamCodec.of(
+            (buffer, stack) -> {
+                if (stack == null || stack.isEmpty()) {
+                    buffer.writeVarInt(0);
+                    return;
+                }
+                buffer.writeVarInt(stack.getAmount());
+                buffer.writeIdentifier(BuiltInRegistries.FLUID.getKey(stack.getFluid()));
+            },
+            buffer -> {
+                int amount = buffer.readVarInt();
+                if (amount <= 0) {
+                    return EMPTY;
+                }
+                Fluid fluid = BuiltInRegistries.FLUID.getValue(buffer.readIdentifier());
+                return fluid == null || fluid == Fluids.EMPTY ? EMPTY : new FluidStack(fluid, amount);
+            }
+    );
 
     private final Fluid fluid;
     private int amount;
