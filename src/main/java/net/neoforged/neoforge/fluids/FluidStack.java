@@ -98,6 +98,10 @@ public final class FluidStack {
         }
 
         Fluid fluid = BuiltInRegistries.FLUID.getOptional(id).orElse(Fluids.EMPTY);
+        // Repair tanks written by the old bucket lookup, which could store flowing variants.
+        if (fluid instanceof net.minecraft.world.level.material.FlowingFluid flowing) {
+            fluid = flowing.getSource(false).getType();
+        }
         return fluid == Fluids.EMPTY ? EMPTY : new FluidStack(fluid, tag.getInt(AMOUNT_TAG));
     }
 
