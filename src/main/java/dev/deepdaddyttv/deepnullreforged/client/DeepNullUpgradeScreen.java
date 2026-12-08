@@ -15,6 +15,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
@@ -125,9 +126,16 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullUpgra
         if (!menu.supportsUpgrade(type)) {
             tooltip.add(new TranslatableComponent("dn.upgrade_unavailable.desc").withStyle(ChatFormatting.RED));
         }
-        renderComponentTooltip(matrix, tooltip, mouseX, mouseY);
+        // Wrapped to a fixed width: unwrapped, the description ran off the window at GUI scales 2 and 3.
+        List<FormattedCharSequence> lines = new ArrayList<FormattedCharSequence>();
+        for (Component line : tooltip) {
+            lines.addAll(font.split(line, UPGRADE_TOOLTIP_WIDTH));
+        }
+        renderTooltip(matrix, lines, mouseX, mouseY);
         return true;
     }
+
+    private static final int UPGRADE_TOOLTIP_WIDTH = 200;
 
     static MutableComponent upgradeKindText(boolean fluidOnly, DeepNullUpgradeType type) {
         if (fluidOnly) {
