@@ -49,10 +49,17 @@ final class NullShortcutController {
     private Anchor nextAnchor = DEFAULT_ANCHOR.next();
     private boolean clickConsumed;
     private final int rightTabClearance;
+    /** An open side panel ({x, y, width, height}) the rail must not land on, or null. */
+    @Nullable
+    private int[] avoid;
 
     NullShortcutController(int rightTabClearance) {
         this.rightTabClearance = rightTabClearance;
         for (Action action : Action.values()) states.put(action, new NullShortcutLegendState());
+    }
+
+    void setAvoid(@Nullable int[] panel) {
+        this.avoid = panel;
     }
 
     boolean isActive(Action action) {
@@ -158,10 +165,10 @@ final class NullShortcutController {
 
     void render(PoseStack matrix, Font font, int mouseX, int mouseY, int left, int top, int screenWidth,
                 int screenHeight, List<Action> actions, Predicate<Action> pending) {
-        displayedAnchor = visibleAnchor(anchor, left, top, screenWidth, screenHeight, actions.size(), rightTabClearance);
+        displayedAnchor = visibleAnchor(anchor, left, top, screenWidth, screenHeight, actions.size(), rightTabClearance, avoid);
         nextAnchor = displayedAnchor.next();
         while (nextAnchor != displayedAnchor
-                && visibleAnchor(nextAnchor, left, top, screenWidth, screenHeight, actions.size(), rightTabClearance) != nextAnchor) {
+                && visibleAnchor(nextAnchor, left, top, screenWidth, screenHeight, actions.size(), rightTabClearance, avoid) != nextAnchor) {
             nextAnchor = nextAnchor.next();
         }
         for (int i = 0; i < actions.size(); i++) {
@@ -254,7 +261,7 @@ final class NullShortcutController {
 
     /** Widest the title may draw from {@code titleX} without running under the rail as laid out. */
     int titleWidthClearOfRail(int left, int top, int width, int height, int count, int titleX, int titleY, int lineHeight) {
-        Anchor visible = visibleAnchor(anchor, left, top, width, height, count, rightTabClearance);
+        Anchor visible = visibleAnchor(anchor, left, top, width, height, count, rightTabClearance, avoid);
         boolean header = visible == Anchor.TOP && usesHeaderRail(top);
         int fit = header ? headerTitleWidth(width) - titleX - HEADER_TITLE_GAP : width - titleX;
         Bounds first = chipBounds(visible, left, top, width, height, count, 0, rightTabClearance);
@@ -267,10 +274,29 @@ final class NullShortcutController {
         return Math.max(1, fit);
     }
 
-    /** A screen too high for a Top rail above it moves the rail to the left side when there is room. */
-    static Anchor visibleAnchor(Anchor anchor, int left, int top, int width, int height, int count, int rightTabClearance) {
-        if (anchor == Anchor.TOP && usesHeaderRail(top) && left >= CHIP_WIDTH + EDGE_GAP) return Anchor.LEFT;
+    /**
+     * The anchor the rail actually uses. A screen too high for a Top rail above it moves the rail to the left side
+     * when there is room, and a rail that would land on the open Info panel goes to the top instead.
+     */
+    static Anchor visibleAnchor(Anchor anchor, int left, int top, int width, int height, int count, int rightTabClearance,
+                                @Nullable int[] panel) {
+        if (anchor == Anchor.TOP && usesHeaderRail(top) && left >= CHIP_WIDTH + EDGE_GAP
+                && !overlaps(railArea(Anchor.LEFT, left, top, width, height, count, rightTabClearance), panel)) {
+            return Anchor.LEFT;
+        }
+        if (overlaps(railArea(anchor, left, top, width, height, count, rightTabClearance), panel)) return Anchor.TOP;
         return anchor;
+    }
+
+    private static boolean overlaps(int[] rail, @Nullable int[] panel) {
+        return panel != null && rail[0] < panel[0] + panel[2] && panel[0] < rail[0] + rail[2]
+                && rail[1] < panel[1] + panel[3] && panel[1] < rail[1] + rail[3];
+    }
+
+    static int[] railArea(Anchor anchor, int left, int top, int width, int height, int count, int rightTabClearance) {
+        Bounds first = chipBounds(anchor, left, top, width, height, count, 0, rightTabClearance);
+        Bounds last = anchorButton(anchor, chipBounds(anchor, left, top, width, height, count, count - 1, rightTabClearance));
+        return new int[]{first.x, first.y, last.x + last.width - first.x, last.y + last.height - first.y};
     }
 
     @Nullable

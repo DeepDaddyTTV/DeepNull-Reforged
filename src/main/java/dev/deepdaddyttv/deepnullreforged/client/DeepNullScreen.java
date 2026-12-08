@@ -60,10 +60,29 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
     private static final int EXTRACT_BUTTON_WIDTH = 38;
     private static final int EXTRACT_BUTTON_HEIGHT = 13;
     private static final float POPUP_Z = 400.0F;
+    private static final ResourceLocation INFO_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_info_button.png");
+    private static final ResourceLocation INFO_TAB_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_info_tab.png");
+    private static final int INFO_BUTTON_V = 16;
+    private static final int INFO_BUTTON_Y = 38;
+    private static final int INFO_TAB_U = 105;
+    private static final int INFO_TAB_V = 6;
+    private static final int INFO_TAB_WIDTH = 146;
+    private static final int INFO_TAB_HEIGHT = 170;
+    private static final int INFO_PANEL_PADDING = 6;
+    private static final int INFO_PANEL_LINE_HEIGHT = 10;
+    private static final int INFO_NARROW_WIDTH = 112;
+    private static final int INFO_UPGRADE_ICON_SIZE = 16;
+    private static final int INFO_UPGRADE_ICON_GAP = 2;
 
     private final ResourceLocation texture;
     private final NullShortcutController shortcutController = new NullShortcutController(TAB_BUTTON_WIDTH - 1);
     private final Map<Long, PendingStorageAction> pendingStorageActions = new HashMap<>();
+    private final NullShortcutActionAnimations shortcutAnimations = new NullShortcutActionAnimations();
+    private boolean infoPanelOpen;
+    private double infoScrollOffset;
+    private int infoScrollMaximum;
+    private int infoScrollContext = Integer.MIN_VALUE;
+    private float infoTextScale = 1.0F;
     private long nextStorageNonce = 1L;
     private int pendingSwapSlot = -1;
     private int pendingMergeSlot = -1;
@@ -129,7 +148,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
     @Override
     public void render(PoseStack matrix, int mouseX, int mouseY, float partialTicks) {
         renderBackground(matrix);
+        shortcutController.setAvoid(infoPanelOpen ? infoPanelBounds() : null);
         super.render(matrix, mouseX, mouseY, partialTicks);
+        renderAnimations(matrix);
+        if (infoPanelOpen) renderInfoPanel(matrix);
         shortcutController.render(matrix, font, mouseX, mouseY, leftPos, topPos, imageWidth, imageHeight, SHORTCUT_ACTIONS, this::hasPendingAction);
         renderPendingMarkers(matrix);
         renderCustomExtractionEditor(matrix, mouseX, mouseY, partialTicks);
@@ -139,7 +161,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         } else if (editorVisible() && isWithin(customExtractionApplyAllBounds(), mouseX, mouseY)) {
             renderComponentTooltip(matrix, java.util.Collections.<Component>singletonList(
                     new TranslatableComponent("dn.apply_all.tooltip")), mouseX, mouseY);
-        } else if (!(editorVisible() && isWithin(customExtractionPopupBounds(), mouseX, mouseY))) {
+        } else if (minecraft.player.inventory.getCarried().isEmpty() && isOverInfoButton(mouseX, mouseY)) {
+            renderTooltip(matrix, new TranslatableComponent("dn.info.desc"), mouseX, mouseY);
+        } else if (!(editorVisible() && isWithin(customExtractionPopupBounds(), mouseX, mouseY))
+                && !(infoPanelOpen && isWithin(infoPanelBounds(), mouseX, mouseY))) {
             renderTooltip(matrix, mouseX, mouseY);
         }
     }
@@ -154,6 +179,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         // The Upgrades tab on the right edge (main line).
         minecraft.getTextureManager().bind(UPGRADE_BUTTON_TEXTURE);
         blit(matrix, upgradeButtonX(), topPos + UPGRADE_BUTTON_Y, TAB_BUTTON_U, UPGRADE_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
+        minecraft.getTextureManager().bind(INFO_BUTTON_TEXTURE);
+        blit(matrix, upgradeButtonX(), topPos + INFO_BUTTON_Y, TAB_BUTTON_U, INFO_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
         highlightSelectedSlot(matrix);
     }
 
@@ -291,10 +318,16 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         return mouseX >= x && mouseX < x + TAB_BUTTON_WIDTH && mouseY >= y && mouseY < y + TAB_BUTTON_HEIGHT;
     }
 
+    private boolean isOverInfoButton(double mouseX, double mouseY) {
+        return isWithin(mouseX, mouseY, upgradeButtonX(), topPos + INFO_BUTTON_Y, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
+    }
+
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top, int button) {
         return super.hasClickedOutside(mouseX, mouseY, left, top, button)
                 && !isOverUpgradeButton(mouseX, mouseY)
+                && !isOverInfoButton(mouseX, mouseY)
+                && !(infoPanelOpen && isWithin(infoPanelBounds(), mouseX, mouseY))
                 && !shortcutController.isOverRail(mouseX, mouseY, SHORTCUT_ACTIONS);
     }
 
@@ -316,6 +349,12 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         }
         Slot slot = findStorageSlot(mouseX, mouseY);
         if (pendingClearSlot >= 0 && (slot == null || menu.slots.indexOf(slot) != pendingClearSlot)) clearPendingClear();
+        if (button == 0 && isOverInfoButton(mouseX, mouseY)) {
+            infoPanelOpen = !infoPanelOpen;
+            resetInfoScroll();
+            return true;
+        }
+        if (infoPanelOpen && isWithin(infoPanelBounds(), mouseX, mouseY)) return true;
         if (button == 0 && isOverUpgradeButton(mouseX, mouseY)) {
             if (minecraft.player.inventory.getCarried().isEmpty()) {
                 DeepNullNetwork.CHANNEL.sendToServer(new OpenMenuViewPacket(OpenMenuViewPacket.UPGRADES));
@@ -357,6 +396,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         if (delta != 0.0D && editorVisible() && isWithin(customExtractionPopupBounds(), mouseX, mouseY)) {
             int current = NullExtractionPresets.indexOf(customExtractionMode, parseCustomExtractionAmount());
             setExtractionPreset(current + (delta > 0.0D ? 1 : -1));
+            return true;
+        }
+        if (delta != 0.0D && infoPanelOpen && isWithin(infoPanelBounds(), mouseX, mouseY)) {
+            infoScrollOffset = Math.max(0.0D, Math.min(infoScrollMaximum, infoScrollOffset - delta * 14.0D));
             return true;
         }
         Slot slot = findStorageSlot(mouseX, mouseY);
@@ -442,6 +485,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
     @Override
     public void removed() {
         closeCustomExtractionEditor();
+        shortcutAnimations.clear();
         pendingStorageActions.clear();
         cancelAllPendingActions();
         shortcutController.clearAll();
@@ -547,7 +591,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
 
     private void requestStorageAction(NullStorageAction action, int sourceSlot, int targetSlot) {
         long nonce = nextStorageNonce++;
-        pendingStorageActions.put(nonce, new PendingStorageAction(action, sourceSlot, targetSlot));
+        ItemStack source = validStorageSlot(sourceSlot) ? handler().getStackInSlot(sourceSlot).copy() : ItemStack.EMPTY;
+        ItemStack target = validStorageSlot(targetSlot) ? handler().getStackInSlot(targetSlot).copy() : ItemStack.EMPTY;
+        pendingStorageActions.put(nonce, new PendingStorageAction(action, sourceSlot, targetSlot, source, target));
         DeepNullNetwork.CHANNEL.sendToServer(new StorageActionPacket(menu.containerId, nonce, action.id(), sourceSlot, targetSlot));
     }
 
@@ -556,7 +602,58 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         PendingStorageAction pending = pendingStorageActions.remove(payload.nonce);
         if (pending == null) return;
         cancelPendingFor(pending.action);
-        if (payload.success && pending.action != NullStorageAction.SORT) shortcutController.clearArmed(actionFor(pending.action));
+        if (!payload.success) return;
+        startAnimation(pending);
+        if (pending.action != NullStorageAction.SORT) shortcutController.clearArmed(actionFor(pending.action));
+    }
+
+    private void startAnimation(PendingStorageAction pending) {
+        if (!validStorageSlot(pending.targetSlot)) return;
+        Slot target = menu.slots.get(pending.targetSlot);
+        int tx = leftPos + target.x;
+        int ty = topPos + target.y;
+        int sx = tx;
+        int sy = ty;
+        if (validStorageSlot(pending.sourceSlot)) {
+            Slot source = menu.slots.get(pending.sourceSlot);
+            sx = leftPos + source.x;
+            sy = topPos + source.y;
+        }
+        switch (pending.action) {
+            case SWAP:
+                shortcutAnimations.startSwap(pending.sourceSlot, pending.targetSlot, pending.source, pending.target, sx, sy, tx, ty);
+                break;
+            case MERGE:
+                shortcutAnimations.startMerge(pending.sourceSlot, pending.targetSlot, pending.source, pending.target, sx, sy, tx, ty);
+                break;
+            case CLEAR:
+                shortcutAnimations.startDelete(pending.targetSlot, pending.target, tx, ty);
+                break;
+            case SELECT:
+                shortcutAnimations.startSelect(pending.targetSlot, tx, ty);
+                break;
+            case CYCLE_FORWARD:
+            case CYCLE_BACKWARD:
+                shortcutAnimations.startCycle(pending.targetSlot, pending.target, tx, ty, pending.action == NullStorageAction.CYCLE_FORWARD);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** Covers each animating slot with its own background, then draws the moving copies on top. */
+    private void renderAnimations(PoseStack matrix) {
+        matrix.pushPose();
+        matrix.translate(0.0D, 0.0D, NullShortcutActionAnimations.COVER_Z);
+        RenderSystem.color4f(1.0F, 1.0F, 1.0F, 1.0F);
+        minecraft.getTextureManager().bind(texture);
+        for (int index = 0; index < menu.getTier().slots(); index++) {
+            if (!shortcutAnimations.suppressesItemSlot(index)) continue;
+            Slot slot = menu.slots.get(index);
+            blit(matrix, leftPos + slot.x, topPos + slot.y, slot.x, slot.y, 16, 16);
+        }
+        matrix.popPose();
+        shortcutAnimations.render(matrix, font);
     }
 
     private int getReorderSourceSlot() {
@@ -643,12 +740,184 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         final NullStorageAction action;
         final int sourceSlot;
         final int targetSlot;
+        final ItemStack source;
+        final ItemStack target;
 
-        PendingStorageAction(NullStorageAction action, int sourceSlot, int targetSlot) {
+        PendingStorageAction(NullStorageAction action, int sourceSlot, int targetSlot, ItemStack source, ItemStack target) {
             this.action = action;
             this.sourceSlot = sourceSlot;
             this.targetSlot = targetSlot;
+            this.source = source;
+            this.target = target;
         }
+    }
+
+    // ---- Info panel ----
+
+    /** The side panel beside the Info tab: right of the screen when it fits, else narrowed or moved to the left. */
+    private int[] infoPanelBounds() {
+        int rightX = leftPos + imageWidth + TAB_BUTTON_WIDTH + 4;
+        int rightSpace = width - 4 - rightX;
+        int leftEnd = leftPos - 4;
+        int top = topPos + 4;
+        if (rightSpace >= INFO_TAB_WIDTH) return new int[]{rightX, top, INFO_TAB_WIDTH, INFO_TAB_HEIGHT};
+        if (leftEnd - 4 < rightSpace) return new int[]{rightX, top, Math.max(1, rightSpace), INFO_TAB_HEIGHT};
+        int available = Math.max(1, Math.min(INFO_TAB_WIDTH, leftEnd - 4));
+        return new int[]{Math.max(0, leftEnd - available), top, available, INFO_TAB_HEIGHT};
+    }
+
+    private void resetInfoScroll() {
+        infoScrollOffset = 0.0D;
+        infoScrollMaximum = 0;
+        infoScrollContext = Integer.MIN_VALUE;
+    }
+
+    private void renderInfoPanel(PoseStack matrix) {
+        int[] area = infoPanelBounds();
+        int panelX = area[0];
+        int panelY = area[1];
+        int panelWidth = area[2];
+        matrix.pushPose();
+        matrix.translate(0.0D, 0.0D, 350.0D);
+        RenderSystem.color4f(1.0F, 1.0F, 1.0F, 1.0F);
+        minecraft.getTextureManager().bind(INFO_TAB_TEXTURE);
+        blit(matrix, panelX, panelY, panelWidth, INFO_TAB_HEIGHT, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
+        drawFitted(matrix, new TranslatableComponent("item.deepnullreforged.deep_null_" + menu.getTier().id()),
+                panelX + 14, panelY + 12, panelWidth - 22, 0xFFFFFF);
+        boolean narrow = panelWidth < INFO_NARROW_WIDTH;
+        double guiScale = minecraft.getWindow().getGuiScale();
+        infoTextScale = narrow && guiScale > 1 ? (float) Math.max(0.5D, (guiScale - 1.0D) / guiScale) : 1.0F;
+        Slot slot = infoContextSlot();
+        int key = slot == null || !slot.hasItem() ? -1 : menu.slots.indexOf(slot);
+        if (key != infoScrollContext) {
+            resetInfoScroll();
+            infoScrollContext = key;
+        }
+        int left = panelX + INFO_PANEL_PADDING;
+        int top = panelY + 30;
+        int right = panelX + panelWidth - INFO_PANEL_PADDING;
+        int bottom = panelY + INFO_TAB_HEIGHT - INFO_PANEL_PADDING;
+        int start = top - (int) infoScrollOffset;
+        enableScissor(left, top, right, bottom);
+        int end;
+        try {
+            end = renderInfoBody(matrix, slot, panelX, start, panelWidth);
+        } finally {
+            RenderSystem.disableScissor();
+            infoTextScale = 1.0F;
+        }
+        infoScrollMaximum = Math.max(0, (end - start) - (bottom - top));
+        infoScrollOffset = Math.min(infoScrollOffset, infoScrollMaximum);
+        if (infoScrollMaximum > 0) {
+            int height = bottom - top;
+            int thumb = Math.max(6, height * height / (height + infoScrollMaximum));
+            int y = top + (int) Math.round(infoScrollOffset / infoScrollMaximum * (height - thumb));
+            fill(matrix, right - 2, top, right, bottom, 0x55343B41);
+            fill(matrix, right - 2, y, right, y + thumb, 0xFF9DAAB7);
+        }
+        matrix.popPose();
+    }
+
+    private void enableScissor(int left, int top, int right, int bottom) {
+        double scale = minecraft.getWindow().getGuiScale();
+        int windowHeight = minecraft.getWindow().getHeight();
+        RenderSystem.enableScissor((int) (left * scale), (int) (windowHeight - bottom * scale),
+                (int) Math.max(0, (right - left) * scale), (int) Math.max(0, (bottom - top) * scale));
+    }
+
+    private Slot infoContextSlot() {
+        int hovered = hoveredSlot == null ? -1 : menu.slots.indexOf(hoveredSlot);
+        if (validStorageSlot(hovered)) return hoveredSlot;
+        int selected = handler().getOwner().getItem() instanceof DeepNullItem ? handler().getSelectedSlot() : -1;
+        return validStorageSlot(selected) ? menu.slots.get(selected) : null;
+    }
+
+    private int renderInfoBody(PoseStack matrix, Slot slot, int panelX, int startY, int panelWidth) {
+        boolean narrow = panelWidth < INFO_NARROW_WIDTH;
+        int textX = panelX + (narrow ? 8 : 14);
+        int textWidth = Math.max(1, panelWidth - (narrow ? 8 : 14) - (narrow ? 8 : 10));
+        int lineY = startY;
+        if (slot == null || !slot.hasItem()) {
+            lineY = drawWrapped(matrix, new TranslatableComponent("dn.hover_for_details.desc"), textX, lineY, textWidth, 0xC9D0DB);
+            lineY += 4;
+            for (String hint : new String[]{"dn.alt_click_set.desc", "dn.alt_arrow_move.desc", "dn.middle_click_custom_extract.desc",
+                    "dn.ctrl_click_change.desc", "dn.p_click_toggle.desc"}) {
+                lineY = drawWrapped(matrix, new TranslatableComponent(hint), textX, lineY, textWidth, 0x99A5B5);
+            }
+            lineY += 4;
+            return drawWrapped(matrix, new TranslatableComponent("dn.upgrades_hint.desc"), textX, lineY, textWidth, 0x99A5B5);
+        }
+        int storageSlot = menu.slots.indexOf(slot);
+        ItemStack stack = slot.getItem();
+        int itemY = lineY;
+        int besideIconWidth = Math.max(1, textWidth - 16);
+        renderGuiItem(stack, textX, lineY, 360.0F);
+        lineY = drawWrapped(matrix, new TranslatableComponent("dn.slot.desc").append(" " + (storageSlot + 1)), textX + 20, lineY, besideIconWidth, 0xE8EDF5);
+        lineY = drawWrapped(matrix, stack.getHoverName(), textX + 20, lineY, besideIconWidth, 0xFFFFFF);
+        lineY = Math.max(lineY, itemY + 16) + 4;
+        lineY = drawWrapped(matrix, infoLabel("dn.count.desc", new net.minecraft.network.chat.TextComponent(
+                String.format(java.util.Locale.ROOT, "%,d", stack.getCount()))), textX, lineY, textWidth, 0xE8EDF5);
+        lineY = drawWrapped(matrix, infoLabel("dn.extract.desc", handler().getExtractionTooltip(storageSlot)), textX, lineY, textWidth, 0xE8EDF5);
+        lineY = drawWrapped(matrix, infoLabel("dn.place.desc", handler().getPlacementMode(storageSlot).tooltip()), textX, lineY, textWidth, 0xE8EDF5);
+        return renderUpgradeSummary(panelX, startY + INFO_TAB_HEIGHT - 30 - INFO_PANEL_PADDING, lineY, panelWidth);
+    }
+
+    private static Component infoLabel(String key, Component value) {
+        return new TranslatableComponent(key).append(": ").append(value);
+    }
+
+    /** Installed upgrades as icons along the panel's foot (main line). */
+    private int renderUpgradeSummary(int panelX, int footerBottom, int textBottom, int panelWidth) {
+        List<ItemStack> icons = new java.util.ArrayList<>();
+        for (dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType type : dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType.values()) {
+            if (dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.has(handler().getOwner(), type)) {
+                ItemStack icon = dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.itemFor(type);
+                if (!icon.isEmpty()) icons.add(icon);
+            }
+        }
+        if (icons.isEmpty()) return textBottom;
+        int innerLeft = panelX + INFO_PANEL_PADDING;
+        int innerWidth = panelWidth - INFO_PANEL_PADDING * 2;
+        int perRow = Math.max(1, (innerWidth + INFO_UPGRADE_ICON_GAP) / (INFO_UPGRADE_ICON_SIZE + INFO_UPGRADE_ICON_GAP));
+        int rows = (icons.size() + perRow - 1) / perRow;
+        int height = rows * INFO_UPGRADE_ICON_SIZE + (rows - 1) * INFO_UPGRADE_ICON_GAP;
+        int startY = Math.max(textBottom + 3, footerBottom - height);
+        for (int index = 0; index < icons.size(); index++) {
+            int x = innerLeft + (index % perRow) * (INFO_UPGRADE_ICON_SIZE + INFO_UPGRADE_ICON_GAP);
+            int y = startY + (index / perRow) * (INFO_UPGRADE_ICON_SIZE + INFO_UPGRADE_ICON_GAP);
+            renderGuiItem(icons.get(index), x, y, 360.0F);
+        }
+        return startY + height;
+    }
+
+    private void renderGuiItem(ItemStack stack, int x, int y, float z) {
+        ItemStack single = stack.copy();
+        single.setCount(1);
+        RenderSystem.pushMatrix();
+        RenderSystem.translatef(0.0F, 0.0F, z);
+        float previous = itemRenderer.blitOffset;
+        itemRenderer.blitOffset = 0.0F;
+        itemRenderer.renderGuiItem(single, x, y);
+        itemRenderer.blitOffset = previous;
+        RenderSystem.popMatrix();
+    }
+
+    /** Wraps at spaces only: a word too long for the panel shrinks the text instead of breaking (main line). */
+    private int drawWrapped(PoseStack matrix, Component text, int x, int y, int maxWidth, int color) {
+        float scale = infoTextScale;
+        int longest = 0;
+        for (String word : text.getString().split("\\s+")) longest = Math.max(longest, font.width(word));
+        if (longest > 0 && longest * (double) scale > maxWidth) scale = Math.max(0.25F, (float) (Math.max(1, maxWidth) / (double) longest) - 1.0E-4F);
+        int wrapWidth = Math.max(1, (int) Math.floor(maxWidth / (double) scale + 1.0E-4));
+        List<net.minecraft.util.FormattedCharSequence> lines = font.split(text, wrapWidth);
+        matrix.pushPose();
+        matrix.translate(x, y, 0.0F);
+        matrix.scale(scale, scale, 1.0F);
+        for (int index = 0; index < lines.size(); index++) {
+            font.draw(matrix, lines.get(index), 0, index * INFO_PANEL_LINE_HEIGHT, color);
+        }
+        matrix.popPose();
+        return y + (int) Math.ceil(lines.size() * INFO_PANEL_LINE_HEIGHT * (double) scale - 1.0E-4);
     }
 
     // ---- Custom extraction editor ----
