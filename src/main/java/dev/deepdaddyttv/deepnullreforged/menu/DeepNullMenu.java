@@ -724,6 +724,20 @@ public class DeepNullMenu extends AbstractContainerMenu {
 
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        // Vanilla Ctrl+Q can repeatedly drain an oversized storage slot.
+        if (clickType == ClickType.THROW && slotId >= 0 && slotId < slots.size()
+                && slots.get(slotId) instanceof StorageSlot) {
+            Slot slot = slots.get(slotId);
+            if (getCarried().isEmpty() && (button == 0 || button == 1) && slot.mayPickup(player)) {
+                ItemStack dropped = slot.safeTake(button == 0 ? 1 : slot.getItem().getMaxStackSize(),
+                        slot.getItem().getMaxStackSize(), player);
+                if (!dropped.isEmpty()) {
+                    player.drop(dropped, true);
+                }
+                broadcastChanges();
+            }
+            return;
+        }
         if (clickType == ClickType.CLONE || clickType == ClickType.PICKUP_ALL) {
             return;
         }
