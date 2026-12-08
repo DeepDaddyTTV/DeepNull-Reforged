@@ -110,6 +110,8 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "22/large and low-stack drops", this::drops);
         check(failures, "22/cursor and creative drops", this::dropBoundaries);
         check(failures, "workbench/DampNull craft refuses held items and keeps upgrades", this::workbenchDampNullKeepsContents);
+        check(failures, "workbench/shift-clicking an input out cancels the craft", this::workbenchShiftClickCancels);
+        check(failures, "dock/hoppers fill the matching slot before an empty one", this::dockInsertPrefersMatchingSlot);
         check(failures, "15/upgraded MK IV reinsertion and pickup", this::upgradedPickup);
         check(failures, "19/item capability and GUI coherence", this::itemCoherence);
         check(failures, "19/replaced item and fluid tags", this::replacedTags);
@@ -1145,13 +1147,53 @@ public final class OpenIssueRegressions implements ModInitializer {
         tick(bench, 80);
         require(items.getStackInSlot(4).isEmpty(), "made a DampNull while a Filter Upgrade was installed");
         ItemStack ender = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        ender.setHoverName(new net.minecraft.network.chat.TextComponent("Tank"));
         require(DeepNullUpgrades.install(ender, DeepNullUpgradeType.ENDER), "Ender install failed");
         items.setStackInSlot(0, ender);
         tick(bench, 80);
         ItemStack damp = items.getStackInSlot(4);
         require(damp.getItem() == ModContent.DAMP_NULLS[2].get(), "an empty Null with a DampNull-safe upgrade made nothing");
         require(DeepNullUpgrades.has(damp, DeepNullUpgradeType.ENDER), "the Ender Upgrade did not carry over");
+        require(damp.hasCustomHoverName() && "Tank".equals(damp.getHoverName().getString()), "the DampNull lost the Null's name");
         require(items.getStackInSlot(0).isEmpty() && items.getStackInSlot(1).isEmpty(), "the inputs were not used");
+    }
+
+    private void workbenchShiftClickCancels() {
+        Player player = player();
+        player.level = mock(Level.class);
+        NullWorkbenchBlockEntity bench = workbench();
+        IItemHandlerModifiable items = (IItemHandlerModifiable) bench.getItemHandler();
+        dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu menu = new dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu(0, player.inventory, bench);
+        items.setStackInSlot(0, new ItemStack(ModContent.DEEP_NULLS[2].get()));
+        items.setStackInSlot(1, new ItemStack(ModContent.UPGRADES.get("fluid_upgrade").get()));
+        tick(bench, 40);
+        require(bench.getCraftProgress() == 40, "DampNull craft did not start");
+        menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, player);
+        require(items.getStackInSlot(0).isEmpty(), "shift-click left the Null in the input");
+        tick(bench, 80);
+        require(items.getStackInSlot(4).isEmpty(), "the craft finished after its Null was shift-clicked out");
+    }
+
+    private void dockInsertPrefersMatchingSlot() {
+        DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+        ItemStack nul = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        ((DeepNullItem) nul.getItem()).createHandler(nul).insertItem(3, new ItemStack(Items.COBBLESTONE, 5), false);
+        require(dock.insertNull(nul), "dock refused the Null");
+        IItemHandler items = dock.getAutomationItems();
+        require(items.insertItem(0, new ItemStack(Items.COBBLESTONE, 4), true).getCount() == 4, "an empty slot took cobblestone while slot 3 has room");
+        ItemStack remaining = new ItemStack(Items.COBBLESTONE, 10);
+        for (int slot = 0; slot < items.getSlots() && !remaining.isEmpty(); slot++) remaining = items.insertItem(slot, remaining, false);
+        require(remaining.isEmpty(), "hopper-style insert left cobblestone over");
+        require(items.insertItem(0, new ItemStack(Items.DIRT, 2), false).isEmpty(), "an empty slot refused a new item");
+        require(items.getStackInSlot(3).getCount() == 15, "cobblestone did not join its slot");
+        require(items.getStackInSlot(0).getItem() == Items.DIRT, "slot 0 does not hold the dirt");
+        require(items.getStackInSlot(1).isEmpty(), "another slot was used");
+        // The same order through the Transfer API storage that Fabric hoppers use.
+        try (Transaction tx = Transaction.openOuter()) {
+            require(dock.getItemStorage(Direction.UP).insert(ItemVariant.of(Items.COBBLESTONE), 3, tx) == 3, "storage refused cobblestone");
+            tx.commit();
+        }
+        require(items.getStackInSlot(3).getCount() == 18 && items.getStackInSlot(1).isEmpty(), "storage insert started a new slot");
     }
 
 }

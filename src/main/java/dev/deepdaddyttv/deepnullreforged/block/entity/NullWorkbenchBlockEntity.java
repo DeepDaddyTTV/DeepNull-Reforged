@@ -485,6 +485,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity implements TickableBlo
             if (!DeepNullUpgrades.has(source, type)) continue;
             if (!DeepNullUpgrades.supports(tier, true, type) || !DeepNullData.addUpgrade(result, type.itemId())) return null;
         }
+        if (source.hasCustomHoverName()) result.setHoverName(source.getHoverName());
         return result;
     }
 
