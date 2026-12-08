@@ -18,6 +18,13 @@ public final class CommonEvents {
     }
 
     public static void markPlayerTossedItem(Player player, ItemEntity itemEntity) {
+        // Only delay items a DeepNull would immediately reabsorb; unrelated tosses keep vanilla timing.
+        if (!DeepNullPlayerState.isGlobalAutoPickupEnabled(player)) {
+            return;
+        }
+        if (!applyDeepNullAutoPickup(player, itemEntity.getItem(), true).handled()) {
+            return;
+        }
         itemEntity.setThrower(player);
         itemEntity.setPickUpDelay(THROWN_ITEM_PICKUP_DELAY_TICKS);
     }
@@ -27,9 +34,23 @@ public final class CommonEvents {
             return false;
         }
 
-        ItemStack stack = itemEntity.getItem();
-        if (stack.isEmpty()) {
+        AutoPickupResult pickupResult = applyDeepNullAutoPickup(player, itemEntity.getItem(), false);
+        if (!pickupResult.handled()) {
             return false;
+        }
+
+        if (pickupResult.remaining().isEmpty() || pickupResult.voidOverflow()) {
+            itemEntity.discard();
+            return true;
+        }
+
+        itemEntity.setItem(pickupResult.remaining());
+        return false;
+    }
+
+    private static AutoPickupResult applyDeepNullAutoPickup(Player player, ItemStack stack, boolean simulate) {
+        if (stack.isEmpty()) {
+            return new AutoPickupResult(ItemStack.EMPTY, false, false);
         }
 
         ItemStack remaining = stack.copy();
@@ -48,24 +69,20 @@ public final class CommonEvents {
             }
             int before = remaining.getCount();
             remaining = inventory.supportsFiltering()
-                    ? inventory.insertPickedUpIntoFirstAvailableSlot(remaining, false)
-                    : inventory.insertPickedUpIntoMatchingSlots(remaining, false);
+                    ? inventory.insertPickedUpIntoFirstAvailableSlot(remaining, simulate)
+                    : inventory.insertPickedUpIntoMatchingSlots(remaining, simulate);
             insertedAny |= remaining.getCount() != before;
             if (DeepNullConfig.voidFullItemsOnPickup() && !remaining.isEmpty() && inventory.shouldVoidOverflowingPickup(remaining)) {
                 voidOverflow = true;
             }
         }
 
-        if (!insertedAny && !voidOverflow) {
-            return false;
-        }
+        return new AutoPickupResult(remaining, insertedAny, voidOverflow);
+    }
 
-        if (remaining.isEmpty() || voidOverflow) {
-            itemEntity.discard();
-            return true;
+    private record AutoPickupResult(ItemStack remaining, boolean insertedAny, boolean voidOverflow) {
+        boolean handled() {
+            return insertedAny || voidOverflow;
         }
-
-        itemEntity.setItem(remaining);
-        return false;
     }
 }
