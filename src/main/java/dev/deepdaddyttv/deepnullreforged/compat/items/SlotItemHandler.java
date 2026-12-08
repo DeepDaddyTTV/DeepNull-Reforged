@@ -15,6 +15,10 @@ public class SlotItemHandler extends Slot {
         this.index = index;
     }
 
+    public int getSlotIndex() {
+        return index;
+    }
+
     public IItemHandler getItemHandler() {
         return itemHandler;
     }
