@@ -25,7 +25,7 @@ A linked card glows like an enchanted item. A card only works in a Null of the s
 
 ## Copying A Card
 
-Combine a linked card with a blank Ender Upgrade in an anvil. The result is a copy on the same channel, for 1 level. The blank card is used up and you keep the original card, so several Nulls can share one channel.
+Put a linked card and a blank Ender Upgrade, and nothing else, in the Craft grid of a Null Workbench. When the craft finishes, the output is a copy on the same channel. The blank card is used up and the original stays in the grid, so several Nulls can share one channel. Add more blank cards to make more copies.
 
 ## Unlinking
 
