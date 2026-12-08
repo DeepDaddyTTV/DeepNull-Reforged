@@ -28,7 +28,7 @@ Puts a DeepNull or DampNull on an Ender channel. A channel is shared storage kep
 
 The docked Null becomes the channel's **original Null**. Its items, fluids and chemicals move onto the channel, and it stays on the channel even after it leaves the Docking Station. If the docked Null is already on a channel, the card joins that channel instead of starting a new one.
 
-A card only works in a Null of the same type and tier as the original Null. The tooltip shows the type and tier. With Advanced Tooltips on (F3+H), it also shows the card's channel code, such as `3F2A-91C4`, so you can tell two cards apart.
+A linked card glows like an enchanted item. A card only works in a Null of the same type and tier as the original Null. The tooltip shows the type and tier. With Advanced Tooltips on (F3+H), it also shows the card's channel code, such as `3F2A-91C4`, so you can tell two cards apart.
 
 ## Using A Linked Card
 
