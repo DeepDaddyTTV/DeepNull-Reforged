@@ -8,9 +8,8 @@ DampNulls are the fluid-storage half of the mod. They store fluids by tank, can 
 
 - Multi-tank fluid storage
 - Source fluid placement and pickup
-- Docking station fluid and chemical automation
+- Docking station fluid automation
 - Shift-right-click transfer with compatible tanks
-- Optional Mekanism chemical support through the Chemical Upgrade
 
 ## Tier Breakdown
 
@@ -31,7 +30,6 @@ All DampNull tiers support:
 - Stone Generator
 - Obsidian Generator
 - Sponge Upgrade
-- Chemical Upgrade
 - Ender Upgrade
 
 ## Crafting
