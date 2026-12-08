@@ -16,6 +16,7 @@ This page covers controls, transfer behavior, JEI integration, and docking autom
 - `Alt + Arrow`: move items around in the GUI
 - `Ctrl + Click`: cycle extraction mode
 - `P + Click`: cycle placement mode
+- A slot keeps its extraction limit after it empties, so the next item put there gets the same limit
 
 ## DampNull Controls
 
