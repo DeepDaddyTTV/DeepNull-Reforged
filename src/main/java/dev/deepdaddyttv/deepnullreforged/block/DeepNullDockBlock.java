@@ -94,6 +94,18 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
 
+        if (!stack.isEmpty() && dock.hasStoredDeepNull() && player.isShiftKeyDown()) {
+            if (level.isClientSide) {
+                dock.setStoredDeepNullClient(ItemStack.EMPTY);
+            } else {
+                ItemStack stored = dock.removeStoredDeepNull();
+                if (!player.addItem(stored)) {
+                    player.drop(stored, false);
+                }
+            }
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
+
         if (dock.hasStoredDeepNull()) {
             FluidContainerTransfer transfer = transferFluidContainerWithDockedDampNull(dock, stack, level.isClientSide());
             if (transfer != null) {
