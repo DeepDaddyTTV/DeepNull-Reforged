@@ -12,6 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 public class DeepNullUpgradeItem extends Item {
     private final DeepNullUpgradeType type;
@@ -27,7 +28,7 @@ public class DeepNullUpgradeItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable net.minecraft.world.level.Level level, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        tooltipComponents.add(Component.translatable("upgrade." + type.itemId() + ".desc").withStyle(ChatFormatting.GRAY));
+        acceptWrapped(tooltipComponents::add, Component.translatable("upgrade." + type.itemId() + ".desc"), ChatFormatting.GRAY);
         tooltipComponents.add(upgradeKindLabel(stack).withStyle(ChatFormatting.GRAY));
         tooltipComponents.add(Component.translatable("upgrade." + type.itemId() + ".tiers", supportedTierLabel()).withStyle(ChatFormatting.DARK_GRAY));
     }
@@ -48,5 +49,12 @@ public class DeepNullUpgradeItem extends Item {
             case DEEP_ENERGY -> Component.translatable("upgrade.tiers.emerald_only");
             case AUTO_FEEDING, AUTO_SMELTING, BASIC_COMPRESSION, ADVANCED_COMPRESSION, STONEWORKS, STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS, ENDER -> Component.translatable("upgrade.tiers.every_tier");
         };
+    }
+
+    /** Adds a long description as several tooltip lines, broken between words. */
+    protected static void acceptWrapped(Consumer<Component> builder, Component text, ChatFormatting style) {
+        for (String line : TooltipWrap.wrapWords(text.getString(), TooltipWrap.WIDTH)) {
+            builder.accept(Component.literal(line).withStyle(style));
+        }
     }
 }

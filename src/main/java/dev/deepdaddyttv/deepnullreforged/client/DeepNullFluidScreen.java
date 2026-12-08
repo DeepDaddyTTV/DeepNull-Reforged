@@ -144,6 +144,8 @@ public class DeepNullFluidScreen extends CompatContainerScreen<DeepNullMenu> imp
     @Override
     protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
         guiGraphics.blit(backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        TitleBarDecoration.coverForTitle(guiGraphics, backgroundTexture, leftPos, topPos, TitleBarDecoration.STANDARD_X,
+                titleLabelX, Math.min(font.width(title), titleRoom()));
         renderSelectedTank(guiGraphics);
         renderTankContents(guiGraphics);
         renderTankActionContents(guiGraphics);
@@ -158,8 +160,12 @@ public class DeepNullFluidScreen extends CompatContainerScreen<DeepNullMenu> imp
 
     @Override
     protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        InfoPanelScroll.fittedText(guiGraphics, font, title, titleLabelX, titleLabelY,
-                NullShortcutController.titleFitWidth(topPos, imageWidth, titleLabelX), 0xFFFFFFFF);
+        InfoPanelScroll.fittedText(guiGraphics, font, title, titleLabelX, titleLabelY, titleRoom(), 0xFFFFFFFF);
+    }
+
+    private int titleRoom() {
+        return shortcutController.titleWidthClearOfRail(leftPos, topPos, imageWidth, imageHeight, SHORTCUT_ACTIONS,
+                getInfoPanelArea(), titleLabelX, titleLabelY, font.lineHeight);
     }
 
     @Override
@@ -862,6 +868,11 @@ public class DeepNullFluidScreen extends CompatContainerScreen<DeepNullMenu> imp
             return rightSide;
         }
         return Math.max(4, leftPos - INFO_TAB_WIDTH - TAB_BUTTON_WIDTH - 4);
+    }
+
+    /** The column of side tabs on the screen's right edge. */
+    public Rect2i getSideTabArea() {
+        return new Rect2i(infoButtonX(), topPos + 38, TAB_BUTTON_WIDTH, 101 + TAB_BUTTON_HEIGHT - 38);
     }
 
     private @org.jetbrains.annotations.Nullable StoneGeneratorVariant stoneVariantAt(double mouseX, double mouseY) {
