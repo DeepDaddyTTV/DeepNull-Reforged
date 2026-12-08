@@ -40,6 +40,17 @@ When transfer is unlocked:
 - if you are aiming at a normal block instead of a transfer target, normal placement still works
 - if you are not aiming at a reachable block, `Shift + Right Click` opens the GUI
 
+## Worn Nulls (Trinkets)
+
+With Trinkets installed, DeepNulls and DampNulls fit the belt and back trinket slots. A worn Null:
+
+- picks up items with Auto-Pickup, like one in your inventory
+- runs its generators and charging
+- shows on the HUD and answers the toggle and cycle hotkeys when you are not holding a Null
+- opens with the open hotkey when there is no Null in your hotbar
+
+Shift-scroll selection, pick-block and placing still need the Null in your hand.
+
 ## JEI Integration
 
 JEI crafting transfer can use:

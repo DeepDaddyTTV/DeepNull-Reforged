@@ -703,8 +703,7 @@ public class DeepNullItem extends Item {
     }
 
     private static DeepNullInventory findGeneratorTarget(Player player, ItemStack generated, boolean preferExistingMatch) {
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            ItemStack candidateStack = player.getInventory().getItem(slot);
+        for (ItemStack candidateStack : dev.deepdaddyttv.deepnullreforged.inventory.CarriedDeepNulls.all(player)) {
             if (!(candidateStack.getItem() instanceof DeepNullItem deepNullItem) || candidateStack.getItem() instanceof DampNullItem) {
                 continue;
             }

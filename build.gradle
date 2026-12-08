@@ -16,11 +16,13 @@ repositories {
     mavenCentral()
     maven { url = 'https://maven.fabricmc.net/' }
     maven { url = 'https://maven.blamejared.com' }
-    maven {
-        url = 'https://api.modrinth.com/maven'
-        content {
-            includeGroup 'maven.modrinth'
-        }
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.ladysnake.org/releases' } }
+        filter { includeGroup 'org.ladysnake.cardinal-components-api' }
     }
     exclusiveContent {
         forRepository { maven { url = 'https://maven.creeperhost.net/' } }
@@ -29,6 +31,7 @@ repositories {
 }
 
 def includeRefinedStorageRuntime = providers.gradleProperty("includeRefinedStorageRuntime").map(Boolean.&parseBoolean).orElse(false)
+def includeTrinketsRuntime = providers.gradleProperty("includeTrinketsRuntime").map(Boolean.&parseBoolean).orElse(false)
 if (includeRefinedStorageRuntime.get()) {
     // Runtime dependencies of the Refined Storage Fabric jar.
     repositories {
@@ -95,6 +98,15 @@ dependencies {
     modCompileOnly "com.refinedmods.refinedstorage:refinedstorage-common-api:${refinedstorage_version}"
     // ItemResource and FluidResource are not in the API jar.
     modCompileOnly("com.refinedmods.refinedstorage:refinedstorage-common:${refinedstorage_version}") { transitive = false }
+    modCompileOnly "maven.modrinth:trinkets:${trinkets_version}"
+    // Trinkets bundles Cardinal Components; its API types are needed to compile against TrinketComponent.
+    modCompileOnly("org.ladysnake.cardinal-components-api:cardinal-components-base:${cardinal_components_version}") { transitive = false }
+    modCompileOnly("org.ladysnake.cardinal-components-api:cardinal-components-entity:${cardinal_components_version}") { transitive = false }
+    if (includeTrinketsRuntime.get()) {
+        modLocalRuntime "maven.modrinth:trinkets:${trinkets_version}"
+        modLocalRuntime("org.ladysnake.cardinal-components-api:cardinal-components-base:${cardinal_components_version}") { transitive = false }
+        modLocalRuntime("org.ladysnake.cardinal-components-api:cardinal-components-entity:${cardinal_components_version}") { transitive = false }
+    }
     if (includeRefinedStorageRuntime.get()) {
         modLocalRuntime "com.refinedmods.refinedstorage:refinedstorage-fabric:${refinedstorage_version}"
     }

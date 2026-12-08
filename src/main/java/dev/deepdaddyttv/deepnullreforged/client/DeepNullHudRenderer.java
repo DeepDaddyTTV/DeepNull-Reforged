@@ -39,7 +39,7 @@ public final class DeepNullHudRenderer {
             return;
         }
 
-        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldDeepNull(player);
+        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldOrWornDeepNull(player);
         if (held == null) {
             return;
         }
