@@ -1,5 +1,9 @@
 package dev.deepdaddyttv.deepnullreforged.event;
 
+import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.integration.jei.DeepNullCraftingTransferSupport;
 import dev.deepdaddyttv.deepnullreforged.integration.jei.ServerDeepNullJeiSession;
@@ -17,6 +21,22 @@ import net.minecraftforge.event.entity.player.PlayerContainerEvent;
 
 public final class CommonEvents {
     private static final int THROWN_ITEM_PICKUP_DELAY_TICKS = 20 * 5;
+
+    /**
+     * Minecraft skips a block's use when the player sneaks with an item in hand, so a crouching
+     * right-click on a filled dock would place the held item instead of taking the Null back.
+     * Let the dock handle it; an empty dock keeps the normal behaviour.
+     */
+    @SubscribeEvent
+    public void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        Player player = event.getEntity();
+        if (!player.isSecondaryUseActive() || event.getItemStack().isEmpty()) {
+            return;
+        }
+        if (event.getLevel().getBlockEntity(event.getPos()) instanceof DeepNullDockBlockEntity dock && dock.hasStoredDeepNull()) {
+            event.setUseBlock(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
+        }
+    }
 
     @SubscribeEvent
     public void onItemToss(ItemTossEvent event) {
