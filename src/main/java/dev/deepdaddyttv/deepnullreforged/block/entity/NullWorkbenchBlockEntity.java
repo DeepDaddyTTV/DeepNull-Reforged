@@ -514,7 +514,73 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             return enderCopy;
         }
         NullWorkbenchRecipes.CraftRecipe recipe = findCraftRecipe();
-        return recipe == null ? null : new WorkbenchCraft(recipe.result(), () -> consumeIngredients(recipe));
+        if (recipe == null) {
+            return null;
+        }
+        if (recipe.result().getItem() instanceof DampNullItem) {
+            return findDampNullCraft(recipe);
+        }
+        return new WorkbenchCraft(recipe.result(), () -> consumeIngredients(recipe));
+    }
+
+    /**
+     * Null + Fluid Upgrade makes a DampNull. A DampNull holds no items, so a Null that still holds anything is
+     * refused instead of having its contents wiped. Its installed upgrades move over to the DampNull; if one of
+     * them can't go on a DampNull of that tier, the craft is refused until it is taken out, so nothing is lost.
+     */
+    private @Nullable WorkbenchCraft findDampNullCraft(NullWorkbenchRecipes.CraftRecipe recipe) {
+        if (level == null) {
+            return null;
+        }
+        ItemStack source = ItemStack.EMPTY;
+        for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
+            ItemStack stack = items.getStackInSlot(slot);
+            if (stack.getItem() instanceof DeepNullItem && !(stack.getItem() instanceof DampNullItem)) {
+                source = stack;
+                break;
+            }
+        }
+        if (source.isEmpty() || !(recipe.result().getItem() instanceof DampNullItem dampNullItem)) {
+            return null;
+        }
+        DeepNullInventory sourceInventory = new DeepNullInventory(dampNullItem.tier(), Stacks.copyWithCount(source, 1), level.registryAccess(), null);
+        if (holdsAnything(sourceInventory)) {
+            return null;
+        }
+        ItemStack result = recipe.result().copy();
+        DeepNullInventory resultInventory = new DeepNullInventory(dampNullItem.tier(), result, level.registryAccess(), null);
+        IItemHandlerModifiable from = sourceInventory.getUpgradeHandler();
+        IItemHandlerModifiable to = resultInventory.getUpgradeHandler();
+        for (int slot = 0; slot < from.getSlots(); slot++) {
+            ItemStack upgrade = from.getStackInSlot(slot);
+            if (upgrade.isEmpty()) {
+                continue;
+            }
+            if (slot >= to.getSlots() || !to.isItemValid(slot, upgrade)) {
+                return null;
+            }
+            to.setStackInSlot(slot, upgrade.copy());
+        }
+        return new WorkbenchCraft(result, () -> consumeIngredients(recipe));
+    }
+
+    private static boolean holdsAnything(DeepNullInventory inventory) {
+        for (int slot = 0; slot < inventory.getSlots(); slot++) {
+            if (!inventory.getStackInSlot(slot).isEmpty()) {
+                return true;
+            }
+        }
+        for (var fluid : inventory.copyFluidStacks()) {
+            if (!fluid.isEmpty()) {
+                return true;
+            }
+        }
+        for (var chemical : inventory.copyChemicalStacks()) {
+            if (!chemical.isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
