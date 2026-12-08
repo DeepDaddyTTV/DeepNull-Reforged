@@ -1,6 +1,8 @@
 package dev.deepdaddyttv.deepnullreforged;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
@@ -21,9 +23,7 @@ import net.minecraft.world.item.Items;
 import dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidStack;
 import dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.registry.ModContent;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.network.chat.TextComponent;
 import net.minecraft.ChatFormatting;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -128,52 +128,18 @@ public final class DeepNullEvents {
         return result;
     }
 
-    /** Off-hand upgrade install and Synchronizer use. Returns true when the click was consumed. */
+    /** Off-hand upgrade install: the tier must accept the upgrade and its slot must be free (main line). */
     public static boolean onInstallUpgrade(Player player) {
         ItemStack nullStack = player.getMainHandItem();
         ItemStack upgradeStack = player.getOffhandItem();
         if (!(nullStack.getItem() instanceof DeepNullItem || nullStack.getItem() instanceof DampNullItem)) return false;
-        if (upgradeStack.getItem() == ModContent.SYNCHRONIZER.get()) {
-            synchronize(nullStack, upgradeStack, player);
-            return true;
-        }
-        if (!(upgradeStack.getItem() instanceof DeepNullUpgradeItem)) return false;
-
-        String id = ((DeepNullUpgradeItem) upgradeStack.getItem()).getUpgradeId();
-        if (DeepNullData.addUpgrade(nullStack, id)) {
-            // Named from the upgrade id: the offhand stack may be empty once it is consumed.
-            if (!player.abilities.instabuild) upgradeStack.shrink(1);
-            player.displayClientMessage(new net.minecraft.network.chat.TranslatableComponent("upgrade." + id + ".installed")
-                    .withStyle(ChatFormatting.GREEN), false);
-            return true;
-        }
-        return false;
-    }
-
-    private static void synchronize(ItemStack nullStack, ItemStack synchronizer, Player player) {
-        CompoundTag synchronizerTag = synchronizer.getOrCreateTag();
-        if (!synchronizerTag.contains("StoredConfig", dev.deepdaddyttv.deepnullreforged.platform.Constants.NBT.TAG_COMPOUND)) {
-            CompoundTag source = nullStack.getOrCreateTag();
-            CompoundTag config = new CompoundTag();
-            copyConfigKey(source, config, "DeepNullUpgrades");
-            copyConfigKey(source, config, "SelectedSlot");
-            copyConfigKey(source, config, "AutoPickup");
-            copyConfigKey(source, config, "AutoPickupInitialized");
-            copyConfigKey(source, config, "Style");
-            copyConfigKey(source, config, "FrameColor");
-            copyConfigKey(source, config, "GlassColor");
-            synchronizerTag.put("StoredConfig", config);
-            player.displayClientMessage(new TextComponent("Null configuration saved").withStyle(ChatFormatting.AQUA), false);
-        } else {
-            CompoundTag target = nullStack.getOrCreateTag();
-            CompoundTag config = synchronizerTag.getCompound("StoredConfig");
-            for (String key : config.getAllKeys()) target.put(key, config.get(key).copy());
-            player.displayClientMessage(new TextComponent("Null configuration restored").withStyle(ChatFormatting.AQUA), false);
-        }
-    }
-
-    private static void copyConfigKey(CompoundTag source, CompoundTag destination, String key) {
-        if (source.contains(key)) destination.put(key, source.get(key).copy());
+        DeepNullUpgradeType type = DeepNullUpgrades.typeOf(upgradeStack);
+        if (type == null || !DeepNullUpgrades.install(nullStack, type)) return false;
+        // Named from the upgrade id: the offhand stack may be empty once it is consumed.
+        if (!player.abilities.instabuild) upgradeStack.shrink(1);
+        player.displayClientMessage(new net.minecraft.network.chat.TranslatableComponent("upgrade." + type.itemId() + ".installed")
+                .withStyle(ChatFormatting.GREEN), false);
+        return true;
     }
 
     static void onPlayerTick(Player player) {

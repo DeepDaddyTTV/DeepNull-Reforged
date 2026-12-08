@@ -20,8 +20,10 @@ public final class DeepNullNetwork {
                 MenuSlotActionPacket::handle, Direction.TO_SERVER);
         CHANNEL.registerMessage(id++, ExtendedSlotPacket.class, ExtendedSlotPacket::encode, ExtendedSlotPacket::decode,
                 ExtendedSlotPacket::handle, Direction.TO_CLIENT);
-        CHANNEL.registerMessage(id, NullWorkbenchStylePacket.class, NullWorkbenchStylePacket::encode, NullWorkbenchStylePacket::decode,
+        CHANNEL.registerMessage(id++, NullWorkbenchStylePacket.class, NullWorkbenchStylePacket::encode, NullWorkbenchStylePacket::decode,
                 NullWorkbenchStylePacket::handle, Direction.TO_SERVER);
+        CHANNEL.registerMessage(id, OpenMenuViewPacket.class, OpenMenuViewPacket::encode, OpenMenuViewPacket::decode,
+                OpenMenuViewPacket::handle, Direction.TO_SERVER);
         CHANNEL.registerServerReceiver();
     }
 }

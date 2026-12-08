@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullNetwork;
 import dev.deepdaddyttv.deepnullreforged.network.SelectSlotPacket;
+import dev.deepdaddyttv.deepnullreforged.network.OpenMenuViewPacket;
 import net.minecraft.world.InteractionHand;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
 import dev.deepdaddyttv.deepnullreforged.network.MenuSlotActionPacket;
@@ -24,6 +25,12 @@ import org.lwjgl.glfw.GLFW;
 import java.util.List;
 
 public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
+    private static final ResourceLocation UPGRADE_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_upgrade_button.png");
+    private static final int TAB_BUTTON_U = 98;
+    private static final int UPGRADE_BUTTON_V = 37;
+    private static final int UPGRADE_BUTTON_Y = 80;
+    private static final int TAB_BUTTON_WIDTH = 13;
+    private static final int TAB_BUTTON_HEIGHT = 19;
     private final ResourceLocation texture;
 
     public DeepNullScreen(DeepNullMenu menu, Inventory inventory, Component title) {
@@ -50,6 +57,25 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         RenderSystem.color4f(1.0F, 1.0F, 1.0F, 1.0F);
         minecraft.getTextureManager().bind(texture);
         blit(matrix, leftPos, topPos, 0, 0, imageWidth, imageHeight);
+        TitleBarDecoration.coverForTitle(matrix, texture, leftPos, topPos, TitleBarDecoration.STANDARD_X, titleLabelX, font.width(title));
+        // The Upgrades tab on the right edge (main line).
+        minecraft.getTextureManager().bind(UPGRADE_BUTTON_TEXTURE);
+        blit(matrix, upgradeButtonX(), topPos + UPGRADE_BUTTON_Y, TAB_BUTTON_U, UPGRADE_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
+    }
+
+    private int upgradeButtonX() {
+        return leftPos + imageWidth - 1;
+    }
+
+    private boolean isOverUpgradeButton(double mouseX, double mouseY) {
+        int x = upgradeButtonX();
+        int y = topPos + UPGRADE_BUTTON_Y;
+        return mouseX >= x && mouseX < x + TAB_BUTTON_WIDTH && mouseY >= y && mouseY < y + TAB_BUTTON_HEIGHT;
+    }
+
+    @Override
+    protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top, int button) {
+        return super.hasClickedOutside(mouseX, mouseY, left, top, button) && !isOverUpgradeButton(mouseX, mouseY);
     }
 
     @Override
@@ -93,6 +119,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
 
     @Override
     protected void renderTooltip(PoseStack matrix, int mouseX, int mouseY) {
+        if (minecraft.player.inventory.getCarried().isEmpty() && isOverUpgradeButton(mouseX, mouseY)) {
+            renderTooltip(matrix, new TranslatableComponent("dn.upgrades_screen.desc"), mouseX, mouseY);
+            return;
+        }
         if (minecraft.player.inventory.getCarried().isEmpty() && hoveredSlot != null && hoveredSlot.hasItem()) {
             int slot = menu.slots.indexOf(hoveredSlot);
             if (slot >= 0 && slot < menu.getTier().slots()) {
@@ -114,6 +144,12 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && isOverUpgradeButton(mouseX, mouseY)) {
+            if (minecraft.player.inventory.getCarried().isEmpty()) {
+                DeepNullNetwork.CHANNEL.sendToServer(new OpenMenuViewPacket(OpenMenuViewPacket.UPGRADES));
+            }
+            return true;
+        }
         if ((button == 0 || button == 1) && hoveredSlot != null) {
             int slot = menu.slots.indexOf(hoveredSlot);
             if (slot >= 0 && slot < menu.getTier().slots() && handleModeClick(slot, button == 0)) return true;

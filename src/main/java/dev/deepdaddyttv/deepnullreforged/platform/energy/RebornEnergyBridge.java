@@ -36,7 +36,7 @@ public final class RebornEnergyBridge implements EnergyStorage {
         if (holder instanceof DeepNullDockBlockEntity) holder = ((DeepNullDockBlockEntity) holder).getNull();
         if (!(holder instanceof ItemStack)) return null;
         ItemStack stack = (ItemStack) holder;
-        if (!(stack.getItem() instanceof DeepNullItem) || !DeepNullData.hasUpgrade(stack, "energy_upgrade")) return null;
+        if (!(stack.getItem() instanceof DeepNullItem) || !dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.hasEnergy(stack)) return null;
         return ((DeepNullItem) stack.getItem()).createEnergyStorage(stack);
     }
 

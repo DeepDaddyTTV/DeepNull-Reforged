@@ -1,0 +1,85 @@
+package dev.deepdaddyttv.deepnullreforged.inventory;
+
+import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
+import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
+import dev.deepdaddyttv.deepnullreforged.item.DeepNullUpgradeItem;
+import dev.deepdaddyttv.deepnullreforged.registry.ModContent;
+import dev.deepdaddyttv.deepnullreforged.platform.RegistryObject;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Upgrade rules shared by the Upgrades screen and the off-hand install: one upgrade per slot, by tier. */
+public final class DeepNullUpgrades {
+    private DeepNullUpgrades() {
+    }
+
+    @Nullable
+    public static DeepNullUpgradeType typeOf(ItemStack upgrade) {
+        return upgrade.getItem() instanceof DeepNullUpgradeItem
+                ? DeepNullUpgradeType.byItemId(((DeepNullUpgradeItem) upgrade.getItem()).getUpgradeId()) : null;
+    }
+
+    public static ItemStack itemFor(DeepNullUpgradeType type) {
+        RegistryObject<Item> item = ModContent.UPGRADES.get(type.itemId());
+        return item == null ? ItemStack.EMPTY : new ItemStack(item.get());
+    }
+
+    public static boolean isFluidOnly(ItemStack nullStack) {
+        return nullStack.getItem() instanceof DampNullItem;
+    }
+
+    @Nullable
+    public static DeepNullTier tierOf(ItemStack nullStack) {
+        if (nullStack.getItem() instanceof DeepNullItem) return ((DeepNullItem) nullStack.getItem()).getTier();
+        if (nullStack.getItem() instanceof DampNullItem) return ((DampNullItem) nullStack.getItem()).getTier();
+        return null;
+    }
+
+    /** Chemical upgrades need Mekanism, which has no Fabric 1.16.5 release, so they are never offered here. */
+    public static boolean supports(DeepNullTier tier, boolean fluidOnly, DeepNullUpgradeType type) {
+        return type != DeepNullUpgradeType.GAS && type.isSupportedBy(tier, fluidOnly);
+    }
+
+    public static boolean has(ItemStack nullStack, DeepNullUpgradeType type) {
+        return DeepNullData.hasUpgrade(nullStack, type.itemId());
+    }
+
+    /** Deep Energy is a stronger Energy Upgrade in the same slot, so either one gives the Null energy storage. */
+    public static boolean hasEnergy(ItemStack nullStack) {
+        return has(nullStack, DeepNullUpgradeType.ENERGY) || has(nullStack, DeepNullUpgradeType.DEEP_ENERGY);
+    }
+
+    /** The upgrade a slot shows. A Null from before shared slots may hold both of a pair: the stronger one shows first. */
+    @Nullable
+    public static DeepNullUpgradeType installedAt(ItemStack nullStack, int slot) {
+        DeepNullUpgradeType base = null;
+        for (DeepNullUpgradeType type : DeepNullUpgradeType.values()) {
+            if (type.slot() != slot || !has(nullStack, type)) continue;
+            if (!type.isUpgradeScreenRepresentative()) return type;
+            base = type;
+        }
+        return base;
+    }
+
+    public static boolean canInstall(ItemStack nullStack, DeepNullUpgradeType type) {
+        DeepNullTier tier = tierOf(nullStack);
+        return tier != null && supports(tier, isFluidOnly(nullStack), type) && installedAt(nullStack, type.slot()) == null;
+    }
+
+    public static boolean install(ItemStack nullStack, DeepNullUpgradeType type) {
+        return canInstall(nullStack, type) && DeepNullData.addUpgrade(nullStack, type.itemId());
+    }
+
+    /** The Upgrades screen's slots for this Null, in main-line order. */
+    public static List<DeepNullUpgradeType> visibleTypes(DeepNullTier tier, boolean fluidOnly) {
+        List<DeepNullUpgradeType> types = new ArrayList<DeepNullUpgradeType>();
+        for (DeepNullUpgradeType type : DeepNullUpgradeType.values()) {
+            if (type.isUpgradeScreenRepresentative() && supports(tier, fluidOnly, type)) types.add(type);
+        }
+        return types;
+    }
+}
