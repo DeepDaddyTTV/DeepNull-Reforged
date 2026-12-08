@@ -264,10 +264,11 @@ final class NullShortcutController {
      */
     int titleWidthClearOfRail(int left, int top, int width, int height, List<Action> actions, @Nullable Rect2i panel,
                               int titleX, int titleY, int lineHeight) {
-        int fit = titleFitWidth(top, width, titleX);
         if (actions.isEmpty()) {
-            return fit;
+            return titleFitWidth(top, width, titleX);
         }
+        boolean header = visibleAnchor(anchor, left, top, width, height, actions, panel) == Anchor.TOP && usesHeaderRail(top);
+        int fit = header ? titleFitWidth(top, width, titleX) : width - titleX;
         Rect2i rail = railArea(left, top, width, height, actions, panel);
         int titleTop = top + titleY;
         boolean sharesRow = rail.getY() < titleTop + lineHeight && titleTop < rail.getY() + rail.getHeight();
@@ -279,12 +280,29 @@ final class NullShortcutController {
     }
 
     private Anchor visibleAnchor(Anchor anchor, int left, int top, int width, int height, List<Action> actions, @Nullable Rect2i panel) {
-        if (panel != null) {
-            Rect2i rail = railArea(anchor, left, top, width, height, actions.size(), rightTabClearance);
-            if (rail.getX() < panel.getX() + panel.getWidth() && panel.getX() < rail.getX() + rail.getWidth()
-                    && rail.getY() < panel.getY() + panel.getHeight() && panel.getY() < rail.getY() + rail.getHeight()) return Anchor.TOP;
+        return visibleAnchor(anchor, left, top, width, height, actions.size(), rightTabClearance, panel);
+    }
+
+    /**
+     * The anchor the rail actually uses. A screen that sits too high for a Top rail above it (GUI scale 3) would
+     * have to share the title bar, covering the title decoration, so the rail moves to the left side when there
+     * is room for it there. A rail that would land on the open Info panel goes to the top instead.
+     */
+    static Anchor visibleAnchor(Anchor anchor, int left, int top, int width, int height, int count, int rightTabClearance,
+                                @Nullable Rect2i panel) {
+        if (anchor == Anchor.TOP && usesHeaderRail(top) && left >= CHIP_WIDTH + EDGE_GAP
+                && !overlaps(railArea(Anchor.LEFT, left, top, width, height, count, rightTabClearance), panel)) {
+            return Anchor.LEFT;
+        }
+        if (overlaps(railArea(anchor, left, top, width, height, count, rightTabClearance), panel)) {
+            return Anchor.TOP;
         }
         return anchor;
+    }
+
+    private static boolean overlaps(Rect2i rail, @Nullable Rect2i panel) {
+        return panel != null && rail.getX() < panel.getX() + panel.getWidth() && panel.getX() < rail.getX() + rail.getWidth()
+                && rail.getY() < panel.getY() + panel.getHeight() && panel.getY() < rail.getY() + rail.getHeight();
     }
 
     Rect2i railArea(int left, int top, int width, int height, List<Action> actions, @Nullable Rect2i panel) {
