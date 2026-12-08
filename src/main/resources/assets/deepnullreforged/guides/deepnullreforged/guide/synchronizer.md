@@ -23,7 +23,7 @@ The Synchronizer stores a Null configuration snapshot so it can be restored into
 - Transfer and behavior toggles
 - Other Null configuration data
 
-It does **not** copy stored items, fluids, chemicals, or energy.
+It does **not** copy stored items, fluids, or energy.
 
 ## Use
 
