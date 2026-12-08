@@ -111,6 +111,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "dock/Shift-right-click with a held item takes the docked Null back", this::dockSneakRetrieve);
         check(failures, "workbench/DampNull craft refuses held items and keeps upgrades", this::workbenchDampNullKeepsContents);
         check(failures, "workbench/shift-clicking an input out cancels the craft", this::workbenchShiftClickCancels);
+        check(failures, "dock/hoppers fill the matching slot before an empty one", this::dockInsertPrefersMatchingSlot);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
         java.nio.file.Files.createDirectories(report.getParent());
@@ -1084,12 +1085,14 @@ public final class OpenIssueRegressions implements IDataProvider {
         tick(bench, 80);
         require(items.getStackInSlot(4).isEmpty(), "made a DampNull while a Filter Upgrade was installed");
         ItemStack ender = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        ender.setHoverName(new net.minecraft.util.text.StringTextComponent("Tank"));
         require(DeepNullUpgrades.install(ender, DeepNullUpgradeType.ENDER), "Ender install failed");
         items.setStackInSlot(0, ender);
         tick(bench, 80);
         ItemStack damp = items.getStackInSlot(4);
         require(damp.getItem() == ModContent.DAMP_NULLS[2].get(), "an empty Null with a DampNull-safe upgrade made nothing");
         require(DeepNullUpgrades.has(damp, DeepNullUpgradeType.ENDER), "the Ender Upgrade did not carry over");
+        require(damp.hasCustomHoverName() && "Tank".equals(damp.getHoverName().getString()), "the DampNull lost the Null's name");
         require(items.getStackInSlot(0).isEmpty() && items.getStackInSlot(1).isEmpty(), "the inputs were not used");
     }
 
@@ -1107,6 +1110,22 @@ public final class OpenIssueRegressions implements IDataProvider {
         require(items.getStackInSlot(0).isEmpty(), "shift-click left the Null in the input");
         tick(bench, 80);
         require(items.getStackInSlot(4).isEmpty(), "the craft finished after its Null was shift-clicked out");
+    }
+
+    private void dockInsertPrefersMatchingSlot() {
+        DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+        ItemStack nul = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        ((DeepNullItem) nul.getItem()).createHandler(nul).insertItem(3, new ItemStack(Items.COBBLESTONE, 5), false);
+        require(dock.insertNull(nul), "dock refused the Null");
+        IItemHandler items = dockItems(dock);
+        require(items.insertItem(0, new ItemStack(Items.COBBLESTONE, 4), true).getCount() == 4, "an empty slot took cobblestone while slot 3 has room");
+        ItemStack remaining = new ItemStack(Items.COBBLESTONE, 10);
+        for (int slot = 0; slot < items.getSlots() && !remaining.isEmpty(); slot++) remaining = items.insertItem(slot, remaining, false);
+        require(remaining.isEmpty(), "hopper-style insert left cobblestone over");
+        require(items.insertItem(0, new ItemStack(Items.DIRT, 2), false).isEmpty(), "an empty slot refused a new item");
+        require(items.getStackInSlot(3).getCount() == 15, "cobblestone did not join its slot");
+        require(items.getStackInSlot(0).getItem() == Items.DIRT, "slot 0 does not hold the dirt");
+        require(items.getStackInSlot(1).isEmpty(), "another slot was used");
     }
 
 }
