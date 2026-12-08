@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.regression;
 
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.capability.DampNullFluidHandler;
@@ -71,6 +72,10 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "24/matching tank capacity and overflow", this::fluidOverflow);
         check(failures, "14/fluid simulation, tags and capacity", this::fluidBoundaries);
         check(failures, "25/dock break preserves stored Null", this::dockBreak);
+        check(failures, "config/defaults match main-line tier values", this::configDefaults);
+        check(failures, "config/feature toggles gate pickup and void overflow", this::configPickup);
+        check(failures, "config/lowered item capacity keeps stored counts", this::configItemCapacity);
+        check(failures, "config/lowered tank count keeps saved tanks", this::configTankCount);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
         java.nio.file.Files.createDirectories(report.getParent());
@@ -169,6 +174,105 @@ public final class OpenIssueRegressions implements IDataProvider {
         new dev.deepdaddyttv.deepnullreforged.DeepNullEvents().onPickup(event);
         require(event.isCanceled() && handler.getStackInSlot(0).getCount() == 192, "matching pickup failed");
         verify(entity).remove();
+    }
+    private static Object staticField(String name) {
+        try { Field f = DeepNullConfig.class.getDeclaredField(name); f.setAccessible(true); return f.get(null); }
+        catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+    }
+    private static void setConfig(String name, Object value) { field(null, DeepNullConfig.class, name, value); }
+    private void configDefaults() {
+        int[] items = {128, 512, 1152, 2048, 3200, Integer.MAX_VALUE, Integer.MAX_VALUE};
+        int[] fluids = {16000, 32000, 64000, 128000, 256000, 512000, Integer.MAX_VALUE};
+        int[] tanks = {9, 9, 9, 18, 18, 18, 18};
+        for (DeepNullTier tier : DeepNullTier.values()) {
+            require(tier.itemCapacity() == items[tier.id()], "item capacity " + tier);
+            require(tier.fluidCapacity() == fluids[tier.id()], "fluid capacity " + tier);
+            require(tier.tanks() == tanks[tier.id()], "tank count " + tier);
+        }
+        require(DeepNullConfig.getDeepEnergyCapacity(DeepNullTier.EMERALD) == 25000000, "deep energy capacity");
+        require(DeepNullConfig.getEnergyTransfer(DeepNullTier.DIAMOND) == 2000, "energy transfer");
+        int[] migrated = DeepNullConfig.normalizeFluidCapacityByTier(
+                java.util.Arrays.asList(8000, 16000, 32000, 64000, 128000, 256000, Integer.MAX_VALUE));
+        require(java.util.Arrays.equals(migrated, fluids), "pre-4.2 fluid defaults not migrated");
+        int[] custom = DeepNullConfig.normalizeFluidCapacityByTier(java.util.Arrays.asList(1000, -5));
+        require(custom[0] == 1000 && custom[1] == 0 && custom[2] == 64000, "custom fluid list normalization");
+    }
+    private void configPickup() {
+        Object pickup = staticField("serverEnableAutoPickup");
+        Object voiding = staticField("serverVoidFullItemsOnPickup");
+        try {
+            for (int mode = 0; mode < 3; mode++) {
+                setConfig("serverEnableAutoPickup", mode != 0);
+                setConfig("serverVoidFullItemsOnPickup", mode == 2);
+                PlayerEntity player = player();
+                World world = mock(World.class);
+                player.level = world;
+                net.minecraft.item.crafting.RecipeManager recipes = mock(net.minecraft.item.crafting.RecipeManager.class);
+                when(world.getRecipeManager()).thenReturn(recipes);
+                when(recipes.getRecipeFor(any(), any(), eq(world))).thenReturn(java.util.Optional.empty());
+                ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[0].get());
+                player.inventory.setItem(0, bag);
+                DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+                handler.insertItem(0, new ItemStack(Items.CLAY, 100), false);
+                ItemEntity entity = mock(ItemEntity.class);
+                when(entity.getItem()).thenReturn(new ItemStack(Items.CLAY, 64));
+                net.minecraftforge.event.entity.player.EntityItemPickupEvent event =
+                        new net.minecraftforge.event.entity.player.EntityItemPickupEvent(player, entity);
+                new dev.deepdaddyttv.deepnullreforged.DeepNullEvents().onPickup(event);
+                int stored = handler.getStackInSlot(0).getCount();
+                if (mode == 0) {
+                    require(!event.isCanceled() && stored == 100, "disabled pickup still collected");
+                } else if (mode == 1) {
+                    require(!event.isCanceled() && stored == 128, "full Null without voiding did not leave overflow");
+                    ArgumentCaptor<ItemStack> left = ArgumentCaptor.forClass(ItemStack.class);
+                    verify(entity).setItem(left.capture());
+                    require(left.getValue().getCount() == 36, "wrong overflow left on ground");
+                } else {
+                    require(event.isCanceled() && stored == 128, "voiding pickup did not absorb overflow");
+                    verify(entity).remove();
+                }
+            }
+        } finally {
+            setConfig("serverEnableAutoPickup", pickup);
+            setConfig("serverVoidFullItemsOnPickup", voiding);
+        }
+    }
+    private void configItemCapacity() {
+        Object saved = staticField("itemCapacityByTier");
+        try {
+            ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[5].get());
+            DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+            handler.insertItem(0, new ItemStack(Items.CLAY, 500000), false);
+            int[] lowered = ((int[]) saved).clone();
+            lowered[DeepNullTier.EMERALD.id()] = 1000;
+            setConfig("itemCapacityByTier", lowered);
+            ItemStack reloaded = ItemStack.of(bag.save(new CompoundNBT()));
+            DeepNullItemHandler after = ((DeepNullItem) reloaded.getItem()).createHandler(reloaded);
+            require(after.getStackInSlot(0).getCount() == 500000, "lowered capacity truncated stored items");
+            require(after.insertItem(0, new ItemStack(Items.CLAY, 1), false).getCount() == 1, "over-capacity slot accepted more");
+            require(after.extractItem(0, 64, false).getCount() == 64 && after.getStackInSlot(0).getCount() == 499936, "over-capacity slot did not drain");
+        } finally {
+            setConfig("itemCapacityByTier", saved);
+        }
+    }
+    private void configTankCount() {
+        Object saved = staticField("dampNullTankCountByTier");
+        try {
+            ItemStack bag = new ItemStack(ModContent.DAMP_NULLS[4].get());
+            DampNullFluidHandler handler = ((DampNullItem) bag.getItem()).createHandler(bag);
+            for (int tank = 0; tank < 18; tank++) handler.fill(new FluidStack(Fluids.WATER, 256000), EXECUTE);
+            require(handler.getFluidInTank(17).getAmount() == 256000, "fixture did not fill tank 17");
+            int[] lowered = ((int[]) saved).clone();
+            lowered[DeepNullTier.DIAMOND.id()] = 9;
+            setConfig("dampNullTankCountByTier", lowered);
+            DampNullFluidHandler after = ((DampNullItem) bag.getItem()).createHandler(bag);
+            require(after.getTanks() == 18 && after.getFluidInTank(17).getAmount() == 256000, "lowered tank count dropped saved tanks");
+            FluidStack drained = after.drain(new FluidStack(Fluids.WATER, 256000 * 18), EXECUTE);
+            require(drained.getAmount() == 256000 * 18, "saved overflow tanks did not drain");
+            require(after.fill(new FluidStack(Fluids.LAVA, 256000 * 18), EXECUTE) == 256000 * 9, "new fluid used tanks beyond configured count");
+        } finally {
+            setConfig("dampNullTankCountByTier", saved);
+        }
     }
     private void fluidCoherence() {
         ItemStack bag = new ItemStack(ModContent.DAMP_NULLS[0].get());

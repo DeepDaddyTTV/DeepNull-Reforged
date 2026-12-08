@@ -21,7 +21,8 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
     public DampNullFluidHandler(ItemStack owner, DeepNullTier tier) {
         this.owner = owner;
         this.tier = tier;
-        this.fluids = new FluidStack[tier.tanks()];
+        // Never drop tanks saved beyond a lowered configured tank count; they only drain.
+        this.fluids = new FluidStack[Math.max(tier.tanks(), savedTankSpan(owner))];
         for (int i = 0; i < fluids.length; i++) fluids[i] = FluidStack.EMPTY;
         load();
     }
@@ -66,7 +67,7 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
         for (int pass = 0; pass < 2 && remaining > 0; pass++) {
             for (int tank = 0; tank < fluids.length && remaining > 0; tank++) {
                 boolean empty = fluids[tank].isEmpty();
-                if (pass == 0 ? empty || !fluids[tank].isFluidEqual(resource) : !empty) continue;
+                if (pass == 0 ? empty || !fluids[tank].isFluidEqual(resource) : !empty || tank >= tier.tanks()) continue;
                 int accepted = Math.min(remaining, Math.max(0, tier.fluidCapacity() - fluids[tank].getAmount()));
                 if (accepted > 0 && action.execute()) {
                     if (empty) {
@@ -118,14 +119,30 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
         return FluidStack.EMPTY;
     }
 
+    /** True when some tank already holds this fluid. */
+    public boolean containsFluid(FluidStack stack) {
+        refresh();
+        return !stack.isEmpty() && findMatching(stack) >= 0;
+    }
+
     private int findMatching(FluidStack stack) {
         for (int i = 0; i < fluids.length; i++) if (fluids[i].isFluidEqual(stack)) return i;
         return -1;
     }
 
     private int findEmpty() {
-        for (int i = 0; i < fluids.length; i++) if (fluids[i].isEmpty()) return i;
+        int usable = Math.min(fluids.length, tier.tanks());
+        for (int i = 0; i < usable; i++) if (fluids[i].isEmpty()) return i;
         return -1;
+    }
+
+    private static int savedTankSpan(ItemStack owner) {
+        CompoundNBT root = owner.getTagElement(TANKS);
+        if (root == null) return 0;
+        ListNBT list = root.getList("Fluids", Constants.NBT.TAG_COMPOUND);
+        int span = 0;
+        for (int i = 0; i < list.size(); i++) span = Math.max(span, list.getCompound(i).getInt("Tank") + 1);
+        return Math.min(span, 256);
     }
 
     private boolean validTank(int tank) { return tank >= 0 && tank < fluids.length; }

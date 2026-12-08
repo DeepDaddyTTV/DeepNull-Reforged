@@ -33,7 +33,7 @@ public class DeepNullEvents {
     @SubscribeEvent
     public void onPickup(EntityItemPickupEvent event) {
         PlayerEntity player = event.getPlayer();
-        if (player.level.isClientSide) return;
+        if (player.level.isClientSide || !DeepNullConfig.isAutoPickupEnabled()) return;
         ItemEntity entity = event.getItem();
         ItemStack incoming = entity.getItem();
         if (incoming.isEmpty()) return;
@@ -44,14 +44,18 @@ public class DeepNullEvents {
             if (!(carried.getItem() instanceof DeepNullItem)) continue;
             if (!carried.getOrCreateTag().getBoolean("AutoPickupInitialized")) {
                 carried.getOrCreateTag().putBoolean("AutoPickupInitialized", true);
-                carried.getOrCreateTag().putBoolean("AutoPickup", true);
+                carried.getOrCreateTag().putBoolean("AutoPickup", DeepNullConfig.defaultAutoPickupEnabled());
             }
             if (!carried.getOrCreateTag().getBoolean("AutoPickup")) continue;
             DeepNullItemHandler handler = ((DeepNullItem) carried.getItem()).createHandler(carried);
             remainder = applyAutoSmelting(player, carried, handler, remainder);
             remainder = applyCompression(player, carried, handler, remainder, 3, "advanced_compression_upgrade");
             remainder = applyCompression(player, carried, handler, remainder, 2, "basic_compression_upgrade");
-            if (handler.containsMatching(remainder)) remainder = handler.insertMatching(remainder, false);
+            if (handler.containsMatching(remainder)) {
+                remainder = handler.insertMatching(remainder, false);
+                // A full matching Null swallows the overflow instead of leaving it on the ground.
+                if (!remainder.isEmpty() && DeepNullConfig.voidFullItemsOnPickup()) remainder = ItemStack.EMPTY;
+            }
         }
 
         if (remainder.isEmpty()) {
@@ -63,7 +67,8 @@ public class DeepNullEvents {
     }
 
     private ItemStack applyAutoSmelting(PlayerEntity player, ItemStack carried, DeepNullItemHandler handler, ItemStack incoming) {
-        if (incoming.isEmpty() || !DeepNullData.hasUpgrade(carried, "auto_smelting_upgrade")) return incoming;
+        if (incoming.isEmpty() || !DeepNullConfig.isAutoSmeltingEnabled()
+                || !DeepNullData.hasUpgrade(carried, "auto_smelting_upgrade")) return incoming;
         Inventory input = new Inventory(incoming.copy());
         java.util.Optional<FurnaceRecipe> recipe = player.level.getRecipeManager().getRecipeFor(IRecipeType.SMELTING, input, player.level);
         if (!recipe.isPresent()) return incoming;
@@ -82,7 +87,8 @@ public class DeepNullEvents {
     private ItemStack applyCompression(PlayerEntity player, ItemStack carried, DeepNullItemHandler handler,
                                        ItemStack incoming, int size, String upgrade) {
         int ingredients = size * size;
-        if (incoming.isEmpty() || incoming.getCount() < ingredients || !DeepNullData.hasUpgrade(carried, upgrade)) return incoming;
+        if (incoming.isEmpty() || incoming.getCount() < ingredients || !DeepNullConfig.isCompressionEnabled()
+                || !DeepNullData.hasUpgrade(carried, upgrade)) return incoming;
         CraftingInventory crafting = new CraftingInventory(new Container(null, -1) {
             @Override
             public boolean stillValid(PlayerEntity player) { return false; }
@@ -161,7 +167,7 @@ public class DeepNullEvents {
         if (event.phase != TickEvent.Phase.END || event.player.level.isClientSide || event.player.tickCount % 20 != 0) return;
         PlayerEntity player = event.player;
         runDampNullGenerators(player);
-        if (!player.canEat(false)) return;
+        if (!DeepNullConfig.isAutoFeedingEnabled() || !player.canEat(false)) return;
 
         for (int slot = 0; slot < player.inventory.getContainerSize(); slot++) {
             ItemStack carried = player.inventory.getItem(slot);
@@ -188,10 +194,11 @@ public class DeepNullEvents {
             DampNullFluidHandler fluids = dampItem.createHandler(dampStack);
             if (!hasFluid(fluids, Fluids.WATER) || !hasFluid(fluids, Fluids.LAVA)) continue;
 
-            if (DeepNullData.hasUpgrade(dampStack, "stone_generator_upgrade")) {
+            if (DeepNullConfig.isStoneGeneratorEnabled() && DeepNullData.hasUpgrade(dampStack, "stone_generator_upgrade")) {
                 routeGenerated(player, new ItemStack(Items.COBBLESTONE, dampItem.getTier().stoneRate()));
             }
-            if (player.tickCount % 100 == 0 && DeepNullData.hasUpgrade(dampStack, "obsidian_generator_upgrade")) {
+            if (player.tickCount % 100 == 0 && DeepNullConfig.isObsidianGeneratorEnabled()
+                    && DeepNullData.hasUpgrade(dampStack, "obsidian_generator_upgrade")) {
                 ItemStack obsidian = new ItemStack(Items.OBSIDIAN);
                 if (canRouteGenerated(player, obsidian)) {
                     fluids.drain(new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.EXECUTE);

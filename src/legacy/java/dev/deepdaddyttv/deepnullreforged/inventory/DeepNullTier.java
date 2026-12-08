@@ -1,46 +1,36 @@
 package dev.deepdaddyttv.deepnullreforged.inventory;
 
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import net.minecraft.item.Rarity;
 
 public enum DeepNullTier {
-    REDSTONE(0, 1, 128, 16000, 9, Rarity.COMMON),
-    LAPIS(1, 2, 512, 32000, 9, Rarity.UNCOMMON),
-    IRON(2, 3, 1152, 64000, 9, Rarity.UNCOMMON),
-    GOLD(3, 4, 2048, 128000, 18, Rarity.RARE),
-    DIAMOND(4, 5, 3200, 256000, 18, Rarity.RARE),
-    EMERALD(5, 6, Integer.MAX_VALUE, 512000, 18, Rarity.EPIC),
-    CREATIVE(6, 6, Integer.MAX_VALUE, Integer.MAX_VALUE, 18, Rarity.EPIC);
+    // Capacities, tank counts and generator rates come from the server config (DeepNullConfig).
+    REDSTONE(0, 1, Rarity.COMMON),
+    LAPIS(1, 2, Rarity.UNCOMMON),
+    IRON(2, 3, Rarity.UNCOMMON),
+    GOLD(3, 4, Rarity.RARE),
+    DIAMOND(4, 5, Rarity.RARE),
+    EMERALD(5, 6, Rarity.EPIC),
+    CREATIVE(6, 6, Rarity.EPIC);
 
     private final int id;
     private final int rows;
-    private final int itemCapacity;
-    private final int fluidCapacity;
-    private final int tanks;
     private final Rarity rarity;
 
-    DeepNullTier(int id, int rows, int itemCapacity, int fluidCapacity, int tanks, Rarity rarity) {
+    DeepNullTier(int id, int rows, Rarity rarity) {
         this.id = id;
         this.rows = rows;
-        this.itemCapacity = itemCapacity;
-        this.fluidCapacity = fluidCapacity;
-        this.tanks = tanks;
         this.rarity = rarity;
     }
 
     public int id() { return id; }
     public int rows() { return rows; }
     public int slots() { return rows * 9; }
-    public int itemCapacity() { return itemCapacity; }
-    public int fluidCapacity() { return fluidCapacity; }
-    public int tanks() { return tanks; }
-    public int stoneRate() {
-        int[] rates = {1, 2, 3, 4, 5, 10, 10};
-        return rates[id];
-    }
-    public int spongeLimit() {
-        int[] limits = {8, 10, 12, 16, 32, 32, 32};
-        return limits[id];
-    }
+    public int itemCapacity() { return DeepNullConfig.getItemCapacity(this); }
+    public int fluidCapacity() { return DeepNullConfig.getFluidCapacity(this); }
+    public int tanks() { return DeepNullConfig.getDampNullTankCount(this); }
+    public int stoneRate() { return DeepNullConfig.getStoneGenerationRate(this); }
+    public int spongeLimit() { return DeepNullConfig.getSpongeAbsorbLimit(this); }
     public Rarity rarity() { return rarity; }
     public boolean creative() { return this == CREATIVE; }
     public String deepNullId() { return "deep_null_" + id; }

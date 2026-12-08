@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.capability.DampNullFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData;
@@ -91,7 +92,8 @@ public class DampNullItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         BlockRayTraceResult hit = getPlayerPOVHitResult(world, player, RayTraceContext.FluidMode.SOURCE_ONLY);
         if (!world.isClientSide) {
-            if (dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData.hasUpgrade(stack, "sponge_upgrade")) {
+            if (DeepNullConfig.isSpongeUpgradeEnabled()
+                    && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData.hasUpgrade(stack, "sponge_upgrade")) {
                 int absorbed = absorbSources(world, hit.getBlockPos(), createHandler(stack));
                 if (absorbed > 0) return ActionResult.success(stack);
             }
@@ -121,8 +123,11 @@ public class DampNullItem extends Item {
             FluidState state = world.getFluidState(pos);
             if (!state.isEmpty() && state.isSource()) {
                 FluidStack fluid = new FluidStack(state.getType(), 1000);
-                if (handler.fill(fluid, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE) == 1000) {
-                    handler.fill(fluid, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+                boolean fits = handler.fill(fluid, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE) == 1000;
+                // A full matching tank still clears the source when voiding is enabled.
+                boolean voidable = !fits && DeepNullConfig.voidFullFluidsOnSponge() && handler.containsFluid(fluid);
+                if (fits || voidable) {
+                    if (fits) handler.fill(fluid, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
                     world.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
                     absorbed++;
                 }

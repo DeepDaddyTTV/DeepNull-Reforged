@@ -29,6 +29,9 @@ public final class DeepNullReforged {
 
     public DeepNullReforged() {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+        DeepNullConfig.register();
+        modBus.addListener(DeepNullConfig::onLoad);
+        modBus.addListener(DeepNullConfig::onReload);
         DeepNullNetwork.register();
         ModContent.register(modBus);
         modBus.addListener(this::gatherData);
