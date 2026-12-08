@@ -116,7 +116,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "storage/saved Count byte never overflows", this::savedCountByte);
         check(failures, "upgrades/install message names the consumed upgrade", this::installMessage);
         check(failures, "modes/extraction keeps back the slot amount and persists", this::extractionModes);
-        check(failures, "modes/shift-click and dock automation follow extraction modes", this::extractionPaths);
+        check(failures, "modes/shift-click and dock automation keep the extraction amount", this::extractionPaths);
         check(failures, "modes/slot clicks cycle extraction and placement, placement gates use", this::modeClicks);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
@@ -433,7 +433,12 @@ public final class OpenIssueRegressions implements ModInitializer {
             automated = dock.getItemStorage(Direction.UP).extract(ItemVariant.of(Items.CLAY), 64, transaction);
             transaction.commit();
         }
-        require(automated == 5, "dock Keep 1 did not extract everything");
+        require(automated == 4, "dock automation emptied a Keep 1 slot");
+        try (Transaction transaction = Transaction.openOuter()) {
+            automated = dock.getItemStorage(Direction.UP).extract(ItemVariant.of(Items.CLAY), 64, transaction);
+            transaction.commit();
+        }
+        require(automated == 0, "dock automation took the kept item");
         ItemStack held = new ItemStack(ModContent.DEEP_NULLS[2].get());
         IItemHandler capability = ((DeepNullItem) held.getItem()).createHandler(held);
         capability.insertItem(0, new ItemStack(Items.CLAY, 5), false);
