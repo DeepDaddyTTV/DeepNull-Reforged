@@ -135,14 +135,6 @@ public class DeepNullItemHandler extends ItemStackHandler {
         return extract(slot, amount, simulate, true);
     }
 
-    /** Dock automation treats the default Keep 1 mode as extract-all, like the main line. */
-    @Nonnull
-    public ItemStack extractItemForDockAutomation(int slot, int amount, boolean simulate) {
-        refresh();
-        validateSlotIndex(slot);
-        return extract(slot, amount, simulate, extractionModes[slot] == ItemExtractionMode.KEEP_1);
-    }
-
     private ItemStack extract(int slot, int amount, boolean simulate, boolean ignoreExtractionMode) {
         refresh();
         validateSlotIndex(slot);
