@@ -11,7 +11,8 @@ def includeAe2Runtime = providers.gradleProperty("includeAe2Runtime").map(Boolea
 def includeMekanismRuntime = providers.gradleProperty("includeMekanismRuntime").map(Boolean.&parseBoolean).orElse(false)
 def includeRefinedStorageRuntime = providers.gradleProperty("includeRefinedStorageRuntime").map(Boolean.&parseBoolean).orElse(false)
 
-version = mod_version
+// JAR name: deepnull-reforged-<mod version>-<mod loader>-<Minecraft version>.jar
+version = "${mod_version}-forge-${minecraft_version}"
 group = mod_group_id
 
 base {
