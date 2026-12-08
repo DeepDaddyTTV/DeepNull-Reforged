@@ -782,7 +782,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int drawX = slot.x + 16 - Math.round(textWidth * scale) - 1;
         int drawY = slot.y + 16 - Math.round(font.lineHeight * scale);
         graphics.pose().pushPose();
-        graphics.pose().translate(drawX, drawY, 0.0F);
+        // Item icons draw at z 150; vanilla stack counts sit at z 200. Match that so the icon never covers the count.
+        graphics.pose().translate(drawX, drawY, 200.0F);
         graphics.pose().scale(scale, scale, 1.0F);
         graphics.drawString(font, overlay, 0, 0, 0xFFFFFFFF, true);
         graphics.pose().popPose();
