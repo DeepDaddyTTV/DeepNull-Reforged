@@ -194,6 +194,24 @@ public final class ClientGameEvents {
             return;
         }
 
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null && minecraft.player.containerMenu == containerScreen.getMenu()) {
+            // The menu is still open, so this screen is only being swapped. Recipe viewers set the same screen again
+            // right after a fill; returning the grid then would undo the fill. Decide once the swap has settled.
+            minecraft.tell(() -> {
+                if (minecraft.screen != containerScreen) {
+                    sendCraftingReturn(containerScreen);
+                }
+            });
+            return;
+        }
+        sendCraftingReturn(containerScreen);
+    }
+
+    private static void sendCraftingReturn(AbstractContainerScreen<?> containerScreen) {
+        if (!ClientDeepNullJeiSession.shouldReturn(containerScreen.getMenu())) {
+            return;
+        }
         PacketDistributor.sendToServer(new DeepNullPayloads.CraftingReturnPayload(
                 containerScreen.getMenu().containerId,
                 ClientDeepNullJeiSession.craftingReturnContents(containerScreen.getMenu())
