@@ -8,7 +8,7 @@ import net.minecraftforge.fml.network.simple.SimpleChannel;
 import java.util.Optional;
 
 public final class DeepNullNetwork {
-    private static final String VERSION = "5";
+    private static final String VERSION = "6";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             DeepNullReforged.id("main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -27,6 +27,14 @@ public final class DeepNullNetwork {
                 NullWorkbenchStylePacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(id++, OpenMenuViewPacket.class, OpenMenuViewPacket::encode, OpenMenuViewPacket::decode,
                 OpenMenuViewPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(id++, StorageActionPacket.class, StorageActionPacket::encode, StorageActionPacket::decode,
+                StorageActionPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(id++, StorageActionResultPacket.class, StorageActionResultPacket::encode, StorageActionResultPacket::decode,
+                StorageActionResultPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(id++, ExtractionEditPacket.class, ExtractionEditPacket::encode, ExtractionEditPacket::decode,
+                ExtractionEditPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(id++, ExtractionEditResultPacket.class, ExtractionEditResultPacket::encode, ExtractionEditResultPacket::decode,
+                ExtractionEditResultPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(id, ExtendedSlotPacket.class, ExtendedSlotPacket::encode, ExtendedSlotPacket::decode,
                 ExtendedSlotPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }

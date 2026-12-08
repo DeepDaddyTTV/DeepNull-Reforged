@@ -24,6 +24,11 @@ import net.minecraftforge.fml.network.PacketDistributor;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullNetwork;
 import dev.deepdaddyttv.deepnullreforged.network.ExtendedSlotPacket;
 import net.minecraftforge.items.SlotItemHandler;
+import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 public class DeepNullMenu extends Container {
     private final DeepNullItemHandler handler;
@@ -120,6 +125,144 @@ public class DeepNullMenu extends Container {
 
     public Hand getHand() {
         return hand;
+    }
+
+    // ---- Storage controls (main line): shortcut actions and the custom extraction editor ----
+    private long lastStorageActionNonce = Long.MIN_VALUE;
+    private long extractionEditId = Long.MIN_VALUE;
+    private long lastExtractionEditId = Long.MIN_VALUE;
+    private List<ExtractionSnapshot> extractionSnapshots = Collections.emptyList();
+
+    public boolean hasCurrentSourceIdentity() {
+        return stillValid(menuPlayer);
+    }
+
+    private boolean isStorageSlot(int slot) {
+        return slot >= 0 && slot < tier.slots();
+    }
+
+    public boolean acceptStorageActionNonce(long nonce) {
+        if (nonce <= lastStorageActionNonce) return false;
+        lastStorageActionNonce = nonce;
+        return true;
+    }
+
+    public boolean selectStorageSlot(int slot) {
+        if (!isStorageSlot(slot) || handler.getStackInSlot(slot).isEmpty()) return false;
+        if (!(handler.getOwner().getItem() instanceof DeepNullItem)) return false;
+        handler.getOwner().getOrCreateTag().putInt(DeepNullItem.SELECTED_SLOT_TAG, slot);
+        return true;
+    }
+
+    public boolean cycleExtractionMode(int slot, boolean forward) {
+        if (!isStorageSlot(slot) || handler.getStackInSlot(slot).isEmpty()) return false;
+        handler.cycleExtractionMode(slot, forward);
+        return true;
+    }
+
+    public boolean moveStorageSlot(int fromSlot, int toSlot) {
+        return isStorageSlot(fromSlot) && isStorageSlot(toSlot) && handler.moveSlot(fromSlot, toSlot);
+    }
+
+    public boolean mergeStorageSlot(int fromSlot, int toSlot) {
+        return isStorageSlot(fromSlot) && isStorageSlot(toSlot) && handler.mergeSlot(fromSlot, toSlot);
+    }
+
+    public boolean compactItemStorage() {
+        return handler.compactItemSlots();
+    }
+
+    /** Clear voids the slot's contents, as on the main line (the screen asks for two clicks first). */
+    public boolean clearStorageSlot(int slot) {
+        if (!isStorageSlot(slot) || handler.getStackInSlot(slot).isEmpty()) return false;
+        handler.setStackInSlot(slot, ItemStack.EMPTY);
+        return true;
+    }
+
+    public boolean beginExtractionEdit(long editId, int slot, boolean applyAll) {
+        if (editId <= lastExtractionEditId || !hasCurrentSourceIdentity() || !isStorageSlot(slot)
+                || handler.getStackInSlot(slot).isEmpty()) {
+            return false;
+        }
+        List<ExtractionSnapshot> snapshots = new ArrayList<>();
+        for (int target = 0; target < handler.getSlots(); target++) {
+            ItemStack stack = handler.getStackInSlot(target);
+            if (stack.isEmpty() || (!applyAll && target != slot)) continue;
+            ItemStack identity = stack.copy();
+            identity.setCount(1);
+            snapshots.add(new ExtractionSnapshot(target, identity, handler.getExtractionMode(target),
+                    handler.getExtractionMode(target) == ItemExtractionMode.CUSTOM ? handler.getExtractionMinimum(target) : 0));
+        }
+        if (snapshots.isEmpty()) return false;
+        extractionEditId = editId;
+        lastExtractionEditId = editId;
+        extractionSnapshots = Collections.unmodifiableList(snapshots);
+        return true;
+    }
+
+    public boolean setExtractionEdit(long editId, ItemExtractionMode mode, int customAmount) {
+        if (!hasExtractionEdit(editId) || mode == null) return false;
+        if (!isExtractionSourceValid()) {
+            invalidateExtractionEdit();
+            return false;
+        }
+        for (ExtractionSnapshot snapshot : extractionSnapshots) {
+            handler.setExtractionSetting(snapshot.slot, mode, customAmount);
+        }
+        return true;
+    }
+
+    public boolean undoExtractionEdit(long editId) {
+        if (!hasExtractionEdit(editId)) return false;
+        if (!isExtractionSourceValid()) {
+            invalidateExtractionEdit();
+            return false;
+        }
+        for (ExtractionSnapshot snapshot : extractionSnapshots) {
+            handler.setExtractionSetting(snapshot.slot, snapshot.mode, snapshot.customAmount);
+        }
+        return true;
+    }
+
+    public boolean invalidateExtractionEdit(long editId) {
+        if (extractionEditId != editId) return false;
+        invalidateExtractionEdit();
+        return true;
+    }
+
+    private boolean hasExtractionEdit(long editId) {
+        return extractionEditId == editId && !extractionSnapshots.isEmpty();
+    }
+
+    private boolean isExtractionSourceValid() {
+        if (!hasCurrentSourceIdentity()) return false;
+        for (ExtractionSnapshot snapshot : extractionSnapshots) {
+            ItemStack current = handler.getStackInSlot(snapshot.slot);
+            if (current.isEmpty() || !ItemStack.isSame(current, snapshot.identity)
+                    || !ItemStack.tagMatches(current, snapshot.identity)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void invalidateExtractionEdit() {
+        extractionEditId = Long.MIN_VALUE;
+        extractionSnapshots = Collections.emptyList();
+    }
+
+    private static final class ExtractionSnapshot {
+        final int slot;
+        final ItemStack identity;
+        final ItemExtractionMode mode;
+        final int customAmount;
+
+        ExtractionSnapshot(int slot, ItemStack identity, ItemExtractionMode mode, int customAmount) {
+            this.slot = slot;
+            this.identity = identity;
+            this.mode = mode;
+            this.customAmount = customAmount;
+        }
     }
 
     @Override
