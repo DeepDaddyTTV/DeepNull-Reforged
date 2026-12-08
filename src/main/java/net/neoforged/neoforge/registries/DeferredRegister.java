@@ -54,7 +54,7 @@ public class DeferredRegister<T> {
     }
 
     protected final ResourceLocation id(String name) {
-        return ResourceLocation.fromNamespaceAndPath(namespace, name);
+        return new ResourceLocation(namespace, name);
     }
 
     protected final <H extends DeferredHolder<T, ? extends T>> H add(H holder) {

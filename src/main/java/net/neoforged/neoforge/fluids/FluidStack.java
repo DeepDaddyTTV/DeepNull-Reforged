@@ -1,12 +1,12 @@
 package net.neoforged.neoforge.fluids;
 
 import net.minecraft.core.Registry;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.network.codec.StreamCodec;
+import dev.deepdaddyttv.deepnullreforged.compat.network.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
@@ -17,7 +17,7 @@ public final class FluidStack {
 
     public static final FluidStack EMPTY = new FluidStack(Fluids.EMPTY, 0);
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, FluidStack> OPTIONAL_STREAM_CODEC = StreamCodec.of(
+    public static final StreamCodec<FriendlyByteBuf, FluidStack> OPTIONAL_STREAM_CODEC = StreamCodec.of(
             (buffer, stack) -> {
                 if (stack == null || stack.isEmpty()) {
                     buffer.writeVarInt(0);
@@ -95,11 +95,11 @@ public final class FluidStack {
         return tag;
     }
 
-    public CompoundTag saveOptional(HolderLookup.Provider registries) {
+    public CompoundTag saveOptional(RegistryAccess registries) {
         return save();
     }
 
-    public static FluidStack parseOptional(HolderLookup.Provider registries, CompoundTag tag) {
+    public static FluidStack parseOptional(RegistryAccess registries, CompoundTag tag) {
         if (tag == null || !tag.contains(FLUID_TAG) || !tag.contains(AMOUNT_TAG)) {
             return EMPTY;
         }

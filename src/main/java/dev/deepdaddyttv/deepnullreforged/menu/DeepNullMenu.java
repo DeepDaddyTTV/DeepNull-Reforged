@@ -18,9 +18,9 @@ import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.registry.ModMenus;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.FriendlyByteBuf;
+import dev.deepdaddyttv.deepnullreforged.compat.network.ByteBufCodecs;
+import dev.deepdaddyttv.deepnullreforged.compat.network.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -73,7 +73,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
             boolean syncedChargingEnabled,
             ItemStack expectedItem
     ) {
-        public static final StreamCodec<RegistryFriendlyByteBuf, OpenData> STREAM_CODEC = StreamCodec.of(
+        public static final StreamCodec<FriendlyByteBuf, OpenData> STREAM_CODEC = StreamCodec.of(
                 OpenData::encode,
                 OpenData::decode
         );
@@ -100,29 +100,29 @@ public class DeepNullMenu extends AbstractContainerMenu {
             return DeepNullTier.byId(tierId);
         }
 
-        private static void encode(RegistryFriendlyByteBuf buffer, OpenData data) {
+        private static void encode(FriendlyByteBuf buffer, OpenData data) {
             ByteBufCodecs.VAR_INT.encode(buffer, data.sourceTypeId);
             ByteBufCodecs.VAR_INT.encode(buffer, data.viewModeId);
             ByteBufCodecs.VAR_INT.encode(buffer, data.tierId);
             ByteBufCodecs.VAR_INT.encode(buffer, data.inventorySlot);
-            BlockPos.STREAM_CODEC.encode(buffer, data.dockPos);
+            ByteBufCodecs.BLOCK_POS.encode(buffer, data.dockPos);
             ByteBufCodecs.VAR_INT.encode(buffer, data.syncedUpgradeMask);
             ByteBufCodecs.VAR_INT.encode(buffer, data.syncedEnergyStored);
             ByteBufCodecs.BOOL.encode(buffer, data.syncedChargingEnabled);
-            ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, data.expectedItem);
+            ByteBufCodecs.OPTIONAL_ITEM_STACK.encode(buffer, data.expectedItem);
         }
 
-        private static OpenData decode(RegistryFriendlyByteBuf buffer) {
+        private static OpenData decode(FriendlyByteBuf buffer) {
             return new OpenData(
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
-                    BlockPos.STREAM_CODEC.decode(buffer),
+                    ByteBufCodecs.BLOCK_POS.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.BOOL.decode(buffer),
-                    ItemStack.OPTIONAL_STREAM_CODEC.decode(buffer)
+                    ByteBufCodecs.OPTIONAL_ITEM_STACK.decode(buffer)
             );
         }
     }
@@ -858,7 +858,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
             return false;
         }
 
-        return player.distanceToSqr(dockPos.getCenter()) <= 64.0D && dock.hasStoredDeepNull();
+        return player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(dockPos)) <= 64.0D && dock.hasStoredDeepNull();
     }
 
     @Override
@@ -1331,7 +1331,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
             super(container, slot, xPosition, yPosition);
         }
 
-        @Override
+        // 1.20+ hook; on 1.19.2 the fluid screen skips the highlight itself.
         public boolean isHighlightable() {
             return false; // The fluid screen highlights the tank window, not the 16x16 item slot.
         }

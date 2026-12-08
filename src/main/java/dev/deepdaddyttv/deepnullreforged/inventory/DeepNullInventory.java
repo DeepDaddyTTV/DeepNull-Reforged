@@ -8,8 +8,8 @@ import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.RegistryAccess;
+import dev.deepdaddyttv.deepnullreforged.compat.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -22,16 +22,15 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.crafting.SingleRecipeInput;
+import dev.deepdaddyttv.deepnullreforged.compat.RecipeInputs;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.component.CustomData;
+import dev.deepdaddyttv.deepnullreforged.compat.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
@@ -121,7 +120,7 @@ public class DeepNullInventory extends ItemStackHandler {
 
     private final DeepNullTier tier;
     private final ItemStack backingStack;
-    private final Supplier<HolderLookup.Provider> registriesSupplier;
+    private final Supplier<RegistryAccess> registriesSupplier;
     private final @Nullable Runnable changeListener;
     private final boolean fluidOnly;
     private final ItemExtractionMode[] extractionModes;
@@ -160,14 +159,14 @@ public class DeepNullInventory extends ItemStackHandler {
     // True while the storage lists hold a channel's contents instead of this Null's own.
     private boolean showingLinkedStorage;
 
-    public DeepNullInventory(DeepNullTier tier, ItemStack backingStack, @Nullable HolderLookup.Provider registries, @Nullable Runnable changeListener) {
+    public DeepNullInventory(DeepNullTier tier, ItemStack backingStack, @Nullable RegistryAccess registries, @Nullable Runnable changeListener) {
         this(tier, backingStack, () -> registries, changeListener);
     }
 
     public DeepNullInventory(
             DeepNullTier tier,
             ItemStack backingStack,
-            Supplier<HolderLookup.Provider> registriesSupplier,
+            Supplier<RegistryAccess> registriesSupplier,
             @Nullable Runnable changeListener
     ) {
         super(tier.slotCount());
@@ -284,7 +283,7 @@ public class DeepNullInventory extends ItemStackHandler {
     public static SelectedRenderPreview peekSelectedForRender(
             ItemStack stack,
             boolean fluidOnly,
-            @Nullable HolderLookup.Provider registries
+            @Nullable RegistryAccess registries
     ) {
         CompoundTag root = getRootTagView(stack);
         if (root == null || registries == null) {
@@ -330,7 +329,7 @@ public class DeepNullInventory extends ItemStackHandler {
     private static ItemStack peekUpgradeStack(
             CompoundTag root,
             DeepNullUpgradeType type,
-            HolderLookup.Provider registries
+            RegistryAccess registries
     ) {
         Tag upgradeEntries = getUpgradeEntries(root);
         if (!(upgradeEntries instanceof ListTag listTag)) {
@@ -343,7 +342,7 @@ public class DeepNullInventory extends ItemStackHandler {
             }
             CompoundTag itemTag = entry.contains(STACK_TAG, Tag.TAG_COMPOUND) ? entry.getCompound(STACK_TAG) : entry;
             try {
-                return ItemStack.parseOptional(registries, itemTag);
+                return dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.parseOptional(registries, itemTag);
             } catch (RuntimeException exception) {
                 logUnreadableRenderEntry("upgrade", type.slot(), exception);
                 return ItemStack.EMPTY;
@@ -352,7 +351,7 @@ public class DeepNullInventory extends ItemStackHandler {
         return ItemStack.EMPTY;
     }
 
-    private static boolean isEnderMirrorLinked(CompoundTag root, HolderLookup.Provider registries) {
+    private static boolean isEnderMirrorLinked(CompoundTag root, RegistryAccess registries) {
         return root.contains(ENDER_CHANNEL_TAG, Tag.TAG_STRING)
                 || EnderUpgradeItem.isLinked(peekUpgradeStack(root, DeepNullUpgradeType.ENDER, registries));
     }
@@ -361,7 +360,7 @@ public class DeepNullInventory extends ItemStackHandler {
             CompoundTag root,
             String itemsKey,
             int slot,
-            HolderLookup.Provider registries
+            RegistryAccess registries
     ) {
         Tag storedList;
         if (root.contains(itemsKey, Tag.TAG_LIST)) {
@@ -383,7 +382,7 @@ public class DeepNullInventory extends ItemStackHandler {
             CompoundTag itemTag = entry.contains(STACK_TAG, Tag.TAG_COMPOUND) ? entry.getCompound(STACK_TAG) : entry;
             ItemStack storedStack;
             try {
-                storedStack = ItemStack.parseOptional(registries, itemTag);
+                storedStack = dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.parseOptional(registries, itemTag);
             } catch (RuntimeException exception) {
                 logUnreadableRenderEntry("item", slot, exception);
                 return ItemStack.EMPTY;
@@ -401,7 +400,7 @@ public class DeepNullInventory extends ItemStackHandler {
         return ItemStack.EMPTY;
     }
 
-    private static FluidStack peekFluidEntry(Tag storedList, int slot, HolderLookup.Provider registries) {
+    private static FluidStack peekFluidEntry(Tag storedList, int slot, RegistryAccess registries) {
         if (!(storedList instanceof ListTag listTag)) {
             return FluidStack.EMPTY;
         }
@@ -1404,7 +1403,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     public CompoundTag exportConfiguration() {
-        HolderLookup.Provider registries = registriesSupplier.get();
+        RegistryAccess registries = registriesSupplier.get();
         CompoundTag tag = new CompoundTag();
         if (registries == null) {
             return tag;
@@ -1415,7 +1414,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     public boolean importConfiguration(CompoundTag configuration) {
-        HolderLookup.Provider registries = registriesSupplier.get();
+        RegistryAccess registries = registriesSupplier.get();
         if (configuration == null || registries == null) {
             return false;
         }
@@ -2116,7 +2115,7 @@ public class DeepNullInventory extends ItemStackHandler {
         }
 
         for (int slot = 0; slot < getSlots(); slot++) {
-            if (ItemStack.isSameItem(getStackInSlot(slot), stack)) {
+            if (dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.isSameItem(getStackInSlot(slot), stack)) {
                 return slot;
             }
         }
@@ -2144,7 +2143,7 @@ public class DeepNullInventory extends ItemStackHandler {
             }
 
             ItemStack stored = getStackInSlot(slot);
-            if (ItemStack.isSameItemSameTags(stored, stack) || ItemStack.isSameItem(stored, stack)) {
+            if (ItemStack.isSameItemSameTags(stored, stack) || dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.isSameItem(stored, stack)) {
                 return true;
             }
         }
@@ -2163,7 +2162,7 @@ public class DeepNullInventory extends ItemStackHandler {
             }
 
             ItemStack stored = getStackInSlot(slot);
-            if (ItemStack.isSameItemSameTags(stored, stack) || ItemStack.isSameItem(stored, stack)) {
+            if (ItemStack.isSameItemSameTags(stored, stack) || dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.isSameItem(stored, stack)) {
                 return true;
             }
         }
@@ -2668,7 +2667,7 @@ public class DeepNullInventory extends ItemStackHandler {
                     ItemStack targetStack = target.getStackInSlot(targetSlot);
                     if (!targetStack.isEmpty()
                             && !ItemStack.isSameItemSameTags(targetStack, extractable)
-                            && !ItemStack.isSameItem(targetStack, extractable)) {
+                            && !dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.isSameItem(targetStack, extractable)) {
                         continue;
                     }
                     remaining = target.insertItem(targetSlot, remaining, false);
@@ -2693,7 +2692,7 @@ public class DeepNullInventory extends ItemStackHandler {
             if (targetStack.isEmpty()) {
                 continue;
             }
-            if (ItemStack.isSameItemSameTags(targetStack, candidate) || ItemStack.isSameItem(targetStack, candidate)) {
+            if (ItemStack.isSameItemSameTags(targetStack, candidate) || dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.isSameItem(targetStack, candidate)) {
                 return true;
             }
         }
@@ -2815,7 +2814,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     private void load() {
-        HolderLookup.Provider registries = registriesSupplier.get();
+        RegistryAccess registries = registriesSupplier.get();
         if (backingStack.isEmpty() || registries == null) {
             return;
         }
@@ -2902,7 +2901,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     private void save() {
-        HolderLookup.Provider registries = registriesSupplier.get();
+        RegistryAccess registries = registriesSupplier.get();
         if (backingStack.isEmpty() || registries == null) {
             return;
         }
@@ -2945,7 +2944,7 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    private void readPrimaryStorageFromRoot(HolderLookup.Provider registries, CompoundTag root) {
+    private void readPrimaryStorageFromRoot(RegistryAccess registries, CompoundTag root) {
         showingLinkedStorage = false;
         clearStorageContents();
         if (!fluidOnly) {
@@ -2970,18 +2969,18 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    private void overlayChannelStorage(HolderLookup.Provider registries, EnderChannels.Channel channel) {
+    private void overlayChannelStorage(RegistryAccess registries, EnderChannels.Channel channel) {
         showingLinkedStorage = true;
         readStorageFromRoot(registries, channel.storage(), ITEMS_TAG, FLUIDS_TAG, CHEMICALS_TAG);
     }
 
-    private void overlayMirrorStorageFromRoot(HolderLookup.Provider registries, CompoundTag root) {
+    private void overlayMirrorStorageFromRoot(RegistryAccess registries, CompoundTag root) {
         showingLinkedStorage = true;
         readStorageFromRoot(registries, root, ENDER_MIRROR_ITEMS_TAG, ENDER_MIRROR_FLUIDS_TAG, ENDER_MIRROR_CHEMICALS_TAG);
     }
 
     private void readStorageFromRoot(
-            HolderLookup.Provider registries,
+            RegistryAccess registries,
             CompoundTag root,
             String itemsKey,
             String fluidsKey,
@@ -3001,7 +3000,7 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    private void writeLocalStateToRoot(CompoundTag root, HolderLookup.Provider registries) {
+    private void writeLocalStateToRoot(CompoundTag root, RegistryAccess registries) {
         root.put(UPGRADES_TAG, upgradeHandler.serializeNBT(registries));
         root.put(FILTER_ITEMS_TAG, writeItemList(registries, filterStacks));
         root.put(AUTO_SMELT_FILTER_ITEMS_TAG, writeItemList(registries, autoSmeltFilterStacks));
@@ -3112,7 +3111,7 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    private void writePrimaryStorageToRoot(CompoundTag root, HolderLookup.Provider registries) {
+    private void writePrimaryStorageToRoot(CompoundTag root, RegistryAccess registries) {
         if (!fluidOnly) {
             root.put(ITEMS_TAG, writeStoredItemList(registries, stacks));
         }
@@ -3125,7 +3124,7 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    private void writeMirrorStorageToRoot(CompoundTag root, HolderLookup.Provider registries) {
+    private void writeMirrorStorageToRoot(CompoundTag root, RegistryAccess registries) {
         if (!fluidOnly) {
             putOrRemoveList(root, ENDER_MIRROR_ITEMS_TAG, writeStoredItemList(registries, stacks));
         }
@@ -3144,7 +3143,7 @@ public class DeepNullInventory extends ItemStackHandler {
         root.remove(ENDER_MIRROR_CHEMICALS_TAG);
     }
 
-    private void writeChannelStorage(HolderLookup.Provider registries, EnderChannels.Channel channel) {
+    private void writeChannelStorage(RegistryAccess registries, EnderChannels.Channel channel) {
         CompoundTag storage = channel.storage().copy();
         if (!fluidOnly) {
             putOrRemoveList(storage, ITEMS_TAG, writeStoredItemList(registries, stacks));
@@ -3158,7 +3157,7 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    private void cacheLinkedStorageLocallyIfChanged(HolderLookup.Provider registries) {
+    private void cacheLinkedStorageLocallyIfChanged(RegistryAccess registries) {
         CompoundTag currentTag = backingStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         CompoundTag currentRoot = currentTag.contains(ROOT_TAG, Tag.TAG_COMPOUND) ? currentTag.getCompound(ROOT_TAG).copy() : new CompoundTag();
         CompoundTag updatedRoot = currentRoot.copy();
@@ -3379,7 +3378,7 @@ public class DeepNullInventory extends ItemStackHandler {
      * deleted, so every card on it becomes blank.
      */
     public UnlinkResult unlinkChannel(@Nullable Player player) {
-        HolderLookup.Provider registries = registriesSupplier.get();
+        RegistryAccess registries = registriesSupplier.get();
         EnderChannels channels = EnderChannels.get();
         EnderChannels.Channel channel = resolveChannel(false);
         if (registries == null || channels == null || channel == null) {
@@ -3446,7 +3445,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     // Every non-empty tank in the channel needs an empty tank at the same index in the target's own storage.
-    private static boolean tanksFree(HolderLookup.Provider registries, CompoundTag ownRoot, CompoundTag contents, int tankCount) {
+    private static boolean tanksFree(RegistryAccess registries, CompoundTag ownRoot, CompoundTag contents, int tankCount) {
         int size = Math.max(tankCount, Math.max(ownRoot.getList(FLUIDS_TAG, Tag.TAG_COMPOUND).size(), contents.getList(FLUIDS_TAG, Tag.TAG_COMPOUND).size()) + 64);
         NonNullList<FluidStack> incomingFluids = NonNullList.withSize(size, FluidStack.EMPTY);
         NonNullList<StoredChemical> incomingChemicals = NonNullList.withSize(size, StoredChemical.EMPTY);
@@ -3483,7 +3482,7 @@ public class DeepNullInventory extends ItemStackHandler {
         return dock;
     }
 
-    private List<ItemStack> depositChannelContents(HolderLookup.Provider registries, CompoundTag contents) {
+    private List<ItemStack> depositChannelContents(RegistryAccess registries, CompoundTag contents) {
         List<ItemStack> leftovers = new ArrayList<>();
         if (supportsFluidStorage()) {
             NonNullList<FluidStack> fluids = NonNullList.withSize(fluidStacks.size(), FluidStack.EMPTY);
@@ -3680,7 +3679,7 @@ public class DeepNullInventory extends ItemStackHandler {
         if (filterStack.isEmpty() || incomingStack.isEmpty()) {
             return false;
         }
-        return ItemStack.isSameItemSameTags(filterStack, incomingStack) || ItemStack.isSameItem(filterStack, incomingStack);
+        return ItemStack.isSameItemSameTags(filterStack, incomingStack) || dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.isSameItem(filterStack, incomingStack);
     }
 
     private static int sanitizeStyleColor(int color) {
@@ -3862,20 +3861,20 @@ public class DeepNullInventory extends ItemStackHandler {
             return null;
         }
 
-        CraftingInput input = CraftingInput.of(gridSize, gridSize, repeatedCraftingInputs(stack, gridSize * gridSize));
-        RecipeHolder<CraftingRecipe> recipe = server.getRecipeManager()
+        CraftingContainer input = RecipeInputs.crafting(gridSize, gridSize, repeatedCraftingInputs(stack, gridSize * gridSize));
+        CraftingRecipe recipe = server.getRecipeManager()
                 .getRecipeFor(RecipeType.CRAFTING, input, server.overworld())
                 .orElse(null);
         if (recipe == null) {
             return null;
         }
-        if (!recipe.value().getRemainingItems(input).stream().allMatch(ItemStack::isEmpty)) {
+        if (!recipe.getRemainingItems(input).stream().allMatch(ItemStack::isEmpty)) {
             return null;
         }
 
-        HolderLookup.Provider registries = registriesSupplier.get();
-        HolderLookup.Provider resultRegistries = registries == null ? server.registryAccess() : registries;
-        ItemStack result = recipe.value().assemble(input, resultRegistries);
+        RegistryAccess registries = registriesSupplier.get();
+        RegistryAccess resultRegistries = registries == null ? server.registryAccess() : registries;
+        ItemStack result = recipe.assemble(input);
         if (result.isEmpty() || ItemStack.isSameItemSameTags(result, stack) || !containsCompressionSeed(result)) {
             return null;
         }
@@ -3915,7 +3914,7 @@ public class DeepNullInventory extends ItemStackHandler {
             if (ItemStack.isSameItemSameTags(stored, input) || ItemStack.isSameItemSameTags(stored, output)) {
                 return true;
             }
-            if (ItemStack.isSameItem(stored, input) || ItemStack.isSameItem(stored, output)) {
+            if (dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.isSameItem(stored, input) || dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.isSameItem(stored, output)) {
                 return true;
             }
         }
@@ -3928,7 +3927,7 @@ public class DeepNullInventory extends ItemStackHandler {
             if (stored.isEmpty()) {
                 continue;
             }
-            if (ItemStack.isSameItemSameTags(stored, output) || ItemStack.isSameItem(stored, output)) {
+            if (ItemStack.isSameItemSameTags(stored, output) || dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.isSameItem(stored, output)) {
                 return true;
             }
         }
@@ -4018,7 +4017,7 @@ public class DeepNullInventory extends ItemStackHandler {
         if (transientOutput.isEmpty() || input.isEmpty()) {
             return false;
         }
-        return ItemStack.isSameItemSameTags(transientOutput, input) || ItemStack.isSameItem(transientOutput, input);
+        return ItemStack.isSameItemSameTags(transientOutput, input) || dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.isSameItem(transientOutput, input);
     }
 
     private boolean canInsertStoneworksOutput(ItemStack stack) {
@@ -4063,7 +4062,7 @@ public class DeepNullInventory extends ItemStackHandler {
             if (stored.isEmpty()) {
                 continue;
             }
-            if (ItemStack.isSameItemSameTags(stored, sample) || ItemStack.isSameItem(stored, sample)) {
+            if (ItemStack.isSameItemSameTags(stored, sample) || dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.isSameItem(stored, sample)) {
                 total += stored.getCount();
             }
         }
@@ -4081,7 +4080,7 @@ public class DeepNullInventory extends ItemStackHandler {
             if (stored.isEmpty()) {
                 continue;
             }
-            if (ItemStack.isSameItemSameTags(stored, sample) || ItemStack.isSameItem(stored, sample)) {
+            if (ItemStack.isSameItemSameTags(stored, sample) || dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.isSameItem(stored, sample)) {
                 total += getExtractableAmount(slot);
             }
         }
@@ -4095,7 +4094,7 @@ public class DeepNullInventory extends ItemStackHandler {
             if (stored.isEmpty()) {
                 continue;
             }
-            if (!ItemStack.isSameItemSameTags(stored, sample) && !ItemStack.isSameItem(stored, sample)) {
+            if (!ItemStack.isSameItemSameTags(stored, sample) && !dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.isSameItem(stored, sample)) {
                 continue;
             }
             ItemStack extracted = extractItem(slot, remaining, simulate);
@@ -4152,16 +4151,16 @@ public class DeepNullInventory extends ItemStackHandler {
             return ItemStack.EMPTY;
         }
 
-        HolderLookup.Provider registries = registriesSupplier.get();
-        HolderLookup.Provider resultRegistries = registries == null ? server.registryAccess() : registries;
-        RecipeHolder<SmeltingRecipe> recipe = server.getRecipeManager()
-                .getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(stack.copyWithCount(1)), server.overworld())
+        RegistryAccess registries = registriesSupplier.get();
+        RegistryAccess resultRegistries = registries == null ? server.registryAccess() : registries;
+        SmeltingRecipe recipe = server.getRecipeManager()
+                .getRecipeFor(RecipeType.SMELTING, RecipeInputs.single(stack.copyWithCount(1)), server.overworld())
                 .orElse(null);
         if (recipe == null) {
             return ItemStack.EMPTY;
         }
 
-        ItemStack result = recipe.value().getResultItem(resultRegistries);
+        ItemStack result = recipe.getResultItem();
         return result.isEmpty() ? ItemStack.EMPTY : result.copy();
     }
 
@@ -4302,7 +4301,7 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    private static void readItemList(HolderLookup.Provider registries, Tag storedList, NonNullList<ItemStack> targetStacks) {
+    private static void readItemList(RegistryAccess registries, Tag storedList, NonNullList<ItemStack> targetStacks) {
         for (int i = 0; i < targetStacks.size(); i++) {
             targetStacks.set(i, ItemStack.EMPTY);
         }
@@ -4315,11 +4314,11 @@ public class DeepNullInventory extends ItemStackHandler {
             if (slot < 0 || slot >= targetStacks.size()) {
                 continue;
             }
-            targetStacks.set(slot, ItemStack.parseOptional(registries, entry.getCompound(STACK_TAG)));
+            targetStacks.set(slot, dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.parseOptional(registries, entry.getCompound(STACK_TAG)));
         }
     }
 
-    private static net.minecraft.nbt.ListTag writeItemList(HolderLookup.Provider registries, NonNullList<ItemStack> sourceStacks) {
+    private static net.minecraft.nbt.ListTag writeItemList(RegistryAccess registries, NonNullList<ItemStack> sourceStacks) {
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
         for (int slot = 0; slot < sourceStacks.size(); slot++) {
             ItemStack stack = sourceStacks.get(slot);
@@ -4334,7 +4333,7 @@ public class DeepNullInventory extends ItemStackHandler {
         return list;
     }
 
-    private static void readStoredItemList(HolderLookup.Provider registries, Tag storedList, NonNullList<ItemStack> targetStacks) {
+    private static void readStoredItemList(RegistryAccess registries, Tag storedList, NonNullList<ItemStack> targetStacks) {
         for (int i = 0; i < targetStacks.size(); i++) {
             targetStacks.set(i, ItemStack.EMPTY);
         }
@@ -4348,7 +4347,7 @@ public class DeepNullInventory extends ItemStackHandler {
                 continue;
             }
 
-            ItemStack stack = ItemStack.parseOptional(registries, entry.getCompound(STACK_TAG));
+            ItemStack stack = dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.parseOptional(registries, entry.getCompound(STACK_TAG));
             if (stack.isEmpty()) {
                 continue;
             }
@@ -4363,7 +4362,7 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    private static net.minecraft.nbt.ListTag writeStoredItemList(HolderLookup.Provider registries, NonNullList<ItemStack> sourceStacks) {
+    private static net.minecraft.nbt.ListTag writeStoredItemList(RegistryAccess registries, NonNullList<ItemStack> sourceStacks) {
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
         for (int slot = 0; slot < sourceStacks.size(); slot++) {
             ItemStack stack = sourceStacks.get(slot);
@@ -4381,7 +4380,7 @@ public class DeepNullInventory extends ItemStackHandler {
         return list;
     }
 
-    private static void readFluidList(HolderLookup.Provider registries, Tag storedList, NonNullList<FluidStack> targetStacks) {
+    private static void readFluidList(RegistryAccess registries, Tag storedList, NonNullList<FluidStack> targetStacks) {
         for (int i = 0; i < targetStacks.size(); i++) {
             targetStacks.set(i, FluidStack.EMPTY);
         }
@@ -4398,7 +4397,7 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    private static net.minecraft.nbt.ListTag writeFluidList(HolderLookup.Provider registries, NonNullList<FluidStack> sourceStacks) {
+    private static net.minecraft.nbt.ListTag writeFluidList(RegistryAccess registries, NonNullList<FluidStack> sourceStacks) {
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
         for (int slot = 0; slot < sourceStacks.size(); slot++) {
             FluidStack stack = sourceStacks.get(slot);
@@ -4569,7 +4568,7 @@ public class DeepNullInventory extends ItemStackHandler {
         if (fluidOnly) {
             return;
         }
-        HolderLookup.Provider registries = registriesSupplier.get();
+        RegistryAccess registries = registriesSupplier.get();
         EnderChannels.Channel channel = resolveChannel(true);
         if (registries == null || channel == null) {
             return;

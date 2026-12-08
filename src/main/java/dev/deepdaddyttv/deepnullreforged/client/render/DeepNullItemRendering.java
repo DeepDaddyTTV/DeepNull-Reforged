@@ -30,7 +30,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelManager;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.RandomSource;
@@ -118,7 +118,7 @@ public final class DeepNullItemRendering {
         }
 
         Minecraft minecraft = Minecraft.getInstance();
-        HolderLookup.Provider registries = minecraft.level == null ? null : minecraft.level.registryAccess();
+        RegistryAccess registries = minecraft.level == null ? null : minecraft.level.registryAccess();
         DeepNullInventory.SelectedRenderPreview preview = DeepNullInventory.peekSelectedForRender(
                 deepNullStack,
                 deepNullItem instanceof DampNullItem,

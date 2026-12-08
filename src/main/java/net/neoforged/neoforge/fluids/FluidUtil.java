@@ -101,7 +101,7 @@ public final class FluidUtil {
         BlockState state = level.getBlockState(pos);
         boolean mayReplace = state.canBeReplaced(fluid);
         boolean canPlaceLiquid = state.getBlock() instanceof LiquidBlockContainer container
-                && container.canPlaceLiquid(player, level, pos, state, fluid);
+                && container.canPlaceLiquid(level, pos, state, fluid);
         if (!state.isAir() && !mayReplace && !canPlaceLiquid) {
             return false;
         }
@@ -112,7 +112,7 @@ public final class FluidUtil {
             return true;
         }
 
-        if (!level.isClientSide && mayReplace && !state.liquid()) {
+        if (!level.isClientSide && mayReplace && !state.getMaterial().isLiquid()) {
             level.destroyBlock(pos, true);
         }
 
@@ -130,7 +130,7 @@ public final class FluidUtil {
             return FluidActionResult.fail();
         }
 
-        ItemStack pickedUp = bucketPickup.pickupBlock(player, level, pos, state);
+        ItemStack pickedUp = bucketPickup.pickupBlock(level, pos, state);
         if (pickedUp.isEmpty()) {
             return FluidActionResult.fail();
         }

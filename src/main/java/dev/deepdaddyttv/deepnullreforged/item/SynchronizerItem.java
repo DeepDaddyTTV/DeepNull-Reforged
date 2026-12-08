@@ -2,14 +2,14 @@ package dev.deepdaddyttv.deepnullreforged.item;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.component.DataComponents;
+import dev.deepdaddyttv.deepnullreforged.compat.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.CustomData;
+import dev.deepdaddyttv.deepnullreforged.compat.component.CustomData;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
@@ -42,7 +42,7 @@ public class SynchronizerItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+    public void appendHoverText(ItemStack stack, @org.jetbrains.annotations.Nullable Level level, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         CompoundTag root = getRootTag(stack);
         if (!root.contains(CONFIGURATION_TAG, Tag.TAG_COMPOUND)) {
             tooltipComponents.add(Component.translatable("item.deepnullreforged.synchronizer.empty").withStyle(ChatFormatting.GRAY));

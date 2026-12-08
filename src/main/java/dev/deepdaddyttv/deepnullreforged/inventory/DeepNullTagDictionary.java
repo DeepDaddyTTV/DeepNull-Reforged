@@ -23,7 +23,7 @@ public final class DeepNullTagDictionary {
         if (ItemStack.isSameItemSameTags(storedStack, incomingStack)) {
             return true;
         }
-        if (ItemStack.isSameItem(storedStack, incomingStack)) {
+        if (dev.deepdaddyttv.deepnullreforged.compat.ItemStacks.isSameItem(storedStack, incomingStack)) {
             return false;
         }
 

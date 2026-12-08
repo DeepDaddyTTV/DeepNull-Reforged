@@ -12,7 +12,6 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.neoforged.fml.ModList;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -115,9 +114,8 @@ final class DeepNullGameTestSupport {
 
     static ServerPlayer fakePlayer(GameTestHelper helper) {
         // One player per test: tests run side by side, so each gets its own inventory, open menu and position.
-        // Repeat calls in the same test get the same player.
-        ServerPlayer player = TEST_PLAYERS.computeIfAbsent(helper, key ->
-                ModList.get().isLoaded("cardinal-components-base") ? detachedPlayer(key) : key.makeMockServerPlayerInLevel());
+        // Repeat calls in the same test get the same player. 1.19.2 has no mock ServerPlayer, so it is detached.
+        ServerPlayer player = TEST_PLAYERS.computeIfAbsent(helper, DeepNullGameTestSupport::detachedPlayer);
         player.getInventory().clearContent();
         player.containerMenu = player.inventoryMenu;
         player.moveTo(
@@ -135,11 +133,10 @@ final class DeepNullGameTestSupport {
      */
     private static ServerPlayer detachedPlayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "test-mock-player"), false);
-        ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
+        ServerPlayer player = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "test-mock-player"), null);
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
-        new ServerGamePacketListenerImpl(level.getServer(), connection, player, cookie);
+        new ServerGamePacketListenerImpl(level.getServer(), connection, player);
         return player;
     }
 

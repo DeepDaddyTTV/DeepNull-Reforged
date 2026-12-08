@@ -3,6 +3,7 @@
   "package": "dev.deepdaddyttv.deepnullreforged.fabric.mixin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
+    "GameTestHelperCompatMixin",
     "ItemAccessor",
     "ItemEntityMixin",
     "ItemStackCompatMixin",
