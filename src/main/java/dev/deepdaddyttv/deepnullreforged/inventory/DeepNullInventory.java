@@ -3620,6 +3620,45 @@ public class DeepNullInventory extends ItemStackHandler {
         return color & 0xFFFFFF;
     }
 
+    /**
+     * Stored energy read straight from a Null's data, for per-tick paths that must not rebuild the whole
+     * inventory. Creative Nulls report {@link Integer#MAX_VALUE}.
+     */
+    public static int peekStoredEnergy(ItemStack stack) {
+        if (stack.getItem() instanceof DeepNullItem item && item.tier().creative()) {
+            return Integer.MAX_VALUE;
+        }
+        CompoundTag root = getRootTagView(stack);
+        return root == null ? 0 : Math.max(0, root.getIntOr(ENERGY_TAG, 0));
+    }
+
+    /** Writes a Null's stored energy without touching the rest of its data. Creative Nulls are left alone. */
+    public static void writeStoredEnergy(ItemStack stack, int energy) {
+        if (stack.getItem() instanceof DeepNullItem item && item.tier().creative()) {
+            return;
+        }
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+            CompoundTag root = hasCompound(tag, ROOT_TAG) ? tag.getCompoundOrEmpty(ROOT_TAG) : new CompoundTag();
+            if (energy > 0) {
+                root.putInt(ENERGY_TAG, energy);
+            } else {
+                root.remove(ENERGY_TAG);
+            }
+            tag.put(ROOT_TAG, root);
+        });
+    }
+
+    /** The energy transfer rate of a Null's installed Energy or Deep Energy Upgrade, or 0 without one. */
+    public static int peekEnergyTransferRate(ItemStack stack) {
+        if (!(stack.getItem() instanceof DeepNullItem item)) {
+            return 0;
+        }
+        if (peekHasAnyUpgrade(stack, DeepNullUpgradeType.DEEP_ENERGY)) {
+            return item.tier().deepEnergyTransfer();
+        }
+        return peekHasAnyUpgrade(stack, DeepNullUpgradeType.ENERGY) ? item.tier().energyTransfer() : 0;
+    }
+
     private static @Nullable CompoundTag getRootTagView(ItemStack stack) {
         CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
         if (customData == null || customData.isEmpty()) {

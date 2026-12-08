@@ -15,6 +15,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
+import net.fabricmc.fabric.api.lookup.v1.block.BlockApiCache;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.nbt.CompoundTag;
@@ -54,6 +56,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private ItemStack cachedStack;
     private CustomData cachedData;
     private DeepNullInventory cachedInventory;
+    private @Nullable List<BlockApiCache<EnergyStorage, Direction>> energyTargets;
+    private @Nullable ItemStack energyCacheStack;
+    private @Nullable CustomData energyCacheData;
+    private int cachedEnergy;
+    private int cachedEnergyRate;
 
 
     public DeepNullDockBlockEntity(BlockPos pos, BlockState blockState) {
@@ -404,56 +411,85 @@ public class DeepNullDockBlockEntity extends BlockEntity {
      * transfer rate per neighbour each tick. Other Docking Stations are skipped so two docks never trade energy back
      * and forth.
      *
+     * <p>This runs every tick, so it stays cheap: neighbours are found through block API caches, the energy is read
+     * and written without rebuilding the Null's inventory, an empty Null stops before any lookup, and the change is
+     * saved without sending a block update to clients.
+     *
      * @return the energy sent this tick
      */
     public int pushEnergy(Level level, BlockPos pos) {
+        refreshEnergyCache();
+        if (cachedEnergy <= 0 || cachedEnergyRate <= 0 || !(level instanceof ServerLevel serverLevel)) {
+            return 0;
+        }
+        if (energyTargets == null) {
+            List<BlockApiCache<EnergyStorage, Direction>> caches = new ArrayList<>(6);
+            for (Direction direction : Direction.values()) {
+                caches.add(BlockApiCache.create(EnergyStorage.SIDED, serverLevel, pos.relative(direction)));
+            }
+            energyTargets = caches;
+        }
         List<EnergyStorage> targets = new ArrayList<>(6);
         for (Direction direction : Direction.values()) {
-            BlockPos neighbor = pos.relative(direction);
-            if (!level.isLoaded(neighbor) || level.getBlockEntity(neighbor) instanceof DeepNullDockBlockEntity) {
+            BlockApiCache<EnergyStorage, Direction> cache = energyTargets.get(direction.ordinal());
+            if (cache.getBlockEntity() instanceof DeepNullDockBlockEntity) {
                 continue;
             }
-            EnergyStorage target = EnergyStorage.SIDED.find(level, neighbor, direction.getOpposite());
+            EnergyStorage target = cache.find(direction.getOpposite());
             if (target != null && target.supportsInsertion()) {
                 targets.add(target);
             }
         }
-        if (targets.isEmpty()) {
-            return 0;
-        }
-        return pushEnergyInto(createInventory(), targets);
+        return pushEnergyTo(targets);
     }
 
-    /** Sends energy from {@code inventory} into each target in turn, up to the transfer rate per target. */
-    public static int pushEnergyInto(@Nullable DeepNullInventory inventory, List<EnergyStorage> targets) {
-        if (inventory == null || !inventory.hasEnergyUpgrade()) {
+    /**
+     * Sends the docked Null's energy into each target in turn, up to its transfer rate per target. The energy and
+     * rate are cached against the Null's data, so a tick where nothing is accepted reads nothing, and a tick that
+     * sends energy writes the new total once. Energy a target refuses stays in the Null.
+     *
+     * @return the energy sent
+     */
+    public int pushEnergyTo(List<EnergyStorage> targets) {
+        refreshEnergyCache();
+        if (cachedEnergy <= 0 || cachedEnergyRate <= 0 || targets.isEmpty()) {
             return 0;
         }
         int sent = 0;
         for (EnergyStorage target : targets) {
-            int offer = inventory.extractEnergy(inventory.getEnergyTransferRate(), true);
+            int offer = Math.min(cachedEnergyRate, cachedEnergy - sent);
             if (offer <= 0) {
                 break;
             }
-            long accepted;
-            try (Transaction simulation = Transaction.openOuter()) {
-                accepted = target.insert(offer, simulation);
-            }
-            if (accepted <= 0) {
-                continue;
-            }
-            int extracted = inventory.extractEnergy((int) Math.min(offer, accepted), false);
-            long received;
             try (Transaction transfer = Transaction.openOuter()) {
-                received = target.insert(extracted, transfer);
+                long received = target.insert(offer, transfer);
                 transfer.commit();
+                sent += (int) Math.max(0, Math.min(received, offer));
             }
-            if (received < extracted) {
-                inventory.receiveEnergy((int) (extracted - received), false);
-            }
-            sent += (int) received;
+        }
+        if (sent > 0 && !isCreativeNull()) {
+            cachedEnergy -= sent;
+            DeepNullInventory.writeStoredEnergy(storedDeepNull, cachedEnergy);
+            energyCacheData = storedDeepNull.get(DataComponents.CUSTOM_DATA);
+            // Saved with the world; no block update, since clients show nothing from a dock's energy.
+            setChanged();
         }
         return sent;
+    }
+
+    private void refreshEnergyCache() {
+        CustomData data = storedDeepNull.get(DataComponents.CUSTOM_DATA);
+        if (energyCacheStack == storedDeepNull && energyCacheData == data) {
+            return;
+        }
+        energyCacheStack = storedDeepNull;
+        energyCacheData = data;
+        cachedEnergy = DeepNullInventory.peekStoredEnergy(storedDeepNull);
+        cachedEnergyRate = DeepNullInventory.peekEnergyTransferRate(storedDeepNull);
+    }
+
+    private boolean isCreativeNull() {
+        return storedDeepNull.getItem() instanceof DeepNullItem item && item.tier().creative();
     }
 
     private void pushGeneratorBuffer(Level level, BlockPos pos) {
