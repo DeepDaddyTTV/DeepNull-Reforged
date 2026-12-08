@@ -1,0 +1,73 @@
+package dev.deepdaddyttv.deepnullreforged.client;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.network.chat.Component;
+
+import java.util.function.IntUnaryOperator;
+
+final class InfoPanelScroll {
+    static Rect2i bounds(int screenWidth, int left, int menuWidth, int top, int width, int height, int tabWidth) {
+        int rightX = left + menuWidth + tabWidth + 4;
+        int rightSpace = screenWidth - 4 - rightX;
+        int leftEnd = left - 4;
+        if (rightSpace >= width) return new Rect2i(rightX, top, width, height);
+        if (leftEnd - 4 < rightSpace) return new Rect2i(rightX, top, rightSpace, height);
+        int available = Math.clamp(leftEnd - 4, 1, width);
+        return new Rect2i(Math.max(0, leftEnd - available), top, available, height);
+    }
+
+    static void fittedText(GuiGraphics graphics, Font font, Component text, int x, int y, int width, int color) {
+        float scale = Math.min(1F, (float) Math.max(1, width) / Math.max(1, font.width(text)));
+        graphics.pose().pushPose();
+        graphics.pose().translate((float) x, y + font.lineHeight * (1F - scale) / 2, 0.0F);
+        graphics.pose().scale(scale, scale, 1.0F);
+        graphics.drawString(font, text, 0, 0, color, false);
+        graphics.pose().popPose();
+    }
+
+    private double offset;
+    private int maximum;
+    private int context = Integer.MIN_VALUE;
+
+    void reset() {
+        context = Integer.MIN_VALUE;
+        offset = 0;
+        maximum = 0;
+    }
+
+    void wheel(double delta) {
+        offset = Math.clamp(offset - delta * 14, 0, maximum);
+    }
+
+    int offset() {
+        return (int) offset;
+    }
+
+    void setExtent(int content, int viewport) {
+        maximum = Math.max(0, content - viewport);
+        offset = Math.min(offset, maximum);
+    }
+
+    void draw(GuiGraphics graphics, int key, int left, int top, int right, int bottom, IntUnaryOperator body) {
+        if (key != context) {
+            reset();
+            context = key;
+        }
+        int start = top - offset();
+        graphics.enableScissor(left, top, right, bottom);
+        try {
+            setExtent(body.applyAsInt(start) - start, bottom - top);
+        } finally {
+            graphics.disableScissor();
+        }
+        if (maximum > 0) {
+            int height = bottom - top;
+            int thumb = Math.max(6, height * height / (height + maximum));
+            int y = top + (int) Math.round(offset / maximum * (height - thumb));
+            graphics.fill(right - 2, top, right, bottom, 0x55343B41);
+            graphics.fill(right - 2, y, right, y + thumb, 0xFF9DAAB7);
+        }
+    }
+}

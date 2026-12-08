@@ -10,6 +10,8 @@ import net.minecraft.core.Direction;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -33,6 +35,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private ItemStack storedDeepNull = ItemStack.EMPTY;
     private ItemStack generatorBuffer = ItemStack.EMPTY;
     private boolean autoExportEnabled;
+    private ItemStack cachedStack;
+    private CustomData cachedData;
+    private DeepNullInventory cachedInventory;
     private final IItemHandler automationHandler = new DockAutomationHandler(this);
 
     public DeepNullDockBlockEntity(BlockPos pos, BlockState blockState) {
@@ -120,6 +125,18 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     public DockState snapshotState() {
         return new DockState(storedDeepNull.copy(), generatorBuffer.copy(), autoExportEnabled);
+    }
+
+    // CustomData is replaced on every persisted edit, including writes from handheld mirrors.
+    // A linked Null can also change remotely without a local component write; never cache it.
+    private @Nullable DeepNullInventory automationInventory() {
+        CustomData data = storedDeepNull.get(DataComponents.CUSTOM_DATA);
+        if (cachedInventory != null && cachedStack == storedDeepNull && cachedData == data) return cachedInventory;
+        DeepNullInventory inventory = createInventory();
+        cachedInventory = inventory != null && !inventory.isOnEnderChannel() ? inventory : null;
+        cachedStack = storedDeepNull;
+        cachedData = storedDeepNull.get(DataComponents.CUSTOM_DATA);
+        return inventory;
     }
 
     public void restoreState(DockState state) {
@@ -364,11 +381,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
         @Override
         public int getSlots() {
-            DeepNullInventory inventory = dock.createInventory();
+            DeepNullInventory inventory = dock.automationInventory();
             if (inventory == null) {
                 return 1;
             }
-            if (dock.exposesGeneratorBuffer()) {
+            if (inventory.isFluidOnly() && hasGeneratorUpgrade(inventory)) {
                 return 1;
             }
             return inventory.isFluidOnly() ? 0 : inventory.getSlots();
@@ -376,22 +393,22 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
         @Override
         public ItemStack getStackInSlot(int slot) {
-            DeepNullInventory inventory = dock.createInventory();
+            DeepNullInventory inventory = dock.automationInventory();
             if (inventory == null) {
-                return slot == EMPTY_DOCK_SLOT ? ItemStack.EMPTY : ItemStack.EMPTY;
+                return ItemStack.EMPTY;
             }
-            if (dock.exposesGeneratorBuffer()) {
+            if (inventory.isFluidOnly() && hasGeneratorUpgrade(inventory)) {
                 return slot == GENERATOR_BUFFER_SLOT ? dock.generatorBuffer : ItemStack.EMPTY;
             }
             if (inventory.isFluidOnly()) {
                 return ItemStack.EMPTY;
             }
-            return inventory.getStackInSlot(slot);
+            return inventory.getStackInSlot(slot).copy();
         }
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            DeepNullInventory inventory = dock.createInventory();
+            DeepNullInventory inventory = dock.automationInventory();
             if (inventory == null) {
                 if (slot != EMPTY_DOCK_SLOT || !dock.canAcceptDeepNull(stack)) {
                     return stack;
@@ -400,9 +417,6 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                     dock.setStoredDeepNull(stack);
                 }
                 return remainder(stack, 1);
-            }
-            if (dock.exposesGeneratorBuffer()) {
-                return stack;
             }
             if (inventory.isFluidOnly()) {
                 return stack;
@@ -415,11 +429,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (!dock.autoExportEnabled) {
                 return ItemStack.EMPTY;
             }
-            DeepNullInventory inventory = dock.createInventory();
+            DeepNullInventory inventory = dock.automationInventory();
             if (inventory == null) {
                 return ItemStack.EMPTY;
             }
-            if (dock.exposesGeneratorBuffer()) {
+            if (inventory.isFluidOnly() && hasGeneratorUpgrade(inventory)) {
                 if (slot != GENERATOR_BUFFER_SLOT || dock.generatorBuffer.isEmpty() || amount <= 0) {
                     return ItemStack.EMPTY;
                 }
@@ -439,11 +453,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
         @Override
         public int getSlotLimit(int slot) {
-            DeepNullInventory inventory = dock.createInventory();
+            DeepNullInventory inventory = dock.automationInventory();
             if (inventory == null) {
                 return slot == EMPTY_DOCK_SLOT ? 1 : 0;
             }
-            if (dock.exposesGeneratorBuffer()) {
+            if (inventory.isFluidOnly() && hasGeneratorUpgrade(inventory)) {
                 return slot == GENERATOR_BUFFER_SLOT ? DeepNullConfig.getDockGeneratorBufferSize() : 0;
             }
             return inventory.isFluidOnly() ? 0 : inventory.getSlotLimit(slot);
@@ -451,11 +465,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            DeepNullInventory inventory = dock.createInventory();
+            DeepNullInventory inventory = dock.automationInventory();
             if (inventory == null) {
                 return slot == EMPTY_DOCK_SLOT && dock.canAcceptDeepNull(stack);
             }
-            if (dock.exposesGeneratorBuffer() || inventory.isFluidOnly()) {
+            if (inventory.isFluidOnly()) {
                 return false;
             }
             return inventory.isItemValid(slot, stack);
@@ -463,14 +477,14 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
         @Override
         public void setStackInSlot(int slot, ItemStack stack) {
-            DeepNullInventory inventory = dock.createInventory();
+            DeepNullInventory inventory = dock.automationInventory();
             if (inventory == null) {
                 if (slot == EMPTY_DOCK_SLOT && dock.canAcceptDeepNull(stack)) {
                     dock.setStoredDeepNull(stack);
                 }
                 return;
             }
-            if (dock.exposesGeneratorBuffer() || inventory.isFluidOnly()) {
+            if (inventory.isFluidOnly()) {
                 return;
             }
             inventory.setStackInSlot(slot, stack);

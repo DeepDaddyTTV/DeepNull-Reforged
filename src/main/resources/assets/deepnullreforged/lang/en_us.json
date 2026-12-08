@@ -112,6 +112,7 @@
   "dn.place_all.desc": "place all",
   "dn.slot.desc": "Slot",
   "dn.hover_for_details.desc": "Hover a slot for mode details",
+  "dn.info.desc": "Information",
   "dn.lock.desc": "Lock",
   "dn.unlock.desc": "Unlock",
   "dn.transfer_all.desc": "Transfer All",
