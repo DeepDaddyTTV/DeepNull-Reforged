@@ -1,985 +1,183 @@
 package dev.deepdaddyttv.deepnullreforged.menu;
 
-import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
-import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode;
-import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
-import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
-import dev.deepdaddyttv.deepnullreforged.inventory.StoneworksMaterial;
-import dev.deepdaddyttv.deepnullreforged.inventory.StoneGeneratorVariant;
-import dev.deepdaddyttv.deepnullreforged.inventory.TransferDirectionMode;
-import dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode;
-import dev.deepdaddyttv.deepnullreforged.capability.DeepNullFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
-import dev.deepdaddyttv.deepnullreforged.registry.ModMenus;
-import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.entity.player.Inventory;
+import dev.deepdaddyttv.deepnullreforged.registry.ModContent;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.inventory.DataSlot;
+import net.minecraft.world.inventory.ContainerListener;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.material.Fluids;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
-import net.neoforged.neoforge.items.SlotItemHandler;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.Arrays;
-import java.util.List;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.core.NonNullList;
+import net.minecraft.server.level.ServerPlayer;
+import dev.deepdaddyttv.deepnullreforged.network.DeepNullNetwork;
+import dev.deepdaddyttv.deepnullreforged.network.ExtendedSlotPacket;
+import dev.deepdaddyttv.deepnullreforged.platform.items.SlotItemHandler;
 
 public class DeepNullMenu extends AbstractContainerMenu {
-    private static final int SLOT_SPACING = 21;
-    private static final int TOP_PADDING = 19;
-    private static final int LEFT_PADDING = 9;
-
-    public enum SourceType {
-        ITEM,
-        DOCK
-    }
-
-    public enum ViewMode {
-        MAIN,
-        UPGRADES,
-        FILTER,
-        AUTO_SMELT_FILTER,
-        FLUID
-    }
-
-    private final SourceType sourceType;
-    private final ViewMode viewMode;
+    private final DeepNullItemHandler handler;
     private final DeepNullTier tier;
-    private final DeepNullInventory dankInventory;
-    private final int inventorySlot;
-    private final @Nullable BlockPos dockPos;
-    private final int storageSlotCount;
-    private final int upgradeSlotStartIndex;
-    private final int upgradeSlotCount;
-    private final int playerInventorySlotStartIndex;
-    private final List<DeepNullUpgradeType> visibleUpgradeTypes;
-    private final SimpleContainer fluidSlotContainer;
-    private int syncedUpgradeMask;
-    private int syncedEnergyStored;
-    private boolean syncedChargingEnabled;
+    private final InteractionHand hand;
+    private final Player menuPlayer;
+    private final NonNullList<ItemStack> lastExtended;
 
-    public static DeepNullMenu forItem(int containerId, Inventory playerInventory, int inventorySlot, DeepNullTier tier) {
-        return forItem(containerId, playerInventory, inventorySlot, tier, ViewMode.MAIN);
+    public static DeepNullMenu fromNetwork(int id, Inventory inventory, FriendlyByteBuf buffer) {
+        InteractionHand hand = buffer.readUnsignedByte() == 0 ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+        DeepNullTier tier = DeepNullTier.byId(buffer.readUnsignedByte());
+        ItemStack held = inventory.player.getItemInHand(hand);
+        DeepNullItemHandler handler;
+        if (held.getItem() instanceof DeepNullItem) {
+            handler = ((DeepNullItem) held.getItem()).createHandler(held);
+        } else {
+            handler = new DeepNullItemHandler(new ItemStack(ModContent.DEEP_NULLS[tier.id()].get()), tier);
+        }
+        return new DeepNullMenu(id, inventory, handler, hand, tier);
     }
 
-    public static DeepNullMenu forItem(int containerId, Inventory playerInventory, int inventorySlot, DeepNullTier tier, ViewMode viewMode) {
-        ItemStack stack = playerInventory.getItem(inventorySlot);
-        DeepNullInventory inventory = new DeepNullInventory(tier, stack, playerInventory.player.level().registryAccess(), null);
-        return new DeepNullMenu(
-                containerId,
-                playerInventory,
-                SourceType.ITEM,
-                viewMode,
-                tier,
-                inventory,
-                inventorySlot,
-                null,
-                upgradeMask(inventory),
-                inventory.getEnergyStored(),
-                inventory.isChargingEnabled()
-        );
-    }
-
-    public static DeepNullMenu forDock(int containerId, Inventory playerInventory, DeepNullDockBlockEntity dock) {
-        return forDock(containerId, playerInventory, dock, ViewMode.MAIN);
-    }
-
-    public static DeepNullMenu forDock(int containerId, Inventory playerInventory, DeepNullDockBlockEntity dock, ViewMode viewMode) {
-        DeepNullInventory inventory = dock.createInventory();
-        return new DeepNullMenu(
-                containerId,
-                playerInventory,
-                SourceType.DOCK,
-                viewMode,
-                dock.getTier(),
-                inventory == null ? DeepNullInventory.client(dock.getTier()) : inventory,
-                -1,
-                dock.getBlockPos(),
-                inventory == null ? 0 : upgradeMask(inventory),
-                inventory == null ? 0 : inventory.getEnergyStored(),
-                inventory != null && inventory.isChargingEnabled()
-        );
-    }
-
-    public DeepNullMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buffer) {
-        this(
-                containerId,
-                playerInventory,
-                SourceType.values()[buffer.readVarInt()],
-                ViewMode.values()[buffer.readVarInt()],
-                DeepNullTier.byId(buffer.readVarInt()),
-                null,
-                buffer.readVarInt(),
-                buffer.readBlockPos(),
-                buffer.readVarInt(),
-                buffer.readVarInt(),
-                buffer.readBoolean()
-        );
-    }
-
-    private DeepNullMenu(
-            int containerId,
-            Inventory playerInventory,
-            SourceType sourceType,
-            ViewMode viewMode,
-            DeepNullTier tier,
-            @Nullable DeepNullInventory inventory,
-            int inventorySlot,
-            @Nullable BlockPos dockPos,
-            int syncedUpgradeMask,
-            int syncedEnergyStored,
-            boolean syncedChargingEnabled
-    ) {
-        super(ModMenus.DEEP_NULL_MENU.get(), containerId);
-        this.sourceType = sourceType;
-        this.viewMode = viewMode;
+    public DeepNullMenu(int id, Inventory inventory, DeepNullItemHandler handler, InteractionHand hand, DeepNullTier tier) {
+        super(ModContent.DEEP_NULL_MENU.get(), id);
+        this.handler = handler;
         this.tier = tier;
-        this.inventorySlot = inventorySlot;
-        this.dockPos = dockPos;
-        this.dankInventory = inventory == null
-                ? resolveClientInventory(playerInventory, sourceType, tier, inventorySlot, dockPos)
-                : inventory;
-        this.visibleUpgradeTypes = resolveVisibleUpgradeTypes();
-        this.fluidSlotContainer = new SimpleContainer(tier.slotCount());
-        this.syncedUpgradeMask = syncedUpgradeMask;
-        this.syncedEnergyStored = syncedEnergyStored;
-        this.syncedChargingEnabled = syncedChargingEnabled;
+        this.hand = hand;
+        this.menuPlayer = inventory.player;
+        this.lastExtended = NonNullList.withSize(tier.slots(), ItemStack.EMPTY);
+        addStorageSlots();
+        addPlayerSlots(inventory);
+    }
 
-        this.storageSlotCount = addDeepNullSlots();
-        this.upgradeSlotStartIndex = slots.size();
-        this.upgradeSlotCount = addUpgradeSlots();
-        this.playerInventorySlotStartIndex = slots.size();
-        addPlayerInventorySlots(playerInventory, viewModeRows());
+    private void addStorageSlots() {
+        int slot = 0;
+        for (int row = 0; row < tier.rows(); row++) {
+            for (int col = 0; col < 9; col++) {
+                addSlot(new SlotItemHandler(handler, slot++, DeepNullLayout.x(col), DeepNullLayout.storageY(row)));
+            }
+        }
+    }
 
-        addDataSlot(new DataSlot() {
-            @Override
-            public int get() {
-                return DeepNullMenu.this.dankInventory.getSelectedSlot();
+    private void addPlayerSlots(Inventory inventory) {
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                addSlot(new Slot(inventory, col + row * 9 + 9, DeepNullLayout.x(col), DeepNullLayout.playerY(tier.rows(), row)));
             }
-
-            @Override
-            public void set(int value) {
-                DeepNullMenu.this.dankInventory.setSelectedSlot(value);
-            }
-        });
-        addDataSlot(new DataSlot() {
-            @Override
-            public int get() {
-                return upgradeMask(DeepNullMenu.this.dankInventory);
-            }
-
-            @Override
-            public void set(int value) {
-                DeepNullMenu.this.syncedUpgradeMask = value;
-            }
-        });
-        addDataSlot(new DataSlot() {
-            @Override
-            public int get() {
-                return DeepNullMenu.this.dankInventory.getEnergyStored();
-            }
-
-            @Override
-            public void set(int value) {
-                DeepNullMenu.this.syncedEnergyStored = value;
-            }
-        });
-        addDataSlot(new DataSlot() {
-            @Override
-            public int get() {
-                return DeepNullMenu.this.dankInventory.isChargingEnabled() ? 1 : 0;
-            }
-
-            @Override
-            public void set(int value) {
-                DeepNullMenu.this.syncedChargingEnabled = value != 0;
-            }
-        });
+        }
+        for (int col = 0; col < 9; col++) {
+            final int playerSlot = col;
+            addSlot(new Slot(inventory, col, DeepNullLayout.x(col), DeepNullLayout.hotbarY(tier.rows())) {
+                @Override
+                public boolean mayPickup(Player player) {
+                    return !(hand == InteractionHand.MAIN_HAND && inventory.selected == playerSlot);
+                }
+            });
+        }
     }
 
     public DeepNullTier getTier() {
         return tier;
     }
 
-    public ViewMode getViewMode() {
-        return viewMode;
+    public DeepNullItemHandler getHandler() {
+        return handler;
     }
 
-    public SourceType getSourceType() {
-        return sourceType;
+    public InteractionHand getHand() {
+        return hand;
     }
 
-    public DeepNullInventory getDankInventory() {
-        return dankInventory;
-    }
-
-    public int getInventorySlot() {
-        return inventorySlot;
-    }
-
-    public @Nullable BlockPos getDockPos() {
-        return dockPos;
-    }
-
-    public int getStorageSlotCount() {
-        return storageSlotCount;
-    }
-
-    public int getUpgradeSlotStartIndex() {
-        return upgradeSlotStartIndex;
-    }
-
-    public int getUpgradeSlotCount() {
-        return upgradeSlotCount;
-    }
-
-    public DeepNullUpgradeType getUpgradeTypeAt(int visibleIndex) {
-        return visibleUpgradeTypes.get(visibleIndex);
-    }
-
-    public int getPlayerInventorySlotStartIndex() {
-        return playerInventorySlotStartIndex;
-    }
-
-    public int getPlayerSlotCount() {
-        return 36;
-    }
-
-    public boolean hasUpgrade(DeepNullUpgradeType type) {
-        if (dankInventory.hasUpgrade(type)) {
-            return true;
-        }
-        return !type.usesSharedSlot() && (syncedUpgradeMask & (1 << type.slot())) != 0;
-    }
-
-    public boolean hasEnergyUpgrade() {
-        return dankInventory.hasEnergyUpgrade() || (syncedUpgradeMask & (1 << DeepNullUpgradeType.ENERGY.slot())) != 0;
-    }
-
-    public boolean supportsUpgrade(DeepNullUpgradeType type) {
-        return dankInventory.supportsUpgrade(type);
-    }
-
-    public DeepNullFilterMode getFilterMode() {
-        return dankInventory.getFilterMode();
-    }
-
-    public boolean setFilterMode(DeepNullFilterMode mode) {
-        if (!dankInventory.supportsFiltering()) {
-            return false;
-        }
-        dankInventory.setFilterMode(mode);
-        return true;
-    }
-
-    public DeepNullFilterMode getAutoSmeltFilterMode() {
-        return dankInventory.getAutoSmeltFilterMode();
-    }
-
-    public boolean setAutoSmeltFilterMode(DeepNullFilterMode mode) {
-        if (!dankInventory.supportsAutoSmeltFiltering()) {
-            return false;
-        }
-        dankInventory.setAutoSmeltFilterMode(mode);
-        return true;
-    }
-
-    public ItemStack getFilterStack(int slot) {
-        return dankInventory.getFilterStack(slot);
-    }
-
-    public boolean setFilterStack(int slot, ItemStack stack) {
-        if (!dankInventory.supportsFiltering()) {
-            return false;
-        }
-        dankInventory.setFilterStack(slot, stack);
-        return true;
-    }
-
-    public ItemStack getAutoSmeltFilterStack(int slot) {
-        return dankInventory.getAutoSmeltFilterStack(slot);
-    }
-
-    public boolean setAutoSmeltFilterStack(int slot, ItemStack stack) {
-        if (!dankInventory.supportsAutoSmeltFiltering()) {
-            return false;
-        }
-        dankInventory.setAutoSmeltFilterStack(slot, stack);
-        return true;
-    }
-
-    public boolean selectStorageSlot(int slot) {
-        if (!isStorageSlot(slot)) {
-            return false;
-        }
-        dankInventory.setSelectedSlot(slot);
-        return true;
-    }
-
-    public boolean cycleExtractionMode(int slot, boolean forward) {
-        if (!isStorageSlot(slot) || dankInventory.getStackInSlot(slot).isEmpty()) {
-            return false;
-        }
-        dankInventory.cycleExtractionMode(slot, forward);
-        return true;
-    }
-
-    public boolean setCustomExtractionMinimum(int slot, int amount) {
-        return setCustomExtractionMinimum(slot, amount, false);
-    }
-
-    public boolean setCustomExtractionMinimum(int slot, int amount, boolean applyAll) {
-        if (applyAll) {
-            return dankInventory.setCustomExtractionMinimumAllOccupied(amount);
-        }
-        if (!isStorageSlot(slot) || dankInventory.getStackInSlot(slot).isEmpty()) {
-            return false;
-        }
-        var currentMode = dankInventory.getExtractionMode(slot);
-        int currentMinimum = dankInventory.getExtractionMinimum(slot);
-        dankInventory.setCustomExtractionMinimum(slot, amount);
-        return currentMode != dankInventory.getExtractionMode(slot)
-                || currentMinimum != dankInventory.getExtractionMinimum(slot);
-    }
-
-    public boolean cyclePlacementMode(int slot, boolean forward) {
-        if (!isStorageSlot(slot) || dankInventory.getStackInSlot(slot).isEmpty()) {
-            return false;
-        }
-        dankInventory.cyclePlacementMode(slot, forward);
-        return true;
-    }
-
-    public boolean toggleTagMatching(int slot) {
-        if (!isStorageSlot(slot) || dankInventory.getStackInSlot(slot).isEmpty() || !dankInventory.supportsTagMatching(slot)) {
-            return false;
-        }
-        dankInventory.toggleTagMatching(slot);
-        return true;
-    }
-
-    public boolean moveStorageSlot(int fromSlot, int toSlot) {
-        if (!isStorageSlot(fromSlot) || !isStorageSlot(toSlot)) {
-            return false;
-        }
-        return dankInventory.moveSlot(fromSlot, toSlot);
-    }
-
-    public boolean clearFluidSlot(int slot) {
-        if (slot < 0 || slot >= dankInventory.getFluidSlotCount()) {
-            return false;
-        }
-        return dankInventory.clearFluidSlot(slot);
-    }
-
-    public boolean setLocked(boolean locked) {
-        if (!dankInventory.supportsLocking()) {
-            return false;
-        }
-        dankInventory.setLocked(locked);
-        return true;
-    }
-
-    public boolean setChargingEnabled(boolean chargingEnabled) {
-        if (!hasEnergyUpgrade()) {
-            return false;
-        }
-        dankInventory.setChargingEnabled(chargingEnabled);
-        return true;
-    }
-
-    public boolean setTransferLocked(boolean transferLocked) {
-        return setTransferOutputMode(transferLocked ? TransferOutputMode.LOCKED : TransferOutputMode.ALL);
-    }
-
-    public boolean setTransferOutputMode(TransferOutputMode transferOutputMode) {
-        if (dankInventory.getTransferOutputMode() == transferOutputMode) {
-            return false;
-        }
-        dankInventory.setTransferOutputMode(transferOutputMode);
-        return true;
-    }
-
-    public boolean setTransferDirectionMode(TransferDirectionMode transferDirectionMode) {
-        if (dankInventory.getTransferDirectionMode() == transferDirectionMode) {
-            return false;
-        }
-        dankInventory.setTransferDirectionMode(transferDirectionMode);
-        return true;
-    }
-
-    public StoneGeneratorVariant getStoneGeneratorVariant() {
-        return dankInventory.getStoneGeneratorVariant();
-    }
-
-    public boolean setStoneGeneratorVariant(StoneGeneratorVariant variant) {
-        if (!dankInventory.hasStoneGeneratorUpgrade()) {
-            return false;
-        }
-        dankInventory.setStoneGeneratorVariant(variant);
-        return true;
-    }
-
-    public int getStoneworksTargetStacks() {
-        return dankInventory.getStoneworksTargetStacks();
-    }
-
-    public boolean setStoneworksTargetStacks(int amount) {
-        if (!dankInventory.hasStoneworksUpgrade()) {
-            return false;
-        }
-        if (dankInventory.getStoneworksTargetStacks() == amount) {
-            return false;
-        }
-        dankInventory.setStoneworksTargetStacks(amount);
-        return true;
-    }
-
-    public boolean isStoneworksMonitoring(StoneworksMaterial material) {
-        return dankInventory.isStoneworksMonitoring(material);
-    }
-
-    public boolean toggleStoneworksMonitoring(StoneworksMaterial material) {
-        if (!dankInventory.hasStoneworksUpgrade()) {
-            return false;
-        }
-        dankInventory.toggleStoneworksMonitoring(material);
-        return true;
-    }
-
-    public List<StoneworksMaterial> getVisibleStoneworksMaterials() {
-        return dankInventory.getVisibleStoneworksMaterials();
-    }
-
-    public ItemStack getStoneworksDisplayStack(StoneworksMaterial material) {
-        return dankInventory.getStoneworksDisplayStack(material);
-    }
-
-    public int getDisplayedEnergyStored() {
-        return hasEnergyUpgrade() ? syncedEnergyStored : 0;
-    }
-
-    public int getDisplayedEnergyCapacity() {
-        return hasEnergyUpgrade() ? dankInventory.getEnergyCapacity() : 0;
-    }
-
-    public boolean isChargingEnabledDisplayed() {
-        return hasEnergyUpgrade() && syncedChargingEnabled;
+    @Override
+    public void addSlotListener(ContainerListener listener) {
+        super.addSlotListener(listener);
+        if (listener instanceof ServerPlayer) syncExtended((ServerPlayer) listener, true);
     }
 
     @Override
     public void broadcastChanges() {
-        dankInventory.reloadFromBacking();
         super.broadcastChanges();
+        if (menuPlayer instanceof ServerPlayer) syncExtended((ServerPlayer) menuPlayer, false);
     }
 
-    public int addGhostFilterStack(ItemStack stack) {
-        if (!dankInventory.supportsFiltering() || stack.isEmpty()) {
-            return -1;
+    private void syncExtended(ServerPlayer player, boolean force) {
+        for (int slot = 0; slot < tier.slots(); slot++) {
+            ItemStack current = handler.getStackInSlot(slot);
+            if (force || !ItemStack.matches(lastExtended.get(slot), current)) {
+                lastExtended.set(slot, current.copy());
+                DeepNullNetwork.CHANNEL.sendTo(player,
+                        new ExtendedSlotPacket(containerId, slot, current));
+            }
         }
-        int filterSlot = firstEmptyFilterSlot();
-        if (filterSlot < 0) {
-            return -1;
-        }
-        dankInventory.setFilterStack(filterSlot, stack.copyWithCount(1));
-        return filterSlot;
     }
 
-    public int addGhostAutoSmeltFilterStack(ItemStack stack) {
-        if (!dankInventory.supportsAutoSmeltFiltering() || stack.isEmpty()) {
-            return -1;
+    @Override
+    public ItemStack clicked(int slotId, int button, ClickType clickType, Player player) {
+        if (slotId >= 0 && slotId < tier.slots()) {
+            if (clickType == ClickType.PICKUP) {
+                ItemStack carried = player.inventory.getCarried();
+                ItemStack stored = handler.getStackInSlot(slotId);
+                if (carried.isEmpty()) {
+                    int limit = stored.isEmpty() ? 0 : stored.getMaxStackSize();
+                    int amount = button == 0 ? limit : (limit + 1) / 2;
+                    player.inventory.setCarried(handler.extractItem(slotId, amount, false));
+                } else {
+                    int amount = button == 0 ? carried.getCount() : 1;
+                    ItemStack offered = carried.copy();
+                    offered.setCount(amount);
+                    ItemStack remainder = handler.insertItem(slotId, offered, false);
+                    int inserted = amount - remainder.getCount();
+                    if (inserted > 0) carried.shrink(inserted);
+                }
+                return ItemStack.EMPTY;
+            }
+            if (clickType == ClickType.THROW) {
+                if ((button != 0 && button != 1) || !player.inventory.getCarried().isEmpty()) return ItemStack.EMPTY;
+                ItemStack stored = handler.getStackInSlot(slotId);
+                ItemStack dropped = handler.extractItem(slotId, button == 0 ? 1 : stored.getMaxStackSize(), false);
+                if (!dropped.isEmpty()) player.drop(dropped, true);
+                return ItemStack.EMPTY;
+            }
+            if (clickType == ClickType.SWAP || clickType == ClickType.QUICK_CRAFT || clickType == ClickType.PICKUP_ALL) {
+                return ItemStack.EMPTY;
+            }
         }
-        int filterSlot = firstEmptyAutoSmeltFilterSlot();
-        if (filterSlot < 0) {
-            return -1;
-        }
-        dankInventory.setAutoSmeltFilterStack(filterSlot, stack.copyWithCount(1));
-        return filterSlot;
+        return super.clicked(slotId, button, clickType, player);
     }
 
     @Override
     public boolean stillValid(Player player) {
-        if (!player.isAlive()) {
-            return false;
-        }
-
-        if (sourceType == SourceType.ITEM) {
-            if (inventorySlot < 0 || inventorySlot >= player.getInventory().getContainerSize()) {
-                return false;
-            }
-            return player.getInventory().getItem(inventorySlot).getItem() instanceof DeepNullItem;
-        }
-
-        if (dockPos == null) {
-            return false;
-        }
-
-        if (!(player.level().getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock)) {
-            return false;
-        }
-
-        return player.distanceToSqr(dockPos.getCenter()) <= 64.0D && dock.hasStoredDeepNull();
+        ItemStack held = player.getItemInHand(hand);
+        return held.getItem() instanceof DeepNullItem && ((DeepNullItem) held.getItem()).getTier() == tier;
     }
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        if (index < 0 || index >= slots.size()) {
-            return ItemStack.EMPTY;
-        }
-
+        ItemStack result = ItemStack.EMPTY;
         Slot slot = slots.get(index);
-        if (!slot.hasItem()) {
-            return ItemStack.EMPTY;
-        }
-
-        ItemStack stackInSlot = slot.getItem();
-        ItemStack original = stackInSlot.copy();
-        int storageSlots = getStorageSlotCount();
-        int upgradeStart = getUpgradeSlotStartIndex();
-        int upgradeEnd = upgradeStart + getUpgradeSlotCount();
-        int playerStart = getPlayerInventorySlotStartIndex();
-        int playerEnd = playerStart + getPlayerSlotCount();
-
+        if (slot == null || !slot.hasItem()) return result;
+        ItemStack source = slot.getItem();
+        result = source.copy();
+        int storageSlots = tier.slots();
         if (index < storageSlots) {
-            ItemStack movable = slot instanceof DockStorageSlot
-                    ? dankInventory.extractItemIgnoreExtractionMode(index, stackInSlot.getMaxStackSize(), true)
-                    : dankInventory.getExtractableStackInSlot(index);
-            if (movable.isEmpty()) {
-                return ItemStack.EMPTY;
-            }
+            // Shift-click takes what the slot's extraction mode allows, one stack at a time (main line).
+            ItemStack movable = handler.getExtractableStackInSlot(index);
+            if (movable.isEmpty()) return ItemStack.EMPTY;
             ItemStack remaining = movable.copy();
-            if (!moveItemStackTo(remaining, playerStart, playerEnd, true)) {
-                return ItemStack.EMPTY;
-            }
+            if (!moveItemStackTo(remaining, storageSlots, slots.size(), true)) return ItemStack.EMPTY;
             int moved = movable.getCount() - remaining.getCount();
-            if (moved <= 0) {
-                return ItemStack.EMPTY;
-            }
-            if (slot instanceof DockStorageSlot) {
-                dankInventory.extractItemIgnoreExtractionMode(index, moved, false);
-            } else {
-                dankInventory.extractItem(index, moved, false);
-            }
+            if (moved <= 0) return ItemStack.EMPTY;
+            handler.extractItem(index, moved, false);
             slot.setChanged();
-            slot.onTake(player, movable.copyWithCount(moved));
-            broadcastChanges();
             return ItemStack.EMPTY;
-        }
-
-        if (index >= upgradeStart && index < upgradeEnd) {
-            if (!moveItemStackTo(stackInSlot, playerStart, playerEnd, true)) {
-                return ItemStack.EMPTY;
-            }
-            finishQuickMove(player, slot, stackInSlot, original);
-            return original;
-        }
-
-        if (index < playerStart || index >= playerEnd) {
-            return ItemStack.EMPTY;
-        }
-
-        if (viewMode == ViewMode.FILTER || viewMode == ViewMode.AUTO_SMELT_FILTER) {
-            if (index >= playerStart && index < playerEnd) {
-                int filterSlot = viewMode == ViewMode.AUTO_SMELT_FILTER
-                        ? addGhostAutoSmeltFilterStack(stackInSlot)
-                        : addGhostFilterStack(stackInSlot);
-                if (filterSlot < 0) {
-                    return ItemStack.EMPTY;
-                }
-                broadcastChanges();
-                return ItemStack.EMPTY;
-            }
-            return ItemStack.EMPTY;
-        }
-
-        if (moveItemStackTo(stackInSlot, upgradeStart, upgradeEnd, false)) {
-            finishQuickMove(player, slot, stackInSlot, original);
-            return original;
-        }
-
-        if (isFluidStorageView()) {
-            ItemStack updated = tryStoreFluidFromContainer(stackInSlot, -1, true);
-            if (ItemStack.matches(updated, stackInSlot)) {
-                return ItemStack.EMPTY;
-            }
-            slot.set(updated);
-            slot.setChanged();
-            slot.onTake(player, updated);
-            broadcastChanges();
-            return original;
-        }
-
-        if (viewMode != ViewMode.MAIN && !isFluidStorageView()) {
-            return ItemStack.EMPTY;
-        }
-
-        ItemStack remaining = dankInventory.insertIntoFirstAvailableSlot(stackInSlot, false);
-        if (remaining.getCount() == stackInSlot.getCount()) {
-            return ItemStack.EMPTY;
-        }
-
-        slot.set(remaining);
-        finishQuickMove(player, slot, remaining, original);
-        return original;
-    }
-
-    private void finishQuickMove(Player player, Slot slot, ItemStack currentStack, ItemStack originalStack) {
-        if (currentStack.isEmpty()) {
-            slot.set(ItemStack.EMPTY);
         } else {
-            slot.setChanged();
+            // Merge into a slot already holding the item before opening a new one: vanilla
+            // merging stops at 64, so a full-stack slot would look full (main line inserts by match).
+            ItemStack remainder = handler.insertMatching(source.copy(), true);
+            if (remainder.getCount() == source.getCount()) return ItemStack.EMPTY;
+            source.setCount(remainder.getCount());
         }
-        if (currentStack.getCount() != originalStack.getCount()) {
-            slot.onTake(player, currentStack);
-        }
-        broadcastChanges();
-    }
-
-    @Override
-    public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        if (clickType == ClickType.CLONE || clickType == ClickType.PICKUP_ALL) {
-            return;
-        }
-        if (isFluidStorageView() && clickType == ClickType.PICKUP && slotId >= 0 && slotId < storageSlotCount) {
-            ItemStack carried = getCarried();
-            if (!carried.isEmpty()) {
-                ItemStack updated = tryStoreFluidFromContainer(carried, slotId, false);
-                if (!ItemStack.matches(updated, carried)) {
-                    setCarried(updated);
-                    broadcastChanges();
-                    return;
-                }
-            }
-        }
-        super.clicked(slotId, button, clickType, player);
-    }
-
-    private int addDeepNullSlots() {
-        if (!isStorageView()) {
-            return 0;
-        }
-        int leftPadding = storageLeftPadding();
-        int topPadding = storageTopPadding();
-        int slotCount = isFluidStorageView() ? dankInventory.getFluidSlotCount() : tier.slotCount();
-        for (int slotIndex = 0; slotIndex < slotCount; slotIndex++) {
-            int row = slotIndex / 9;
-            int column = slotIndex % 9;
-            if (isFluidStorageView()) {
-                addSlot(new FluidStorageSlot(fluidSlotContainer, slotIndex, leftPadding + column * SLOT_SPACING, topPadding + row * SLOT_SPACING));
-            } else {
-                addSlot(sourceType == SourceType.DOCK
-                        ? new DockStorageSlot(dankInventory, slotIndex, leftPadding + column * SLOT_SPACING, topPadding + row * SLOT_SPACING)
-                        : new StorageSlot(dankInventory, slotIndex, leftPadding + column * SLOT_SPACING, topPadding + row * SLOT_SPACING));
-            }
-        }
-        return slotCount;
-    }
-
-    private int addUpgradeSlots() {
-        if (viewMode != ViewMode.UPGRADES) {
-            return 0;
-        }
-        int leftPadding = storageLeftPadding();
-        for (int visibleIndex = 0; visibleIndex < visibleUpgradeTypes.size(); visibleIndex++) {
-            DeepNullUpgradeType type = visibleUpgradeTypes.get(visibleIndex);
-            addSlot(new UpgradeSlot(dankInventory, type, leftPadding + visibleIndex * SLOT_SPACING, TOP_PADDING));
-        }
-        return visibleUpgradeTypes.size();
-    }
-
-    private void addPlayerInventorySlots(Inventory playerInventory, int rows) {
-        int leftPadding = playerInventoryLeftPadding();
-        int startY = playerInventoryStartY(rows);
-        for (int row = 0; row < 3; row++) {
-            for (int column = 0; column < 9; column++) {
-                int index = column + row * 9 + 9;
-                addSlot(createPlayerSlot(playerInventory, index, leftPadding + column * SLOT_SPACING, startY + row * SLOT_SPACING));
-            }
-        }
-
-        int hotbarY = hotbarY(rows);
-        for (int column = 0; column < 9; column++) {
-            addSlot(createPlayerSlot(playerInventory, column, leftPadding + column * SLOT_SPACING, hotbarY));
-        }
-    }
-
-    private Slot createPlayerSlot(Inventory inventory, int slotIndex, int x, int y) {
-        if (sourceType == SourceType.ITEM && slotIndex == inventorySlot) {
-            return new LockedPlayerSlot(inventory, slotIndex, x, y);
-        }
-        return new Slot(inventory, slotIndex, x, y);
-    }
-
-    private boolean isStorageSlot(int slot) {
-        return slot >= 0 && slot < getStorageSlotCount();
-    }
-
-    private boolean isStorageView() {
-        return viewMode == ViewMode.MAIN || viewMode == ViewMode.FLUID;
-    }
-
-    private boolean isFluidStorageView() {
-        return viewMode == ViewMode.FLUID && dankInventory.supportsFluidStorage();
-    }
-
-    private boolean usesIntegratedEnergyLayout() {
-        return hasEnergyUpgrade()
-                && tier.supportsEnergyUpgrade()
-                && (viewMode == ViewMode.MAIN
-                || viewMode == ViewMode.UPGRADES
-                || viewMode == ViewMode.FILTER
-                || viewMode == ViewMode.AUTO_SMELT_FILTER);
-    }
-
-    private static int upgradeMask(DeepNullInventory inventory) {
-        int mask = 0;
-        for (DeepNullUpgradeType type : DeepNullUpgradeType.values()) {
-            if (inventory.hasUpgrade(type)) {
-                mask |= 1 << type.slot();
-            }
-        }
-        return mask;
-    }
-
-    private List<DeepNullUpgradeType> resolveVisibleUpgradeTypes() {
-        if (viewMode != ViewMode.UPGRADES) {
-            return List.of();
-        }
-        return Arrays.stream(DeepNullUpgradeType.values())
-                .filter(DeepNullUpgradeType::isUpgradeScreenRepresentative)
-                .filter(dankInventory::supportsUpgrade)
-                .filter(type -> type != DeepNullUpgradeType.GAS || ModList.get().isLoaded("mekanism"))
-                .toList();
-    }
-
-    private int storageLeftPadding() {
-        return usesIntegratedEnergyLayout() ? 59 : LEFT_PADDING;
-    }
-
-    private int storageTopPadding() {
-        return TOP_PADDING;
-    }
-
-    private int playerInventoryLeftPadding() {
-        return usesIntegratedEnergyLayout() ? 59 : LEFT_PADDING;
-    }
-
-    private int playerInventoryStartY(int rows) {
-        return 28 + rows * SLOT_SPACING;
-    }
-
-    private int hotbarY(int rows) {
-        return 95 + rows * SLOT_SPACING;
-    }
-
-    private int firstEmptyFilterSlot() {
-        for (int slot = 0; slot < dankInventory.getFilterSlotCount(); slot++) {
-            if (dankInventory.getFilterStack(slot).isEmpty()) {
-                return slot;
-            }
-        }
-        return -1;
-    }
-
-    private int firstEmptyAutoSmeltFilterSlot() {
-        for (int slot = 0; slot < dankInventory.getFilterSlotCount(); slot++) {
-            if (dankInventory.getAutoSmeltFilterStack(slot).isEmpty()) {
-                return slot;
-            }
-        }
-        return -1;
-    }
-
-    private ItemStack tryStoreFluidFromContainer(ItemStack stack, int preferredSlot, boolean allowFirstEmptyFallback) {
-        if (!dankInventory.supportsFluidStorage() || stack.isEmpty()) {
-            return stack;
-        }
-
-        ItemStack working = stack.copyWithCount(1);
-        IFluidHandlerItem itemHandler = FluidUtil.getFluidHandler(working).orElse(null);
-        FluidStack contained = itemHandler == null
-                ? FluidStack.EMPTY
-                : FluidUtil.getFluidContained(working).orElseGet(() -> firstFluidIn(itemHandler));
-        boolean rawBucket = false;
-        if (contained.isEmpty() && working.getItem() instanceof BucketItem bucketItem && bucketItem.content != Fluids.EMPTY) {
-            contained = new FluidStack(bucketItem.content, FluidType.BUCKET_VOLUME);
-            rawBucket = true;
-        }
-        if (contained.isEmpty()) {
-            return stack;
-        }
-
-        int targetSlot = resolveFluidTargetSlot(contained, preferredSlot, allowFirstEmptyFallback);
-        if (targetSlot < 0) {
-            return stack;
-        }
-
-        if (rawBucket) {
-            if (dankInventory.fillFluid(targetSlot, contained, false) != contained.getAmount()) {
-                return stack;
-            }
-        } else {
-            DeepNullFluidHandler targetHandler = new DeepNullFluidHandler(dankInventory, ItemStack.EMPTY, targetSlot);
-            FluidStack transferred = FluidUtil.tryFluidTransfer(targetHandler, itemHandler, contained.getAmount(), true);
-            if (transferred.isEmpty()) {
-                return stack;
-            }
-        }
-
-        if (dankInventory.getSelectedSlot() != targetSlot) {
-            dankInventory.setSelectedSlot(targetSlot);
-        }
-        if (rawBucket) {
-            return stack.getCount() == 1 ? new ItemStack(Items.BUCKET) : stack;
-        }
-        if (stack.getCount() == 1) {
-            return itemHandler.getContainer();
-        }
-        return stack;
-    }
-
-    private int resolveFluidTargetSlot(FluidStack contained, int preferredSlot, boolean allowFirstEmptyFallback) {
-        if (preferredSlot >= 0 && preferredSlot < dankInventory.getFluidSlotCount()) {
-            FluidStack existing = dankInventory.getFluidInSlot(preferredSlot);
-            if (!dankInventory.hasChemicalInSlot(preferredSlot) && (existing.isEmpty() || FluidStack.isSameFluidSameComponents(existing, contained))) {
-                return preferredSlot;
-            }
-        }
-
-        int matchingSlot = dankInventory.findMatchingFluidSlot(contained);
-        if (matchingSlot >= 0) {
-            return matchingSlot;
-        }
-
-        if (!allowFirstEmptyFallback) {
-            return -1;
-        }
-
-        return dankInventory.findFirstEmptyFluidSlot();
-    }
-
-    private static FluidStack firstFluidIn(IFluidHandlerItem itemHandler) {
-        for (int tank = 0; tank < itemHandler.getTanks(); tank++) {
-            FluidStack fluidInTank = itemHandler.getFluidInTank(tank);
-            if (!fluidInTank.isEmpty()) {
-                return fluidInTank;
-            }
-        }
-        return FluidStack.EMPTY;
-    }
-
-    private int viewModeRows() {
-        return switch (viewMode) {
-            case MAIN -> tier.rows();
-            case UPGRADES -> 1;
-            case FILTER, AUTO_SMELT_FILTER -> 3;
-            case FLUID -> tier.rows();
-        };
-    }
-
-    private static DeepNullInventory resolveClientInventory(
-            Inventory playerInventory,
-            SourceType sourceType,
-            DeepNullTier tier,
-            int inventorySlot,
-            @Nullable BlockPos dockPos
-    ) {
-        if (sourceType == SourceType.ITEM) {
-            if (inventorySlot >= 0 && inventorySlot < playerInventory.getContainerSize()) {
-                ItemStack stack = playerInventory.getItem(inventorySlot);
-                if (stack.getItem() instanceof DeepNullItem deepNullItem) {
-                    return new DeepNullInventory(deepNullItem.tier(), stack, playerInventory.player.level().registryAccess(), null);
-                }
-            }
-            return DeepNullInventory.client(tier);
-        }
-
-        if (dockPos != null && playerInventory.player.level().getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock) {
-            DeepNullInventory inventory = dock.createInventory();
-            if (inventory != null) {
-                return inventory;
-            }
-        }
-        return DeepNullInventory.client(tier);
-    }
-
-    private static final class LockedPlayerSlot extends Slot {
-        private LockedPlayerSlot(Inventory container, int slot, int x, int y) {
-            super(container, slot, x, y);
-        }
-
-        @Override
-        public boolean mayPickup(Player player) {
-            return false;
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return false;
-        }
-    }
-
-    public static class StorageSlot extends SlotItemHandler {
-        private StorageSlot(DeepNullInventory itemHandler, int index, int xPosition, int yPosition) {
-            super(itemHandler, index, xPosition, yPosition);
-        }
-    }
-
-    public static final class FluidStorageSlot extends Slot {
-        private FluidStorageSlot(SimpleContainer container, int slot, int xPosition, int yPosition) {
-            super(container, slot, xPosition, yPosition);
-        }
-
-        @Override
-        public boolean mayPickup(Player player) {
-            return false;
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return false;
-        }
-    }
-
-    private static final class DockStorageSlot extends StorageSlot {
-        private DockStorageSlot(DeepNullInventory itemHandler, int index, int xPosition, int yPosition) {
-            super(itemHandler, index, xPosition, yPosition);
-        }
-
-        @Override
-        public boolean mayPickup(Player player) {
-            return !((DeepNullInventory) getItemHandler()).extractItemIgnoreExtractionMode(index, 1, true).isEmpty();
-        }
-
-        @Override
-        public ItemStack remove(int amount) {
-            return ((DeepNullInventory) getItemHandler()).extractItemIgnoreExtractionMode(index, amount, false);
-        }
-    }
-
-    public static final class UpgradeSlot extends SlotItemHandler {
-        private final DeepNullUpgradeType upgradeType;
-
-        private UpgradeSlot(DeepNullInventory inventory, DeepNullUpgradeType upgradeType, int xPosition, int yPosition) {
-            super(inventory.getUpgradeHandler(), upgradeType.slot(), xPosition, yPosition);
-            this.upgradeType = upgradeType;
-        }
-
-        public DeepNullUpgradeType getUpgradeType() {
-            return upgradeType;
-        }
+        if (source.isEmpty()) slot.set(ItemStack.EMPTY); else slot.setChanged();
+        return result;
     }
 }

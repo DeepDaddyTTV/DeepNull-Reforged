@@ -1,429 +1,189 @@
 package dev.deepdaddyttv.deepnullreforged.block.entity;
 
-import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
-import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
-import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
-import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
-import net.minecraft.core.Direction;
-import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import dev.deepdaddyttv.deepnullreforged.registry.ModContent;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.core.Direction;
+import dev.deepdaddyttv.deepnullreforged.capability.DampNullFluidHandler;
+import dev.deepdaddyttv.deepnullreforged.platform.transfer.FluidHandlerStorage;
+import dev.deepdaddyttv.deepnullreforged.platform.transfer.ItemHandlerStorage;
+import dev.deepdaddyttv.deepnullreforged.platform.transfer.StorageState;
+import net.fabricmc.fabric.api.block.entity.BlockEntityClientSerializable;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import dev.deepdaddyttv.deepnullreforged.platform.items.IItemHandler;
+import dev.deepdaddyttv.deepnullreforged.platform.items.EmptyHandler;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
+import dev.deepdaddyttv.deepnullreforged.platform.items.ItemStackHandler;
 
-public class DeepNullDockBlockEntity extends BlockEntity {
-    private static final String STORED_DANK_TAG = "StoredDeepNull";
-    private static final String GENERATOR_BUFFER_TAG = "GeneratorBuffer";
-    private static final int EMPTY_DOCK_SLOT = 0;
-    private static final int GENERATOR_BUFFER_SLOT = 0;
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
-    private ItemStack storedDeepNull = ItemStack.EMPTY;
-    private ItemStack generatorBuffer = ItemStack.EMPTY;
-    private final IItemHandler automationHandler = new DockAutomationHandler(this);
-
-    public DeepNullDockBlockEntity(BlockPos pos, BlockState blockState) {
-        super(ModBlockEntities.DEEP_NULL_DOCK.get(), pos, blockState);
-    }
-
-    public boolean hasStoredDeepNull() {
-        return !storedDeepNull.isEmpty() && storedDeepNull.getItem() instanceof DeepNullItem;
-    }
-
-    public ItemStack getStoredDeepNull() {
-        return storedDeepNull;
-    }
-
-    public void setStoredDeepNull(ItemStack stack) {
-        storedDeepNull = stack.copyWithCount(1);
-        generatorBuffer = ItemStack.EMPTY;
-        setChangedAndSync(true);
-    }
-
-    public void setStoredDeepNullClient(ItemStack stack) {
-        storedDeepNull = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
-        Level level = getLevel();
-        if (level != null) {
-            BlockState state = getBlockState();
-            level.sendBlockUpdated(worldPosition, state, state, 3);
-        }
-    }
-
-    public boolean canAcceptDeepNull(ItemStack stack) {
-        return !hasStoredDeepNull() && !stack.isEmpty() && stack.getItem() instanceof DeepNullItem;
-    }
-
-    public ItemStack removeStoredDeepNull() {
-        ItemStack result = storedDeepNull.copy();
-        storedDeepNull = ItemStack.EMPTY;
-        generatorBuffer = ItemStack.EMPTY;
-        setChangedAndSync(true);
-        return result;
-    }
-
-    public DeepNullTier getTier() {
-        if (storedDeepNull.getItem() instanceof DeepNullItem deepNullItem) {
-            return deepNullItem.tier();
-        }
-        return DeepNullTier.REDSTONE;
-    }
-
-    public @Nullable DeepNullInventory createInventory() {
-        if (!hasStoredDeepNull() || level == null) {
-            return null;
-        }
-        return new DeepNullInventory(getTier(), storedDeepNull, level.registryAccess(), () -> setChangedAndSync(false));
-    }
-
-    public IItemHandler getAutomationHandler(@Nullable Direction side) {
-        return automationHandler;
-    }
-
-    public boolean exposesGeneratorBuffer() {
-        DeepNullInventory inventory = createInventory();
-        return inventory != null && inventory.isFluidOnly() && hasGeneratorUpgrade(inventory);
-    }
-
-    public ItemStack getGeneratorBuffer() {
-        return generatorBuffer;
-    }
-
-    public static void serverTick(Level level, BlockPos pos, BlockState state, DeepNullDockBlockEntity dock) {
-        if (!dock.hasStoredDeepNull()) {
-            return;
-        }
-
-        DeepNullInventory inventory = dock.createInventory();
-        if (inventory == null) {
-            return;
-        }
-
-        if (!inventory.isFluidOnly()) {
-            if (!dock.generatorBuffer.isEmpty()) {
-                dock.generatorBuffer = ItemStack.EMPTY;
-                dock.setChangedAndSync(false);
-            }
-            if (inventory.hasStoneworksUpgrade() && level.getGameTime() % 20L == 0L) {
-                inventory.runStoneworksCycle(false);
-            }
-            return;
-        }
-
-        if (!hasGeneratorUpgrade(inventory)) {
-            if (!dock.generatorBuffer.isEmpty()) {
-                dock.generatorBuffer = ItemStack.EMPTY;
-                dock.setChangedAndSync(false);
-            }
-            return;
-        }
-
-        dock.pushGeneratorBuffer(level, pos);
-        if (inventory.hasStoneGeneratorUpgrade()) {
-            if (!inventory.hasStoneGenerationRequirements() || level.getGameTime() % 20L != 0L) {
-                return;
-            }
-            dock.generateStone(inventory);
-            dock.pushGeneratorBuffer(level, pos);
-            return;
-        }
-
-        if (!inventory.hasObsidianGenerationRequirements() || level.getGameTime() % 100L != 0L) {
-            return;
-        }
-
-        dock.generateObsidian(inventory);
-        dock.pushGeneratorBuffer(level, pos);
-    }
-
-    @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        if (hasStoredDeepNull()) {
-            tag.put(STORED_DANK_TAG, storedDeepNull.saveOptional(registries));
-        }
-        if (!generatorBuffer.isEmpty()) {
-            tag.put(GENERATOR_BUFFER_TAG, generatorBuffer.saveOptional(registries));
-        }
-    }
-
-    @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        if (tag.contains(STORED_DANK_TAG, Tag.TAG_COMPOUND)) {
-            storedDeepNull = ItemStack.parseOptional(registries, tag.getCompound(STORED_DANK_TAG));
-        } else {
-            storedDeepNull = ItemStack.EMPTY;
-        }
-        if (tag.contains(GENERATOR_BUFFER_TAG, Tag.TAG_COMPOUND)) {
-            generatorBuffer = ItemStack.parseOptional(registries, tag.getCompound(GENERATOR_BUFFER_TAG));
-        } else {
-            generatorBuffer = ItemStack.EMPTY;
-        }
-    }
-
-    @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
-    }
-
-    @Override
-    public ClientboundBlockEntityDataPacket getUpdatePacket() {
-        return ClientboundBlockEntityDataPacket.create(this);
-    }
-
-    private void setChangedAndSync(boolean invalidateCapabilities) {
-        setChanged();
-        Level level = getLevel();
-        if (level != null && !level.isClientSide) {
-            BlockState state = getBlockState();
-            level.sendBlockUpdated(worldPosition, state, state, 3);
-            if (invalidateCapabilities) {
-                level.invalidateCapabilities(worldPosition);
-            }
-        }
-    }
-
-    public void markStoredDeepNullChanged() {
-        setChangedAndSync(false);
-    }
-
-    private void generateStone(DeepNullInventory inventory) {
-        if (!inventory.hasStoneGeneratorUpgrade()) {
-            return;
-        }
-
-        ItemStack generated = inventory.getStoneGeneratorOutput(inventory.getStoneGenerationRate());
-        if (generated.isEmpty()) {
-            return;
-        }
-
-        ItemStack remainder = insertIntoGeneratorBuffer(generated, true);
-        if (remainder.getCount() == generated.getCount()) {
-            return;
-        }
-
-        insertIntoGeneratorBuffer(generated, false);
-    }
-
-    private void generateObsidian(DeepNullInventory inventory) {
-        if (!inventory.hasObsidianGeneratorUpgrade()) {
-            return;
-        }
-
-        ItemStack generated = inventory.getObsidianGeneratorOutput();
-        if (generated.isEmpty()) {
-            return;
-        }
-
-        ItemStack remainder = insertIntoGeneratorBuffer(generated, true);
-        if (remainder.getCount() == generated.getCount()) {
-            return;
-        }
-        if (!inventory.consumeObsidianGeneratorInputs()) {
-            return;
-        }
-
-        insertIntoGeneratorBuffer(generated, false);
-    }
-
-    private ItemStack insertIntoGeneratorBuffer(ItemStack stack, boolean simulate) {
-        if (!exposesGeneratorBuffer() || stack.isEmpty()) {
-            return stack;
-        }
-
-        int bufferSize = DeepNullConfig.getDockGeneratorBufferSize();
-        if (generatorBuffer.isEmpty()) {
-            int inserted = Math.min(bufferSize, stack.getCount());
-            if (!simulate) {
-                generatorBuffer = stack.copyWithCount(inserted);
-                setChangedAndSync(false);
-            }
-            return remainder(stack, inserted);
-        }
-
-        if (!ItemStack.isSameItemSameComponents(generatorBuffer, stack)) {
-            return stack;
-        }
-
-        int space = bufferSize - generatorBuffer.getCount();
-        if (space <= 0) {
-            return stack;
-        }
-
-        int inserted = Math.min(space, stack.getCount());
-        if (!simulate) {
-            generatorBuffer.grow(inserted);
-            setChangedAndSync(false);
-        }
-        return remainder(stack, inserted);
-    }
-
-    private void pushGeneratorBuffer(Level level, BlockPos pos) {
-        if (!exposesGeneratorBuffer() || generatorBuffer.isEmpty()) {
-            return;
-        }
-
-        ItemStack remaining = generatorBuffer.copy();
-        for (Direction direction : Direction.values()) {
-            IItemHandler target = level.getCapability(Capabilities.ItemHandler.BLOCK, pos.relative(direction), direction.getOpposite());
-            if (target == null) {
-                target = level.getCapability(Capabilities.ItemHandler.BLOCK, pos.relative(direction), null);
-            }
-            if (target == null) {
-                continue;
-            }
-            remaining = ItemHandlerHelper.insertItem(target, remaining, false);
-            if (remaining.isEmpty()) {
-                break;
-            }
-        }
-
-        if (remaining.getCount() != generatorBuffer.getCount()) {
-            generatorBuffer = remaining;
-            setChangedAndSync(false);
-        }
-    }
-
-    private static ItemStack remainder(ItemStack stack, int extracted) {
-        if (stack.isEmpty() || extracted <= 0) {
-            return stack;
-        }
-        if (extracted >= stack.getCount()) {
-            return ItemStack.EMPTY;
-        }
-        return stack.copyWithCount(stack.getCount() - extracted);
-    }
-
-    private static boolean hasGeneratorUpgrade(DeepNullInventory inventory) {
-        return inventory.hasStoneGeneratorUpgrade() || inventory.hasObsidianGeneratorUpgrade();
-    }
-
-    private static final class DockAutomationHandler implements IItemHandlerModifiable {
-        private final DeepNullDockBlockEntity dock;
-
-        private DockAutomationHandler(DeepNullDockBlockEntity dock) {
-            this.dock = dock;
+public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityClientSerializable {
+    private final ItemStackHandler holder = new ItemStackHandler(1) {
+        @Override
+        public boolean isItemValid(int slot, @Nonnull ItemStack stack) {
+            return stack.getItem() instanceof DeepNullItem || stack.getItem() instanceof DampNullItem;
         }
 
         @Override
-        public int getSlots() {
-            DeepNullInventory inventory = dock.createInventory();
-            if (inventory == null) {
-                return 1;
-            }
-            if (dock.exposesGeneratorBuffer()) {
-                return 1;
-            }
-            return inventory.isFluidOnly() ? 0 : inventory.getSlots();
+        public int getSlotLimit(int slot) { return 1; }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            changed();
+        }
+    };
+
+    /** Docked DeepNull storage as automation sees it: the default Keep 1 mode extracts everything (main line). */
+    private final IItemHandler dockItems = new IItemHandler() {
+        private IItemHandler nested() {
+            ItemStack nested = getNull();
+            return nested.getItem() instanceof DeepNullItem ? ((DeepNullItem) nested.getItem()).createHandler(nested) : EmptyHandler.INSTANCE;
         }
 
         @Override
-        public ItemStack getStackInSlot(int slot) {
-            DeepNullInventory inventory = dock.createInventory();
-            if (inventory == null) {
-                return slot == EMPTY_DOCK_SLOT ? ItemStack.EMPTY : ItemStack.EMPTY;
-            }
-            if (dock.exposesGeneratorBuffer()) {
-                return slot == GENERATOR_BUFFER_SLOT ? dock.generatorBuffer : ItemStack.EMPTY;
-            }
-            if (inventory.isFluidOnly()) {
-                return ItemStack.EMPTY;
-            }
-            return inventory.getStackInSlot(slot);
-        }
+        public int getSlots() { return nested().getSlots(); }
 
+        @Nonnull
         @Override
-        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            DeepNullInventory inventory = dock.createInventory();
-            if (inventory == null) {
-                if (slot != EMPTY_DOCK_SLOT || !dock.canAcceptDeepNull(stack)) {
-                    return stack;
-                }
-                if (!simulate) {
-                    dock.setStoredDeepNull(stack);
-                }
-                return remainder(stack, 1);
-            }
-            if (dock.exposesGeneratorBuffer()) {
-                return stack;
-            }
-            if (inventory.isFluidOnly()) {
-                return stack;
-            }
-            return inventory.insertItem(slot, stack, simulate);
+        public ItemStack getStackInSlot(int slot) { return nested().getStackInSlot(slot); }
+
+        @Nonnull
+        @Override
+        public ItemStack insertItem(int slot, @Nonnull ItemStack stack, boolean simulate) {
+            return nested().insertItem(slot, stack, simulate);
         }
 
+        @Nonnull
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            DeepNullInventory inventory = dock.createInventory();
-            if (inventory == null) {
-                return ItemStack.EMPTY;
-            }
-            if (dock.exposesGeneratorBuffer()) {
-                if (slot != GENERATOR_BUFFER_SLOT || dock.generatorBuffer.isEmpty() || amount <= 0) {
-                    return ItemStack.EMPTY;
-                }
-                int extracted = Math.min(amount, dock.generatorBuffer.getCount());
-                ItemStack result = dock.generatorBuffer.copyWithCount(extracted);
-                if (!simulate) {
-                    dock.generatorBuffer.shrink(extracted);
-                    if (dock.generatorBuffer.isEmpty()) {
-                        dock.generatorBuffer = ItemStack.EMPTY;
-                    }
-                    dock.setChangedAndSync(false);
-                }
-                return result;
-            }
-            return inventory.isFluidOnly() ? ItemStack.EMPTY : inventory.extractItemForDockAutomation(slot, amount, simulate);
+            IItemHandler nested = nested();
+            return nested instanceof DeepNullItemHandler
+                    ? ((DeepNullItemHandler) nested).extractItemForDockAutomation(slot, amount, simulate)
+                    : nested.extractItem(slot, amount, simulate);
         }
 
         @Override
-        public int getSlotLimit(int slot) {
-            DeepNullInventory inventory = dock.createInventory();
-            if (inventory == null) {
-                return slot == EMPTY_DOCK_SLOT ? 1 : 0;
-            }
-            if (dock.exposesGeneratorBuffer()) {
-                return slot == GENERATOR_BUFFER_SLOT ? DeepNullConfig.getDockGeneratorBufferSize() : 0;
-            }
-            return inventory.isFluidOnly() ? 0 : inventory.getSlotLimit(slot);
+        public int getSlotLimit(int slot) { return nested().getSlotLimit(slot); }
+
+        @Override
+        public boolean isItemValid(int slot, @Nonnull ItemStack stack) { return nested().isItemValid(slot, stack); }
+    };
+
+    /** Transactions snapshot the docked Null's NBT; the Null's handlers live entirely in that tag. */
+    private final StorageState nullState = new StorageState() {
+        @Override
+        public CompoundTag capture() {
+            CompoundTag snapshot = new CompoundTag();
+            CompoundTag tag = getNull().getTag();
+            if (tag != null) snapshot.put("Tag", tag.copy());
+            return snapshot;
         }
 
         @Override
-        public boolean isItemValid(int slot, ItemStack stack) {
-            DeepNullInventory inventory = dock.createInventory();
-            if (inventory == null) {
-                return slot == EMPTY_DOCK_SLOT && dock.canAcceptDeepNull(stack);
-            }
-            if (dock.exposesGeneratorBuffer() || inventory.isFluidOnly()) {
-                return false;
-            }
-            return inventory.isItemValid(slot, stack);
+        public void restore(CompoundTag snapshot) {
+            getNull().setTag(snapshot.contains("Tag") ? snapshot.getCompound("Tag").copy() : null);
         }
 
         @Override
-        public void setStackInSlot(int slot, ItemStack stack) {
-            DeepNullInventory inventory = dock.createInventory();
-            if (inventory == null) {
-                if (slot == EMPTY_DOCK_SLOT && dock.canAcceptDeepNull(stack)) {
-                    dock.setStoredDeepNull(stack);
-                }
-                return;
-            }
-            if (dock.exposesGeneratorBuffer() || inventory.isFluidOnly()) {
-                return;
-            }
-            inventory.setStackInSlot(slot, stack);
+        public void commit() {
+            setChanged();
         }
+    };
+    private final StorageState holderState = new StorageState() {
+        @Override
+        public CompoundTag capture() {
+            return holder.serializeNBT();
+        }
+
+        @Override
+        public void restore(CompoundTag snapshot) {
+            holder.deserializeNBT(snapshot);
+        }
+
+        @Override
+        public void commit() {
+            changed();
+        }
+    };
+    private final Storage<ItemVariant> dockItemStorage = new ItemHandlerStorage(() -> dockItems, nullState);
+    private final Storage<ItemVariant> holderStorage = new ItemHandlerStorage(() -> holder, holderState);
+    private final Storage<FluidVariant> dockFluidStorage = new FluidHandlerStorage(() -> {
+        ItemStack nested = getNull();
+        return ((DampNullItem) nested.getItem()).createHandler(nested);
+    }, nullState);
+
+    /** Automation registration for the dock: hoppers, pipes and other mods' fluid transfer. */
+    public static void registerStorages() {
+        ItemStorage.SIDED.registerForBlockEntity((dock, side) -> dock.getItemStorage(side), ModContent.DEEP_NULL_DOCK_TILE.get());
+        FluidStorage.SIDED.registerForBlockEntity((dock, side) -> dock.fluidStorage(), ModContent.DEEP_NULL_DOCK_TILE.get());
+    }
+
+    public Storage<ItemVariant> getItemStorage(@Nullable Direction side) {
+        return getNull().getItem() instanceof DeepNullItem ? dockItemStorage : holderStorage;
+    }
+
+    @Nullable
+    private Storage<FluidVariant> fluidStorage() {
+        return getNull().getItem() instanceof DampNullItem ? dockFluidStorage : null;
+    }
+
+    private void changed() {
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            sync();
+        }
+    }
+
+    public DeepNullDockBlockEntity() {
+        super(ModContent.DEEP_NULL_DOCK_TILE.get());
+    }
+
+    public ItemStack getNull() { return holder.getStackInSlot(0); }
+
+    public boolean insertNull(ItemStack stack) {
+        if (!getNull().isEmpty() || !holder.isItemValid(0, stack)) return false;
+        ItemStack one = stack.copy();
+        one.setCount(1);
+        holder.setStackInSlot(0, one);
+        stack.shrink(1);
+        return true;
+    }
+
+    public ItemStack removeNull() {
+        return holder.extractItem(0, 1, false);
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag root) {
+        super.save(root);
+        root.put("Null", holder.serializeNBT());
+        return root;
+    }
+
+    @Override
+    public void load(BlockState state, CompoundTag root) {
+        super.load(state, root);
+        holder.deserializeNBT(root.getCompound("Null"));
+    }
+
+    @Override
+    public CompoundTag toClientTag(CompoundTag root) {
+        root.put("Null", holder.serializeNBT());
+        return root;
+    }
+
+    @Override
+    public void fromClientTag(CompoundTag root) {
+        holder.deserializeNBT(root.getCompound("Null"));
     }
 }

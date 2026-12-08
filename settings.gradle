@@ -1,12 +1,12 @@
 pluginManagement {
     repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
         gradlePluginPortal()
-        maven { url = 'https://maven.minecraftforge.net/' }
     }
 }
 
 plugins {
-    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.7.0'
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
-rootProject.name = 'deepnull-reforged-1.16.5'
+rootProject.name = 'deepnull-reforged-fabric-1.16.5'

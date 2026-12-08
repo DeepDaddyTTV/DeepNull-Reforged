@@ -1,190 +1,54 @@
 package dev.deepdaddyttv.deepnullreforged.inventory;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
-import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Rarity;
 
 public enum DeepNullTier {
-    REDSTONE(0, 128, Rarity.COMMON),
-    LAPIS(1, 512, Rarity.UNCOMMON),
-    IRON(2, 1152, Rarity.UNCOMMON),
-    GOLD(3, 2048, Rarity.RARE),
-    DIAMOND(4, 3200, Rarity.RARE),
-    EMERALD(5, Integer.MAX_VALUE, Rarity.EPIC),
-    CREATIVE(6, Integer.MAX_VALUE, Rarity.EPIC);
+    // Capacities, tank counts and generator rates come from the server config (DeepNullConfig).
+    REDSTONE(0, 1, Rarity.COMMON),
+    LAPIS(1, 2, Rarity.UNCOMMON),
+    IRON(2, 3, Rarity.UNCOMMON),
+    GOLD(3, 4, Rarity.RARE),
+    DIAMOND(4, 5, Rarity.RARE),
+    EMERALD(5, 6, Rarity.EPIC),
+    CREATIVE(6, 6, Rarity.EPIC);
 
-    private final int ordinalId;
-    private final int perSlotCapacity;
+    private final int id;
+    private final int rows;
     private final Rarity rarity;
 
-    DeepNullTier(int ordinalId, int perSlotCapacity, Rarity rarity) {
-        this.ordinalId = ordinalId;
-        this.perSlotCapacity = perSlotCapacity;
+    DeepNullTier(int id, int rows, Rarity rarity) {
+        this.id = id;
+        this.rows = rows;
         this.rarity = rarity;
     }
 
-    public int ordinalId() {
-        return ordinalId;
-    }
-
-    public int slotCount() {
-        return rows() * 9;
-    }
-
-    public int rows() {
-        return this == CREATIVE ? 6 : ordinalId + 1;
-    }
-
-    public int perSlotCapacity() {
-        return DeepNullConfig.getItemCapacity(this);
-    }
-
-    public boolean creative() {
-        return this == CREATIVE;
-    }
-
-    public boolean supportsFilterUpgrade() {
-        return this == IRON || this == GOLD || this == DIAMOND || this == EMERALD || this == CREATIVE;
-    }
-
-    public boolean supportsFluidUpgrade() {
-        return true;
-    }
-
-    public boolean supportsEnergyUpgrade() {
-        return this == DIAMOND || this == EMERALD || this == CREATIVE;
-    }
-
-    public boolean supportsDeepEnergyUpgrade() {
-        return this == EMERALD;
-    }
-
-    public boolean supportsAutoFeedingUpgrade() {
-        return true;
-    }
-
-    public boolean supportsAutoSmeltingUpgrade() {
-        return true;
-    }
-
-    public boolean supportsBasicCompressionUpgrade() {
-        return true;
-    }
-
-    public boolean supportsAdvancedCompressionUpgrade() {
-        return true;
-    }
-
-    public boolean supportsStoneworksUpgrade() {
-        return true;
-    }
-
-    public boolean supportsStoneGeneratorUpgrade() {
-        return true;
-    }
-
-    public boolean supportsObsidianGeneratorUpgrade() {
-        return true;
-    }
-
-    public boolean supportsSpongeUpgrade() {
-        return true;
-    }
-
-    public boolean supportsGasUpgrade() {
-        return true;
-    }
-
-    public int fluidCapacity() {
-        return DeepNullConfig.getFluidCapacity(this);
-    }
-
-    public int energyCapacity() {
-        return DeepNullConfig.getEnergyCapacity(this);
-    }
-
-    public int deepEnergyCapacity() {
-        return DeepNullConfig.getDeepEnergyCapacity(this);
-    }
-
-    public int energyTransfer() {
-        return DeepNullConfig.getEnergyTransfer(this);
-    }
-
-    public int deepEnergyTransfer() {
-        return DeepNullConfig.getDeepEnergyTransfer(this);
-    }
-
-    public int dampNullTankCount() {
-        return DeepNullConfig.getDampNullTankCount(this);
-    }
-
-    public int stoneGenerationRate() {
-        return DeepNullConfig.getStoneGenerationRate(this);
-    }
-
-    public int spongeAbsorbLimit() {
-        return DeepNullConfig.getSpongeAbsorbLimit(this);
-    }
-
-    public int spongeRangeWidth() {
-        return DeepNullConfig.getSpongeRangeWidth(this);
-    }
-
-    public int spongeRangeHeight() {
-        return DeepNullConfig.getSpongeRangeHeight(this);
-    }
-
-    public Rarity rarity() {
-        return rarity;
-    }
-
-    public String deepNullId() {
-        return "deep_null_" + ordinalId;
-    }
-
-    public String panelId() {
-        return "deep_null_panel_" + ordinalId;
-    }
-
-    public String dampNullId() {
-        return "damp_null_" + ordinalId;
-    }
-
-    public ResourceLocation guiTexture() {
-        int textureIndex = rows() - 1 + (creative() ? 1 : 0);
-        return DeepNullReforged.id("textures/gui/deepnullscreen" + textureIndex + ".png");
-    }
-
-    public String displayTranslationKey() {
-        return "item." + DeepNullReforged.MODID + "." + deepNullId();
-    }
-
-    public String panelTranslationKey() {
-        return "item." + DeepNullReforged.MODID + "." + panelId();
-    }
-
-    public String dampNullTranslationKey() {
-        return "item." + DeepNullReforged.MODID + "." + dampNullId();
-    }
+    public int id() { return id; }
+    public int rows() { return rows; }
+    public int slots() { return rows * 9; }
+    public int itemCapacity() { return DeepNullConfig.getItemCapacity(this); }
+    public int fluidCapacity() { return DeepNullConfig.getFluidCapacity(this); }
+    public int tanks() { return DeepNullConfig.getDampNullTankCount(this); }
+    public int stoneRate() { return DeepNullConfig.getStoneGenerationRate(this); }
+    public int spongeLimit() { return DeepNullConfig.getSpongeAbsorbLimit(this); }
+    public Rarity rarity() { return rarity; }
+    public boolean creative() { return this == CREATIVE; }
+    public String deepNullId() { return "deep_null_" + id; }
+    public String dampNullId() { return "damp_null_" + id; }
+    public String panelId() { return "deep_null_panel_" + id; }
 
     public DeepNullTier next() {
-        return switch (this) {
-            case REDSTONE -> LAPIS;
-            case LAPIS -> IRON;
-            case IRON -> GOLD;
-            case GOLD -> DIAMOND;
-            case DIAMOND -> EMERALD;
-            default -> this;
-        };
+        if (this == REDSTONE) return LAPIS;
+        if (this == LAPIS) return IRON;
+        if (this == IRON) return GOLD;
+        if (this == GOLD) return DIAMOND;
+        if (this == DIAMOND) return EMERALD;
+        return this;
     }
 
     public static DeepNullTier byId(int id) {
         for (DeepNullTier tier : values()) {
-            if (tier.ordinalId == id) {
-                return tier;
-            }
+            if (tier.id == id) return tier;
         }
         return REDSTONE;
     }

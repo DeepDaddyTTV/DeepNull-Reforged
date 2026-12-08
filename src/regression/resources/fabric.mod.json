@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "deepnullreforged_regressions",
+  "version": "1.0.0",
+  "name": "DeepNull Reforged issue regressions",
+  "description": "Development-only registry-backed issue reproductions. Never packaged in the mod. Provides the night-config ids that Forge Config API Port nests, since development runs load night-config from the classpath.",
+  "environment": "*",
+  "provides": [
+    "com_electronwill_night-config_core",
+    "com_electronwill_night-config_toml"
+  ],
+  "entrypoints": {
+    "main": [
+      "dev.deepdaddyttv.deepnullreforged.regression.OpenIssueRegressions"
+    ]
+  },
+  "depends": {
+    "deepnullreforged": "*"
+  }
+}

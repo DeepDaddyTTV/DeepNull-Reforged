@@ -1,9 +1,6 @@
 plugins {
-    id 'java-library'
-    id 'eclipse'
-    id 'idea'
+    id 'fabric-loom' version "${fabric_loom_version}"
     id 'maven-publish'
-    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
 version = mod_version
@@ -13,98 +10,51 @@ base {
     archivesName = artifact_name
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(8)
-sourceCompatibility = JavaVersion.VERSION_1_8
-targetCompatibility = JavaVersion.VERSION_1_8
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+    mavenCentral()
+}
 
-// Forge-loaded issue reproductions are development-only, never packaged in the mod.
+// Registry-backed issue reproductions are development-only and never packaged in the mod.
 sourceSets {
     regression {
-        java.srcDirs = ['src/legacy/regression']
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
     }
 }
 
-minecraft {
-    mappings channel: mapping_channel, version: mapping_version
-    copyIdeResources = true
-
+loom {
     runs {
-        configureEach {
-            workingDirectory project.file('run')
-            property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'info'
-            // Optional mods ship SRG refmaps; development runs use official names.
-            property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemappingFile', file("$buildDir/createSrgToMcp/output.srg").absolutePath
-            mods {
-                deepnullreforged {
-                    source sourceSets.main
-                }
-            }
-        }
-
-        client { }
-
-        server {
-            args '--nogui'
-        }
-
-        data {
-            mods { deepnullreforged { source sourceSets.regression } }
-            workingDirectory project.file('run-data')
+        regression {
+            server()
+            configName = 'DeepNull Fabric Regressions'
+            runDir = 'run-regression'
+            source sourceSets.regression
             property 'deepnull.sourceResources', file('src/main/resources').absolutePath
             property 'deepnull.regressionReport', file("$buildDir/reports/legacy-issues.txt").absolutePath
-            args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+            ideConfigGenerated false
         }
     }
-}
-
-sourceSets {
-    main {
-        // The 1.21.1 implementation remains in-tree as the release reference.
-        // Forge 1.16.5 compiles the API-specific port from this source root.
-        java.srcDirs = ['src/legacy/java']
-        resources { srcDir 'src/generated/resources' }
-    }
-    test {
-        java.srcDirs = ['src/legacy/test']
-    }
-}
-
-repositories {
-    mavenCentral()
-    maven { url = 'https://maven.blamejared.com' }
-    maven { url = 'https://modmaven.dev/' }
-}
-
-def includeJeiRuntime = providers.gradleProperty('includeJeiRuntime').map(Boolean.&parseBoolean).orElse(false)
-def includeAe2Runtime = providers.gradleProperty('includeAe2Runtime').map(Boolean.&parseBoolean).orElse(false)
-def includeMekanismRuntime = providers.gradleProperty('includeMekanismRuntime').map(Boolean.&parseBoolean).orElse(false)
-
-configurations {
-    localRuntime
-    runtimeClasspath.extendsFrom localRuntime
 }
 
 dependencies {
-    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.officialMojangMappings()
 
-    compileOnly fg.deobf("mezz.jei:jei-1.16.5:${jei_version}:api")
-    compileOnly fg.deobf("appeng:appliedenergistics2:${ae2_version}")
-    compileOnly fg.deobf("mekanism:Mekanism:${mekanism_version}")
-    compileOnly 'org.jetbrains:annotations:24.1.0'
+    modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    modImplementation(include("maven.modrinth:forge-config-api-port:${forge_config_api_port_version}"))
+    modImplementation(include("teamreborn:energy:${team_reborn_energy_version}")) {
+        transitive = false
+    }
 
-    if (includeJeiRuntime.get()) {
-        localRuntime fg.deobf("mezz.jei:jei-1.16.5:${jei_version}")
-    }
-    if (includeAe2Runtime.get()) {
-        localRuntime fg.deobf("appeng:appliedenergistics2:${ae2_version}")
-    }
-    if (includeMekanismRuntime.get()) {
-        localRuntime fg.deobf("mekanism:Mekanism:${mekanism_version}")
-    }
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+    implementation 'com.electronwill.night-config:core:3.6.5'
+    implementation 'com.electronwill.night-config:toml:3.6.5'
 
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -112,80 +62,66 @@ dependencies {
     regressionImplementation 'org.mockito:mockito-core:4.11.0'
 }
 
-tasks.matching { it.name == 'runData' }.configureEach {
+tasks.named('runRegression').configure {
     dependsOn tasks.named('regressionClasses')
     doFirst { delete file("$buildDir/reports/legacy-issues.txt") }
     doLast {
         if (!file("$buildDir/reports/legacy-issues.txt").isFile()) {
-            throw new GradleException('Forge issue regressions did not complete')
+            throw new GradleException('Fabric issue regressions did not complete')
         }
     }
 }
 
 tasks.named('processResources', ProcessResources).configure {
     def replaceProperties = [
-            minecraft_version      : minecraft_version,
-            minecraft_version_range: minecraft_version_range,
-            forge_version          : forge_version,
-            forge_version_range    : forge_version_range,
-            loader_version_range   : loader_version_range,
-            mekanism_version_range : mekanism_version_range,
-            mod_id                 : mod_id,
-            mod_name               : mod_name,
-            mod_license            : mod_license,
-            mod_version            : mod_version,
-            mod_authors            : mod_authors,
-            mod_description        : mod_description
+            mod_id           : mod_id,
+            mod_name         : mod_name,
+            mod_license      : mod_license,
+            mod_version      : mod_version,
+            mod_authors      : mod_authors,
+            mod_description  : mod_description,
+            minecraft_version: minecraft_version,
+            min_loader_version: min_loader_version
     ]
     inputs.properties replaceProperties
-    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+    filesMatching(['fabric.mod.json']) {
         expand replaceProperties
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    sourceCompatibility = '1.8'
-    targetCompatibility = '1.8'
-    options.compilerArgs += ['-Xmaxerrs', '10000', '-Xmaxwarns', '10000']
+    options.release = java_version as int
+    options.compilerArgs += ['-Xmaxerrs', '10000']
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
 }
 
 tasks.named('test', Test).configure {
     useJUnitPlatform()
 }
 
-tasks.named('check').configure {
-    doLast {
-        if (fileTree("$buildDir/test-results/test").matching { include 'TEST-*.xml' }.isEmpty()) {
-            throw new GradleException('No regression test reports produced')
-        }
-    }
-}
-
 tasks.named('jar', Jar).configure {
     manifest {
         attributes(
-                'Specification-Title': artifact_name,
-                'Specification-Vendor': mod_authors,
-                'Specification-Version': '1',
                 'Implementation-Title': artifact_name,
                 'Implementation-Version': project.version,
                 'Implementation-Vendor': mod_authors
         )
     }
-    finalizedBy 'reobfJar'
 }
 
 publishing {
     publications {
         register('mavenJava', MavenPublication) {
-            artifact jar
+            from components.java
             artifactId = artifact_name
         }
     }
     repositories {
-        maven {
-            url "file://${project.projectDir}/repo"
-        }
+        maven { url "file://${project.projectDir}/repo" }
     }
 }

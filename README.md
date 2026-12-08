@@ -2,9 +2,9 @@
   <img src="./deepnull_media_logo_just_text.png" alt="DeepNull Reforged" width="960">
 </p>
 
-A Forge port of DeepNull Reforged `4.2.1` for Minecraft `1.16.5`, based only on the published `v4.2.1` release.
+A Fabric port of DeepNull Reforged for Minecraft `1.16.5`.
 
-> This branch is the `1.16.5` compatibility line. The original `1.21.1` implementation is retained in `src/main/java` as a release reference; Forge 1.16.5 compiles the API-specific implementation in `src/legacy/java`.
+> This branch is the Fabric `1.16.5` line. It shares its gameplay code with the Forge `1.16.5` branch and works toward parity with the `4.3.0` update on main.
 
 DeepNull Reforged keeps the original fast-access storage concept, then pushes it further with modern automation support, fluid handling, JEI integration, upgrades, configuration, in-game documentation, and a full companion fluid variant called the DampNull.
 
@@ -15,7 +15,7 @@ DeepNull Reforged keeps the original fast-access storage concept, then pushes it
 - [Downloads](#downloads)
 - [Installation](#installation)
 - [What It Does](#what-it-does)
-- [1.16.5 Compatibility](#1165-compatibility)
+- [Fabric 1.16.5 Compatibility](#fabric-1165-compatibility)
 - [Issues and Support](#issues-and-support)
 - [Wiki](#wiki)
 - [Building](#building)
@@ -37,21 +37,21 @@ The mod is built around:
 - upgrade-driven customization for storage, filtering, feeding, smelting, compression, transfer behavior, generation, and styling
 - companion documentation through both the GitHub wiki and optional GuideME integration
 
-## 1.16.5 Compatibility
+## Fabric 1.16.5 Compatibility
 
-The 1.16.5 port includes:
+The Fabric 1.16.5 port includes:
 
 - all released DeepNull, DampNull, panel, dock, workbench, synchronizer, and upgrade registry IDs
 - tiered portable item storage with extended integer stack counts, a six-row menu, direct selected-item use, matching-item auto-pickup, and Shift+wheel or middle-click selection
-- multi-tank DampNull fluid storage, fluid capability transfer, source pickup/placement, and Sponge Upgrade absorption
-- a dock that exposes the inserted Null's item, fluid, or energy capability to Forge-compatible automation
-- tier upgrades that preserve stored NBT, energy storage, auto-feeding, auto-smelting, 2x2/3x3 compression, stone/obsidian generation, synchronizer backup/restore, and JEI information/crafting integration
+- multi-tank DampNull fluid storage, source pickup/placement, transfer with other mods' tanks, and Sponge Upgrade absorption
+- a dock that exposes the inserted Null's items and fluids through Fabric's Transfer API, and Energy Upgrade storage through Team Reborn Energy (one unit counts as one FE)
+- tier upgrades that preserve stored NBT, energy storage, auto-feeding, auto-smelting, 2x2/3x3 compression, stone/obsidian generation, and synchronizer backup/restore
 - main-line hotkeys (all unbound by default): open the hotbar DeepNull, next/previous stored item, toggle HUD, per-Null auto-pickup, global auto-pickup, auto-feeding and auto-smelting; Shift+scroll and pick-block select stored items in either hand; and the selection HUD panel
 - per-slot extraction modes (Keep All, Keep 1 by default, Keep 16, Keep 64, Keep None, or a custom amount) and placement modes, cycled with Ctrl+Click and P+Click (right-click cycles back), Alt+Click to select, and coloured slot markers; docked Nulls hand automation everything in the default Keep 1 mode
-- client, common and server config files (`deepnullreforged-client.toml`, `deepnullreforged-common.toml`, and the per-world `serverconfig/deepnullreforged-server.toml`) with the main-line feature toggles and per-tier capacity, tank, energy, generator and sponge values
-- Java 8 and Forge `36.2.42` compatibility
+- client, common and server config files (`deepnullreforged-client.toml`, `deepnullreforged-common.toml`, and the per-world `serverconfig/deepnullreforged-server.toml`) with the main-line feature toggles and per-tier capacity, tank, energy, generator and sponge values, through the bundled Forge Config API Port
+- Java 8, Fabric Loader `0.14` or newer, and Fabric API
 
-Minecraft 1.16.5 has no GuideME release, and the 1.21.1 Mekanism chemical, AE2-aware crafting-transfer, workbench styling, and cross-dimensional Ender mirroring implementations do not have direct API equivalents in this branch. Their item IDs and recipes remain present for pack/world compatibility; the standard Forge item/fluid/energy dock capabilities remain available.
+Minecraft 1.16.5 has no GuideME release, Mekanism and JEI are not available on Fabric 1.16.5, and the Mekanism chemical, AE2-aware crafting-transfer, workbench styling, and cross-dimensional Ender mirroring implementations are not part of this branch yet. Their item IDs remain present for pack/world compatibility.
 
 ## Project Links
 
@@ -72,8 +72,8 @@ Stable builds are published on:
 ## Installation
 
 1. Install Minecraft `1.16.5`.
-2. Install Forge `36.2.42`.
-3. Place the downloaded `deepnull-reforged-*.jar` file in your `minecraft/mods/` folder.
+2. Install Fabric Loader `0.14` or newer and Fabric API.
+3. Place the downloaded `deepnull-reforged-fabric-1.16.5-*.jar` file in your `minecraft/mods/` folder.
 
 ## What It Does
 
@@ -194,13 +194,19 @@ The full user-facing documentation is available on the GitHub wiki:
 This branch targets:
 
 - Minecraft `1.16.5`
-- Forge `36.2.42`
-- Java `8`
+- Fabric Loader `0.16.14` (mod requires `0.14` or newer) and Fabric API `0.42.0+1.16`
+- Java `8` for the mod; Gradle and Loom run on JDK `21`
 
-Build with:
+Build and run the unit tests with:
 
 ```bash
 ./gradlew build
+```
+
+Run the registry-backed issue regressions (a headless launch that exits when the checks finish) with:
+
+```bash
+./gradlew runRegression
 ```
 
 The built jar is written to `build/libs/`.

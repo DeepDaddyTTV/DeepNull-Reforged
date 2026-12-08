@@ -1,59 +1,147 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
-import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
+import dev.deepdaddyttv.deepnullreforged.capability.DampNullFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
-import dev.deepdaddyttv.deepnullreforged.inventory.StoredChemical;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.FluidState;
+import dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidActionResult;
+import dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidStack;
+import dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidUtil;
+import dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler;
 
+import javax.annotation.Nullable;
 import java.util.List;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.Queue;
+import java.util.Set;
 
-public class DampNullItem extends DeepNullItem {
+public class DampNullItem extends Item {
+    private final DeepNullTier tier;
+
     public DampNullItem(DeepNullTier tier, Properties properties) {
-        super(tier, properties);
+        super(properties);
+        this.tier = tier;
+    }
+
+    public DeepNullTier getTier() { return tier; }
+
+    public DampNullFluidHandler createHandler(ItemStack stack) {
+        return new DampNullFluidHandler(stack, tier);
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        DeepNullInventory inventory = new DeepNullInventory(tier(), stack, context.registries(), null);
-        tooltipComponents.add(Component.translatable("dn.number_of_tanks.desc")
-                .append(Component.literal(": " + tier().dampNullTankCount()).withStyle(ChatFormatting.GRAY)));
-        String capacity = tier().creative() ? Component.translatable("dn.infinite.desc").getString() : Integer.toString(tier().fluidCapacity() / 1000);
-        tooltipComponents.add(Component.literal(capacity + " ")
-                .append(Component.translatable("dn.buckets_per_tank.desc"))
-                .withStyle(ChatFormatting.GRAY));
-        if (inventory.hasAnyFluid()) {
-            tooltipComponents.add(Component.translatable("dn.fluid.desc")
-                    .append(": ")
-                    .append(inventory.getSelectedFluid().getHoverName())
-                    .withStyle(ChatFormatting.GRAY));
-        } else if (inventory.hasAnyChemical()) {
-            StoredChemical selectedChemical = inventory.getSelectedChemical();
-            if (!selectedChemical.isEmpty()) {
-                tooltipComponents.add(Component.translatable("dn.chemical.desc")
-                        .append(": ")
-                        .append(selectedChemical.getHoverName())
-                        .withStyle(ChatFormatting.GRAY));
+    public InteractionResult useOn(UseOnContext context) {
+        Player player = context.getPlayer();
+        if (player == null) return InteractionResult.PASS;
+        IFluidHandler external = FluidUtil.getFluidHandler(context.getLevel(), context.getClickedPos(),
+                context.getClickedFace());
+        if (external == null) return InteractionResult.PASS;
+        if (context.getLevel().isClientSide) return InteractionResult.SUCCESS;
+        // Generic bucket interaction discards the filled copy for creative players.
+        // Persistent storage must transfer against the live held stack on the server.
+        DampNullFluidHandler storage = createHandler(context.getItemInHand());
+        if (!FluidUtil.tryFluidTransfer(storage, external, Integer.MAX_VALUE, true).isEmpty()
+                || !FluidUtil.tryFluidTransfer(external, storage, Integer.MAX_VALUE, true).isEmpty())
+            return InteractionResult.CONSUME;
+        return InteractionResult.PASS;
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level world, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        BlockHitResult hit = getPlayerPOVHitResult(world, player, ClipContext.Fluid.SOURCE_ONLY);
+        if (!world.isClientSide) {
+            if (DeepNullConfig.isSpongeUpgradeEnabled()
+                    && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData.hasUpgrade(stack, "sponge_upgrade")) {
+                int absorbed = absorbSources(world, hit.getBlockPos(), createHandler(stack));
+                if (absorbed > 0) return InteractionResultHolder.success(stack);
+            }
+            FluidActionResult pickedUp = FluidUtil.tryPickUpFluid(stack, player, world, hit.getBlockPos(), hit.getDirection(), createHandler(stack));
+            if (pickedUp.isSuccess()) {
+                player.setItemInHand(hand, pickedUp.getResult());
+                return InteractionResultHolder.success(pickedUp.getResult());
+            }
+
+            DampNullFluidHandler handler = createHandler(stack);
+            FluidStack selected = handler.drain(1000, dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler.FluidAction.SIMULATE);
+            if (!selected.isEmpty() && FluidUtil.tryPlaceFluid(player, world, hand, hit.getBlockPos().relative(hit.getDirection()), handler, selected)) {
+                return InteractionResultHolder.success(stack);
             }
         }
-        if (inventory.hasStoneGeneratorUpgrade()) {
-            tooltipComponents.add(Component.translatable("item.deepnullreforged.stone_generator_upgrade")
-                    .append(": ")
-                    .append(inventory.getStoneGeneratorVariant().displayName())
-                    .withStyle(ChatFormatting.GRAY));
-        } else if (inventory.hasObsidianGeneratorUpgrade()) {
-            tooltipComponents.add(Component.translatable("item.deepnullreforged.obsidian_generator_upgrade")
-                    .withStyle(ChatFormatting.GRAY));
+        return InteractionResultHolder.sidedSuccess(stack, world.isClientSide);
+    }
+
+    private int absorbSources(Level world, net.minecraft.core.BlockPos origin, DampNullFluidHandler handler) {
+        Queue<net.minecraft.core.BlockPos> queue = new ArrayDeque<net.minecraft.core.BlockPos>();
+        Set<Long> visited = new HashSet<Long>();
+        queue.add(origin);
+        int absorbed = 0;
+        while (!queue.isEmpty() && absorbed < tier.spongeLimit()) {
+            net.minecraft.core.BlockPos pos = queue.remove();
+            if (!visited.add(pos.asLong()) || pos.distManhattan(origin) > 8) continue;
+            FluidState state = world.getFluidState(pos);
+            if (!state.isEmpty() && state.isSource()) {
+                FluidStack fluid = new FluidStack(state.getType(), 1000);
+                boolean fits = handler.fill(fluid, dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler.FluidAction.SIMULATE) == 1000;
+                // A full matching tank still clears the source when voiding is enabled.
+                boolean voidable = !fits && DeepNullConfig.voidFullFluidsOnSponge() && handler.containsFluid(fluid);
+                if (fits || voidable) {
+                    if (fits) handler.fill(fluid, dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler.FluidAction.EXECUTE);
+                    world.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+                    absorbed++;
+                }
+            }
+            for (Direction direction : Direction.values()) queue.add(pos.relative(direction));
         }
-        if (inventory.hasSpongeUpgrade()) {
-            tooltipComponents.add(Component.translatable("item.deepnullreforged.sponge_upgrade")
-                    .withStyle(ChatFormatting.GRAY));
+        return absorbed;
+    }
+
+    @Override
+    public net.minecraft.world.item.Rarity getRarity(ItemStack stack) { return tier.rarity(); }
+
+    @Override
+    public boolean isFoil(ItemStack stack) { return tier.creative(); }
+
+    @Override
+    public void appendHoverText(ItemStack stack, @Nullable Level world, List<Component> tooltip, TooltipFlag flag) {
+        // Main-line tooltip: tank count, per-tank capacity, current fluid and generator/sponge upgrades.
+        tooltip.add(new TranslatableComponent("dn.number_of_tanks.desc")
+                .append(new TextComponent(": " + tier.tanks()).withStyle(ChatFormatting.GRAY)));
+        String capacity = tier.creative() ? new TranslatableComponent("dn.infinite.desc").getString() : Integer.toString(tier.fluidCapacity() / 1000);
+        tooltip.add(new TextComponent(capacity + " ").append(new TranslatableComponent("dn.buckets_per_tank.desc")).withStyle(ChatFormatting.GRAY));
+        DampNullFluidHandler handler = createHandler(stack);
+        for (int tank = 0; tank < handler.getTanks(); tank++) {
+            FluidStack fluid = handler.getFluidInTank(tank);
+            if (!fluid.isEmpty()) {
+                tooltip.add(new TranslatableComponent("dn.fluid.desc").append(": ").append(fluid.getDisplayName()).withStyle(ChatFormatting.GRAY));
+                break;
+            }
         }
-        if (inventory.hasGasUpgrade()) {
-            tooltipComponents.add(Component.translatable("item.deepnullreforged.gas_upgrade")
-                    .withStyle(ChatFormatting.GRAY));
+        for (String id : new String[]{"stone_generator_upgrade", "obsidian_generator_upgrade", "sponge_upgrade", "gas_upgrade"}) {
+            if (DeepNullData.hasUpgrade(stack, id)) {
+                tooltip.add(new TranslatableComponent("item.deepnullreforged." + id).withStyle(ChatFormatting.GRAY));
+            }
         }
     }
 }

@@ -1,72 +1,67 @@
 package dev.deepdaddyttv.deepnullreforged.capability;
 
-import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
-import net.neoforged.neoforge.energy.IEnergyStorage;
-import org.jetbrains.annotations.Nullable;
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import net.minecraft.world.item.ItemStack;
+import dev.deepdaddyttv.deepnullreforged.platform.energy.IEnergyStorage;
 
-import java.util.function.Supplier;
+public class DeepNullEnergyStorage implements IEnergyStorage {
+    private static final String ENERGY = "DeepNullEnergy";
+    private final ItemStack owner;
+    private final DeepNullTier tier;
 
-public final class DeepNullEnergyStorage implements IEnergyStorage {
-    private final Supplier<@Nullable DeepNullInventory> inventorySupplier;
-
-    public DeepNullEnergyStorage(DeepNullInventory inventory) {
-        this(() -> inventory);
+    public DeepNullEnergyStorage(ItemStack owner, DeepNullTier tier) {
+        this.owner = owner;
+        this.tier = tier;
     }
 
-    public DeepNullEnergyStorage(Supplier<@Nullable DeepNullInventory> inventorySupplier) {
-        this.inventorySupplier = inventorySupplier;
+    private boolean deep() {
+        return DeepNullData.hasUpgrade(owner, "deep_energy_upgrade");
+    }
+
+    private int capacity() {
+        if (tier.creative()) return Integer.MAX_VALUE;
+        return deep() ? DeepNullConfig.getDeepEnergyCapacity(tier) : DeepNullConfig.getEnergyCapacity(tier);
+    }
+
+    private int transfer() {
+        if (tier.creative()) return Integer.MAX_VALUE;
+        return deep() ? DeepNullConfig.getDeepEnergyTransfer(tier) : DeepNullConfig.getEnergyTransfer(tier);
     }
 
     @Override
     public int receiveEnergy(int maxReceive, boolean simulate) {
-        DeepNullInventory inventory = currentInventory();
-        if (inventory == null) {
-            return 0;
-        }
-        return inventory.receiveEnergy(maxReceive, simulate);
+        if (!DeepNullData.hasUpgrade(owner, "energy_upgrade")) return 0;
+        if (tier.creative()) return maxReceive;
+        int received = Math.min(transfer(), Math.min(maxReceive, capacity() - getEnergyStored()));
+        if (!simulate && received > 0) owner.getOrCreateTag().putInt(ENERGY, getEnergyStored() + received);
+        return received;
     }
 
     @Override
     public int extractEnergy(int maxExtract, boolean simulate) {
-        DeepNullInventory inventory = currentInventory();
-        if (inventory == null) {
-            return 0;
-        }
-        return inventory.extractEnergy(maxExtract, simulate);
+        if (!DeepNullData.hasUpgrade(owner, "energy_upgrade")) return 0;
+        if (tier.creative()) return maxExtract;
+        int extracted = Math.min(transfer(), Math.min(maxExtract, getEnergyStored()));
+        if (!simulate && extracted > 0) owner.getOrCreateTag().putInt(ENERGY, getEnergyStored() - extracted);
+        return extracted;
     }
 
     @Override
     public int getEnergyStored() {
-        DeepNullInventory inventory = currentInventory();
-        return inventory == null ? 0 : inventory.getEnergyStored();
+        if (tier.creative() && DeepNullData.hasUpgrade(owner, "energy_upgrade")) return Integer.MAX_VALUE;
+        return Math.min(owner.getOrCreateTag().getInt(ENERGY), capacity());
     }
 
     @Override
     public int getMaxEnergyStored() {
-        DeepNullInventory inventory = currentInventory();
-        return inventory == null ? 0 : inventory.getEnergyCapacity();
+        return DeepNullData.hasUpgrade(owner, "energy_upgrade") ? capacity() : 0;
     }
 
     @Override
-    public boolean canExtract() {
-        DeepNullInventory inventory = currentInventory();
-        if (inventory == null) {
-            return false;
-        }
-        return inventory.hasEnergyUpgrade() && inventory.getEnergyTransferRate() > 0;
-    }
+    public boolean canExtract() { return true; }
 
     @Override
-    public boolean canReceive() {
-        DeepNullInventory inventory = currentInventory();
-        if (inventory == null) {
-            return false;
-        }
-        return inventory.hasEnergyUpgrade() && inventory.getEnergyTransferRate() > 0;
-    }
-
-    private @Nullable DeepNullInventory currentInventory() {
-        DeepNullInventory inventory = inventorySupplier.get();
-        return inventory != null && inventory.hasEnergyUpgrade() ? inventory : null;
-    }
+    public boolean canReceive() { return true; }
 }
