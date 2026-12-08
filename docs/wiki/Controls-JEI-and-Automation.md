@@ -14,7 +14,7 @@ This page covers controls, transfer behavior, JEI, EMI and REI integration, and 
 - `Middle Click`: select a matching stored block when possible
 - `Alt + Click`: set selected slot in the GUI
 - `Alt + Arrow`: move items around in the GUI
-- `Ctrl + Click`: cycle extraction mode
+- `Ctrl + Click`: cycle extraction mode. A slot keeps its extraction mode after it empties, so the next item put there gets the same setting
 - `P + Click`: cycle placement mode
 
 ## DampNull Controls
