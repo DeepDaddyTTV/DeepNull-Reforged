@@ -51,6 +51,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidActionResult;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
+import org.jetbrains.annotations.Nullable;
 import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -334,7 +335,7 @@ public class DeepNullItem extends Item {
             autoFeedPlayer(player, inventory);
         }
         if (!inventory.isFluidOnly() && inventory.hasStoneworksUpgrade() && level.getGameTime() % 20L == Math.floorMod(slotId, 20)) {
-            inventory.runStoneworksCycle(hasWaterDampNull(player));
+            inventory.runStoneworksCycle(carriedStoneworksWater(player));
         }
         if (inventory.isFluidOnly()) {
             if (inventory.hasStoneGeneratorUpgrade() && level.getGameTime() % 20L == Math.floorMod(slotId, 20)) {
@@ -417,7 +418,26 @@ public class DeepNullItem extends Item {
         return FluidUtil.getFluidHandler(selectedStack.copyWithCount(1)).isPresent();
     }
 
-    private static boolean hasWaterDampNull(Player player) {
+    /** Water for Stoneworks clay, drawn from a carried water DampNull. */
+    private static DeepNullInventory.StoneworksWater carriedStoneworksWater(Player player) {
+        return new DeepNullInventory.StoneworksWater() {
+            @Override
+            public boolean has(int amount) {
+                return carriedWaterDampNull(player, amount) != null;
+            }
+
+            @Override
+            public void use(int amount) {
+                DeepNullInventory damp = carriedWaterDampNull(player, amount);
+                if (damp != null) {
+                    damp.drainFluid(new FluidStack(Fluids.WATER, amount), false);
+                    player.getInventory().setChanged();
+                }
+            }
+        };
+    }
+
+    private static @Nullable DeepNullInventory carriedWaterDampNull(Player player, int amount) {
         Inventory inventory = player.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack candidate = inventory.getItem(slot);
@@ -425,11 +445,11 @@ public class DeepNullItem extends Item {
                 continue;
             }
             DeepNullInventory dampInventory = new DeepNullInventory(dampNullItem.tier(), candidate, player.level().registryAccess(), null);
-            if (dampInventory.containsFluidAmountAtLeast(Fluids.WATER, FluidType.BUCKET_VOLUME)) {
-                return true;
+            if (dampInventory.containsFluidAmountAtLeast(Fluids.WATER, amount)) {
+                return dampInventory;
             }
         }
-        return false;
+        return null;
     }
 
     private static InteractionResult tryUseStoredConsumable(
