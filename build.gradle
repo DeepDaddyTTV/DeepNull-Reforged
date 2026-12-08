@@ -34,6 +34,7 @@ repositories {
 }
 
 def includeEmiRuntime = providers.gradleProperty("includeEmiRuntime").map(Boolean.&parseBoolean).orElse(false)
+def includeAe2Runtime = providers.gradleProperty("includeAe2Runtime").map(Boolean.&parseBoolean).orElse(false)
 def includeTrinketsRuntime = providers.gradleProperty("includeTrinketsRuntime").map(Boolean.&parseBoolean).orElse(false)
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
@@ -108,6 +109,10 @@ dependencies {
     // Trinkets bundles Cardinal Components; its API types are needed to compile against TrinketComponent.
     modCompileOnly("dev.onyxstudios.cardinal-components-api:cardinal-components-base:${cardinal_components_version}") { transitive = false }
     modCompileOnly("dev.onyxstudios.cardinal-components-api:cardinal-components-entity:${cardinal_components_version}") { transitive = false }
+    modCompileOnly("maven.modrinth:ae2:${ae2_version}") { transitive = false }
+    if (includeAe2Runtime.get()) {
+        modLocalRuntime "maven.modrinth:ae2:${ae2_version}"
+    }
     if (includeEmiRuntime.get()) {
         modLocalRuntime "maven.modrinth:emi:${emi_version}"
     }
