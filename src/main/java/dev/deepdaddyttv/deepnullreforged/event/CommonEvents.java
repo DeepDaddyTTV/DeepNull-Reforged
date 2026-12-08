@@ -17,7 +17,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 
 public final class CommonEvents {
-    private static final int THROWN_ITEM_PICKUP_DELAY_TICKS = 20 * 10;
+    private static final int THROWN_ITEM_PICKUP_DELAY_TICKS = 20 * 5;
 
     @SubscribeEvent
     public void onItemToss(ItemTossEvent event) {

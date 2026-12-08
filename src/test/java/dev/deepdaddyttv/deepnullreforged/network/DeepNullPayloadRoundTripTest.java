@@ -21,7 +21,7 @@ class DeepNullPayloadRoundTripTest {
     void extractionEditPacketsRoundTripEveryField() {
         DeepNullPayloads.ExtractionEditBeginPayload begin = new DeepNullPayloads.ExtractionEditBeginPayload(7, 22L, 4, true);
         DeepNullPayloads.ExtractionEditSetPayload set = new DeepNullPayloads.ExtractionEditSetPayload(7, 22L, 6, 37);
-        DeepNullPayloads.ExtractionEditResultPayload result = new DeepNullPayloads.ExtractionEditResultPayload(7, 22L, 2, true);
+        DeepNullPayloads.ExtractionEditResultPayload result = new DeepNullPayloads.ExtractionEditResultPayload(7, 22L, 0, true, 6, 7);
 
         assertEquals(begin, roundTrip(DeepNullPayloads.ExtractionEditBeginPayload.STREAM_CODEC, begin));
         assertEquals(set, roundTrip(DeepNullPayloads.ExtractionEditSetPayload.STREAM_CODEC, set));

@@ -41,14 +41,16 @@ DampNulls are the fluid-storage half of the mod. They store fluids by tank, can 
 
 ## Tier Breakdown
 
+These are the default tank counts and capacities. Servers can configure different values.
+
 | Tier | Tanks | Capacity Per Tank |
 | --- | ---: | ---: |
-| Redstone | 9 | 8,000 mB |
-| Lapis | 9 | 16,000 mB |
-| Iron | 9 | 32,000 mB |
-| Gold | 18 | 64,000 mB |
-| Diamond | 18 | 128,000 mB |
-| Emerald | 18 | 256,000 mB |
+| Redstone | 9 | 16,000 mB |
+| Lapis | 9 | 32,000 mB |
+| Iron | 9 | 64,000 mB |
+| Gold | 18 | 128,000 mB |
+| Diamond | 18 | 256,000 mB |
+| Emerald | 18 | 512,000 mB |
 | Creative | 18 | Infinite-style behavior |
 
 ## Upgrade Access By Tier

@@ -17,6 +17,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
@@ -32,6 +33,7 @@ public final class ClientGameEvents {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
+        FullscreenTransition.tick(minecraft);
         Player player = minecraft.player;
         if (player == null) {
             DeepNullHudState.clear();
@@ -215,22 +217,16 @@ public final class ClientGameEvents {
         ClientDeepNullJeiSession.clear();
     }
 
-    @SubscribeEvent
-    public static void onDeepNullMiddleClick(ScreenEvent.MouseButtonPressed.Pre event) {
-        if (!ClientModEvents.isTertiaryGuiButton(event.getButton()) || !(event.getScreen() instanceof DeepNullScreen screen)) {
-            return;
-        }
-        if (screen.handleBlockedMiddleClick(event.getMouseX(), event.getMouseY())) {
-            event.setCanceled(true);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onDeepNullMiddleRelease(ScreenEvent.MouseButtonReleased.Pre event) {
-        if (!ClientModEvents.isTertiaryGuiButton(event.getButton()) || !(event.getScreen() instanceof DeepNullScreen screen)) {
-            return;
-        }
-        if (screen.handleBlockedMiddleRelease(event.getMouseX(), event.getMouseY())) {
+    // Inventory sorters can consume the raw press before NeoForge dispatches screen events.
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onStorageMouseButton(InputEvent.MouseButton.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getOverlay() != null || !(mc.screen instanceof DeepNullScreen screen)
+                || !ClientModEvents.isTertiaryGuiButton(event.getButton())) return;
+        double x = mc.mouseHandler.getScaledXPos(mc.getWindow());
+        double y = mc.mouseHandler.getScaledYPos(mc.getWindow());
+        if (event.getAction() == org.lwjgl.glfw.GLFW.GLFW_PRESS
+                ? screen.captureTertiaryClick(x, y) : screen.releaseTertiaryClick()) {
             event.setCanceled(true);
         }
     }

@@ -26,6 +26,10 @@ public final class TransferCapabilityAdapters {
         return new ItemHandlerResourceBridge(handler);
     }
 
+    public static ResourceHandler<ItemResource> item(IItemHandlerModifiable handler, Consumer<TransactionContext> snapshot) {
+        return new ItemHandlerResourceBridge(handler, snapshot);
+    }
+
     public static <S> ResourceHandler<FluidResource> fluid(
             DeepNullInventory inventory,
             Supplier<S> snapshotSource,
@@ -105,9 +109,16 @@ public final class TransferCapabilityAdapters {
 
     private static final class ItemHandlerResourceBridge extends SnapshotJournal<NonNullList<ItemStack>> implements ResourceHandler<ItemResource> {
         private final IItemHandlerModifiable handler;
+        private final Consumer<TransactionContext> snapshot;
 
         private ItemHandlerResourceBridge(IItemHandlerModifiable handler) {
             this.handler = handler;
+            this.snapshot = this::updateSnapshots;
+        }
+
+        private ItemHandlerResourceBridge(IItemHandlerModifiable handler, Consumer<TransactionContext> snapshot) {
+            this.handler = handler;
+            this.snapshot = snapshot;
         }
 
         @Override
@@ -147,7 +158,7 @@ public final class TransferCapabilityAdapters {
             if (!isValid(slot, resource) || maxAmount <= 0) {
                 return 0;
             }
-            updateSnapshots(transaction);
+            snapshot.accept(transaction);
             ItemStack remainder = handler.insertItem(slot, resource.toStack(maxAmount), false);
             return maxAmount - remainder.getCount();
         }
@@ -163,7 +174,7 @@ public final class TransferCapabilityAdapters {
                 return 0;
             }
 
-            updateSnapshots(transaction);
+            snapshot.accept(transaction);
             return handler.extractItem(slot, maxAmount, false).getCount();
         }
 

@@ -3094,6 +3094,11 @@ public class DeepNullInventory extends ItemStackHandler {
         return upgradeHandler.getStackInSlot(DeepNullUpgradeType.ENDER.slot());
     }
 
+    public void snapshotLinkedStorage(net.neoforged.neoforge.transfer.transaction.TransactionContext tx) {
+        LinkedDockSource source = resolveLinkedDockSource(false);
+        if (source != null) source.dock().snapshotItemStorage(tx);
+    }
+
     private @Nullable LinkedDockSource resolveLinkedDockSource(boolean clearInvalidLink) {
         ItemStack enderUpgrade = getEnderUpgradeStack();
         EnderUpgradeItem.LinkData link = EnderUpgradeItem.getLink(enderUpgrade);
