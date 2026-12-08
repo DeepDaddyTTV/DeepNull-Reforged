@@ -22,6 +22,48 @@ OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "_site"
 REPO = "https://github.com/DeepDaddyTTV/DeepNull-Reforged"
 BRANCH = "26.1"
 
+# Loader and Minecraft version pairs the wiki covers. The first one is the default.
+EDITIONS = [
+    ("neoforge", "26.1"), ("neoforge", "1.21.1"),
+    ("forge", "1.20.1"), ("forge", "1.19.2"), ("forge", "1.18.2"), ("forge", "1.16.5"),
+    ("fabric", "26.1"), ("fabric", "1.21.1"), ("fabric", "1.16.5"),
+]
+LOADER_NAMES = {"neoforge": "NeoForge", "forge": "Forge", "fabric": "Fabric"}
+
+# A blockquote that starts with [!edition tokens] only shows for matching editions.
+# Tokens: a loader (fabric), a Minecraft version (1.16.5), or both (forge-1.20.1). A leading ! excludes.
+EDITION_NOTE = re.compile(r"<blockquote>\s*<p>\[!edition ([^\]]+)\]\s*", re.S)
+
+
+def edition_label(tokens):
+    def one(t):
+        neg = t.startswith("!")
+        t = t.lstrip("!")
+        if "-" in t:
+            loader, mc = t.split("-", 1)
+            name = f"{LOADER_NAMES.get(loader, loader)} {mc}"
+        else:
+            name = LOADER_NAMES.get(t, t)
+        return ("Not on " if neg else "") + name
+    return ", ".join(one(t) for t in tokens)
+
+
+def edition_notes(body):
+    def fix(m):
+        tokens = m.group(1).split()
+        return (f'<blockquote class="ed" data-ed="{html.escape(" ".join(tokens))}">'
+                f'<span class="ed-tag">{html.escape(edition_label(tokens))}</span><p>')
+    return EDITION_NOTE.sub(fix, body)
+
+
+def edition_switch():
+    loaders = "".join(f'<button type="button" data-loader="{k}">{v}</button>' for k, v in LOADER_NAMES.items())
+    return (f'<div class="edswitch" role="group" aria-label="Loader and Minecraft version">'
+            f'<div class="seg" role="group" aria-label="Loader">{loaders}</div>'
+            f'<select aria-label="Minecraft version"></select>'
+            f'<label class="all"><input type="checkbox"> Show all versions</label></div>')
+
+
 TIERS = ["redstone", "lapis", "iron", "gold", "diamond", "emerald", "creative"]
 
 # Page icon: a texture under textures/item, or a composed Null shell.
@@ -52,6 +94,7 @@ ICONS = {
     "Config-and-Settings": "null:deepnull:creative",
     "Docking-Station": "null:dampnull:lapis",
     "Null-Workbench": "null:deepnull:gold",
+    "Versions-and-Loaders": "null:deepnull:diamond",
 }
 
 # Old slugs that only say "this page has moved".
@@ -209,8 +252,11 @@ def main():
         src = src[m.end():] if m else src
         if is_home:
             src = re.sub(r"^\s*!\[[^\]]*\]\(images/home\.gif\)\s*", "", src)
+        # Keep neighbouring version notes apart; Markdown would join them into one quote.
+        src = re.sub(r"\n\s*\n(?=> \[!edition )", "\n\n<!-- -->\n\n", src)
         body, toc = render_md(src)
         body = rewrite_links(body, rel)
+        body = edition_notes(body)
         body = body.replace("<table>", '<div class="tbl"><table>').replace("</table>", "</table></div>")
         for name, _, colour in TIER_INFO:
             body = body.replace(f"<td>{name}</td>", f'<td data-tier style="--tc:{colour}">{name}</td>')
@@ -243,12 +289,14 @@ def main():
         page_html = (template
                      .replace("{{title}}", html.escape(title))
                      .replace("{{doctitle}}", "DeepNull Reforged Wiki" if is_home else f"{html.escape(title)} · DeepNull Reforged Wiki")
+                     .replace("{{editions}}", html.escape(json.dumps(EDITIONS, separators=(",", ":"))))
                      .replace("{{rel}}", rel)
                      .replace("{{bodyclass}}", "home" if is_home else "page")
                      .replace("{{nav}}", "".join(navhtml))
                      .replace("{{toc}}", f'<nav class="toc" aria-label="On this page"><b>On this page</b><ul>{tochtml}</ul></nav>' if tochtml and not is_home else "")
                      .replace("{{hero}}", hero(rel, version, mc) if is_home else "")
                      .replace("{{hicon}}", head_icon)
+                     .replace("{{edswitch}}", edition_switch())
                      .replace("{{content}}", body)
                      .replace("{{pager}}", pager)
                      .replace("{{edit}}", f"{REPO}/blob/{BRANCH}/docs/wiki/{slug}.md")
@@ -264,7 +312,7 @@ def main():
     (OUT / "search.json").write_text(json.dumps(index, separators=(",", ":")))
     base = os.environ.get("SITE_BASE", "/DeepNull-Reforged/")
     nf = (template.replace("{{title}}", "Page not found").replace("{{doctitle}}", "Page not found · DeepNull Reforged Wiki")
-          .replace("{{rel}}", base).replace("{{bodyclass}}", "page").replace("{{hero}}", "").replace("{{hicon}}", "")
+          .replace("{{editions}}", html.escape(json.dumps(EDITIONS, separators=(",", ":")))).replace("{{rel}}", base).replace("{{bodyclass}}", "page").replace("{{hero}}", "").replace("{{hicon}}", "").replace("{{edswitch}}", "")
           .replace("{{toc}}", "").replace("{{pager}}", "").replace("{{repo}}", REPO)
           .replace("{{version}}", html.escape(version)).replace("{{mc}}", html.escape(mc))
           .replace("{{edit}}", f"{REPO}/issues")
