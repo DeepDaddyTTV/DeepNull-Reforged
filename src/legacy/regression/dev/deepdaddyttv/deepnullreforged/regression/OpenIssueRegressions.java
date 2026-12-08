@@ -108,6 +108,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "workbench/shift-click fills the open tab's slots", this::workbenchTabShiftClick);
         check(failures, "storage/swap, merge, sort, clear, select and cycle shortcuts", this::storageShortcuts);
         check(failures, "storage/custom extraction editor sets, applies to all and undoes", this::extractionEditor);
+        check(failures, "dock/Shift-right-click with a held item takes the docked Null back", this::dockSneakRetrieve);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
         java.nio.file.Files.createDirectories(report.getParent());
@@ -1038,6 +1039,30 @@ public final class OpenIssueRegressions implements IDataProvider {
                 && edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.simple(id, 3, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.INVALIDATE)).success
                 && !edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.set(id, 3, ItemExtractionMode.KEEP_64, 0)).success,
                 "an invalidated edit still applied");
+    }
+
+    private void dockSneakRetrieve() {
+        PlayerEntity player = player();
+        World level = mock(World.class);
+        player.level = level;
+        DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+        when(level.getBlockEntity(BlockPos.ZERO)).thenReturn(dock);
+        when(player.getCommandSenderWorld()).thenReturn(level);
+        when(player.isShiftKeyDown()).thenReturn(true);
+        when(player.getItemInHand(Hand.MAIN_HAND)).thenReturn(new ItemStack(Items.IRON_PICKAXE));
+        net.minecraft.util.math.BlockRayTraceResult hit = new net.minecraft.util.math.BlockRayTraceResult(
+                net.minecraft.util.math.vector.Vector3d.ZERO, net.minecraft.util.Direction.UP, BlockPos.ZERO, false);
+        net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock empty =
+                new net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, Hand.MAIN_HAND, BlockPos.ZERO, hit);
+        new dev.deepdaddyttv.deepnullreforged.DeepNullEvents().onSneakUseDock(empty);
+        require(empty.getUseBlock() == net.minecraftforge.eventbus.api.Event.Result.DEFAULT, "an empty dock took a sneak-use from a held item");
+        dock.insertNull(new ItemStack(ModContent.DEEP_NULLS[2].get()));
+        net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock loaded =
+                new net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, Hand.MAIN_HAND, BlockPos.ZERO, hit);
+        new dev.deepdaddyttv.deepnullreforged.DeepNullEvents().onSneakUseDock(loaded);
+        require(loaded.getUseBlock() == net.minecraftforge.eventbus.api.Event.Result.ALLOW, "sneak-use with a held item skipped the loaded dock");
+        ModContent.DEEP_NULL_DOCK.get().use(ModContent.DEEP_NULL_DOCK.get().defaultBlockState(), level, BlockPos.ZERO, player, Hand.MAIN_HAND, hit);
+        require(dock.getNull().isEmpty(), "sneak-use with a pickaxe left the Null in the dock");
     }
 
 }
