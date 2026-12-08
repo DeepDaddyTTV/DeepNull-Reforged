@@ -202,6 +202,11 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
     }
 
     public boolean applyStyleColors(int frameColor, int glassColor) {
+        return applyStyleColors(frameColor, glassColor, null);
+    }
+
+    /** Applies colours, and a glass variant when a style item is in its slot. The item replaced is handed back. */
+    public boolean applyStyleColors(int frameColor, int glassColor, @Nullable net.minecraft.entity.player.PlayerEntity player) {
         ItemStack input = items.getStackInSlot(NULL_SLOT);
         if (!DeepNullStyle.isNull(input)) return false;
         ItemStack modifier = items.getStackInSlot(STYLE_MODIFIER_SLOT);
@@ -213,6 +218,8 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
             ItemStack remaining = modifier.copy();
             remaining.shrink(1);
             items.setStackInSlot(STYLE_MODIFIER_SLOT, remaining.isEmpty() ? ItemStack.EMPTY : remaining);
+            refund(DeepNullStyle.takeStyleModifier(styled), player);
+            DeepNullStyle.rememberStyleModifier(styled, modifier);
         }
         items.setStackInSlot(NULL_SLOT, styled);
         setChangedAndSync();
@@ -220,13 +227,32 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
     }
 
     public boolean resetStyleColors() {
+        return resetStyleColors(null);
+    }
+
+    /**
+     * Puts the Null's style back to default and hands back the item that gave it its glass variant. The item goes
+     * to the player, not the style slot, so the next Apply uses nothing unless the player puts a new item in.
+     */
+    public boolean resetStyleColors(@Nullable net.minecraft.entity.player.PlayerEntity player) {
         ItemStack input = items.getStackInSlot(NULL_SLOT);
         if (!DeepNullStyle.isNull(input)) return false;
         ItemStack styled = input.copy();
+        refund(DeepNullStyle.takeStyleModifier(styled), player);
         DeepNullStyle.resetStyle(styled);
         items.setStackInSlot(NULL_SLOT, styled);
         setChangedAndSync();
         return true;
+    }
+
+    private void refund(ItemStack stack, @Nullable net.minecraft.entity.player.PlayerEntity player) {
+        if (stack.isEmpty() || level == null) return;
+        if (player != null) {
+            if (!player.inventory.add(stack)) player.drop(stack, false);
+        } else {
+            net.minecraft.inventory.InventoryHelper.dropItemStack(level, worldPosition.getX() + 0.5D, worldPosition.getY() + 1.0D,
+                    worldPosition.getZ() + 0.5D, stack);
+        }
     }
 
     public void setChangedAndSync() {

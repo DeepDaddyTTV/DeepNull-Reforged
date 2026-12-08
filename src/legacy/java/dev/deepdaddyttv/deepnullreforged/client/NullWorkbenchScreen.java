@@ -391,6 +391,8 @@ public class NullWorkbenchScreen extends ContainerScreen<NullWorkbenchMenu> {
         if (!insideAbsolute(mouseX, mouseY, tabX(index), tabY(), TAB_WIDTH, TAB_HEIGHT)) return false;
         if (activeTab != target) {
             activeTab = target;
+            menu.setActiveTab(target.ordinal());
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, NullWorkbenchMenu.BUTTON_TAB_BASE + target.ordinal());
             refreshStyleFields();
             updateWidgetVisibility();
             updateMachineSlotState();
