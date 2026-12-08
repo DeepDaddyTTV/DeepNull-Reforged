@@ -88,10 +88,29 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         dampDock.createInventory().fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
         helper.assertTrue(DeepNullDockBlockEntity.hasNearbyWaterDampNull(helper.getLevel(), absoluteDeep), "A touching dock with water counts, corners included");
 
-        helper.assertTrue(deepDock.createInventory().runStoneworksCycle(true), "Water support lets Stoneworks make clay");
-        helper.assertTrue(DeepNullGameTestSupport.storedItemCount(deepDock.createInventory(), Items.CLAY) > 0, "Clay is produced");
-        helper.assertValueEqual(dampDock.createInventory().getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME, "The water is not used up");
-        helper.succeed();
+        // A control Null with the same setup and nothing touching its dock makes no clay.
+        BlockPos controlPos = new BlockPos(4, 1, 4);
+        helper.setBlock(controlPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var controlDock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(controlPos));
+        controlDock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        DeepNullInventory control = controlDock.createInventory();
+        control.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.STONEWORKS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.STONEWORKS));
+        control.setStoneworksTargetStacks(4);
+        control.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        control.setStoneworksMonitoring(StoneworksMaterial.CLAY, true);
+
+        // Docks run Stoneworks once a second; give both docks two runs.
+        helper.runAfterDelay(45, () -> {
+            int clay = DeepNullGameTestSupport.storedItemCount(deepDock.createInventory(), Items.CLAY);
+            helper.assertTrue(clay > 0, "Clay is produced next to the water DampNull");
+            helper.assertTrue(DeepNullGameTestSupport.storedItemCount(deepDock.createInventory(), Items.DIRT) > 0, "Other Stoneworks outputs still run");
+            helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(controlDock.createInventory(), Items.CLAY), 0, "No clay without a water DampNull");
+            helper.assertTrue(DeepNullGameTestSupport.storedItemCount(controlDock.createInventory(), Items.DIRT) > 0, "The control still makes dirt");
+            int water = dampDock.createInventory().getFluidInSlot(0).getAmount();
+            helper.assertValueEqual(water, FluidType.BUCKET_VOLUME - clay * DeepNullInventory.STONEWORKS_CLAY_WATER, "Each clay uses water from the DampNull");
+            helper.assertValueEqual(farDock.createInventory().getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME, "A DampNull that is not touching is not used");
+            helper.succeed();
+        });
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
@@ -863,9 +882,9 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
             inventory.setStoneworksMonitoring(material, true);
         }
 
-        helper.assertTrue(inventory.runStoneworksCycle(false), "Stoneworks should produce dirt while below the configured target");
+        helper.assertTrue(inventory.runStoneworksCycle(DeepNullInventory.StoneworksWater.NONE), "Stoneworks should produce dirt while below the configured target");
         helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(inventory, Items.DIRT), 4, "Stoneworks should stop exactly at the configured item target");
-        helper.assertFalse(inventory.runStoneworksCycle(false), "Stoneworks should stop once the target item count is reached");
+        helper.assertFalse(inventory.runStoneworksCycle(DeepNullInventory.StoneworksWater.NONE), "Stoneworks should stop once the target item count is reached");
         helper.succeed();
     }
 
@@ -1018,8 +1037,10 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
             helper.assertValueEqual(after.getStackInSlot(0).getCount(), 1, "Keep 1 leaves one cobblestone in the docked Null");
             helper.assertValueEqual(after.getStackInSlot(1).getCount(), 1, "Keep 1 leaves one dirt in the docked Null");
             helper.assertValueEqual(after.getStackInSlot(2).getCount(), 2, "Keep All gives the hopper nothing");
-            helper.assertContainerContains(hopperPos, Items.COBBLESTONE);
-            helper.assertContainerContains(hopperPos, Items.DIRT);
+            // 1.19.2's assertContainerContains only passes for exactly one item, so count directly.
+            var hopper = (net.minecraft.world.level.block.entity.HopperBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(hopperPos));
+            helper.assertTrue(hopper.countItem(Items.COBBLESTONE) == 3, "The hopper took the cobblestone above Keep 1");
+            helper.assertTrue(hopper.countItem(Items.DIRT) == 2, "The hopper took the dirt above Keep 1");
             helper.succeed();
         });
     }
