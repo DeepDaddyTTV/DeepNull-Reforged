@@ -83,24 +83,30 @@ public final class RefinedStorageRegressionGameTests {
         Class<?> fluidResource = Class.forName("com.refinedmods.refinedstorage.common.support.resource.FluidResource");
         var fluidKey = fluidResource.getConstructor(Fluid.class, DataComponentPatch.class);
 
+        // Refined Storage on Fabric counts fluids in droplets, not millibuckets.
+        Method unitMethod = compat.getDeclaredMethod("networkUnitsPerMillibucket");
+        unitMethod.setAccessible(true);
+        long unit = (Long) unitMethod.invoke(null);
+        helper.assertValueEqual(unit, 81L, "Refined Storage counts 81 droplets per millibucket");
+
         DeepNullInventory push = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
         push.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME * 2), false);
         push.fillFluid(new FluidStack(Fluids.LAVA, FluidType.BUCKET_VOLUME), false);
         FakeNetworkStorage pushStorage = new FakeNetworkStorage(storageClass);
         Method moveTo = compat.getMethod("moveFluidsToStorage", DeepNullInventory.class, storageClass, actorClass);
         helper.assertTrue((Boolean) moveTo.invoke(null, push, pushStorage.proxy(), actor), "Fluid push should move stored fluids into the network");
-        helper.assertValueEqual(pushStorage.amount(fluidKey.newInstance(Fluids.WATER, DataComponentPatch.EMPTY)), (long) FluidType.BUCKET_VOLUME * 2, "The network receives water");
-        helper.assertValueEqual(pushStorage.amount(fluidKey.newInstance(Fluids.LAVA, DataComponentPatch.EMPTY)), (long) FluidType.BUCKET_VOLUME, "The network receives lava");
+        helper.assertValueEqual(pushStorage.amount(fluidKey.newInstance(Fluids.WATER, DataComponentPatch.EMPTY)), (long) FluidType.BUCKET_VOLUME * 2 * unit, "The network receives water");
+        helper.assertValueEqual(pushStorage.amount(fluidKey.newInstance(Fluids.LAVA, DataComponentPatch.EMPTY)), (long) FluidType.BUCKET_VOLUME * unit, "The network receives lava");
 
         DeepNullInventory refill = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
         refill.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
         FakeNetworkStorage refillStorage = new FakeNetworkStorage(storageClass);
-        refillStorage.put(fluidKey.newInstance(Fluids.WATER, DataComponentPatch.EMPTY), FluidType.BUCKET_VOLUME * 3L);
-        refillStorage.put(fluidKey.newInstance(Fluids.LAVA, DataComponentPatch.EMPTY), FluidType.BUCKET_VOLUME * 4L);
+        refillStorage.put(fluidKey.newInstance(Fluids.WATER, DataComponentPatch.EMPTY), FluidType.BUCKET_VOLUME * 3L * unit);
+        refillStorage.put(fluidKey.newInstance(Fluids.LAVA, DataComponentPatch.EMPTY), FluidType.BUCKET_VOLUME * 4L * unit);
         Method refillFluids = compat.getMethod("refillStoredFluidTypes", DeepNullInventory.class, storageClass, actorClass);
         helper.assertTrue((Boolean) refillFluids.invoke(null, refill, refillStorage.proxy(), actor), "Refill pulls matching fluids");
         helper.assertValueEqual(refill.getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME * 4, "Matching fluid is refilled");
-        helper.assertValueEqual(refillStorage.amount(fluidKey.newInstance(Fluids.LAVA, DataComponentPatch.EMPTY)), FluidType.BUCKET_VOLUME * 4L, "Other fluids stay in the network");
+        helper.assertValueEqual(refillStorage.amount(fluidKey.newInstance(Fluids.LAVA, DataComponentPatch.EMPTY)), FluidType.BUCKET_VOLUME * 4L * unit, "Other fluids stay in the network");
         helper.succeed();
     }
 
