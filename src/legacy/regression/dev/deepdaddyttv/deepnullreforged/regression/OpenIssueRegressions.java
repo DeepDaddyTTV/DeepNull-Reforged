@@ -82,7 +82,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "storage/saved Count byte never overflows", this::savedCountByte);
         check(failures, "upgrades/install message names the consumed upgrade", this::installMessage);
         check(failures, "modes/extraction keeps back the slot amount and persists", this::extractionModes);
-        check(failures, "modes/shift-click and dock automation follow extraction modes", this::extractionPaths);
+        check(failures, "modes/shift-click and dock automation keep the extraction amount", this::extractionPaths);
         check(failures, "modes/slot clicks cycle extraction and placement, placement gates use", this::modeClicks);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
@@ -401,7 +401,8 @@ public final class OpenIssueRegressions implements IDataProvider {
         ((DeepNullItem) docked.getItem()).createHandler(docked).insertItem(0, new ItemStack(Items.CLAY, 5), false);
         require(dock.insertNull(docked), "dock refused Null");
         IItemHandler automation = dock.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, Direction.UP).orElseThrow(AssertionError::new);
-        require(automation.extractItem(0, 64, false).getCount() == 5, "dock Keep 1 did not extract everything");
+        require(automation.extractItem(0, 64, false).getCount() == 4, "dock automation emptied a Keep 1 slot");
+        require(automation.extractItem(0, 64, false).isEmpty(), "dock automation took the kept item");
         ItemStack held = new ItemStack(ModContent.DEEP_NULLS[2].get());
         IItemHandler capability = held.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY).orElseThrow(AssertionError::new);
         capability.insertItem(0, new ItemStack(Items.CLAY, 5), false);

@@ -47,7 +47,7 @@ The 1.16.5 port includes:
 - a dock that exposes the inserted Null's item, fluid, or energy capability to Forge-compatible automation
 - tier upgrades that preserve stored NBT, energy storage, auto-feeding, auto-smelting, 2x2/3x3 compression, stone/obsidian generation, synchronizer backup/restore, and JEI information/crafting integration
 - main-line hotkeys (all unbound by default): open the hotbar DeepNull, next/previous stored item, toggle HUD, per-Null auto-pickup, global auto-pickup, auto-feeding and auto-smelting; Shift+scroll and pick-block select stored items in either hand; and the selection HUD panel
-- per-slot extraction modes (Keep All, Keep 1 by default, Keep 16, Keep 64, Keep None, or a custom amount) and placement modes, cycled with Ctrl+Click and P+Click (right-click cycles back), Alt+Click to select, and coloured slot markers; docked Nulls hand automation everything in the default Keep 1 mode
+- per-slot extraction modes (Keep All, Keep 1 by default, Keep 16, Keep 64, Keep None, or a custom amount) and placement modes, cycled with Ctrl+Click and P+Click (right-click cycles back), Alt+Click to select, and coloured slot markers, which hoppers and pipes on a Docking Station also respect
 - client, common and server config files (`deepnullreforged-client.toml`, `deepnullreforged-common.toml`, and the per-world `serverconfig/deepnullreforged-server.toml`) with the main-line feature toggles and per-tier capacity, tank, energy, generator and sponge values
 - Java 8 and Forge `36.2.42` compatibility
 

@@ -13,9 +13,6 @@ import net.minecraft.util.Direction;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.items.CapabilityItemHandler;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.wrapper.EmptyHandler;
-import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 
 import javax.annotation.Nonnull;
@@ -33,49 +30,11 @@ public class DeepNullDockBlockEntity extends TileEntity {
 
         @Override
         protected void onContentsChanged(int slot) {
-            dockItemsCapability.invalidate();
-            dockItemsCapability = LazyOptional.of(() -> dockItems);
             setChanged();
             if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
     };
     private final LazyOptional<ItemStackHandler> holderCapability = LazyOptional.of(() -> holder);
-
-    /** Docked DeepNull storage as automation sees it: the default Keep 1 mode extracts everything (main line). */
-    private final IItemHandler dockItems = new IItemHandler() {
-        private IItemHandler nested() {
-            return getNull().getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY).orElse(EmptyHandler.INSTANCE);
-        }
-
-        @Override
-        public int getSlots() { return nested().getSlots(); }
-
-        @Nonnull
-        @Override
-        public ItemStack getStackInSlot(int slot) { return nested().getStackInSlot(slot); }
-
-        @Nonnull
-        @Override
-        public ItemStack insertItem(int slot, @Nonnull ItemStack stack, boolean simulate) {
-            return nested().insertItem(slot, stack, simulate);
-        }
-
-        @Nonnull
-        @Override
-        public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            IItemHandler nested = nested();
-            return nested instanceof DeepNullItemHandler
-                    ? ((DeepNullItemHandler) nested).extractItemForDockAutomation(slot, amount, simulate)
-                    : nested.extractItem(slot, amount, simulate);
-        }
-
-        @Override
-        public int getSlotLimit(int slot) { return nested().getSlotLimit(slot); }
-
-        @Override
-        public boolean isItemValid(int slot, @Nonnull ItemStack stack) { return nested().isItemValid(slot, stack); }
-    };
-    private LazyOptional<IItemHandler> dockItemsCapability = LazyOptional.of(() -> dockItems);
 
     public DeepNullDockBlockEntity() {
         super(ModContent.DEEP_NULL_DOCK_TILE.get());
@@ -100,9 +59,6 @@ public class DeepNullDockBlockEntity extends TileEntity {
     @Override
     public <T> LazyOptional<T> getCapability(@Nonnull Capability<T> capability, @Nullable Direction side) {
         ItemStack nested = getNull();
-        if (capability == CapabilityItemHandler.ITEM_HANDLER_CAPABILITY && nested.getItem() instanceof DeepNullItem) {
-            return dockItemsCapability.cast();
-        }
         if (!nested.isEmpty()) {
             LazyOptional<T> nestedCapability = nested.getCapability(capability, side);
             if (nestedCapability.isPresent()) return nestedCapability;
@@ -140,6 +96,5 @@ public class DeepNullDockBlockEntity extends TileEntity {
     public void setRemoved() {
         super.setRemoved();
         holderCapability.invalidate();
-        dockItemsCapability.invalidate();
     }
 }
