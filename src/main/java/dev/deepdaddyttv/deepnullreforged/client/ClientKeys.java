@@ -3,8 +3,13 @@ package dev.deepdaddyttv.deepnullreforged.client;
 import net.minecraft.client.KeyMapping;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import org.lwjgl.glfw.GLFW;
 
-/** Main-line DeepNull key bindings available on 1.16.5. All are unbound by default, as on main. */
+/**
+ * Main-line DeepNull key bindings available on 1.16.5. Held-item keys are unbound by default and storage-screen
+ * shortcuts are bound, as on main. Fabric 1.16 keys have no GUI-only context, so the storage-screen shortcuts are
+ * only read while a DeepNull screen is open.
+ */
 public final class ClientKeys {
     private static final String CATEGORY = "key.categories.deepnullreforged";
 
@@ -17,14 +22,26 @@ public final class ClientKeys {
     public static final KeyMapping TOGGLE_AUTO_FEEDING = unbound("key.toggle_auto_feeding.desc");
     public static final KeyMapping TOGGLE_AUTO_SMELTING = unbound("key.toggle_auto_smelting.desc");
 
+    // Storage-screen shortcuts, bound by default as on the main line.
+    public static final KeyMapping NULL_SHORTCUT_SWAP = bound("key.null_shortcut_swap.desc", GLFW.GLFW_KEY_TAB);
+    public static final KeyMapping NULL_SHORTCUT_MERGE = bound("key.null_shortcut_merge.desc", GLFW.GLFW_KEY_GRAVE_ACCENT);
+    public static final KeyMapping NULL_SHORTCUT_CLEAR = bound("key.null_shortcut_clear.desc", GLFW.GLFW_KEY_DELETE);
+    public static final KeyMapping NULL_SHORTCUT_SELECT = bound("key.null_shortcut_select.desc", GLFW.GLFW_KEY_LEFT_ALT);
+    public static final KeyMapping NULL_SHORTCUT_CYCLE = bound("key.null_shortcut_cycle_extract_limit.desc", GLFW.GLFW_KEY_LEFT_CONTROL);
+
     private ClientKeys() {
     }
 
     public static void register() {
         for (KeyMapping key : new KeyMapping[]{NEXT_ITEM, PREVIOUS_ITEM, OPEN_DEEP_NULL, TOGGLE_HUD, TOGGLE_AUTO_PICKUP,
-                TOGGLE_GLOBAL_AUTO_PICKUP, TOGGLE_AUTO_FEEDING, TOGGLE_AUTO_SMELTING}) {
+                TOGGLE_GLOBAL_AUTO_PICKUP, TOGGLE_AUTO_FEEDING, TOGGLE_AUTO_SMELTING,
+                NULL_SHORTCUT_SWAP, NULL_SHORTCUT_MERGE, NULL_SHORTCUT_CLEAR, NULL_SHORTCUT_SELECT, NULL_SHORTCUT_CYCLE}) {
             KeyBindingHelper.registerKeyBinding(key);
         }
+    }
+
+    private static KeyMapping bound(String description, int key) {
+        return new KeyMapping(description, InputConstants.Type.KEYSYM, key, CATEGORY);
     }
 
     private static KeyMapping unbound(String description) {
