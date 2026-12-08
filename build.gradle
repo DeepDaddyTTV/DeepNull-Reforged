@@ -7,6 +7,8 @@ plugins {
 def includeJeiRuntime = providers.gradleProperty("includeJeiRuntime").map(Boolean.&parseBoolean).orElse(false)
 def includeAe2Runtime = providers.gradleProperty("includeAe2Runtime").map(Boolean.&parseBoolean).orElse(false)
 def includeMekanismRuntime = providers.gradleProperty("includeMekanismRuntime").map(Boolean.&parseBoolean).orElse(false)
+// Refined Storage 3.x needs NeoForge 26.1.2.22 or newer, so its runtime only loads once neo_version is raised to match.
+def includeRefinedStorageRuntime = providers.gradleProperty("includeRefinedStorageRuntime").map(Boolean.&parseBoolean).orElse(false)
 def neoGameTestClasses = providers.provider {
     def ngExecuteDir = gradle.gradleUserHomeDir.toPath().resolve("caches/ng_execute")
     if (!java.nio.file.Files.isDirectory(ngExecuteDir)) {
@@ -44,6 +46,10 @@ repositories {
     mavenCentral()
     maven { url = 'https://maven.blamejared.com' }
     maven { url = 'https://modmaven.dev/' }
+    maven {
+        url = 'https://maven.creeperhost.net/'
+        content { includeGroup 'com.refinedmods.refinedstorage' }
+    }
 }
 
 base {
@@ -123,6 +129,12 @@ dependencies {
     compileOnly "org.appliedenergistics:guideme:${guideme_version}:api"
     if (includeAe2Runtime.get()) {
         localRuntime "org.appliedenergistics:appliedenergistics2:${ae2_version}"
+    }
+    compileOnly "com.refinedmods.refinedstorage:refinedstorage-common-api:${refinedstorage_version}"
+    // ItemResource and FluidResource are not in the API jars.
+    compileOnly("com.refinedmods.refinedstorage:refinedstorage-common:${refinedstorage_version}") { transitive = false }
+    if (includeRefinedStorageRuntime.get()) {
+        localRuntime "com.refinedmods.refinedstorage:refinedstorage-neoforge:${refinedstorage_version}"
     }
 
     testImplementation platform("org.junit:junit-bom:5.12.1")

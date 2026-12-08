@@ -34,6 +34,7 @@ public final class ModGameTests {
         registerSuite("workbench", NullWorkbenchRegressionGameTests.class);
         registerSuite("crafting_transfer", CraftingTransferRegressionGameTests.class);
         registerSuite("ae2", Ae2RegressionGameTests.class);
+        registerSuite("refined_storage", RefinedStorageRegressionGameTests.class);
         registerSuite("mekanism", MekanismRegressionGameTests.class);
     }
 
