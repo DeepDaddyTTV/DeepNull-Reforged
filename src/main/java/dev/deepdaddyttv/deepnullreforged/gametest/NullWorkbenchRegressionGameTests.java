@@ -227,16 +227,7 @@ public final class NullWorkbenchRegressionGameTests {
                 "Workbench Null mirror should begin stale before its refresh tick"
         );
 
-        BlockPos absoluteWorkbenchPos = helper.absolutePos(WORKBENCH_POS);
-        long phase = Math.floorMod(absoluteWorkbenchPos.hashCode(), 5);
-        long delay = Math.floorMod(phase - helper.getLevel().getGameTime(), 5);
-        helper.runAfterDelay(delay == 0L ? 5L : delay, () -> {
-            NullWorkbenchBlockEntity.serverTick(
-                    helper.getLevel(),
-                    absoluteWorkbenchPos,
-                    helper.getLevel().getBlockState(absoluteWorkbenchPos),
-                    workbench
-            );
+        helper.runAfterDelay(6L, () -> {
             DeepNullInventory.SelectedRenderPreview refreshed = DeepNullInventory.peekSelectedForRender(
                     workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT),
                     false,
@@ -244,7 +235,16 @@ public final class NullWorkbenchRegressionGameTests {
             );
             helper.assertTrue(refreshed.itemStack().is(Items.DIRT), "Workbench should refresh linked Null contents while it remains inserted");
             helper.assertValueEqual(refreshed.itemStack().getCount(), 7, "Workbench linked preview should preserve the docked count");
-            helper.succeed();
+            workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT, new ItemStack(ModItems.SYNCHRONIZER.get()));
+            helper.assertTrue(workbench.startBackup(), "Begin a backup of the linked Null");
+            dock.createInventory().setStackInSlot(0, new ItemStack(Items.DIRT, 11));
+            helper.runAfterDelay(6L, () -> {
+                var preview = DeepNullInventory.peekSelectedForRender(workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT), false,
+                        helper.getLevel().registryAccess());
+                helper.assertValueEqual(preview.itemStack().getCount(), 11, "Second dock edit must reach the workbench");
+                helper.assertTrue(workbench.isSyncing() && workbench.getSyncProgress() > 0, "Mirror refresh must not cancel backup");
+                helper.succeed();
+            });
         });
     }
 }

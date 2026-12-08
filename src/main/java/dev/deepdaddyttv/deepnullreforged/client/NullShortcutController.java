@@ -4,6 +4,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
@@ -33,10 +34,16 @@ final class NullShortcutController {
     private final Map<Action, Bounds> bounds = new EnumMap<>(Action.class);
     private final EnumSet<Action> eventHeldActions = EnumSet.noneOf(Action.class);
     private @Nullable Action armedAction;
-    private Anchor anchor = Anchor.LEFT;
+    static final Anchor DEFAULT_ANCHOR = Anchor.TOP;
+    private Anchor anchor = DEFAULT_ANCHOR;
+    private Anchor displayedAnchor = DEFAULT_ANCHOR;
+    private Anchor nextAnchor = DEFAULT_ANCHOR.next();
     private boolean clickConsumed;
 
-    NullShortcutController() {
+    private final int rightTabClearance;
+
+    NullShortcutController(int rightTabClearance) {
+        this.rightTabClearance = rightTabClearance;
         for (Action action : Action.values()) {
             states.put(action, new NullShortcutLegendState());
         }
@@ -108,7 +115,7 @@ final class NullShortcutController {
         }
         Bounds anchorBounds = anchorBounds(actions);
         if (anchorBounds != null && anchorBounds.contains(mouseX, mouseY)) {
-            anchor = anchor.next();
+            anchor = nextAnchor;
             bounds.clear();
             clickConsumed = true;
         }
@@ -156,8 +163,14 @@ final class NullShortcutController {
             int screenWidth,
             int screenHeight,
             List<Action> actions,
-            java.util.function.Predicate<Action> pending
+            @Nullable Rect2i panel, java.util.function.Predicate<Action> pending
     ) {
+        displayedAnchor = visibleAnchor(anchor, left, top, screenWidth, screenHeight, actions, panel);
+        nextAnchor = displayedAnchor.next();
+        while (nextAnchor != displayedAnchor
+                && visibleAnchor(nextAnchor, left, top, screenWidth, screenHeight, actions, panel) != nextAnchor) {
+            nextAnchor = nextAnchor.next();
+        }
         layout(left, top, screenWidth, screenHeight, actions);
         for (Action action : actions) {
             Bounds bound = bounds.get(action);
@@ -181,7 +194,7 @@ final class NullShortcutController {
         if (anchorBound != null) {
             graphics.fill(anchorBound.x(), anchorBound.y(), anchorBound.x() + anchorBound.width(), anchorBound.y() + anchorBound.height(), 0xCC10161D);
             graphics.renderOutline(anchorBound.x(), anchorBound.y(), anchorBound.width(), anchorBound.height(), 0xFF607080);
-            drawAnchorArrow(graphics, anchorBound, anchor);
+            drawAnchorArrow(graphics, anchorBound, displayedAnchor);
         }
     }
 
@@ -200,30 +213,59 @@ final class NullShortcutController {
     }
 
     private void layout(int left, int top, int screenWidth, int screenHeight, List<Action> actions) {
-        int totalWidth = actions.size() * CHIP_WIDTH + Math.max(0, actions.size() - 1) * CHIP_GAP;
-        int totalHeight = actions.size() * CHIP_HEIGHT + Math.max(0, actions.size() - 1) * CHIP_GAP;
+        for (int i = 0; i < actions.size(); i++) {
+            bounds.put(actions.get(i), chipBounds(displayedAnchor, left, top, screenWidth, screenHeight, actions.size(), i, rightTabClearance));
+        }
+    }
+
+    private static Bounds chipBounds(Anchor anchor, int left, int top, int screenWidth, int screenHeight, int count, int index, int rightTabClearance) {
+        boolean header = anchor == Anchor.TOP && top < CHIP_HEIGHT + 4;
+        int titleWidth = header ? screenWidth * 2 / 5 : 0;
+        int chipWidth = anchor == Anchor.TOP ? Math.min(CHIP_WIDTH, (screenWidth - titleWidth - 18) / count - CHIP_GAP) : CHIP_WIDTH;
+        int totalWidth = count * (chipWidth + CHIP_GAP) + 18;
+        int totalHeight = count * CHIP_HEIGHT + (count - 1) * CHIP_GAP;
         int x = switch (anchor) {
             case LEFT -> left - CHIP_WIDTH - EDGE_GAP;
-            case TOP -> Math.max(4, left + (screenWidth - totalWidth) / 2);
-            case RIGHT, GAP -> left + screenWidth + EDGE_GAP;
+            case TOP -> Math.max(0, left + titleWidth + (screenWidth - titleWidth - totalWidth) / 2);
+            case RIGHT, GAP -> left + screenWidth + EDGE_GAP + rightTabClearance;
         };
         int y = switch (anchor) {
             case LEFT, RIGHT -> top + 19;
-            case TOP -> Math.max(4, top - CHIP_HEIGHT - EDGE_GAP);
+            case TOP -> header ? Math.max(0, top + 1) : Math.max(4, top - CHIP_HEIGHT - EDGE_GAP);
             case GAP -> Math.min(top + screenHeight - totalHeight - 8, top + Math.max(54, screenHeight / 2));
         };
-        for (int index = 0; index < actions.size(); index++) {
-            int drawX = anchor == Anchor.TOP ? x + index * (CHIP_WIDTH + CHIP_GAP) : x;
-            int drawY = anchor == Anchor.TOP ? y : y + index * (CHIP_HEIGHT + CHIP_GAP);
-            bounds.put(actions.get(index), new Bounds(drawX, drawY, CHIP_WIDTH, CHIP_HEIGHT));
+        return new Bounds(anchor == Anchor.TOP ? x + index * (chipWidth + CHIP_GAP) : x,
+                anchor == Anchor.TOP ? y : y + index * (CHIP_HEIGHT + CHIP_GAP), chipWidth, CHIP_HEIGHT);
+    }
+
+    private Anchor visibleAnchor(Anchor anchor, int left, int top, int width, int height, List<Action> actions, @Nullable Rect2i panel) {
+        if (panel != null) {
+            Rect2i rail = railArea(anchor, left, top, width, height, actions.size(), rightTabClearance);
+            if (rail.getX() < panel.getX() + panel.getWidth() && panel.getX() < rail.getX() + rail.getWidth()
+                    && rail.getY() < panel.getY() + panel.getHeight() && panel.getY() < rail.getY() + rail.getHeight()) return Anchor.TOP;
         }
+        return anchor;
+    }
+
+    Rect2i railArea(int left, int top, int width, int height, List<Action> actions, @Nullable Rect2i panel) {
+        return railArea(visibleAnchor(anchor, left, top, width, height, actions, panel), left, top, width, height, actions.size(), rightTabClearance);
+    }
+
+    static Rect2i railArea(Anchor anchor, int left, int top, int width, int height, int count, int rightTabClearance) {
+        Bounds first = chipBounds(anchor, left, top, width, height, count, 0, rightTabClearance);
+        Bounds last = anchorButton(anchor, chipBounds(anchor, left, top, width, height, count, count - 1, rightTabClearance));
+        return new Rect2i(first.x(), first.y(), last.x() + last.width() - first.x(),
+                last.y() + last.height() - first.y());
     }
 
     private @Nullable Bounds anchorBounds(List<Action> actions) {
         if (actions.isEmpty() || !bounds.containsKey(actions.get(actions.size() - 1))) {
             return null;
         }
-        Bounds last = bounds.get(actions.get(actions.size() - 1));
+        return anchorButton(displayedAnchor, bounds.get(actions.getLast()));
+    }
+
+    private static Bounds anchorButton(Anchor anchor, Bounds last) {
         return anchor == Anchor.TOP
                 ? new Bounds(last.x() + last.width() + CHIP_GAP, last.y(), 18, CHIP_HEIGHT)
                 : new Bounds(last.x(), last.y() + last.height() + CHIP_GAP, CHIP_WIDTH, 12);
@@ -234,7 +276,13 @@ final class NullShortcutController {
     }
 
     private static void drawCentered(GuiGraphics graphics, Font font, String text, Bounds bound, int color) {
-        graphics.drawString(font, text, bound.x() + (bound.width() - font.width(text)) / 2, bound.y() + 3, color, false);
+        float scale = Math.min(1F, (bound.width() - 2F) / Math.max(1, font.width(text)));
+        graphics.pose().pushPose();
+        graphics.pose().translate(bound.x() + (bound.width() - font.width(text) * scale) / 2F,
+                bound.y() + (bound.height() - font.lineHeight * scale) / 2F, 0.0F);
+        graphics.pose().scale(scale, scale, 1.0F);
+        graphics.drawString(font, text, 0, 0, color, false);
+        graphics.pose().popPose();
     }
 
     private static void drawAnchorArrow(GuiGraphics graphics, Bounds bound, Anchor anchor) {

@@ -93,22 +93,26 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     private int craftProgress;
     private int craftDuration = CRAFT_DURATION;
     private int syncProgress;
+    private int ticksUntilMirrorRefresh;
     private SyncAction syncAction = SyncAction.NONE;
     private final IItemHandler automationHandler = new AutomationItemHandler();
 
     public NullWorkbenchBlockEntity(BlockPos pos, BlockState blockState) {
         super(ModBlockEntities.NULL_WORKBENCH.get(), pos, blockState);
+        ticksUntilMirrorRefresh = Math.floorMod(pos.hashCode(), 5);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, NullWorkbenchBlockEntity workbench) {
-        if (state.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.PART) != NullWorkbenchPart.MAIN) {
+        if (level.isClientSide() || state.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.PART) != NullWorkbenchPart.MAIN) {
             return;
         }
         workbench.tickCrafting();
         workbench.tickSync();
-        if (level.getGameTime() % 5L == Math.floorMod(pos.hashCode(), 5)
-                && DeepNullInventory.peekHasAnyUpgrade(workbench.items.getStackInSlot(NULL_SLOT), DeepNullUpgradeType.ENDER)) {
-            workbench.createNullInventory();
+        if (workbench.ticksUntilMirrorRefresh-- <= 0) {
+            workbench.ticksUntilMirrorRefresh = 4;
+            if (DeepNullInventory.peekHasAnyUpgrade(workbench.items.getStackInSlot(NULL_SLOT), DeepNullUpgradeType.ENDER)) {
+                workbench.createNullInventory();
+            }
         }
     }
 
@@ -234,8 +238,9 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             return null;
         }
         return new DeepNullInventory(deepNullItem.tier(), stack, level.registryAccess(), () -> {
-            items.setStackInSlot(NULL_SLOT, stack);
-            setChangedAndSync();
+            // The inventory writes components directly to this stack. Reinserting it would
+            // look like a slot replacement and cancel the workbench's current operation.
+            if (items.getStackInSlot(NULL_SLOT) == stack) setChangedAndSync();
         });
     }
 

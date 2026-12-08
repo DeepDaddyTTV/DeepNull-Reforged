@@ -22,7 +22,6 @@ import dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
-import dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
@@ -65,6 +64,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
+import dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
@@ -73,6 +73,37 @@ import java.util.List;
 @PrefixGameTestTemplate(false)
 public final class DeepNullRegressionGameTests {
     private DeepNullRegressionGameTests() {
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void menu_open_before_held_item_sync_uses_announced_layout(GameTestHelper helper) {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        for (boolean openingFluid : new boolean[]{false, true}) {
+            var deep = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+            var damp = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
+            var expected = openingFluid ? damp : deep;
+            var tier = openingFluid ? DeepNullTier.REDSTONE : DeepNullTier.EMERALD;
+            player.getInventory().setItem(0, openingFluid ? deep : damp);
+            var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());
+            try {
+                buf.writeVarInt(DeepNullMenu.SourceType.ITEM.ordinal());
+                buf.writeVarInt((openingFluid ? DeepNullMenu.ViewMode.FLUID : DeepNullMenu.ViewMode.MAIN).ordinal());
+                buf.writeVarInt(tier.ordinalId());
+                buf.writeVarInt(0);
+                buf.writeBlockPos(BlockPos.ZERO);
+                buf.writeVarInt(0);
+                buf.writeVarInt(0);
+                buf.writeBoolean(false);
+                ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, expected);
+                var menu = new DeepNullMenu(15, player.getInventory(), buf);
+                helper.assertTrue(menu.getDankInventory().isFluidOnly() == openingFluid, "Use server family before mirror arrives");
+                helper.assertValueEqual(menu.getStorageSlotCount(), openingFluid ? tier.dampNullTankCount() : tier.slotCount(), "Server layout");
+                for (var slot : menu.slots) slot.hasItem();
+            } finally {
+                buf.release();
+            }
+        }
+        helper.succeed();
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
@@ -93,13 +124,35 @@ public final class DeepNullRegressionGameTests {
         helper.assertTrue(dampRedstone.supportsUpgrade(DeepNullUpgradeType.GAS), "Redstone DampNull should support Gas Upgrade");
         helper.assertFalse(dampRedstone.supportsUpgrade(DeepNullUpgradeType.FILTER), "DampNull should not expose DeepNull-only upgrades");
 
-        helper.assertTrue(DeepNullConfig.voidFullItemsOnPickup(), "voidFullItemsOnPickup should default to true");
-        helper.assertTrue(DeepNullConfig.voidFullFluidsOnSponge(), "voidFullFluidsOnSponge should default to true");
+        helper.assertTrue(Boolean.TRUE.equals(DeepNullConfig.SERVER_SPEC.getSpec().<net.neoforged.neoforge.common.ModConfigSpec.ValueSpec>get("features.voidFullItemsOnPickup").getDefault()), "voidFullItemsOnPickup should default to true");
+        helper.assertTrue(Boolean.TRUE.equals(DeepNullConfig.SERVER_SPEC.getSpec().<net.neoforged.neoforge.common.ModConfigSpec.ValueSpec>get("features.voidFullFluidsOnSponge").getDefault()), "voidFullFluidsOnSponge should default to true");
         helper.assertValueEqual(DeepNullTier.EMERALD.spongeRangeWidth(), 16, "Emerald sponge width");
         helper.assertValueEqual(DeepNullTier.EMERALD.spongeRangeHeight(), 12, "Emerald sponge height");
         helper.assertValueEqual(DeepNullTier.EMERALD.fluidCapacity(), 512_000, "Emerald DampNull tank capacity");
         helper.assertValueEqual(DeepNullTier.GOLD.dampNullTankCount(), 18, "Gold DampNull tank count");
         helper.assertValueEqual(DeepNullConfig.defaultStoneworksAmount(), 1, "Default Stoneworks amount");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void one_charging_tick_conserves_energy_between_two_finite_nulls(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        var source = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        var destination = source.copy();
+        int sourceSlot = Math.floorMod(level.getGameTime(), 5);
+        player.getInventory().setItem(sourceSlot, source);
+        player.getInventory().setItem(9, destination);
+        for (var stack : java.util.List.of(source, destination)) {
+            var inventory = new DeepNullInventory(DeepNullTier.EMERALD, stack, level.registryAccess(), null);
+            inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENERGY.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENERGY));
+        }
+        var inventory = new DeepNullInventory(DeepNullTier.EMERALD, source, level.registryAccess(), null);
+        inventory.receiveEnergy(1000, false);
+        inventory.setChargingEnabled(true);
+        source.getItem().inventoryTick(source, level, player, sourceSlot, player.getInventory().selected == sourceSlot);
+        helper.assertValueEqual(new DeepNullInventory(DeepNullTier.EMERALD, player.getInventory().getItem(sourceSlot), level.registryAccess(), null).getEnergyStored(), 0, "Source debited once");
+        helper.assertValueEqual(new DeepNullInventory(DeepNullTier.EMERALD, player.getInventory().getItem(9), level.registryAccess(), null).getEnergyStored(), 1000, "Destination credited once");
         helper.succeed();
     }
 
@@ -214,7 +267,7 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
-    public static void player_tossed_items_get_a_ten_second_pickup_delay(GameTestHelper helper) {
+    public static void player_tossed_items_get_a_five_second_pickup_delay(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
         player.getInventory().setItem(0, deepNullStack);
@@ -230,13 +283,23 @@ public final class DeepNullRegressionGameTests {
         new CommonEvents().onItemPickup(pickupEvent);
 
         CompoundTag saved = tossed.saveWithoutId(new CompoundTag());
-        helper.assertValueEqual((int) saved.getShort("PickupDelay"), 200, "Player-tossed items should wait ten seconds before pickup");
+        helper.assertValueEqual((int) saved.getShort("PickupDelay"), 100, "Eligible player-tossed items should wait five seconds before pickup");
         helper.assertTrue(saved.hasUUID("Thrower"), "Player-tossed items should keep the throwing player recorded");
         helper.assertTrue(player.getUUID().equals(saved.getUUID("Thrower")), "Player-tossed items should record the tossing player's UUID");
         helper.assertValueEqual(pickupEvent.canPickup(), TriState.DEFAULT, "Thrown items should not be absorbed by DeepNull while pickup delay is active");
         helper.assertFalse(tossed.isRemoved(), "Thrown item entity should remain while pickup delay is active");
         helper.assertValueEqual(tossed.getItem().getCount(), 2, "Thrown stack should remain unchanged while pickup delay is active");
         helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 8, "Stored DeepNull contents should not change during thrown-item pickup delay");
+        tossed.setNoGravity(true);
+        tossed.setDeltaMovement(Vec3.ZERO);
+        for (int tick = 0; tick < 99; tick++) tossed.tick();
+        new CommonEvents().onItemPickup(new ItemEntityPickupEvent.Pre(player, tossed));
+        helper.assertFalse(tossed.isRemoved(), "Pickup must still be blocked at tick 99");
+        tossed.tick();
+        new CommonEvents().onItemPickup(new ItemEntityPickupEvent.Pre(player, tossed));
+        helper.assertTrue(tossed.isRemoved(), "The DeepNull must accept the tossed stack at tick 100");
+        var afterPickup = new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(afterPickup.getStackInSlot(0).getCount(), 10, "Pickup must add exactly the two tossed items");
         helper.succeed();
     }
 
@@ -305,6 +368,44 @@ public final class DeepNullRegressionGameTests {
 
         DeepNullPlayerState.setGlobalAutoPickupEnabled(player, true);
         helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dampnull_menu_stacked_bucket_click_conserves_contents(GameTestHelper helper) {
+        verifyMenuBucketAccounting(helper, Items.WATER_BUCKET);
+        if (net.neoforged.fml.ModList.get().isLoaded("allthemodium")) {
+            Item soulBucket = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("allthemodium:soul_lava_bucket"));
+            helper.assertTrue(soulBucket != Items.AIR, "Allthemodium must register its Soul Lava bucket");
+            verifyMenuBucketAccounting(helper, soulBucket);
+        }
+        helper.succeed();
+    }
+
+    private static void verifyMenuBucketAccounting(GameTestHelper helper, Item bucket) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().setItem(0, DeepNullGameTestSupport.dampNullStack(DeepNullTier.EMERALD));
+        var menu = DeepNullMenu.forItem(41, player.getInventory(), 0, DeepNullTier.EMERALD, DeepNullMenu.ViewMode.FLUID);
+        ItemStack filled = new ItemStack(bucket, 8);
+        if (bucket == Items.WATER_BUCKET) filled.set(DataComponents.MAX_STACK_SIZE, 64);
+        menu.setCarried(filled);
+        menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+        helper.assertValueEqual(menu.getCarried().getCount(), 7, "Leave seven filled buckets on cursor");
+        helper.assertTrue(menu.getCarried().is(bucket), "Cursor retains the filled bucket type");
+        helper.assertValueEqual(player.getInventory().countItem(Items.BUCKET), 1, "Return one empty bucket");
+        helper.assertValueEqual(menu.getDankInventory().getFluidInSlot(0).getAmount(), 1000, "Deposit one bucket");
+        var deposited = menu.getDankInventory().getFluidInSlot(0);
+        menu.getDankInventory().fillFluid(0, deposited.copyWithAmount(menu.getDankInventory().getFluidCapacity() - 1001), false);
+        int before = menu.getDankInventory().getFluidInSlot(0).getAmount();
+        menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+        helper.assertValueEqual(menu.getDankInventory().getFluidInSlot(0).getAmount(), before, "A bucket cannot be partially emptied");
+        helper.assertValueEqual(menu.getCarried().getCount(), 7, "Rejected transfer retains filled buckets");
+        menu.getDankInventory().drainFluid(deposited.copyWithAmount(before), false);
+        player.getInventory().setItem(9, menu.getCarried());
+        menu.setCarried(ItemStack.EMPTY);
+        menu.quickMoveStack(player, menu.getPlayerInventorySlotStartIndex());
+        helper.assertValueEqual(player.getInventory().getItem(9).getCount(), 6, "Shift-click consumes one filled bucket");
+        helper.assertValueEqual(player.getInventory().countItem(Items.BUCKET), 2, "Shift-click returns one empty bucket");
+        helper.assertValueEqual(menu.getDankInventory().getFluidInSlot(0).getAmount(), 1000, "Shift-click deposits one bucket");
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
