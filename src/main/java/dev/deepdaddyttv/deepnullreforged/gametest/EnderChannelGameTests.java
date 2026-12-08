@@ -65,6 +65,8 @@ public final class EnderChannelGameTests {
         ItemStack card = linkedCard(helper, dock);
         UUID id = EnderUpgradeItem.getChannel(card);
         helper.assertTrue(id != null, "The card should carry a channel ID");
+        helper.assertTrue(card.hasFoil(), "A card holding a channel glows");
+        helper.assertFalse(DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER).hasFoil(), "A blank card does not glow");
         helper.assertValueEqual(EnderUpgradeItem.linkedTier(card), DeepNullTier.IRON, "The card remembers the tier");
         helper.assertFalse(EnderUpgradeItem.linkedFluidOnly(card), "The card remembers the type");
         DeepNullInventory docked = dock.createInventory();
