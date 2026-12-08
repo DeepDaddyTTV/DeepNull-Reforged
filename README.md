@@ -146,7 +146,7 @@ These upgrades allow features like:
 - Recipe transfer can use ingredients from carried DeepNulls
 - `Shift + Right Click` transfer can push to and pull from compatible inventories and tanks
 - Includes configurable transfer locking, hotkeys, and multiple client/common/server config options
-- AE2-aware transfer support
+- AE2 and Refined Storage aware transfer support
 - Optional GuideME support for in-game documentation
 
 ## Issues and Support
