@@ -130,7 +130,7 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
                 List<ITextComponent> lines = getTooltipFromItem(hoveredSlot.getItem());
                 lines.add(label("dn.extract.desc", handler.getExtractionTooltip(slot)));
                 lines.add(label("dn.place.desc", handler.getPlacementMode(slot).tooltip()));
-                renderComponentTooltip(matrix, lines, mouseX, mouseY);
+                renderComponentTooltip(matrix, TooltipWrap.wrap(lines), mouseX, mouseY);
                 return;
             }
         }

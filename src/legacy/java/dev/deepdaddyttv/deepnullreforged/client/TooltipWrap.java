@@ -5,6 +5,7 @@ import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.text.ITextProperties;
 import net.minecraft.util.text.StringTextComponent;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Client-only: splits a long tooltip line the way newer Minecraft versions wrap item tooltips. */
@@ -26,5 +27,12 @@ public final class TooltipWrap {
             return;
         }
         for (ITextProperties part : parts) tooltip.add(new StringTextComponent(part.getString()).setStyle(line.getStyle()));
+    }
+
+    /** A copy of {@code lines} with each line wrapped to {@link #WIDTH}; used for screen tooltips. */
+    public static List<ITextComponent> wrap(List<ITextComponent> lines) {
+        List<ITextComponent> wrapped = new ArrayList<ITextComponent>();
+        for (ITextComponent line : lines) add(wrapped, line);
+        return wrapped;
     }
 }
