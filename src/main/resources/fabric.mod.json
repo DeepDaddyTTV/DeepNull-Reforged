@@ -16,6 +16,7 @@
       "dev.deepdaddyttv.deepnullreforged.gametest.DeepNullRegressionGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.EnderChannelGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.DockEnergyGameTests",
+      "dev.deepdaddyttv.deepnullreforged.gametest.RefinedStorageRegressionGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.NullWorkbenchRegressionGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.CraftingTransferRegressionGameTests"
     ],
@@ -34,6 +35,7 @@
   },
   "suggests": {
     "ae2": "*",
+    "refinedstorage": "*",
     "jei": "*"
   }
 }
