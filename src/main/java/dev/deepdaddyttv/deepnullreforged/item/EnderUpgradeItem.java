@@ -1,6 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.item;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
+import dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
@@ -58,7 +59,8 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
             if (channel == null) {
                 return InteractionResult.FAIL;
             }
-            if (previous != null && !previous.equals(channel)) {
+            EnderChannels channels = EnderChannels.get();
+            if (previous != null && !previous.equals(channel) && channels != null && channels.channel(previous) != null) {
                 context.getPlayer().sendSystemMessage(
                         Component.translatable("upgrade.ender_upgrade.relink_warning").withStyle(ChatFormatting.GOLD));
             }
