@@ -51,7 +51,7 @@ The Fabric 1.16.5 port includes:
 - client, common and server config files (`deepnullreforged-client.toml`, `deepnullreforged-common.toml`, and the per-world `serverconfig/deepnullreforged-server.toml`) with the main-line feature toggles and per-tier capacity, tank, energy, generator and sponge values, through the bundled Forge Config API Port
 - Java 8, Fabric Loader `0.14` or newer, and Fabric API
 
-Minecraft 1.16.5 has no GuideME release, Mekanism and JEI are not available on Fabric 1.16.5, and the Mekanism chemical, AE2-aware crafting-transfer, workbench styling, and cross-dimensional Ender mirroring implementations are not part of this branch yet. Their item IDs remain present for pack/world compatibility.
+Minecraft 1.16.5 has no GuideME release, Mekanism and JEI are not available on Fabric 1.16.5, and the Mekanism chemical and AE2-aware crafting-transfer implementations are not part of this branch. Their item IDs remain present for pack/world compatibility.
 
 ## Project Links
 
@@ -148,7 +148,7 @@ These upgrades allow features like:
 - automatic `2x2` and `3x3` compression recipes
 - fluid and chemical transfer support
 - passive material generation and stone-processing automation
-- linked storage mirroring through the Ender Upgrade
+- shared storage across dimensions through Ender Upgrade channels
 
 ### Null Workbench and Synchronizer
 

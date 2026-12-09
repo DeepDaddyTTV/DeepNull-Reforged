@@ -56,14 +56,32 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
     private boolean autoExportEnabled;
 
     /** Transactions snapshot the holder, which carries the docked Null and the whole tag its handlers live in. */
+    private static final String ENDER_CHANNEL_SNAPSHOT = "DeepNullEnderChannel";
+    private static final String ENDER_STORAGE_SNAPSHOT = "DeepNullEnderStorage";
     private final StorageState state = new StorageState() {
         @Override
         public CompoundTag capture() {
-            return holder.serializeNBT();
+            CompoundTag snapshot = holder.serializeNBT();
+            // A docked Null on an Ender channel keeps its contents in the channel: roll that back too.
+            dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels.Channel channel =
+                    dev.deepdaddyttv.deepnullreforged.inventory.EnderLink.resolve(getNull());
+            if (channel != null) {
+                snapshot.putString(ENDER_CHANNEL_SNAPSHOT, channel.id().toString());
+                snapshot.put(ENDER_STORAGE_SNAPSHOT, channel.storage());
+            }
+            return snapshot;
         }
 
         @Override
         public void restore(CompoundTag snapshot) {
+            dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels channels = dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels.get();
+            if (channels != null && snapshot.contains(ENDER_CHANNEL_SNAPSHOT)) {
+                dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels.Channel channel = channels.channel(
+                        dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels.parseUuid(snapshot.getString(ENDER_CHANNEL_SNAPSHOT)));
+                if (channel != null && channel.storage() != snapshot.getCompound(ENDER_STORAGE_SNAPSHOT)) {
+                    channel.setStorage(snapshot.getCompound(ENDER_STORAGE_SNAPSHOT));
+                }
+            }
             // Keep the docked stack object when the same Null is still there: an open menu and handlers write to it.
             ItemStack current = getNull();
             ItemStackHandler saved = new ItemStackHandler(1);

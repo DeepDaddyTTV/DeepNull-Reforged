@@ -39,6 +39,7 @@ public final class DeepNullEvents {
     public static void register() {
         ServerPlayerEvents.COPY_FROM.register((original, clone, alive) -> DeepNullPlayerState.copyForClone(original, clone));
         dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock.registerSneakRetrieval();
+        dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels.register();
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (hand != InteractionHand.MAIN_HAND) return InteractionResultHolder.pass(ItemStack.EMPTY);
             return installOffhandUpgrade(player)
@@ -144,7 +145,7 @@ public final class DeepNullEvents {
         // An upgrade it can't take does nothing at all (like Mekanism): the click is used up and the upgrade stays.
         if (!DeepNullUpgrades.canInstall(nullStack, type)) return true;
         // The client only predicts the result; the server installs.
-        if (!player.level.isClientSide && DeepNullUpgrades.install(nullStack, type)) {
+        if (!player.level.isClientSide && DeepNullUpgrades.installStack(nullStack, upgradeStack)) {
             // Named from the upgrade id: the offhand stack may be empty once it is consumed.
             if (!player.abilities.instabuild) upgradeStack.shrink(1);
             player.displayClientMessage(new net.minecraft.network.chat.TranslatableComponent("upgrade." + type.itemId() + ".installed")

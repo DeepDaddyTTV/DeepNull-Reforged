@@ -19,6 +19,9 @@ public class DeepNullItemHandler extends ItemStackHandler {
     private final DeepNullTier tier;
     private boolean loading;
     private CompoundTag lastSaved;
+    // The Ender channel's contents (or the client's copy of them) this handler shows; null for the Null's own.
+    private CompoundTag lastView;
+    private static final CompoundTag EMPTY_VIEW = new CompoundTag();
     private final ItemExtractionMode[] extractionModes;
     private final int[] customExtractionAmounts;
     private final ItemPlacementMode[] placementModes;
@@ -33,16 +36,43 @@ public class DeepNullItemHandler extends ItemStackHandler {
         Arrays.fill(extractionModes, ItemExtractionMode.KEEP_1);
         Arrays.fill(placementModes, ItemPlacementMode.KEEP_1);
         lastSaved = owner.getTagElement(INVENTORY_TAG);
-        if (lastSaved != null) deserializeNBT(lastSaved);
+        CompoundTag view = currentView();
+        if (lastSaved != null || view != null) loadFrom(lastSaved == null ? new CompoundTag() : lastSaved, view);
     }
 
-    // Forge can replace an ItemStack's tag without recreating its capabilities.
+    /**
+     * What the slots show when this Null is on an Ender channel: the channel's contents on the server, or the
+     * client's copy of them. Null when the Null shows its own storage.
+     */
+    private CompoundTag currentView() {
+        EnderChannels.Channel channel = EnderLink.resolve(owner);
+        if (channel != null) return channel.storage();
+        if (!EnderLink.isOnChannel(owner)) return null;
+        CompoundTag mirror = EnderLink.mirror(owner);
+        return mirror == null ? EMPTY_VIEW : mirror;
+    }
+
+    // The stack's tag (or the channel) can change under a live handler.
     private void refresh() {
         CompoundTag current = owner.getTagElement(INVENTORY_TAG);
-        if (current != lastSaved) {
-            deserializeNBT(current == null ? new CompoundTag() : current);
+        CompoundTag view = currentView();
+        if (current != lastSaved || view != lastView) {
+            loadFrom(current == null ? new CompoundTag() : current, view);
             lastSaved = current;
         }
+    }
+
+    private void loadFrom(CompoundTag own, CompoundTag view) {
+        lastView = view;
+        if (view == null) {
+            deserializeNBT(own);
+            return;
+        }
+        CompoundTag merged = own.copy();
+        merged.put("Items", view.getList("Items", Constants.NBT.TAG_COMPOUND));
+        deserializeNBT(merged);
+        EnderChannels.Channel channel = EnderLink.resolve(owner);
+        if (channel != null) EnderLink.updateMirror(owner, channel.storage());
     }
 
     @Nonnull
@@ -406,8 +436,29 @@ public class DeepNullItemHandler extends ItemStackHandler {
     }
 
     public void saveOwner() {
-        lastSaved = serializeNBT();
-        owner.getOrCreateTag().put(INVENTORY_TAG, lastSaved);
+        CompoundTag full = serializeNBT();
+        CompoundTag view = currentView();
+        if (view == null) {
+            lastSaved = full;
+            lastView = null;
+            owner.getOrCreateTag().put(INVENTORY_TAG, lastSaved);
+            return;
+        }
+        // On an Ender channel the slots hold the channel's contents: they go to the channel, never into this Null's
+        // own storage, which keeps its hidden items. Slot settings stay with the Null.
+        CompoundTag own = full.copy();
+        CompoundTag previous = owner.getTagElement(INVENTORY_TAG);
+        own.put("Items", previous == null ? new ListTag() : previous.getList("Items", Constants.NBT.TAG_COMPOUND).copy());
+        EnderChannels.Channel channel = EnderLink.resolve(owner);
+        if (channel != null) {
+            CompoundTag storage = channel.storage().copy();
+            storage.put("Items", full.getList("Items", Constants.NBT.TAG_COMPOUND));
+            channel.setStorage(storage);
+            EnderLink.updateMirror(owner, storage);
+            lastView = storage;
+        }
+        lastSaved = own;
+        owner.getOrCreateTag().put(INVENTORY_TAG, own);
     }
 
     @Override

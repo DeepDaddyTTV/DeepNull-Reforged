@@ -133,6 +133,10 @@ public final class ModContent {
     }
 
     private static void registerUpgrade(final String id) {
+        if ("ender_upgrade".equals(id)) {
+            UPGRADES.put(id, ITEMS.register(id, () -> new dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem(itemProperties().stacksTo(1))));
+            return;
+        }
         UPGRADES.put(id, ITEMS.register(id, () -> new DeepNullUpgradeItem(id, itemProperties().stacksTo(1))));
     }
 

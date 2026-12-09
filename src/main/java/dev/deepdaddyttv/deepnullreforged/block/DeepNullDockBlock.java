@@ -114,6 +114,8 @@ public class DeepNullDockBlock extends BaseEntityBlock {
                 }
                 return InteractionResult.sidedSuccess(world.isClientSide);
             }
+            // An Ender Upgrade keeps its own crouch-click on a dock: it links the docked Null to a channel.
+            if (held.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem) return InteractionResult.PASS;
             return docked ? sneakUseWithItem(world, dock, player, held) : InteractionResult.PASS;
         }
         if (docked && dock.getNull().getItem() instanceof DeepNullItem && hand == InteractionHand.MAIN_HAND) {
@@ -142,6 +144,8 @@ public class DeepNullDockBlock extends BaseEntityBlock {
 
     public static InteractionResult sneakRetrieve(Player player, Level world, InteractionHand hand, BlockHitResult hit) {
         if (!player.isSecondaryUseActive() || player.isSpectator() || player.getItemInHand(hand).isEmpty()) return InteractionResult.PASS;
+        // An Ender Upgrade keeps its own crouch-click on a dock: it links the docked Null to a channel.
+        if (player.getItemInHand(hand).getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem) return InteractionResult.PASS;
         BlockEntity tile = world.getBlockEntity(hit.getBlockPos());
         if (!(tile instanceof DeepNullDockBlockEntity) || ((DeepNullDockBlockEntity) tile).getNull().isEmpty()) return InteractionResult.PASS;
         return sneakUseWithItem(world, (DeepNullDockBlockEntity) tile, player, player.getItemInHand(hand));
@@ -155,7 +159,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
         DeepNullUpgradeType upgrade = DeepNullUpgrades.typeOf(held);
         if (upgrade == null) return retrieveNull(world, dock, player);
         if (!world.isClientSide) {
-            if (DeepNullUpgrades.install(dock.getNull(), upgrade)) {
+            if (DeepNullUpgrades.installStack(dock.getNull(), held)) {
                 dock.markNullChanged();
                 player.displayClientMessage(new TranslatableComponent("upgrade." + upgrade.itemId() + ".installed")
                         .withStyle(ChatFormatting.GREEN), true);
