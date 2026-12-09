@@ -92,6 +92,10 @@ public class DampNullItem extends Item {
                 player.setItemInHand(hand, pickedUp.getResult());
                 return InteractionResultHolder.success(pickedUp.getResult());
             }
+            // Aiming at a fluid source the tanks refuse does nothing (main line): never place the selected fluid instead.
+            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && world.getFluidState(hit.getBlockPos()).isSource()) {
+                return InteractionResultHolder.fail(stack);
+            }
 
             DampNullFluidHandler handler = createHandler(stack);
             // The tank selected in the screen places first (main line), else the first tank with fluid.

@@ -134,6 +134,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "stoneworks/a docked Null makes clay from a DampNull docked in a touching dock", this::stoneworksDockedClay);
         check(failures, "bucket upgrade/stored buckets and fluid containers count as usable buckets, milk does not", this::bucketUpgradeTargets);
         check(failures, "dampnull pickup/a source is only removed when its fluid is stored, flowing pickups store the source, refusals put the block back", this::dampNullSourcePickup);
+        check(failures, "dampnull pickup/aiming at a source the tanks refuse places nothing", this::dampNullRefusedSourcePlacesNothing);
         check(failures, "client lookup/DampNull and Shift-transfer storage lookups on a client world count as no storage", this::clientSidedLookup);
         check(failures, "pickup dupe/nearly full Null without voiding gives only the rest, via the real playerTouch", this::pickupNearlyFullNoVoid);
         check(failures, "rei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
@@ -1346,6 +1347,35 @@ public final class OpenIssueRegressions implements ModInitializer {
         int before = block.taken;
         require(!dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidUtil.tryPickUpFluid(full, player, world, pos, net.minecraft.core.Direction.UP, fullTanks).isSuccess()
                 && block.taken == before, "full tanks still took the source");
+    }
+
+    private void dampNullRefusedSourcePlacesNothing() {
+        BlockPos pos = new BlockPos(2, 64, 2);
+        Level world = mock(Level.class);
+        Player player = player();
+        when(world.getBlockState(any())).thenReturn(net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        when(world.isEmptyBlock(any())).thenReturn(true);
+        when(world.mayInteract(any(), any())).thenReturn(true);
+        when(world.getFluidState(any())).thenReturn(Fluids.EMPTY.defaultFluidState());
+        when(world.getFluidState(pos)).thenReturn(Fluids.LAVA.getSource(false));
+        when(world.getBlockState(pos)).thenReturn(net.minecraft.world.level.block.Blocks.LAVA.defaultBlockState());
+        when(world.clip(any())).thenReturn(new net.minecraft.world.phys.BlockHitResult(
+                new net.minecraft.world.phys.Vec3(2.5, 65, 2.5), net.minecraft.core.Direction.UP, pos, false));
+
+        ItemStack bag = new ItemStack(ModContent.DAMP_NULLS[0].get());
+        DampNullFluidHandler handler = ((DampNullItem) bag.getItem()).createHandler(bag);
+        handler.fillTank(0, new FluidStack(Fluids.WATER, 2000), EXECUTE);
+        for (int tank = 1; tank < handler.getTanks(); tank++) handler.fillTank(tank, new FluidStack(Fluids.LAVA, Integer.MAX_VALUE), EXECUTE);
+        bag.getOrCreateTag().putInt(DeepNullItem.SELECTED_SLOT_TAG, 0);
+        when(player.getItemInHand(InteractionHand.MAIN_HAND)).thenReturn(bag);
+        when(player.getMainHandItem()).thenReturn(bag);
+
+        net.minecraft.world.InteractionResultHolder<ItemStack> result = bag.getItem().use(world, player, InteractionHand.MAIN_HAND);
+        require(!result.getResult().consumesAction(), "a refused source pickup still counted as a use");
+        DampNullFluidHandler after = ((DampNullItem) bag.getItem()).createHandler(bag);
+        require(after.getFluidInTank(0).getFluid() == Fluids.WATER && after.getFluidInTank(0).getAmount() == 2000,
+                "a refused source pickup placed the selected fluid instead");
+        verify(world, never()).setBlock(any(), any(), org.mockito.ArgumentMatchers.anyInt());
     }
 
     private void clientSidedLookup() {
