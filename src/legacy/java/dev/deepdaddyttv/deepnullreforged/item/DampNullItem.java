@@ -110,7 +110,12 @@ public class DampNullItem extends Item {
                 int absorbed = absorbSources(world, hit.getBlockPos(), createHandler(stack));
                 if (absorbed > 0) return ActionResult.success(stack);
             }
-            FluidActionResult pickedUp = FluidUtil.tryPickUpFluid(stack, player, world, hit.getBlockPos(), hit.getDirection());
+            // Source blocks go straight into the held DampNull, checked before the block changes, so a source is
+            // never removed unless its fluid is stored (Create's honey and chocolate were lost on Forge's path).
+            PickupResult source = pickUpSource(world, hit.getBlockPos(), createHandler(stack), player);
+            if (source == PickupResult.STORED) return ActionResult.success(stack);
+            FluidActionResult pickedUp = source == PickupResult.NOT_A_SOURCE
+                    ? FluidUtil.tryPickUpFluid(stack, player, world, hit.getBlockPos(), hit.getDirection()) : FluidActionResult.FAILURE;
             if (pickedUp.isSuccess()) {
                 player.setItemInHand(hand, pickedUp.getResult());
                 return ActionResult.success(pickedUp.getResult());
@@ -128,6 +133,38 @@ public class DampNullItem extends Item {
         return ActionResult.sidedSuccess(stack, world.isClientSide);
     }
 
+    public enum PickupResult { NOT_A_SOURCE, REFUSED, STORED }
+
+    /**
+     * Picks up a fluid source block (anything with bucket pickup, waterlogged blocks included) into the tanks. The
+     * tanks must take the full bucket before the block changes; if the pickup hands back something the tanks then
+     * refuse, the block is put back. Blocks without bucket pickup are left to Forge's generic path.
+     */
+    public static PickupResult pickUpSource(World world, net.minecraft.util.math.BlockPos pos, DampNullFluidHandler handler,
+                                            @Nullable PlayerEntity player) {
+        net.minecraft.block.BlockState state = world.getBlockState(pos);
+        FluidState fluidState = world.getFluidState(pos);
+        if (fluidState.isEmpty() || !fluidState.isSource() || !(state.getBlock() instanceof net.minecraft.block.IBucketPickupHandler)) {
+            return PickupResult.NOT_A_SOURCE;
+        }
+        FluidStack expected = new FluidStack(fluidState.getType(), net.minecraftforge.fluids.FluidAttributes.BUCKET_VOLUME);
+        if (handler.fill(expected, IFluidHandler.FluidAction.SIMULATE) < expected.getAmount()) return PickupResult.REFUSED;
+        net.minecraft.fluid.Fluid taken = ((net.minecraft.block.IBucketPickupHandler) state.getBlock()).takeLiquid(world, pos, state);
+        if (taken == net.minecraft.fluid.Fluids.EMPTY) return PickupResult.REFUSED;
+        // Some mods hand back the flowing variant of the source they removed: store the source that was there.
+        FluidStack stored = taken.isSame(fluidState.getType()) ? expected : new FluidStack(taken, expected.getAmount());
+        if (handler.fill(stored, IFluidHandler.FluidAction.SIMULATE) < stored.getAmount()) {
+            world.setBlock(pos, state, 11);
+            return PickupResult.REFUSED;
+        }
+        handler.fill(stored, IFluidHandler.FluidAction.EXECUTE);
+        if (player != null) {
+            net.minecraft.util.SoundEvent sound = stored.getFluid().getAttributes().getFillSound(stored);
+            if (sound != null) world.playSound(null, pos, sound, net.minecraft.util.SoundCategory.BLOCKS, 1.0F, 1.0F);
+        }
+        return PickupResult.STORED;
+    }
+
     private int absorbSources(World world, net.minecraft.util.math.BlockPos origin, DampNullFluidHandler handler) {
         Queue<net.minecraft.util.math.BlockPos> queue = new ArrayDeque<net.minecraft.util.math.BlockPos>();
         Set<Long> visited = new HashSet<Long>();
@@ -143,9 +180,19 @@ public class DampNullItem extends Item {
                 // A full matching tank still clears the source when voiding is enabled.
                 boolean voidable = !fits && DeepNullConfig.voidFullFluidsOnSponge() && handler.containsFluid(fluid);
                 if (fits || voidable) {
-                    if (fits) handler.fill(fluid, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
-                    world.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-                    absorbed++;
+                    net.minecraft.block.BlockState blockState = world.getBlockState(pos);
+                    boolean removed = true;
+                    if (blockState.getBlock() instanceof net.minecraft.block.IBucketPickupHandler) {
+                        // Bucket pickup drains waterlogged blocks instead of deleting them.
+                        removed = ((net.minecraft.block.IBucketPickupHandler) blockState.getBlock()).takeLiquid(world, pos, blockState)
+                                != net.minecraft.fluid.Fluids.EMPTY;
+                    } else {
+                        world.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+                    }
+                    if (removed) {
+                        if (fits) handler.fill(fluid, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+                        absorbed++;
+                    }
                 }
             }
             for (Direction direction : Direction.values()) queue.add(pos.relative(direction));
