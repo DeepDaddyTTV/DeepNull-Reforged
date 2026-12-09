@@ -15,13 +15,24 @@ This page covers controls, transfer behavior, JEI integration, and docking autom
 - `Alt + Click`: set selected slot in the GUI
 - `Alt + Arrow`: move items around in the GUI
 - `Ctrl + Click`: cycle extraction mode
-- A slot keeps its extraction limit after it empties, so the next item put there gets the same limit.
+- A slot keeps its extraction limit, and its placement mode, after it empties, so the next item put there gets the same settings.
 - `P + Click`: cycle placement mode
+- Hold `Delete` and click a slot to clear it. A prompt names what will be destroyed, for example "This destroys 40 Cobblestone in this slot." Click **Destroy** or press `Enter` to clear it; click **Cancel**, press `Esc` or click outside the prompt to keep it.
+- Right-click with the Null in your main hand and an upgrade in your off-hand to install the upgrade, if the Null's Upgrades screen would take it. An upgrade the Null can't take, or one whose slot is already filled, does nothing: no screen opens and the upgrade stays in your off-hand.
+
+### Taking Items Out
+
+Every way of taking items out leaves the slot's extraction limit behind, in your hand or in a dock: clicking, `Shift + Click`, `Ctrl + Q`, and number keys.
+
+- `Shift + Click` moves what the slot can give into your inventory.
+- Number keys (and the off-hand key) over a slot swap with that hotbar slot. You get what the slot can give, and the item you held goes into the Null. If it can't all go in, nothing moves. The Null you have open is never moved.
+
+Example: a slot holds 40 Cobblestone set to Keep 16. `Shift + Click` gives you 24 and leaves 16. With 5 Dirt in hotbar slot 1, pressing `1` over the slot gives you the 24 Cobblestone in that hotbar slot and puts the 5 Dirt into the Null.
 
 ## DampNull Controls
 
 - `Left Click`: select tank
-- `Shift + Left Click`: clear tank
+- `Shift + Left Click`: clear tank (asks to confirm first)
 - `Shift + Right Click`: transfer with compatible tanks or chemicals when transfer is unlocked
 
 ## Transfer Lock
