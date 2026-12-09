@@ -147,7 +147,9 @@ public final class TransferCapabilityAdapters {
 
         @Override
         public long getCapacityAsLong(int slot, ItemResource resource) {
-            if (!isValidSlot(slot) || resource.isEmpty()) {
+            // An empty resource asks for the slot's general capacity. Hoppers check that to decide whether a
+            // block is full, and a dock slot that only holds kept items reads as empty.
+            if (!isValidSlot(slot)) {
                 return 0L;
             }
             return handler.getSlotLimit(slot);

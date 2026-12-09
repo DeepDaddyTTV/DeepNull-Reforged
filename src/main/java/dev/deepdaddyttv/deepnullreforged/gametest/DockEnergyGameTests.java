@@ -7,7 +7,9 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
@@ -93,6 +95,23 @@ public final class DockEnergyGameTests {
         int before = dock.createInventory().getEnergyStored();
         helper.assertValueEqual(dock.pushEnergyTo(List.of(full)), 0, "A full receiver takes nothing");
         helper.assertValueEqual(dock.createInventory().getEnergyStored(), before, "Nothing is lost when no one accepts");
+        helper.succeed();
+    }
+
+    public static void machines_draw_energy_from_a_dock_with_auto_export_off(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        var dock = energyDock(helper, pos, 0);
+        int rate = dock.createInventory().getEnergyTransferRate();
+        dock.createInventory().receiveEnergy(rate, false);
+        helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export is off");
+        EnergyHandler energy = helper.getLevel().getCapability(Capabilities.Energy.BLOCK, helper.absolutePos(pos), null);
+        helper.assertTrue(energy != null, "The dock exposes energy");
+        int before = dock.createInventory().getEnergyStored();
+        try (var tx = Transaction.openRoot()) {
+            helper.assertTrue(energy.extract(rate, tx) > 0, "A machine draws energy");
+            tx.commit();
+        }
+        helper.assertTrue(dock.createInventory().getEnergyStored() < before, "The energy left the Null");
         helper.succeed();
     }
 
