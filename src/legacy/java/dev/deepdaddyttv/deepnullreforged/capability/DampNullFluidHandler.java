@@ -18,6 +18,8 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
     private final ItemStack owner;
     private final DeepNullTier tier;
     private final FluidStack[] fluids;
+    // Mekanism gases (main line Chemical Upgrade): a tank holds either a fluid or a gas. Entries are {Gas: id, Amount: long}.
+    private final CompoundNBT[] gases;
     private CompoundNBT lastSaved;
     // The Ender channel's contents (or the client's copy of them) this handler shows; null for the Null's own.
     private CompoundNBT lastView;
@@ -29,6 +31,7 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
         // Never drop tanks saved beyond a lowered configured tank count; they only drain.
         this.fluids = new FluidStack[Math.max(tier.tanks(), savedTankSpan(owner))];
         for (int i = 0; i < fluids.length; i++) fluids[i] = FluidStack.EMPTY;
+        this.gases = new CompoundNBT[fluids.length];
         load();
     }
 
@@ -81,7 +84,7 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
         for (int pass = 0; pass < (existingOnly ? 1 : 2) && remaining > 0; pass++) {
             for (int tank = 0; tank < fluids.length && remaining > 0; tank++) {
                 boolean empty = fluids[tank].isEmpty();
-                if (pass == 0 ? empty || !fluids[tank].isFluidEqual(resource) : !empty || tank >= tier.tanks()) continue;
+                if (pass == 0 ? empty || !fluids[tank].isFluidEqual(resource) : !empty || tank >= tier.tanks() || gases[tank] != null) continue;
                 int accepted = Math.min(remaining, Math.max(0, tier.fluidCapacity() - fluids[tank].getAmount()));
                 if (accepted > 0 && action.execute()) {
                     if (empty) {
@@ -139,7 +142,7 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
     public int visibleTanks() {
         refresh();
         int count = Math.min(fluids.length, tier.tanks());
-        for (int tank = count; tank < fluids.length; tank++) if (!fluids[tank].isEmpty()) count = tank + 1;
+        for (int tank = count; tank < fluids.length; tank++) if (!fluids[tank].isEmpty() || gases[tank] != null) count = tank + 1;
         return count;
     }
 
@@ -149,7 +152,7 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
         if (!validTank(tank) || resource.isEmpty()) return 0;
         FluidStack existing = fluids[tank];
         if (!existing.isEmpty() && !existing.isFluidEqual(resource)) return 0;
-        if (existing.isEmpty() && tank >= tier.tanks()) return 0;
+        if (existing.isEmpty() && (tank >= tier.tanks() || gases[tank] != null)) return 0;
         if (tier.creative()) {
             if (action.execute() && existing.isEmpty()) {
                 fluids[tank] = resource.copy();
@@ -172,8 +175,9 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
     /** Empties one tank, destroying its fluid. */
     public boolean clearTank(int tank) {
         refresh();
-        if (!validTank(tank) || fluids[tank].isEmpty()) return false;
+        if (!validTank(tank) || (fluids[tank].isEmpty() && gases[tank] == null)) return false;
         fluids[tank] = FluidStack.EMPTY;
+        gases[tank] = null;
         save();
         return true;
     }
@@ -182,12 +186,15 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
     public boolean swapTanks(int first, int second) {
         refresh();
         if (!validTank(first) || !validTank(second) || first == second) return false;
-        if (fluids[first].isEmpty() && fluids[second].isEmpty()) return false;
+        if (emptyTank(first) && emptyTank(second)) return false;
         // A tank above the configured count only drains, so nothing new moves into it.
-        if ((first >= tier.tanks() && fluids[first].isEmpty()) || (second >= tier.tanks() && fluids[second].isEmpty())) return false;
+        if ((first >= tier.tanks() && emptyTank(first)) || (second >= tier.tanks() && emptyTank(second))) return false;
         FluidStack held = fluids[first];
         fluids[first] = fluids[second];
         fluids[second] = held;
+        CompoundNBT heldGas = gases[first];
+        gases[first] = gases[second];
+        gases[second] = heldGas;
         save();
         return true;
     }
@@ -247,8 +254,91 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
 
     private int findEmpty() {
         int usable = Math.min(fluids.length, tier.tanks());
-        for (int i = 0; i < usable; i++) if (fluids[i].isEmpty()) return i;
+        for (int i = 0; i < usable; i++) if (emptyTank(i)) return i;
         return -1;
+    }
+
+    private boolean emptyTank(int tank) { return fluids[tank].isEmpty() && gases[tank] == null; }
+
+    // ---- Gas storage (Chemical Upgrade with Mekanism). Ids and amounts only, so this class needs no Mekanism. ----
+
+    /** The gas id in a tank, or null when it holds no gas. */
+    @javax.annotation.Nullable
+    public String gasIn(int tank) {
+        refresh();
+        return validTank(tank) && gases[tank] != null ? gases[tank].getString("Gas") : null;
+    }
+
+    public long gasAmount(int tank) {
+        refresh();
+        if (!validTank(tank) || gases[tank] == null) return 0L;
+        return tier.creative() ? Long.MAX_VALUE / 2 : gases[tank].getLong("Amount");
+    }
+
+    /** First tank holding this gas, else the first empty usable tank; -1 when none. */
+    public int gasTankFor(String gas) {
+        refresh();
+        for (int i = 0; i < gases.length; i++) if (gases[i] != null && gases[i].getString("Gas").equals(gas)) return i;
+        return findEmpty();
+    }
+
+    /** Puts gas into one tank (empty, or holding the same gas); returns the amount taken. */
+    public long fillGas(int tank, String gas, long amount, boolean execute) {
+        refresh();
+        if (!validTank(tank) || amount <= 0 || gas.isEmpty()) return 0L;
+        CompoundNBT existing = gases[tank];
+        if (existing == null) {
+            if (!fluids[tank].isEmpty() || tank >= tier.tanks()) return 0L;
+        } else if (!existing.getString("Gas").equals(gas)) return 0L;
+        if (tier.creative()) {
+            if (execute && existing == null) {
+                gases[tank] = gasEntry(gas, Math.min(1000L, amount));
+                save();
+            }
+            return amount;
+        }
+        long stored = existing == null ? 0L : existing.getLong("Amount");
+        long accepted = Math.min(amount, Math.max(0L, (long) tier.fluidCapacity() - stored));
+        if (accepted > 0 && execute) {
+            gases[tank] = gasEntry(gas, stored + accepted);
+            save();
+        }
+        return accepted;
+    }
+
+    /** Takes up to {@code amount} gas from one tank; returns the amount taken. */
+    public long drainGas(int tank, long amount, boolean execute) {
+        refresh();
+        if (!validTank(tank) || amount <= 0 || gases[tank] == null) return 0L;
+        if (tier.creative()) return amount;
+        long stored = gases[tank].getLong("Amount");
+        long drained = Math.min(amount, stored);
+        if (drained > 0 && execute) {
+            gases[tank] = stored - drained <= 0 ? null : gasEntry(gases[tank].getString("Gas"), stored - drained);
+            save();
+        }
+        return drained;
+    }
+
+    /** Replaces a tank's gas outright (Mekanism setChemicalInTank); an empty id or zero amount clears it. */
+    public void setGas(int tank, String gas, long amount) {
+        refresh();
+        if (!validTank(tank)) return;
+        if (gas == null || gas.isEmpty() || amount <= 0) {
+            if (gases[tank] == null) return;
+            gases[tank] = null;
+        } else {
+            if (!fluids[tank].isEmpty()) return;
+            gases[tank] = gasEntry(gas, Math.min(amount, (long) tier.fluidCapacity()));
+        }
+        save();
+    }
+
+    private static CompoundNBT gasEntry(String gas, long amount) {
+        CompoundNBT entry = new CompoundNBT();
+        entry.putString("Gas", gas);
+        entry.putLong("Amount", amount);
+        return entry;
     }
 
     private static int savedTankSpan(ItemStack owner) {
@@ -256,13 +346,20 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
         CompoundNBT mirror = EnderLink.mirror(owner);
         int span = 0;
         if (mirror != null) {
-            ListNBT shared = mirror.getList("Fluids", Constants.NBT.TAG_COMPOUND);
-            for (int i = 0; i < shared.size(); i++) span = Math.max(span, shared.getCompound(i).getInt("Tank") + 1);
+            span = Math.max(span, listSpan(mirror, "Fluids"));
+            span = Math.max(span, listSpan(mirror, "Gases"));
         }
         if (root == null) return Math.min(span, 256);
-        ListNBT list = root.getList("Fluids", Constants.NBT.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) span = Math.max(span, list.getCompound(i).getInt("Tank") + 1);
+        span = Math.max(span, listSpan(root, "Fluids"));
+        span = Math.max(span, listSpan(root, "Gases"));
         return Math.min(span, 256);
+    }
+
+    private static int listSpan(CompoundNBT root, String key) {
+        ListNBT list = root.getList(key, Constants.NBT.TAG_COMPOUND);
+        int span = 0;
+        for (int i = 0; i < list.size(); i++) span = Math.max(span, list.getCompound(i).getInt("Tank") + 1);
+        return span;
     }
 
     private boolean validTank(int tank) { return tank >= 0 && tank < fluids.length; }
@@ -288,6 +385,7 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
         lastSaved = root;
         lastView = currentView();
         java.util.Arrays.fill(fluids, FluidStack.EMPTY);
+        java.util.Arrays.fill(gases, null);
         if (lastView != null) {
             EnderChannels.Channel channel = EnderLink.resolve(owner);
             if (channel != null) EnderLink.updateMirror(owner, channel.storage());
@@ -300,6 +398,14 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
             int tank = entry.getInt("Tank");
             if (validTank(tank)) fluids[tank] = FluidStack.loadFluidStackFromNBT(entry);
         }
+        ListNBT gasList = root.getList("Gases", Constants.NBT.TAG_COMPOUND);
+        for (int i = 0; i < gasList.size(); i++) {
+            CompoundNBT entry = gasList.getCompound(i);
+            int tank = entry.getInt("Tank");
+            if (validTank(tank) && fluids[tank].isEmpty() && !entry.getString("Gas").isEmpty() && entry.getLong("Amount") > 0) {
+                gases[tank] = gasEntry(entry.getString("Gas"), entry.getLong("Amount"));
+            }
+        }
     }
 
     private void save() {
@@ -311,6 +417,13 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
             fluids[tank].writeToNBT(entry);
             list.add(entry);
         }
+        ListNBT gasList = new ListNBT();
+        for (int tank = 0; tank < gases.length; tank++) {
+            if (gases[tank] == null) continue;
+            CompoundNBT entry = gases[tank].copy();
+            entry.putInt("Tank", tank);
+            gasList.add(entry);
+        }
         CompoundNBT view = currentView();
         if (view != null) {
             // On an Ender channel the tanks hold the channel's contents: they go to the channel, never into this
@@ -319,6 +432,8 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
             if (channel != null) {
                 CompoundNBT storage = channel.storage().copy();
                 storage.put("Fluids", list);
+                if (gasList.isEmpty()) storage.remove("Gases");
+                else storage.put("Gases", gasList);
                 channel.setStorage(storage);
                 EnderLink.updateMirror(owner, storage);
                 lastView = storage;
@@ -327,6 +442,7 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
         }
         CompoundNBT root = new CompoundNBT();
         root.put("Fluids", list);
+        if (!gasList.isEmpty()) root.put("Gases", gasList);
         owner.getOrCreateTag().put(TANKS, root);
         lastSaved = root;
     }

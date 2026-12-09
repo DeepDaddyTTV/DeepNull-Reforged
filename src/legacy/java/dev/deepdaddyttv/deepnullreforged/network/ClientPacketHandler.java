@@ -34,7 +34,7 @@ final class ClientPacketHandler {
         if (player == null || !(player.containerMenu instanceof dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu)
                 || player.containerMenu.containerId != message.containerId) return;
         ((dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu) player.containerMenu)
-                .acceptTanks(message.tanks, message.selectedTank, message.outputMode, message.capacity);
+                .acceptTanks(message.tanks, message.gasIds, message.gasAmounts, message.selectedTank, message.outputMode, message.capacity);
     }
 
     static void apply(ExtractionEditResultPacket message) {

@@ -39,9 +39,10 @@ public final class DeepNullUpgrades {
         return null;
     }
 
-    /** Chemical upgrades need Mekanism, which has no Fabric 1.16.5 release, so they are never offered here. */
+    /** The Chemical Upgrade stores Mekanism gases, so it is offered only with Mekanism installed. */
     public static boolean supports(DeepNullTier tier, boolean fluidOnly, DeepNullUpgradeType type) {
-        return type != DeepNullUpgradeType.GAS && type.isSupportedBy(tier, fluidOnly);
+        if (type == DeepNullUpgradeType.GAS && !dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismSupport.isLoaded()) return false;
+        return type.isSupportedBy(tier, fluidOnly);
     }
 
     public static boolean has(ItemStack nullStack, DeepNullUpgradeType type) {

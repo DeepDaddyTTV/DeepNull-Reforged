@@ -225,6 +225,11 @@ public final class EnderLink {
         CompoundNBT storage = new CompoundNBT();
         storage.put(key, own.getList(key, Constants.NBT.TAG_COMPOUND).copy());
         own.put(key, new ListNBT());
+        if (fluidOnly && own.contains("Gases")) {
+            // Stored Mekanism gases go to the channel with the fluids.
+            storage.put("Gases", own.getList("Gases", Constants.NBT.TAG_COMPOUND).copy());
+            own.remove("Gases");
+        }
         tag.put(ownTag, own);
         tag.putString(ORIGIN_TAG, channel.id().toString());
         channel.setStorage(storage);
@@ -235,7 +240,8 @@ public final class EnderLink {
 
     public static boolean isStorageEmpty(CompoundNBT storage) {
         return storage.getList("Items", Constants.NBT.TAG_COMPOUND).isEmpty()
-                && storage.getList("Fluids", Constants.NBT.TAG_COMPOUND).isEmpty();
+                && storage.getList("Fluids", Constants.NBT.TAG_COMPOUND).isEmpty()
+                && storage.getList("Gases", Constants.NBT.TAG_COMPOUND).isEmpty();
     }
 
     // ---- Unlink ----
@@ -305,15 +311,20 @@ public final class EnderLink {
     // Every non-empty tank in the channel needs an empty tank at the same index in the target's own storage.
     private static boolean tanksFree(ItemStack target, CompoundNBT contents) {
         boolean[] occupied = new boolean[512];
-        ListNBT own = target.getOrCreateTag().getCompound(DAMP_TANKS_TAG).getList("Fluids", Constants.NBT.TAG_COMPOUND);
-        for (int i = 0; i < own.size(); i++) {
-            int tank = own.getCompound(i).getInt("Tank");
-            if (tank >= 0 && tank < occupied.length) occupied[tank] = true;
+        CompoundNBT ownTanks = target.getOrCreateTag().getCompound(DAMP_TANKS_TAG);
+        for (String key : new String[]{"Fluids", "Gases"}) {
+            ListNBT own = ownTanks.getList(key, Constants.NBT.TAG_COMPOUND);
+            for (int i = 0; i < own.size(); i++) {
+                int tank = own.getCompound(i).getInt("Tank");
+                if (tank >= 0 && tank < occupied.length) occupied[tank] = true;
+            }
         }
-        ListNBT incoming = contents.getList("Fluids", Constants.NBT.TAG_COMPOUND);
-        for (int i = 0; i < incoming.size(); i++) {
-            int tank = incoming.getCompound(i).getInt("Tank");
-            if (tank >= 0 && tank < occupied.length && occupied[tank]) return false;
+        for (String key : new String[]{"Fluids", "Gases"}) {
+            ListNBT incoming = contents.getList(key, Constants.NBT.TAG_COMPOUND);
+            for (int i = 0; i < incoming.size(); i++) {
+                int tank = incoming.getCompound(i).getInt("Tank");
+                if (tank >= 0 && tank < occupied.length && occupied[tank]) return false;
+            }
         }
         return true;
     }
@@ -323,10 +334,13 @@ public final class EnderLink {
         CompoundNBT tag = target.getOrCreateTag();
         if (fluidOnly) {
             CompoundNBT tanks = tag.getCompound(DAMP_TANKS_TAG).copy();
-            ListNBT list = tanks.getList("Fluids", Constants.NBT.TAG_COMPOUND).copy();
-            ListNBT incoming = contents.getList("Fluids", Constants.NBT.TAG_COMPOUND);
-            for (int i = 0; i < incoming.size(); i++) list.add(incoming.getCompound(i).copy());
-            tanks.put("Fluids", list);
+            for (String key : new String[]{"Fluids", "Gases"}) {
+                ListNBT list = tanks.getList(key, Constants.NBT.TAG_COMPOUND).copy();
+                ListNBT incoming = contents.getList(key, Constants.NBT.TAG_COMPOUND);
+                if (incoming.isEmpty() && !tanks.contains(key)) continue;
+                for (int i = 0; i < incoming.size(); i++) list.add(incoming.getCompound(i).copy());
+                tanks.put(key, list);
+            }
             tag.put(DAMP_TANKS_TAG, tanks);
             return leftovers;
         }

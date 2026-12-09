@@ -56,6 +56,9 @@ public class DeepNullDockBlockEntity extends TileEntity implements ITickableTile
     private final LazyOptional<IItemHandler> itemCapability = LazyOptional.of(() -> automationItems);
     private final LazyOptional<IFluidHandler> fluidCapability = LazyOptional.of(DockFluidHandler::new);
     private final LazyOptional<IEnergyStorage> energyCapability = LazyOptional.of(DockEnergyStorage::new);
+    // Mekanism gas tanks of a docked DampNull, resolved per call like the fluid view.
+    private final LazyOptional<Object> gasCapability = LazyOptional.of(() -> dev.deepdaddyttv.deepnullreforged.integration.mekanism
+            .MekanismSupport.createGasHandler(this::getNull, this::markNullChanged));
 
     public DeepNullDockBlockEntity() {
         super(ModContent.DEEP_NULL_DOCK_TILE.get());
@@ -75,6 +78,10 @@ public class DeepNullDockBlockEntity extends TileEntity implements ITickableTile
         if (capability == CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY && nested.getItem() instanceof DampNullItem) {
             return fluidCapability.cast();
         }
+        if (nested.getItem() instanceof DampNullItem
+                && dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismSupport.isGasCapability(capability)) {
+            return gasCapability.cast();
+        }
         if (capability == CapabilityEnergy.ENERGY && nested.getItem() instanceof DeepNullItem
                 && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.hasEnergy(nested)) {
             return energyCapability.cast();
@@ -93,6 +100,7 @@ public class DeepNullDockBlockEntity extends TileEntity implements ITickableTile
         itemCapability.invalidate();
         fluidCapability.invalidate();
         energyCapability.invalidate();
+        gasCapability.invalidate();
     }
 
     public ItemStack getNull() { return holder.getStackInSlot(0); }
