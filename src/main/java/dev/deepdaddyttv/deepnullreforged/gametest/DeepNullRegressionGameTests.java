@@ -1223,9 +1223,14 @@ public final class DeepNullRegressionGameTests {
 
         dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         var filled = state.getShape(helper.getLevel(), pos);
-        helper.assertValueEqual(filled.max(Direction.Axis.Y), 14.0D / 16.0D, "The docked Null tops out at 14 px");
+        helper.assertValueEqual(filled.max(Direction.Axis.Y), 12.0D / 16.0D, "The docked Null tops out at 12 px");
         helper.assertTrue(containsPixel(filled, 8, 8, 8), "The docked Null is inside the outline");
         helper.assertFalse(containsPixel(filled, 1, 10, 1), "No overhanging outline past the Null");
+        float first = dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.dockedNullDegrees(1_000L, true);
+        float later = dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.dockedNullDegrees(2_000L, true);
+        helper.assertTrue(later > first, "A docked Null turns steadily with animation on");
+        helper.assertValueEqual(dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.dockedNullDegrees(2_000L, false),
+                dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.dockedNullDegrees(9_000L, false), "and holds still with it off");
         helper.assertFalse(state.getCollisionShape(helper.getLevel(), pos).isEmpty(), "The dock still has collision");
 
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
