@@ -7,6 +7,8 @@ import com.refinedmods.refinedstorage.api.storage.Actor;
 import com.refinedmods.refinedstorage.common.api.storage.PlayerActor;
 import com.refinedmods.refinedstorage.common.api.support.network.AbstractNetworkNodeContainerBlockEntity;
 import com.refinedmods.refinedstorage.common.api.support.network.InWorldNetworkNodeContainer;
+import com.refinedmods.refinedstorage.common.grid.AbstractGridBlockEntity;
+import com.refinedmods.refinedstorage.common.iface.InterfaceBlockEntity;
 import com.refinedmods.refinedstorage.common.support.resource.FluidResource;
 import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
@@ -17,8 +19,8 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Refined Storage counterpart of the AE2 shift-click transfer. Shift-right-click any Refined Storage block on a
- * network (cable, controller, disk drive, interface and so on) with a Null: it pushes its contents into the
+ * Refined Storage counterpart of the AE2 shift-click transfer. Shift-right-click a Grid, Crafting Grid, Pattern
+ * Grid or Interface on a network with a Null: it pushes its contents into the
  * network's storage, or, when nothing goes in, refills the stacks and fluids it already holds from the network.
  * It runs only on that click, never on a tick.
  */
@@ -67,6 +69,11 @@ public final class RefinedStorageTransferCompat {
     /** The storage of the network the clicked block belongs to, or null when it is not a connected RS block. */
     public static @Nullable StorageNetworkComponent getStorage(UseOnContext context) {
         if (!(context.getLevel().getBlockEntity(context.getClickedPos()) instanceof AbstractNetworkNodeContainerBlockEntity<?> blockEntity)) {
+            return null;
+        }
+        // Like AE2's terminals and Interface: only Grids (Grid, Crafting Grid, Pattern Grid) and the Interface talk
+        // to the network for the player. Cables, the Controller, disk drives and the rest do nothing.
+        if (!(blockEntity instanceof AbstractGridBlockEntity) && !(blockEntity instanceof InterfaceBlockEntity)) {
             return null;
         }
         for (InWorldNetworkNodeContainer container : blockEntity.getContainerProvider().getContainers()) {
