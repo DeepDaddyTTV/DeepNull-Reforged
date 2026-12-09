@@ -16,11 +16,14 @@ This page covers controls, transfer behavior, JEI integration, and docking autom
 - `Alt + Arrow`: move items around in the GUI
 - `Ctrl + Click`: cycle extraction mode
 - `P + Click`: cycle placement mode
+- `Delete + Click`: clear a slot. Clearing destroys the items, so a prompt names what will be destroyed: **Destroy** or `Enter` clears it, **Cancel**, `Esc` or a click outside keeps it.
+- Every way of taking items out (clicking, `Shift + Click`, `Ctrl + Q`, number keys and the off-hand key) leaves the slot's extraction limit, in your hand or in a dock. A number-key swap gives you what the slot can give and puts the hotbar item into the Null.
+- Right-click with a Null in your main hand and an upgrade in your off-hand to install the upgrade. An upgrade the Null can't take does nothing.
 
 ## DampNull Controls
 
 - `Left Click`: select tank
-- `Shift + Left Click`: clear tank
+- `Shift + Left Click`: clear tank (asks to confirm first)
 - `Shift + Right Click`: transfer with compatible tanks when transfer is unlocked
 
 ## Transfer Lock
