@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock;
+import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
@@ -53,6 +55,41 @@ public final class NullWorkbenchRegressionGameTests {
             NullWorkbenchRecipes.CraftRecipe dampRecipe = findRecipeByResult(DeepNullGameTestSupport.dampNullStack(tier), recipes);
             assertIngredient(helper, dampRecipe, DeepNullGameTestSupport.deepNullStack(tier).getItem(), 1, tier + " DampNull DeepNull ingredient");
             assertIngredient(helper, dampRecipe, ModItems.FLUID_UPGRADE.get(), 1, tier + " DampNull fluid upgrade ingredient");
+        }
+        helper.succeed();
+    }
+
+    public static void placed_workbench_has_both_halves_for_every_facing_and_breaks_as_one(GameTestHelper helper) {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        BlockPos base = new BlockPos(2, 1, 2);
+        BlockPos mainPos = base.above();
+        float[] yaws = {0.0F, 90.0F, 180.0F, 270.0F};
+        for (float yaw : yaws) {
+            helper.setBlock(base, net.minecraft.world.level.block.Blocks.STONE);
+            player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 6.0D, 2.5D)));
+            player.setYRot(yaw);
+            player.setYHeadRot(yaw);
+            ItemStack stack = new ItemStack(ModItems.NULL_WORKBENCH.get());
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+            BlockPos absoluteBase = helper.absolutePos(base);
+            var hit = new net.minecraft.world.phys.BlockHitResult(
+                    net.minecraft.world.phys.Vec3.atBottomCenterOf(absoluteBase.above()),
+                    net.minecraft.core.Direction.UP, absoluteBase, false);
+            stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+
+            var mainState = helper.getBlockState(mainPos);
+            helper.assertTrue(mainState.is(ModBlocks.NULL_WORKBENCH.get()), "The Workbench is placed (yaw " + yaw + ")");
+            var facing = mainState.getValue(NullWorkbenchBlock.FACING);
+            helper.assertValueEqual(mainState.getValue(NullWorkbenchBlock.PART), NullWorkbenchPart.MAIN, "The clicked block is the main half");
+            BlockPos extensionPos = mainPos.relative(facing.getCounterClockWise());
+            var extensionState = helper.getBlockState(extensionPos);
+            helper.assertTrue(extensionState.is(ModBlocks.NULL_WORKBENCH.get()), "The second half is placed facing " + facing);
+            helper.assertValueEqual(extensionState.getValue(NullWorkbenchBlock.PART), NullWorkbenchPart.EXTENSION, "The second half is the extension, facing " + facing);
+            helper.assertValueEqual(extensionState.getValue(NullWorkbenchBlock.FACING), facing, "Both halves face the same way");
+
+            helper.getLevel().destroyBlock(helper.absolutePos(extensionPos), false);
+            helper.assertBlockNotPresent(ModBlocks.NULL_WORKBENCH.get(), mainPos);
+            helper.assertBlockNotPresent(ModBlocks.NULL_WORKBENCH.get(), extensionPos);
         }
         helper.succeed();
     }
