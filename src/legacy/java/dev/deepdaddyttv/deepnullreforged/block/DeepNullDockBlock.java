@@ -25,7 +25,12 @@ import net.minecraft.entity.player.ServerPlayerEntity;
 import javax.annotation.Nullable;
 
 public class DeepNullDockBlock extends ContainerBlock {
-    private static final VoxelShape SHAPE = box(0, 0, 0, 16, 4, 16);
+    // Follows deepnull_dock.json: a 1 px base plate and the 10x10 cradle on top of it, 3 px tall in all (main line).
+    public static final VoxelShape EMPTY_SHAPE = net.minecraft.util.math.shapes.VoxelShapes.or(
+            box(0.0D, 0.0D, 0.0D, 16.0D, 1.0D, 16.0D),
+            box(3.0D, 1.0D, 3.0D, 13.0D, 3.0D, 13.0D));
+    // The docked Null is drawn as a half-size cube centred 7.7 px up and tilted; this box holds it at rest.
+    public static final VoxelShape FILLED_SHAPE = net.minecraft.util.math.shapes.VoxelShapes.or(EMPTY_SHAPE, box(2.0D, 1.0D, 2.0D, 14.0D, 14.0D, 14.0D));
 
     public DeepNullDockBlock(AbstractBlock.Properties properties) {
         super(properties);
@@ -39,7 +44,10 @@ public class DeepNullDockBlock extends ContainerBlock {
     public BlockRenderType getRenderShape(BlockState state) { return BlockRenderType.MODEL; }
 
     @Override
-    public VoxelShape getShape(BlockState state, IBlockReader world, BlockPos pos, ISelectionContext context) { return SHAPE; }
+    public VoxelShape getShape(BlockState state, IBlockReader world, BlockPos pos, ISelectionContext context) {
+        TileEntity tile = world.getBlockEntity(pos);
+        return tile instanceof DeepNullDockBlockEntity && !((DeepNullDockBlockEntity) tile).getNull().isEmpty() ? FILLED_SHAPE : EMPTY_SHAPE;
+    }
 
     /**
      * Main-line controls: a Null in hand docks it; Shift + right-click with an item takes the Null back; Shift +
