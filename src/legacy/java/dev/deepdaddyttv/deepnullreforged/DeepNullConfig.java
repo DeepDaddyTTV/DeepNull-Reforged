@@ -74,6 +74,8 @@ public final class DeepNullConfig {
     private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_SPONGE_UPGRADE;
     private static final ForgeConfigSpec.BooleanValue SERVER_VOID_FULL_ITEMS_ON_PICKUP;
     private static final ForgeConfigSpec.BooleanValue SERVER_VOID_FULL_FLUIDS_ON_SPONGE;
+    private static final ForgeConfigSpec.BooleanValue SERVER_NETWORKED_STORAGE_COMPATIBILITY;
+    private static volatile boolean networkedStorageCompatibility = true;
     private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ITEM_CAPACITY_BY_TIER;
     private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_FLUID_CAPACITY_BY_TIER;
     private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ENERGY_CAPACITY_BY_TIER;
@@ -172,6 +174,13 @@ public final class DeepNullConfig {
                 .define("voidFullItemsOnPickup", true);
         SERVER_VOID_FULL_FLUIDS_ON_SPONGE = server.comment("When the Sponge Upgrade hits a matching tank that is already full, still absorb and void those matching source blocks.")
                 .define("voidFullFluidsOnSponge", true);
+        SERVER_NETWORKED_STORAGE_COMPATIBILITY = server.comment(
+                        "Networked storage compatibility.",
+                        "When true, AE2, Refined Storage, hoppers and other automation see each docked slot as its stored amount",
+                        "minus what the slot's extraction setting keeps, so 64 Cobblestone on Keep 1 shows as 63 and kept items are",
+                        "never listed as available. When false, they see the full stored amount, as in older versions.",
+                        "Either way, automation can only take out what the extraction setting allows.")
+                .define("networkedStorageCompatibility", true);
         server.pop();
 
         server.push("tiers");
@@ -289,6 +298,7 @@ public final class DeepNullConfig {
         serverEnableSpongeUpgrade = SERVER_ENABLE_SPONGE_UPGRADE.get();
         serverVoidFullItemsOnPickup = SERVER_VOID_FULL_ITEMS_ON_PICKUP.get();
         serverVoidFullFluidsOnSponge = SERVER_VOID_FULL_FLUIDS_ON_SPONGE.get();
+        networkedStorageCompatibility = SERVER_NETWORKED_STORAGE_COMPATIBILITY.get();
         itemCapacityByTier = normalizeIntList(SERVER_ITEM_CAPACITY_BY_TIER.get(), DEFAULT_ITEM_CAPACITY_BY_TIER);
         fluidCapacityByTier = normalizeFluidCapacityByTier(SERVER_FLUID_CAPACITY_BY_TIER.get());
         energyCapacityByTier = normalizeIntList(SERVER_ENERGY_CAPACITY_BY_TIER.get(), DEFAULT_ENERGY_CAPACITY_BY_TIER);
@@ -337,5 +347,15 @@ public final class DeepNullConfig {
 
     private static boolean validateIntegerValue(Object value) {
         return value instanceof Number;
+    }
+
+    /** Whether docked slots report their stored amount minus what the extraction setting keeps. */
+    public static boolean networkedStorageCompatibility() {
+        return networkedStorageCompatibility;
+    }
+
+    /** For regression checks: switches the option without touching the config file. Not saved. */
+    public static void setNetworkedStorageCompatibilityForTests(boolean enabled) {
+        networkedStorageCompatibility = enabled;
     }
 }

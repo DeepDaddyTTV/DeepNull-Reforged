@@ -95,7 +95,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "modes/extraction keeps back the slot amount and persists", this::extractionModes);
         check(failures, "modes/shift-click and dock automation keep the extraction amount", this::extractionPaths);
         check(failures, "modes/slot clicks cycle extraction and placement, placement gates use", this::modeClicks);
-        check(failures, "dock/Auto-Export gates items, fluids and energy, insertion stays open", this::dockAutoExport);
+        check(failures, "dock/automation pulls with Auto-Export off and sees stored minus keep", this::dockAutoExport);
         check(failures, "dock/Auto-Export pushes energy to neighbours at the Null's rate", this::dockEnergyPush);
         check(failures, "upgrades/tier rules and shared slots", this::upgradeRules);
         check(failures, "upgrades/screen installs, swaps and removes upgrades", this::upgradeMenu);
@@ -788,9 +788,22 @@ public final class OpenIssueRegressions implements IDataProvider {
         require(dockItems(dock).insertItem(0, new ItemStack(ModContent.DEEP_NULLS[2].get()), false).isEmpty(), "empty dock refused a Null from a hopper");
         require(dock.getNull().getItem() == ModContent.DEEP_NULLS[2].get(), "hopper did not dock the Null");
         require(dockItems(dock).insertItem(0, new ItemStack(Items.CLAY, 10), false).isEmpty(), "docked Null refused items");
-        require(dockItems(dock).extractItem(0, 10, true).isEmpty(), "items left with Auto-Export off");
+        require(dockItems(dock).extractItem(0, 10, true).getCount() == 9, "a pull with Auto-Export off ignored Keep 1 or took nothing");
+        require(dockItems(dock).getStackInSlot(0).getCount() == 9, "automation did not see stored minus keep");
+        dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setNetworkedStorageCompatibilityForTests(false);
+        try {
+            require(dockItems(dock).getStackInSlot(0).getCount() == 10, "with networkedStorageCompatibility off, automation did not see the full count");
+            require(dockItems(dock).extractItem(0, 10, true).getCount() == 9, "with networkedStorageCompatibility off, a pull took the kept item");
+        } finally {
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setNetworkedStorageCompatibilityForTests(true);
+        }
+        dockItems(dock).extractItem(0, 9, false);
+        require(dockItems(dock).getStackInSlot(0).isEmpty() && dock.createNullHandler().getStackInSlot(0).getCount() == 1, "a slot holding only kept items did not read as empty");
+        ((net.minecraftforge.items.IItemHandlerModifiable) dockItems(dock)).setStackInSlot(0, new ItemStack(Items.CLAY, 5));
+        require(dock.createNullHandler().getStackInSlot(0).getCount() == 6, "a write through automation lost the kept item");
+        ((net.minecraftforge.items.IItemHandlerModifiable) dockItems(dock)).setStackInSlot(0, ItemStack.EMPTY);
+        require(dock.createNullHandler().getStackInSlot(0).getCount() == 1, "clearing through automation removed the kept item");
         dock.setAutoExportEnabled(true);
-        require(dockItems(dock).extractItem(0, 10, true).getCount() == 9, "Auto-Export ignored Keep 1");
         CompoundNBT saved = dock.save(new CompoundNBT());
         DeepNullDockBlockEntity loaded = new DeepNullDockBlockEntity();
         loaded.load(ModContent.DEEP_NULL_DOCK.get().defaultBlockState(), saved);
@@ -801,7 +814,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         ((DampNullItem) dampNull.getItem()).createHandler(dampNull).fill(new FluidStack(Fluids.WATER, 5000), EXECUTE);
         require(damp.insertNull(dampNull), "dock refused DampNull");
         IFluidHandler fluids = damp.getCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, Direction.UP).orElseThrow(AssertionError::new);
-        require(fluids.drain(1000, SIMULATE).isEmpty(), "fluid left with Auto-Export off");
+        require(fluids.drain(1000, SIMULATE).getAmount() == 1000, "pipes could not drain with Auto-Export off");
         require(fluids.fill(new FluidStack(Fluids.WATER, 1000), SIMULATE) == 1000, "docked DampNull refused fluid");
         damp.setAutoExportEnabled(true);
         require(fluids.drain(1000, SIMULATE).getAmount() == 1000, "Auto-Export did not drain fluid");
@@ -813,7 +826,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         energy.insertNull(charged);
         // Datagen runs without the energy capability registered, so read the dock's energy view directly.
         net.minecraftforge.energy.IEnergyStorage power = energy.getEnergyStorage();
-        require(power.extractEnergy(100, true) == 0 && power.receiveEnergy(100, true) > 0, "energy left with Auto-Export off");
+        require(power.extractEnergy(100, true) > 0 && power.receiveEnergy(100, true) > 0, "machines could not draw energy with Auto-Export off");
         energy.setAutoExportEnabled(true);
         require(power.extractEnergy(100, true) > 0, "Auto-Export did not open energy output");
     }
@@ -1136,7 +1149,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         for (int slot = 0; slot < items.getSlots() && !remaining.isEmpty(); slot++) remaining = items.insertItem(slot, remaining, false);
         require(remaining.isEmpty(), "hopper-style insert left cobblestone over");
         require(items.insertItem(0, new ItemStack(Items.DIRT, 2), false).isEmpty(), "an empty slot refused a new item");
-        require(items.getStackInSlot(3).getCount() == 15, "cobblestone did not join its slot");
+        require(dock.createNullHandler().getStackInSlot(3).getCount() == 15, "cobblestone did not join its slot");
         require(items.getStackInSlot(0).getItem() == Items.DIRT, "slot 0 does not hold the dirt");
         require(items.getStackInSlot(1).isEmpty(), "another slot was used");
     }

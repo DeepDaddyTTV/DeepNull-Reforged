@@ -215,7 +215,7 @@ public class DeepNullDockBlockEntity extends TileEntity implements ITickableTile
 
     /**
      * Item automation, as on the main line: an empty dock takes a Null into its one slot; a docked DeepNull takes
-     * items, and gives them only with Auto-Export on and as far as each slot's extraction setting allows.
+     * items, and gives them (Auto-Export on or off) as far as each slot's extraction setting allows.
      * A docked DampNull has no item slots.
      */
     private final class DockAutomationHandler implements IItemHandlerModifiable {
@@ -230,7 +230,14 @@ public class DeepNullDockBlockEntity extends TileEntity implements ITickableTile
         @Override
         public ItemStack getStackInSlot(int slot) {
             DeepNullItemHandler handler = createNullHandler();
-            return handler == null ? ItemStack.EMPTY : handler.getStackInSlot(slot).copy();
+            if (handler == null) return ItemStack.EMPTY;
+            // Storage grids (AE2, Refined Storage) and hoppers see only what they could take out: the stored
+            // amount minus what the slot's extraction setting keeps, so 64 cobblestone on Keep 1 shows as 63.
+            // The networkedStorageCompatibility server option turns this off to show the full stored amount.
+            ItemStack stored = handler.getStackInSlot(slot);
+            if (!dev.deepdaddyttv.deepnullreforged.DeepNullConfig.networkedStorageCompatibility()) return stored.copy();
+            int extractable = stored.isEmpty() ? 0 : handler.getExtractableAmount(slot);
+            return extractable <= 0 ? ItemStack.EMPTY : net.minecraftforge.items.ItemHandlerHelper.copyStackWithSize(stored, extractable);
         }
 
         @Override
@@ -257,7 +264,8 @@ public class DeepNullDockBlockEntity extends TileEntity implements ITickableTile
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (!autoExportEnabled) return ItemStack.EMPTY;
+            // Hoppers, pipes and storage buses may always pull, whatever Auto-Export says, but only what each
+            // slot's extraction setting and the Null's filters allow. Auto-Export is the dock pushing out itself.
             DeepNullItemHandler handler = createNullHandler();
             return handler == null ? ItemStack.EMPTY : handler.extractItem(slot, amount, simulate);
         }
@@ -283,11 +291,22 @@ public class DeepNullDockBlockEntity extends TileEntity implements ITickableTile
                 return;
             }
             DeepNullItemHandler handler = createNullHandler();
-            if (handler != null) handler.setStackInSlot(slot, stack);
+            if (handler == null) return;
+            // getStackInSlot hides what the extraction setting keeps, so a caller that reads, changes and writes
+            // back a slot works on the visible part only. Keep the hidden part when writing.
+            ItemStack stored = handler.getStackInSlot(slot);
+            int hidden = stored.isEmpty() ? 0 : stored.getCount() - getStackInSlot(slot).getCount();
+            if (hidden <= 0) {
+                handler.setStackInSlot(slot, stack);
+            } else if (stack.isEmpty()) {
+                handler.setStackInSlot(slot, net.minecraftforge.items.ItemHandlerHelper.copyStackWithSize(stored, hidden));
+            } else if (ItemStack.isSame(stack, stored) && ItemStack.tagMatches(stack, stored)) {
+                handler.setStackInSlot(slot, net.minecraftforge.items.ItemHandlerHelper.copyStackWithSize(stack, stack.getCount() + hidden));
+            }
         }
     }
 
-    /** The docked DampNull's tanks; draining needs Auto-Export. */
+    /** The docked DampNull's tanks; pipes may always fill and drain them. */
     private final class DockFluidHandler implements IFluidHandler {
         // Resolved per call: the docked Null can change while automation holds this handler.
         private IFluidHandler tanks() {
@@ -303,18 +322,19 @@ public class DeepNullDockBlockEntity extends TileEntity implements ITickableTile
 
         @Override
         public FluidStack drain(FluidStack resource, FluidAction action) {
-            return autoExportEnabled ? tanks().drain(resource, action) : FluidStack.EMPTY;
+            // Pipes and tanks may always drain a docked DampNull; Auto-Export only turns on the dock's own push.
+            return tanks().drain(resource, action);
         }
 
         @Override
         public FluidStack drain(int maxDrain, FluidAction action) {
-            return autoExportEnabled ? tanks().drain(maxDrain, action) : FluidStack.EMPTY;
+            return tanks().drain(maxDrain, action);
         }
     }
 
     private static final IFluidHandler EMPTY_TANKS = net.minecraftforge.fluids.capability.templates.EmptyFluidHandler.INSTANCE;
 
-    /** The docked DeepNull's energy; it always accepts energy and gives it only with Auto-Export on. */
+    /** The docked DeepNull's energy; machines may always charge and draw it. Auto-Export is the dock's own push. */
     private final class DockEnergyStorage implements IEnergyStorage {
         private IEnergyStorage storage() {
             ItemStack nested = getNull();
@@ -331,7 +351,8 @@ public class DeepNullDockBlockEntity extends TileEntity implements ITickableTile
         @Override
         public int extractEnergy(int maxExtract, boolean simulate) {
             IEnergyStorage storage = storage();
-            return storage == null || !autoExportEnabled ? 0 : storage.extractEnergy(maxExtract, simulate);
+            // Machines may always draw energy from a docked Null; Auto-Export only turns on the dock's own push.
+            return storage == null ? 0 : storage.extractEnergy(maxExtract, simulate);
         }
 
         @Override
@@ -348,7 +369,7 @@ public class DeepNullDockBlockEntity extends TileEntity implements ITickableTile
 
         @Override
         public boolean canExtract() {
-            return autoExportEnabled && storage() != null;
+            return storage() != null;
         }
 
         @Override

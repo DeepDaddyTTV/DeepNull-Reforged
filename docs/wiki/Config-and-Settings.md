@@ -50,6 +50,7 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `enableSpongeUpgrade` | Enables or disables the DampNull Sponge Upgrade. |
 | `voidFullItemsOnPickup` | If enabled, DeepNull auto-pickup will still absorb and void matching items when the matching stored slot capacity is already full. |
 | `voidFullFluidsOnSponge` | If enabled, the Sponge Upgrade will still absorb and void matching fluids when the matching tank is already full. |
+| `networkedStorageCompatibility` | On by default. Automation and storage grids see each docked slot as its stored amount minus what the extraction setting keeps. Turned off, they see the full stored amount; taking out still stops at the extraction setting. |
 | `enableChemicalStorage` | Enables or disables Mekanism chemical storage and transfer support. |
 | `dockGeneratorBufferSize` | Sets the hidden dock output buffer size used by generator DampNulls. |
 
