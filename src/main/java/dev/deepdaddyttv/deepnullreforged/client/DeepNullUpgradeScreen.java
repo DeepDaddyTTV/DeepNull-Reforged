@@ -57,6 +57,45 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullUpgra
                 DeepNullNetwork.CHANNEL.sendToServer(new OpenMenuViewPacket(OpenMenuViewPacket.MAIN));
             }
         }));
+        // Configure buttons for an installed Filter or Auto-Smelting Upgrade (main line).
+        filterButton = addButton(new Button(leftPos + 55, topPos - 20, 146, 18, new TranslatableComponent("dn.configure_filter.desc"), button -> {
+            if (minecraft.player.inventory.getCarried().isEmpty()) {
+                DeepNullNetwork.CHANNEL.sendToServer(new OpenMenuViewPacket(OpenMenuViewPacket.FILTER));
+            }
+        }));
+        autoSmeltButton = addButton(new Button(leftPos + 55, topPos - 20, 146, 18, new TranslatableComponent("dn.configure_auto_smelt.desc"), button -> {
+            if (minecraft.player.inventory.getCarried().isEmpty()) {
+                DeepNullNetwork.CHANNEL.sendToServer(new OpenMenuViewPacket(OpenMenuViewPacket.AUTO_SMELT_FILTER));
+            }
+        }));
+        layoutConfigButtons();
+    }
+
+    private Button filterButton;
+    private Button autoSmeltButton;
+
+    @Override
+    public void tick() {
+        super.tick();
+        layoutConfigButtons();
+    }
+
+    private void layoutConfigButtons() {
+        if (filterButton == null || autoSmeltButton == null) return;
+        boolean filter = !menu.isFluidOnly() && menu.hasUpgrade(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType.FILTER);
+        boolean autoSmelt = !menu.isFluidOnly() && menu.hasUpgrade(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType.AUTO_SMELTING);
+        filterButton.visible = filterButton.active = filter;
+        autoSmeltButton.visible = autoSmeltButton.active = autoSmelt;
+        if (filter && autoSmelt) {
+            filterButton.x = leftPos + 55;
+            filterButton.setWidth(71);
+            autoSmeltButton.x = leftPos + 130;
+            autoSmeltButton.setWidth(71);
+        } else {
+            filterButton.x = autoSmeltButton.x = leftPos + 55;
+            filterButton.setWidth(146);
+            autoSmeltButton.setWidth(146);
+        }
     }
 
     private Component screenTitle() {

@@ -21,6 +21,8 @@ import java.util.function.Supplier;
 public final class OpenMenuViewPacket {
     public static final int MAIN = 0;
     public static final int UPGRADES = 1;
+    public static final int FILTER = 2;
+    public static final int AUTO_SMELT_FILTER = 3;
 
     private final int view;
 
@@ -60,6 +62,9 @@ public final class OpenMenuViewPacket {
         } else if (open instanceof dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu) {
             dockPos = ((dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu) open).getDockPos();
             hand = ((dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu) open).getHand();
+        } else if (open instanceof dev.deepdaddyttv.deepnullreforged.menu.DeepNullFilterMenu) {
+            dockPos = ((dev.deepdaddyttv.deepnullreforged.menu.DeepNullFilterMenu) open).getDockPos();
+            hand = ((dev.deepdaddyttv.deepnullreforged.menu.DeepNullFilterMenu) open).getHand();
         } else if (open instanceof DeepNullUpgradeMenu) {
             dockPos = ((DeepNullUpgradeMenu) open).getDockPos();
             hand = ((DeepNullUpgradeMenu) open).getHand();
@@ -69,7 +74,9 @@ public final class OpenMenuViewPacket {
 
         DeepNullDockBlockEntity dock = dockPos == null ? null : dock(player, dockPos);
         if (dockPos != null && dock == null) return;
-        if (view == UPGRADES) {
+        if (view == FILTER || view == AUTO_SMELT_FILTER) {
+            dev.deepdaddyttv.deepnullreforged.menu.DeepNullFilterMenu.open(player, hand, dock, view == AUTO_SMELT_FILTER);
+        } else if (view == UPGRADES) {
             if (dock != null) DeepNullUpgradeMenu.openDocked(player, dock); else DeepNullUpgradeMenu.openHeld(player, hand);
         } else if (view == MAIN) {
             ItemStack target = dock != null ? dock.getNull() : player.getItemInHand(hand);
