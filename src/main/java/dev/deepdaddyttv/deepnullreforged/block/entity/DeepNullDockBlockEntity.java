@@ -11,6 +11,7 @@ import dev.deepdaddyttv.deepnullreforged.platform.items.IItemHandlerModifiable;
 import dev.deepdaddyttv.deepnullreforged.platform.items.ItemStackHandler;
 import dev.deepdaddyttv.deepnullreforged.platform.transfer.FluidHandlerStorage;
 import dev.deepdaddyttv.deepnullreforged.platform.transfer.ItemHandlerStorage;
+import dev.deepdaddyttv.deepnullreforged.platform.items.ItemHandlerHelper;
 import dev.deepdaddyttv.deepnullreforged.platform.transfer.StorageState;
 import dev.deepdaddyttv.deepnullreforged.registry.ModContent;
 import net.fabricmc.fabric.api.block.entity.BlockEntityClientSerializable;
@@ -32,8 +33,8 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /**
- * Holds one Null. Hoppers and pipes always insert into a docked DeepNull; taking items, fluids or energy out
- * needs Auto-Export (Shift + right-click with an empty hand), which also pushes energy into neighbours each tick.
+ * Holds one Null. Hoppers, pipes and machines may always insert into and take items, fluids or energy out of a
+ * docked Null; Auto-Export (Shift + right-click with an empty hand) only makes the dock push energy out on its own.
  */
 public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityClientSerializable, TickableBlockEntity {
     private static final String AUTO_EXPORT_TAG = "AutoExport";
@@ -223,7 +224,7 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
 
     /**
      * Item automation, as on the main line: an empty dock takes a Null into its one slot; a docked DeepNull takes
-     * items, and gives them only with Auto-Export on and as far as each slot's extraction setting allows.
+     * items, and gives them whether Auto-Export is on or off, as far as each slot's extraction setting allows.
      * A docked DampNull has no item slots.
      */
     private final class DockAutomationHandler implements IItemHandlerModifiable {
@@ -238,7 +239,17 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
         @Override
         public ItemStack getStackInSlot(int slot) {
             DeepNullItemHandler handler = createNullHandler();
-            return handler == null ? ItemStack.EMPTY : handler.getStackInSlot(slot).copy();
+            if (handler == null) return ItemStack.EMPTY;
+            ItemStack stored = handler.getStackInSlot(slot);
+            // Storage mods and hoppers see only what they could take out: the stored amount minus what the slot's
+            // extraction setting keeps, so 64 cobblestone on Keep 1 shows as 63. The networkedStorageCompatibility
+            // server option turns this off to show the full stored amount.
+            if (!dev.deepdaddyttv.deepnullreforged.DeepNullConfig.networkedStorageCompatibility()) return stored.copy();
+            int extractable = stored.isEmpty() ? 0 : handler.getExtractableAmount(slot);
+            if (extractable <= 0) return ItemStack.EMPTY;
+            ItemStack visible = stored.copy();
+            visible.setCount(Math.min(extractable, stored.getCount()));
+            return visible;
         }
 
         @Override
@@ -265,7 +276,8 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (!autoExportEnabled) return ItemStack.EMPTY;
+            // Hoppers, pipes and storage mods may always pull, whatever Auto-Export says, but only what each slot's
+            // extraction setting and the Null's filters allow. Auto-Export is the dock pushing out on its own.
             DeepNullItemHandler handler = createNullHandler();
             return handler == null ? ItemStack.EMPTY : handler.extractItem(slot, amount, simulate);
         }
@@ -291,11 +303,22 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
                 return;
             }
             DeepNullItemHandler handler = createNullHandler();
-            if (handler != null) handler.setStackInSlot(slot, stack);
+            if (handler == null) return;
+            // getStackInSlot hides what the extraction setting keeps, so a caller that reads, changes and writes
+            // back a slot works on the visible part only. Keep the hidden part when writing.
+            ItemStack stored = handler.getStackInSlot(slot);
+            int hidden = stored.isEmpty() ? 0 : stored.getCount() - getStackInSlot(slot).getCount();
+            if (hidden <= 0) {
+                handler.setStackInSlot(slot, stack);
+            } else if (stack.isEmpty()) {
+                handler.setStackInSlot(slot, ItemHandlerHelper.copyStackWithSize(stored, hidden));
+            } else if (ItemHandlerHelper.canItemStacksStack(stack, stored)) {
+                handler.setStackInSlot(slot, ItemHandlerHelper.copyStackWithSize(stack, stack.getCount() + hidden));
+            }
         }
     }
 
-    /** The docked DampNull's tanks; draining needs Auto-Export. */
+    /** The docked DampNull's tanks. Pipes and tanks may always drain them; Auto-Export is the dock pushing out itself. */
     private final class DockFluidHandler implements IFluidHandler {
         private final IFluidHandler tanks;
 
@@ -312,12 +335,12 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
 
         @Override
         public FluidStack drain(FluidStack resource, FluidAction action) {
-            return autoExportEnabled ? tanks.drain(resource, action) : FluidStack.EMPTY;
+            return tanks.drain(resource, action);
         }
 
         @Override
         public FluidStack drain(int maxDrain, FluidAction action) {
-            return autoExportEnabled ? tanks.drain(maxDrain, action) : FluidStack.EMPTY;
+            return tanks.drain(maxDrain, action);
         }
     }
 }
