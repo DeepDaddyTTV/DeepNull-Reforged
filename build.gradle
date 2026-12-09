@@ -87,7 +87,7 @@ dependencies {
     compileOnly 'org.jetbrains:annotations:24.1.0'
 
     if (includeJeiRuntime.get()) {
-        localRuntime fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
+        localRuntime fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_runtime_version}")
     }
     if (includeAe2Runtime.get()) {
         localRuntime fg.deobf("appeng:appliedenergistics2-forge:${ae2_version}")
