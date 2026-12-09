@@ -1477,6 +1477,48 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void extraction_edit_syncs_the_applied_setting_to_the_client_copy(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        ItemStack heldNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        player.getInventory().setItem(0, heldNull);
+        new DeepNullInventory(DeepNullTier.EMERALD, heldNull, helper.getLevel().registryAccess(), null)
+                .setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        DeepNullMenu serverMenu = DeepNullMenu.forItem(1, player.getInventory(), 0, DeepNullTier.EMERALD);
+        // Stands in for the client's copy, loaded when the screen opened.
+        DeepNullMenu clientMenu = DeepNullMenu.forItem(1, player.getInventory(), 0, DeepNullTier.EMERALD);
+
+        helper.assertTrue(serverMenu.beginExtractionEdit(1L, 0, false), "Begin the edit");
+        helper.assertTrue(serverMenu.setExtractionEdit(1L, ItemExtractionMode.KEEP_16, 0), "Apply Keep 16");
+        helper.assertValueEqual(clientMenu.getDankInventory().getExtractionMode(0), ItemExtractionMode.KEEP_1, "Before the sync the client copy is stale");
+
+        List<Integer> slots = serverMenu.extractionEditSlots();
+        List<Integer> modes = slots.stream().map(slot -> serverMenu.getDankInventory().getExtractionMode(slot).protocolId()).toList();
+        List<Integer> amounts = slots.stream().map(slot -> serverMenu.getDankInventory().getCustomExtractionAmount(slot)).toList();
+        clientMenu.acceptExtractionSettings(slots, modes, amounts);
+        helper.assertValueEqual(clientMenu.getDankInventory().getExtractionMode(0), ItemExtractionMode.KEEP_16, "The Info tab reads the applied setting");
+
+        helper.assertTrue(serverMenu.undoExtractionEdit(1L), "Undo");
+        modes = slots.stream().map(slot -> serverMenu.getDankInventory().getExtractionMode(slot).protocolId()).toList();
+        amounts = slots.stream().map(slot -> serverMenu.getDankInventory().getCustomExtractionAmount(slot)).toList();
+        clientMenu.acceptExtractionSettings(slots, modes, amounts);
+        helper.assertValueEqual(clientMenu.getDankInventory().getExtractionMode(0), ItemExtractionMode.KEEP_1, "Undo is synced too");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void docked_null_contents_hold_still_when_dock_animation_is_off(GameTestHelper helper) {
+        long millis = 5_000L;
+        helper.assertValueEqual(dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.degrees(
+                true, millis, false), 0.0F, "Docked contents don't spin with animation off");
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.degrees(
+                true, millis, true) > 0.0F, "Docked contents spin with animation on");
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.degrees(
+                false, millis, false) > 0.0F, "A held Null keeps spinning");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void dock_screen_shift_click_and_hotbar_swap_leave_the_keep_amount(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 1, 1);
         helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -1504,6 +1546,53 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void number_key_swap_on_a_docked_null_keeps_the_keep_amount(GameTestHelper helper) {
+        BlockPos relativePos = new BlockPos(1, 1, 1);
+        helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(relativePos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        DeepNullInventory dockInventory = dock.createInventory();
+        dockInventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        dockInventory.setExtractionMode(0, ItemExtractionMode.KEEP_16);
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        DeepNullMenu dockMenu = DeepNullMenu.forDock(1, player.getInventory(), dock);
+
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 5));
+        dockMenu.clicked(0, 0, ClickType.SWAP, player);
+        helper.assertValueEqual(player.getInventory().getItem(0).getCount(), 24, "Key 1 gives the cobblestone past Keep 16");
+        helper.assertTrue(player.getInventory().getItem(0).is(Items.COBBLESTONE), "The hotbar now holds the cobblestone");
+        DeepNullInventory after = dock.createInventory();
+        helper.assertValueEqual(after.getStackInSlot(0).getCount(), 16, "The slot keeps 16");
+        helper.assertTrue(after.containsMatchingStack(new ItemStack(Items.DIRT)), "The dirt went into the Null");
+
+        dockMenu.clicked(0, 1, ClickType.SWAP, player);
+        helper.assertTrue(player.getInventory().getItem(1).isEmpty(), "Nothing past the keep amount is left to take");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void number_key_swap_into_an_empty_hotbar_slot_leaves_keep_1(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        ItemStack heldNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        player.getInventory().setItem(8, heldNull);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.EMERALD, heldNull, helper.getLevel().registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        inventory.setExtractionMode(0, ItemExtractionMode.KEEP_1);
+        DeepNullMenu menu = DeepNullMenu.forItem(1, player.getInventory(), 8, DeepNullTier.EMERALD);
+
+        menu.clicked(0, 0, ClickType.SWAP, player);
+        helper.assertValueEqual(player.getInventory().getItem(0).getCount(), 39, "Key 1 into an empty hotbar slot takes all but the kept 1");
+        helper.assertValueEqual(menu.getDankInventory().getStackInSlot(0).getCount(), 1, "Keep 1 leaves one in the slot");
+        menu.clicked(0, 1, ClickType.SWAP, player);
+        helper.assertTrue(player.getInventory().getItem(1).isEmpty(), "A second swap takes nothing past Keep 1");
+        menu.clicked(0, 8, ClickType.SWAP, player);
+        helper.assertTrue(player.getInventory().getItem(8).getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem, "The open Null never moves");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void offhand_upgrade_installs_into_the_held_null(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().clearContent();
@@ -1521,8 +1610,10 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         helper.assertValueEqual(player.getOffhandItem().getCount(), 1, "A slot that already has one takes no second upgrade");
 
         player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.SPONGE_UPGRADE.get()));
-        player.gameMode.useItem(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+        helper.assertTrue(player.gameMode.useItem(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND).consumesAction(),
+                "An invalid upgrade uses up the click, so the Null screen doesn't open");
         helper.assertValueEqual(player.getOffhandItem().getCount(), 1, "An upgrade the Upgrades screen would refuse is not installed");
+        helper.assertTrue(player.containerMenu == player.inventoryMenu, "No screen opens");
         helper.succeed();
     }
 
