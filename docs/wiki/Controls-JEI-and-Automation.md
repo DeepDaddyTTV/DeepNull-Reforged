@@ -76,7 +76,7 @@ The Docking Station exposes:
 - fluid storage
 - energy storage
 
-Automation can always put things in and take things out, but only takes what each slot's extraction setting allows. AE2 and Refined Storage show the stored amount minus what is kept. **Auto-Export** is separate: it makes the dock push energy and generator output into touching blocks on its own. It is off by default. Shift-right-click the dock with an empty hand to toggle it. See [Docking Station](Docking-Station).
+Automation can always put things in and take things out, but only takes what each slot's extraction setting allows. AE2 shows the stored amount minus what is kept. **Auto-Export** is separate: it makes the dock push energy and generator output into touching blocks on its own. It is off by default. Shift-right-click the dock with an empty hand to toggle it. See [Docking Station](Docking-Station).
 
 ## Related Pages
 
