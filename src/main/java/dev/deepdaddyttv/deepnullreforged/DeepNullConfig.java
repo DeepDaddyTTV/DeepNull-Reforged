@@ -61,6 +61,8 @@ public final class DeepNullConfig {
     private static final ForgeConfigSpec.IntValue CLIENT_HUD_DISPLAY_MS;
     private static final ForgeConfigSpec.BooleanValue CLIENT_ENABLE_SHIFT_SCROLL_SELECTION;
     private static final ForgeConfigSpec.BooleanValue CLIENT_ANIMATE_DOCKED_NULLS;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_SHOW_FULL_DEEPNULL_COUNTS;
+    private static final ForgeConfigSpec.BooleanValue CLIENT_ENABLE_UPDATE_CHECKER;
 
     private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_PICKUP_ENABLED;
     private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_FEEDING_ENABLED;
@@ -96,6 +98,8 @@ public final class DeepNullConfig {
     private static volatile int clientHudDisplayMs = 5_000;
     private static volatile boolean clientEnableShiftScrollSelection = true;
     private static volatile boolean clientAnimateDockedNulls = true;
+    private static volatile boolean clientShowFullDeepNullCounts;
+    private static volatile boolean clientEnableUpdateChecker = true;
 
     private static volatile boolean defaultAutoPickupEnabled = true;
     private static volatile boolean defaultAutoFeedingEnabled = true;
@@ -147,6 +151,12 @@ public final class DeepNullConfig {
         client.push("visuals");
         CLIENT_ANIMATE_DOCKED_NULLS = client.comment("Animate docked DeepNulls and DampNulls while rendering on the dock.")
                 .define("animateDockedNulls", true);
+        CLIENT_SHOW_FULL_DEEPNULL_COUNTS = client.comment("Show full item counts in DeepNull screens instead of compact 1.5K / 2M style numbers.")
+                .define("showFullDeepNullCounts", false);
+        client.pop();
+        client.push("integration");
+        CLIENT_ENABLE_UPDATE_CHECKER = client.comment("Enable the GitHub-backed update checker message that links to CurseForge.")
+                .define("enableUpdateChecker", true);
         client.pop();
         CLIENT_SPEC = client.build();
 
@@ -245,6 +255,8 @@ public final class DeepNullConfig {
     public static int getHudDisplayMs() { return clientHudDisplayMs; }
     public static boolean isShiftScrollSelectionEnabled() { return clientEnableShiftScrollSelection; }
     public static boolean animateDockedNulls() { return clientAnimateDockedNulls; }
+    public static boolean showFullDeepNullCounts() { return clientShowFullDeepNullCounts; }
+    public static boolean isUpdateCheckerEnabled() { return clientEnableUpdateChecker; }
 
     public static boolean defaultAutoPickupEnabled() { return defaultAutoPickupEnabled; }
     public static boolean defaultAutoFeedingEnabled() { return defaultAutoFeedingEnabled; }
@@ -293,6 +305,8 @@ public final class DeepNullConfig {
         clientHudDisplayMs = CLIENT_HUD_DISPLAY_MS.get();
         clientEnableShiftScrollSelection = CLIENT_ENABLE_SHIFT_SCROLL_SELECTION.get();
         clientAnimateDockedNulls = CLIENT_ANIMATE_DOCKED_NULLS.get();
+        clientShowFullDeepNullCounts = CLIENT_SHOW_FULL_DEEPNULL_COUNTS.get();
+        clientEnableUpdateChecker = CLIENT_ENABLE_UPDATE_CHECKER.get();
     }
 
     private static void bakeCommon() {

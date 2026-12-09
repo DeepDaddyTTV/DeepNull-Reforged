@@ -9,6 +9,7 @@
     "PlayerMixin"
   ],
   "client": [
+    "client.AbstractContainerScreenCountMixin",
     "client.MouseHandlerMixin",
     "client.ScreenTooltipMixin"
   ],
