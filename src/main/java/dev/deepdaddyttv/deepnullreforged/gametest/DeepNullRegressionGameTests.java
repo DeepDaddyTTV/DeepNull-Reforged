@@ -809,6 +809,44 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public void dampnull_places_fluid_next_to_a_replaceable_block_like_a_bucket(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
+        DeepNullInventory tanks = new DeepNullInventory(DeepNullTier.REDSTONE, dampNull, helper.getLevel().registryAccess(), null);
+        tanks.fillFluid(0, new FluidStack(Fluids.WATER, 4000), false);
+        tanks.setSelectedSlot(0);
+        player.setItemInHand(InteractionHand.MAIN_HAND, dampNull);
+        // Look straight up from below the test area so the source lookup finds nothing.
+        player.setPos(helper.absoluteVec(new Vec3(4.5D, -3.0D, 4.5D)));
+        player.setXRot(-90.0F);
+
+        // Replaceable blocks (short grass, a snow layer) stay; the water goes on the clicked face, as a water bucket does.
+        BlockPos[] spots = {new BlockPos(1, 2, 1), new BlockPos(1, 2, 3)};
+        net.minecraft.world.level.block.Block[] blocks = {Blocks.SHORT_GRASS, Blocks.SNOW};
+        for (int i = 0; i < spots.length; i++) {
+            helper.setBlock(spots[i].below(), Blocks.DIRT);
+            helper.setBlock(spots[i], blocks[i]);
+            BlockPos absolute = helper.absolutePos(spots[i]);
+            BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(absolute), Direction.UP, absolute, false);
+            ((DeepNullItem) player.getItemInHand(InteractionHand.MAIN_HAND).getItem()).useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+            helper.assertTrue(helper.getLevel().getBlockState(absolute).is(blocks[i]), "The clicked " + blocks[i] + " is kept");
+            helper.assertTrue(helper.getLevel().getFluidState(absolute.above()).getType() == Fluids.WATER, "The water is placed on the clicked face of " + blocks[i]);
+        }
+
+        // A waterloggable block takes the water in place.
+        BlockPos slabPos = new BlockPos(3, 2, 1);
+        helper.setBlock(slabPos.below(), Blocks.STONE);
+        helper.setBlock(slabPos, Blocks.STONE_SLAB);
+        BlockPos absoluteSlab = helper.absolutePos(slabPos);
+        BlockHitResult slabHit = new BlockHitResult(Vec3.atCenterOf(absoluteSlab), Direction.UP, absoluteSlab, false);
+        ((DeepNullItem) player.getItemInHand(InteractionHand.MAIN_HAND).getItem()).useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, slabHit));
+        helper.assertTrue(helper.getLevel().getBlockState(absoluteSlab).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED), "The slab is waterlogged");
+        var after = new DeepNullInventory(DeepNullTier.REDSTONE, player.getItemInHand(InteractionHand.MAIN_HAND), helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(after.getFluidInSlot(0).getAmount(), 1000, "Three buckets were used");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public void a_source_the_dampnull_cannot_store_is_put_back(GameTestHelper helper) {
         ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
         DeepNullInventory tanks = new DeepNullInventory(DeepNullTier.REDSTONE, dampNull, helper.getLevel().registryAccess(), null);
