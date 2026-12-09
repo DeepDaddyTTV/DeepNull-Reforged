@@ -547,7 +547,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         return new WorkbenchCraft(result, () -> consumeIngredients(recipe));
     }
 
-    private static boolean holdsAnything(DeepNullInventory inventory) {
+    public static boolean holdsAnything(DeepNullInventory inventory) {
         for (int slot = 0; slot < inventory.getSlots(); slot++) {
             if (!inventory.getStackInSlot(slot).isEmpty()) {
                 return true;
