@@ -1,10 +1,12 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -113,6 +115,74 @@ public final class AutomationTransferGameTests {
         DeepNullGameTestSupport.assertValueEqual(helper, after.getStackInSlot(3).getCount(), 15, "Cobblestone joins its existing slot");
         helper.assertTrue(after.getStackInSlot(0).is(Items.DIRT), "Slot 0 holds the dirt, not a second cobblestone stack");
         helper.assertTrue(after.getStackInSlot(1).isEmpty(), "No other slot was used");
+        helper.succeed();
+    }
+
+    private static IItemHandler dockItems(GameTestHelper helper) {
+        return helper.getLevel().getBlockEntity(helper.absolutePos(DOCK)).getCapability(ForgeCapabilities.ITEM_HANDLER, null).orElse(null);
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void storage_grids_see_the_dock_stored_amount_minus_keep_and_can_pull_with_auto_export_off(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        DeepNullInventory docked = dock.createInventory();
+        docked.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        docked.setStackInSlot(1, new ItemStack(Items.DIRT, 64));
+        docked.setExtractionMode(1, ItemExtractionMode.KEEP_16);
+        docked.setStackInSlot(2, new ItemStack(Items.SAND, 64));
+        docked.setExtractionMode(2, ItemExtractionMode.KEEP_ALL);
+        docked.setStackInSlot(3, new ItemStack(Items.GRAVEL, 1));
+        helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export is off");
+
+        IItemHandler items = dockItems(helper);
+        DeepNullGameTestSupport.assertValueEqual(helper, items.getStackInSlot(0).getCount(), 63, "64 cobblestone on Keep 1 shows as 63");
+        DeepNullGameTestSupport.assertValueEqual(helper, items.getStackInSlot(1).getCount(), 48, "64 dirt on Keep 16 shows as 48");
+        helper.assertTrue(items.getStackInSlot(2).isEmpty(), "Keep All shows nothing to take");
+        helper.assertTrue(items.getStackInSlot(3).isEmpty(), "A single kept gravel shows nothing to take");
+
+        DeepNullGameTestSupport.assertValueEqual(helper, items.extractItem(0, 100, false).getCount(), 63, "A storage bus pulls everything it was shown");
+        helper.assertTrue(items.extractItem(2, 10, false).isEmpty(), "Keep All gives nothing");
+        DeepNullInventory after = dock.createInventory();
+        DeepNullGameTestSupport.assertValueEqual(helper, after.getStackInSlot(0).getCount(), 1, "Keep 1 leaves one cobblestone");
+        DeepNullGameTestSupport.assertValueEqual(helper, after.getStackInSlot(2).getCount(), 64, "The sand stays");
+
+        // Inserting through the reduced view still adds to the real stack.
+        helper.assertTrue(items.insertItem(0, new ItemStack(Items.COBBLESTONE, 5), false).isEmpty(), "Cobblestone goes back in");
+        DeepNullGameTestSupport.assertValueEqual(helper, dock.createInventory().getStackInSlot(0).getCount(), 6, "The kept cobblestone is still there");
+        DeepNullGameTestSupport.assertValueEqual(helper, items.getStackInSlot(0).getCount(), 5, "Six stored on Keep 1 shows as five");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void networked_storage_compatibility_off_shows_the_full_stored_amount(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        DeepNullInventory docked = dock.createInventory();
+        docked.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        docked.setStackInSlot(1, new ItemStack(Items.GRAVEL, 1));
+        IItemHandler items = dockItems(helper);
+        helper.assertTrue(DeepNullConfig.networkedStorageCompatibility(), "The option is on by default");
+        DeepNullConfig.setNetworkedStorageCompatibilityForTests(false);
+        try {
+            DeepNullGameTestSupport.assertValueEqual(helper, items.getStackInSlot(0).getCount(), 64, "With the option off, 64 cobblestone on Keep 1 shows as 64");
+            DeepNullGameTestSupport.assertValueEqual(helper, items.getStackInSlot(1).getCount(), 1, "With the option off, the kept gravel is listed");
+            DeepNullGameTestSupport.assertValueEqual(helper, items.extractItem(0, 100, false).getCount(), 63, "Keep 1 still holds one back");
+            helper.assertTrue(items.extractItem(1, 1, false).isEmpty(), "The kept gravel stays");
+        } finally {
+            DeepNullConfig.setNetworkedStorageCompatibilityForTests(true);
+        }
+        DeepNullGameTestSupport.assertValueEqual(helper, dock.createInventory().getStackInSlot(0).getCount(), 1, "One cobblestone is left");
+        helper.assertTrue(items.getStackInSlot(0).isEmpty(), "With the option back on, the kept cobblestone is hidden");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void pipes_drain_a_docked_dampnull_with_auto_export_off(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON));
+        dock.createInventory().fillFluid(new FluidStack(Fluids.WATER, BUCKET * 2), false);
+        helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export is off");
+        IFluidHandler fluids = dock.getCapability(ForgeCapabilities.FLUID_HANDLER, null).orElse(null);
+        DeepNullGameTestSupport.assertValueEqual(helper, fluids.drain(new FluidStack(Fluids.WATER, BUCKET), IFluidHandler.FluidAction.EXECUTE).getAmount(), BUCKET, "A pipe drains a bucket");
+        DeepNullGameTestSupport.assertValueEqual(helper, water(dock.createInventory()), BUCKET, "One bucket is left");
         helper.succeed();
     }
 
