@@ -910,11 +910,10 @@ public class DeepNullMenu extends AbstractContainerMenu {
         if (clickType == ClickType.CLONE || clickType == ClickType.PICKUP_ALL) {
             return;
         }
-        if (clickType == ClickType.SWAP && isStorageSlot(slotId) && !isFluidStorageView()
-                && button >= 0 && button < 9 && !player.getInventory().getItem(button).isEmpty()
-                && !dankInventory.getStackInSlot(slotId).isEmpty()
-                && dankInventory.getExtractableAmount(slotId) < dankInventory.getStackInSlot(slotId).getCount()) {
-            // A hotbar swap would hand over the whole slot, past its keep amount.
+        if (clickType == ClickType.SWAP && isStorageSlot(slotId)) {
+            if (!isFluidStorageView() && viewMode == ViewMode.MAIN) {
+                swapWithHotbar(slotId, button, player);
+            }
             return;
         }
         if (clickType == ClickType.THROW && isStorageSlot(slotId)) {
@@ -956,6 +955,47 @@ public class DeepNullMenu extends AbstractContainerMenu {
         }
         super.clicked(slotId, button, clickType, player);
     }
+
+    /**
+     * Number keys (and the off-hand key) over a storage slot, docked or held. The player gets what the slot can
+     * give past its keep amount, and the item they held goes into the Null; if it can't all go in, nothing moves.
+     */
+    private void swapWithHotbar(int slotId, int button, Player player) {
+        Inventory inventory = player.getInventory();
+        int playerSlot = button == 40 ? Inventory.SLOT_OFFHAND : button;
+        if (playerSlot != Inventory.SLOT_OFFHAND && (playerSlot < 0 || playerSlot >= 9)) {
+            return;
+        }
+        if (sourceType == SourceType.ITEM && playerSlot == inventorySlot) {
+            return; // never move the open Null
+        }
+        ItemStack held = inventory.getItem(playerSlot);
+        ItemStack out = dankInventory.getExtractableStackInSlot(slotId);
+        if (held.isEmpty()) {
+            if (out.isEmpty()) {
+                return;
+            }
+            inventory.setItem(playerSlot, dankInventory.extractItem(slotId, out.getCount(), false));
+        } else if (out.isEmpty()) {
+            if (!dankInventory.getStackInSlot(slotId).isEmpty()) {
+                return;
+            }
+            ItemStack remainder = dankInventory.insertItem(slotId, held.copy(), false);
+            inventory.setItem(playerSlot, remainder);
+        } else {
+            if (ItemStack.isSameItemSameComponents(held, out)) {
+                return;
+            }
+            if (!dankInventory.insertIntoFirstAvailableSlot(held.copy(), true).isEmpty()) {
+                return;
+            }
+            ItemStack taken = dankInventory.extractItem(slotId, out.getCount(), false);
+            dankInventory.insertIntoFirstAvailableSlot(held.copy(), false);
+            inventory.setItem(playerSlot, taken);
+        }
+        broadcastChanges();
+    }
+
 
     private void throwSingleStorageStack(int slotId, int button, Player player) {
         if (isFluidStorageView() || !getCarried().isEmpty() || button < 0 || button > 1) {
