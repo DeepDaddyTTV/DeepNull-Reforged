@@ -40,8 +40,10 @@ public final class DeepNullNetwork {
                 DampNullTanksPacket::handle, Direction.TO_CLIENT);
         CHANNEL.registerMessage(id++, FilterEditPacket.class, FilterEditPacket::encode, FilterEditPacket::decode,
                 FilterEditPacket::handle, Direction.TO_SERVER);
-        CHANNEL.registerMessage(id, StoneworksPacket.class, StoneworksPacket::encode, StoneworksPacket::decode,
+        CHANNEL.registerMessage(id++, StoneworksPacket.class, StoneworksPacket::encode, StoneworksPacket::decode,
                 StoneworksPacket::handle, Direction.TO_SERVER);
+        CHANNEL.registerMessage(id, NullWorkbenchTransferPacket.class, NullWorkbenchTransferPacket::encode, NullWorkbenchTransferPacket::decode,
+                NullWorkbenchTransferPacket::handle, Direction.TO_SERVER);
         CHANNEL.registerServerReceiver();
     }
 }

@@ -133,6 +133,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "stoneworks/cobble becomes each monitored output up to the target; clay takes water, glass Auto-Smelting", this::stoneworksCycle);
         check(failures, "stoneworks/a docked Null makes clay from a DampNull docked in a touching dock", this::stoneworksDockedClay);
         check(failures, "bucket upgrade/stored buckets and fluid containers count as usable buckets, milk does not", this::bucketUpgradeTargets);
+        check(failures, "rei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
         check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
         check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
         check(failures, "ender/crouch-click a dock with an Ender Upgrade links it instead of installing", this::enderDockCrouchLinks);
@@ -1077,6 +1078,29 @@ public final class OpenIssueRegressions implements ModInitializer {
         menu.quickMoveStack(player, first);
         require(items.getStackInSlot(6).getItem() == ModContent.SYNCHRONIZER.get(), "Sync tab refused the Synchronizer");
     }
+    private void workbenchJeiTransfer() {
+        Player player = player();
+        player.level = mock(Level.class);
+        NullWorkbenchBlockEntity bench = workbench();
+        dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu menu = new dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu(0, player.inventory, bench);
+        dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes.CraftRecipe recipe =
+                dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchTransfer.findRecipe(net.minecraft.core.Registry.ITEM.getKey(ModContent.DEEP_NULLS[0].get()));
+        require(recipe != null && recipe.result().getItem() == ModContent.DEEP_NULLS[0].get(), "no Workbench recipe for the Redstone DeepNull");
+        player.inventory.setItem(0, new ItemStack(Items.REDSTONE, 20));
+        player.inventory.setItem(1, new ItemStack(Items.COAL_BLOCK, 10));
+        player.inventory.setItem(2, new ItemStack(Items.GLASS));
+        require(!dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchTransfer.canTransfer(menu, player, recipe), "a recipe with a missing dye could transfer");
+        player.inventory.setItem(3, new ItemStack(Items.RED_DYE, 2));
+        require(dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchTransfer.executeTransfer(menu, player, recipe), "the transfer was refused");
+        IItemHandler items = bench.getItemHandler();
+        require(items.getStackInSlot(0).getItem() == Items.REDSTONE && items.getStackInSlot(0).getCount() == 16
+                && items.getStackInSlot(1).getCount() == 10 && items.getStackInSlot(2).getItem() == Items.GLASS
+                && items.getStackInSlot(3).getItem() == Items.RED_DYE && items.getStackInSlot(3).getCount() == 1,
+                "the Craft inputs were not filled with the recipe amounts");
+        require(player.inventory.getItem(0).getCount() == 4 && player.inventory.getItem(1).isEmpty()
+                && player.inventory.getItem(3).getCount() == 1, "the inventory did not give up exactly the recipe amounts");
+    }
+
     private DeepNullMenu heldMenu(Player player, ItemStack bag, DeepNullItemHandler handler) {
         player.inventory.setItem(0, bag);
         when(player.getItemInHand(InteractionHand.MAIN_HAND)).thenReturn(bag);
