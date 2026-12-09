@@ -27,6 +27,12 @@ final class ClientPacketHandler {
     }
 
     static void apply(ExtractionEditResultPacket message) {
+        net.minecraft.entity.player.PlayerEntity player = Minecraft.getInstance().player;
+        if (message.slots.length > 0 && player != null && player.containerMenu instanceof dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu
+                && player.containerMenu.containerId == message.containerId) {
+            ((dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu) player.containerMenu)
+                    .acceptExtractionSettings(message.slots, message.slotModeIds, message.slotAmounts);
+        }
         Screen screen = Minecraft.getInstance().screen;
         if (screen instanceof DeepNullScreen) ((DeepNullScreen) screen).handleExtractionEditResult(message);
     }
