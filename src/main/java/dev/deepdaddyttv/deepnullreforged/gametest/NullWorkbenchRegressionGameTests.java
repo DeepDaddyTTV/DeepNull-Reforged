@@ -157,6 +157,34 @@ public final class NullWorkbenchRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void a_player_placed_workbench_has_both_halves(GameTestHelper helper) {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        BlockPos floorRel = new BlockPos(3, 1, 3);
+        helper.setBlock(floorRel, net.minecraft.world.level.block.Blocks.STONE);
+        BlockPos floor = helper.absolutePos(floorRel);
+        ItemStack bench = new ItemStack(ModBlocks.NULL_WORKBENCH.get());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, bench);
+        player.setYRot(0.0F); // looking south, so the bench faces north
+        player.gameMode.useItemOn(player, helper.getLevel(), bench, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(floor).add(0.0D, 0.5D, 0.0D),
+                        net.minecraft.core.Direction.UP, floor, false));
+        BlockPos main = floor.above();
+        var mainState = helper.getLevel().getBlockState(main);
+        helper.assertTrue(mainState.is(ModBlocks.NULL_WORKBENCH.get()), "The workbench is placed, found " + mainState);
+        helper.assertValueEqual(mainState.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.PART),
+                dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.MAIN, "The clicked spot holds the main half");
+        var facing = mainState.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.FACING);
+        var extensionState = helper.getLevel().getBlockState(main.relative(facing.getCounterClockWise()));
+        helper.assertTrue(extensionState.is(ModBlocks.NULL_WORKBENCH.get()), "The second half is placed next to it");
+        helper.assertValueEqual(extensionState.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.PART),
+                dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.EXTENSION, "The second half is the extension");
+        helper.assertValueEqual(extensionState.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.FACING), facing,
+                "Both halves face the same way");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void workbench_shift_click_fills_the_open_tab(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         var player = DeepNullGameTestSupport.fakePlayer(helper);
