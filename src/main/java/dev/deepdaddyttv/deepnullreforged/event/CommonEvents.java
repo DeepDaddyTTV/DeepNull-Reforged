@@ -2,6 +2,7 @@ package dev.deepdaddyttv.deepnullreforged.event;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
+import dev.deepdaddyttv.deepnullreforged.inventory.UpgradeInstall;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -16,6 +17,34 @@ public final class CommonEvents {
 
     public static void register() {
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register(CommonEvents::onUseBlock);
+        net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) ->
+                hand == net.minecraft.world.InteractionHand.MAIN_HAND && !player.isSpectator() && installOffhandUpgrade(player)
+                        ? net.minecraft.world.InteractionResult.SUCCESS
+                        : net.minecraft.world.InteractionResult.PASS);
+    }
+
+    /**
+     * Right-clicking with a Null in the main hand and an upgrade in the off-hand installs the upgrade, if the
+     * Upgrades screen would take it. Otherwise the click does what it normally does.
+     */
+    static boolean installOffhandUpgrade(Player player) {
+        ItemStack nullStack = player.getMainHandItem();
+        ItemStack upgrade = player.getOffhandItem();
+        if (!(nullStack.getItem() instanceof DeepNullItem) || !UpgradeInstall.isUpgrade(upgrade)) {
+            return false;
+        }
+        var registries = player.level().registryAccess();
+        if (!UpgradeInstall.tryInstall(nullStack, upgrade, registries, true)) {
+            return false;
+        }
+        if (!player.level().isClientSide()) {
+            UpgradeInstall.tryInstall(nullStack, upgrade, registries, false);
+            UpgradeInstall.tell(player, UpgradeInstall.installedMessage(upgrade).withStyle(net.minecraft.ChatFormatting.GREEN));
+            if (!player.getAbilities().instabuild) {
+                upgrade.shrink(1);
+            }
+        }
+        return true;
     }
 
     /**
@@ -25,7 +54,13 @@ public final class CommonEvents {
      */
     static net.minecraft.world.InteractionResult onUseBlock(Player player, net.minecraft.world.level.Level level,
             net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
-        if (player.isSpectator() || !player.isSecondaryUseActive()) {
+        if (player.isSpectator()) {
+            return net.minecraft.world.InteractionResult.PASS;
+        }
+        if (hand == net.minecraft.world.InteractionHand.MAIN_HAND && installOffhandUpgrade(player)) {
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        }
+        if (!player.isSecondaryUseActive()) {
             return net.minecraft.world.InteractionResult.PASS;
         }
         ItemStack stack = player.getItemInHand(hand);
