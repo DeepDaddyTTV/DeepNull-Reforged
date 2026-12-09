@@ -53,7 +53,7 @@ Stable builds are published on:
 ## Installation
 
 1. Install Minecraft `1.18.2`.
-2. Install Fabric Loader `0.18.5` or newer and Fabric API for `1.18.2`.
+2. Install Fabric Loader `0.14.9` or newer and Fabric API for `1.18.2`.
 3. Install Forge Config API Port for `1.18.2` (Fabric).
 4. Place the downloaded `deepnull-reforged-*.jar` file in your `minecraft/mods/` folder.
 
