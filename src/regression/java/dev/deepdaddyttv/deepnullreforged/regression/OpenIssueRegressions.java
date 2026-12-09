@@ -128,6 +128,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "dock/goes on walls and ceilings and its outline and Null turn with it", this::dockFacing);
         check(failures, "transfer/Shift+right-click modes: All, Matching and Locked, keep amounts and matching pulls", this::shiftTransferModes);
         check(failures, "transfer/DampNull Shift+right-click moves fluids out and pulls only matching fluids back", this::shiftTransferFluids);
+        check(failures, "dampnull screen/tank swap, merge, clear and select, and buckets pour into the clicked tank", this::dampNullScreenTanks);
         check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
         check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
         check(failures, "ender/crouch-click a dock with an Ender Upgrade links it instead of installing", this::enderDockCrouchLinks);
@@ -1399,6 +1400,46 @@ public final class OpenIssueRegressions implements ModInitializer {
         require(!NullTransfers.fluidsFromTargetMatching(tanks, lavaTank) && lavaTank.getFluidAmount() == 1000, "the matching pull took lava");
         require(NullTransfers.fluidsFromTargetMatching(tanks, tank) && tank.isEmpty() && tanks.getFluidInTank(0).getAmount() == 4000,
                 "the matching pull did not bring the water back");
+    }
+
+    private void dampNullScreenTanks() {
+        Player player = player();
+        Level level = mock(Level.class);
+        player.level = level;
+        ItemStack damp = new ItemStack(ModContent.DAMP_NULLS[2].get());
+        when(player.getItemInHand(InteractionHand.MAIN_HAND)).thenReturn(damp);
+        DampNullFluidHandler tanks = ((DampNullItem) damp.getItem()).createHandler(damp);
+        tanks.fill(new FluidStack(Fluids.WATER, 3000), EXECUTE);
+        tanks.fill(new FluidStack(Fluids.LAVA, 2000), EXECUTE);
+        dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu menu = new dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu(
+                1, player.inventory, ((DampNullItem) damp.getItem()).getTier(), InteractionHand.MAIN_HAND, null);
+        require(menu.applyStorageAction(1, dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction.SWAP.id(), 0, 4),
+                "swap with an empty tank failed");
+        DampNullFluidHandler view = ((DampNullItem) damp.getItem()).createHandler(damp);
+        require(view.getFluidInTank(0).isEmpty() && view.getFluidInTank(4).getAmount() == 3000, "the swap did not move the water");
+        require(!menu.applyStorageAction(1, dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction.SWAP.id(), 4, 0),
+                "a reused action number ran twice");
+        view.fillTank(0, new FluidStack(Fluids.WATER, 500), EXECUTE);
+        require(menu.applyStorageAction(2, dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction.MERGE.id(), 0, 4)
+                && view.getFluidInTank(0).isEmpty() && view.getFluidInTank(4).getAmount() == 3500, "merge did not combine the water");
+        require(!menu.applyStorageAction(3, dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction.MERGE.id(), 1, 4),
+                "lava merged into water");
+        require(menu.applyStorageAction(4, dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction.SELECT.id(), 4, 4)
+                && damp.getTag().getInt(dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu.SELECTED_TANK_TAG) == 4, "select did not save the tank");
+        require(menu.applyStorageAction(5, dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction.CLEAR.id(), 1, 1)
+                && view.getFluidInTank(1).isEmpty(), "clear left the lava");
+        // A water bucket on the cursor pours into the clicked tank; lava does not mix into it.
+        player.inventory.setCarried(new ItemStack(Items.WATER_BUCKET));
+        require(menu.depositCarried(4) && view.getFluidInTank(4).getAmount() == 4500
+                && player.inventory.getCarried().getItem() == Items.BUCKET, "the bucket did not pour into the clicked tank");
+        player.inventory.setCarried(new ItemStack(Items.LAVA_BUCKET));
+        require(!menu.depositCarried(4), "lava poured into the water tank");
+        player.inventory.setCarried(ItemStack.EMPTY);
+        // Shift-clicking a bucket in the inventory pours it into a matching or empty tank.
+        player.inventory.setItem(9, new ItemStack(Items.LAVA_BUCKET));
+        menu.quickMoveStack(player, 0);
+        require(player.inventory.getItem(9).getItem() == Items.BUCKET && view.getFluidInTank(0).getFluid() == Fluids.LAVA,
+                "shift-clicking a lava bucket did not fill the first empty tank");
     }
 
     private static ItemStack enderCard() {

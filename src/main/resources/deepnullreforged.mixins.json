@@ -4,6 +4,7 @@
   "package": "dev.deepdaddyttv.deepnullreforged.mixin",
   "compatibilityLevel": "JAVA_8",
   "mixins": [
+    "BucketItemAccessor",
     "ItemEntityMixin",
     "PlayerMixin"
   ],

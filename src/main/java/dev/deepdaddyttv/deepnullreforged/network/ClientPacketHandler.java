@@ -24,6 +24,17 @@ final class ClientPacketHandler {
     static void apply(StorageActionResultPacket message) {
         Screen screen = Minecraft.getInstance().screen;
         if (screen instanceof DeepNullScreen) ((DeepNullScreen) screen).handleStorageActionResult(message);
+        if (screen instanceof dev.deepdaddyttv.deepnullreforged.client.DampNullScreen) {
+            ((dev.deepdaddyttv.deepnullreforged.client.DampNullScreen) screen).handleStorageActionResult(message);
+        }
+    }
+
+    static void apply(DampNullTanksPacket message) {
+        Player player = Minecraft.getInstance().player;
+        if (player == null || !(player.containerMenu instanceof dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu)
+                || player.containerMenu.containerId != message.containerId) return;
+        ((dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu) player.containerMenu)
+                .acceptTanks(message.tanks, message.selectedTank, message.outputMode, message.capacity);
     }
 
     static void apply(ExtractionEditResultPacket message) {
