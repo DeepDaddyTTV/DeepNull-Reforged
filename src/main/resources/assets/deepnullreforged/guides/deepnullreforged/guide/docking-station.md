@@ -29,7 +29,8 @@ Place the Docking Station on a floor, a wall or a ceiling, the same way as a but
 
 ## Notes
 
-- Auto-Export is off by default. Shift-right-click the Docking Station with an empty hand to toggle it
+- Hoppers, pipes and storage buses can always put things in and take things out. They only take what each slot's extraction setting allows, and AE2 and Refined Storage show the stored amount minus what is kept
+- Auto-Export is the dock pushing out on its own: energy into touching blocks, and a generator DampNull's output into touching inventories. It is off by default and doesn't affect what other blocks can pull. Shift-right-click the Docking Station with an empty hand to toggle it
 - Shift-right-click with an upgrade in hand to install it in the docked Null. An upgrade the Null can't take, or one whose slot is already filled, does nothing
 - Shift-right-click with any other item in hand to retrieve the docked DeepNull or DampNull
 - The dock's screen leaves each slot's extraction limit behind, the same as a Null in your hand
