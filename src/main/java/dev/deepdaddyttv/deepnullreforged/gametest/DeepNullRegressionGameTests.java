@@ -1252,6 +1252,31 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dock_crouch_click_with_an_ender_upgrade_still_links_the_channel(GameTestHelper helper) {
+        BlockPos relativePos = new BlockPos(1, 1, 1);
+        helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
+        helper.setBlock(relativePos.above(), Blocks.AIR);
+        BlockPos pos = helper.absolutePos(relativePos);
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(pos);
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        ItemStack card = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
+        player.setItemInHand(InteractionHand.MAIN_HAND, card);
+        player.setShiftKeyDown(true);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        try {
+            // Through the real interaction path, not useOn directly.
+            player.gameMode.useItemOn(player, helper.getLevel(), card, InteractionHand.MAIN_HAND, hit);
+            helper.assertTrue(dock.hasStoredDeepNull(), "The Null stays docked");
+            helper.assertTrue(EnderUpgradeItem.getChannel(player.getMainHandItem()) != null, "The card is linked to a channel");
+        } finally {
+            player.setShiftKeyDown(false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void dock_crouch_click_with_item_in_hand_takes_the_docked_null(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 1, 1);
         helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
