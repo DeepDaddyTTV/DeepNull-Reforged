@@ -371,12 +371,42 @@ public final class ModCapabilities {
             return localHandler;
         }
 
-        Storage<ItemVariant> storage = ItemStorage.SIDED.find(level, pos, side);
+        Storage<ItemVariant> storage = findSidedItem(level, pos, side);
         if (storage instanceof SlottedStorage<ItemVariant> slottedStorage) {
             return new FabricSlottedItemHandler(slottedStorage);
         }
 
         return null;
+    }
+
+    /**
+     * Fabric only lets a server world fall through to the end of the sided item lookup: on a client world a block
+     * with no storage (a Tech Reborn oil source, for one) throws and closes the game. Blocks that do expose storage
+     * still answer on the client, so client-side previews keep working; anything else reads as no storage.
+     */
+    private static @Nullable Storage<ItemVariant> findSidedItem(Level level, BlockPos pos, @Nullable Direction side) {
+        return clientSafeLookup(level.isClientSide(), () -> ItemStorage.SIDED.find(level, pos, side));
+    }
+
+    /**
+     * Fabric only lets a server world fall through to the end of the sided fluid lookup: on a client world a block
+     * with no storage (a Tech Reborn oil source, for one) throws and closes the game. Blocks that do expose storage
+     * still answer on the client, so client-side previews keep working; anything else reads as no storage.
+     */
+    private static @Nullable Storage<FluidVariant> findSidedFluid(Level level, BlockPos pos, @Nullable Direction side) {
+        return clientSafeLookup(level.isClientSide(), () -> FluidStorage.SIDED.find(level, pos, side));
+    }
+
+    /** Runs a sided lookup; on a client world, Fabric's "server world only" refusal reads as no storage. Package-private for tests. */
+    static <T> @Nullable T clientSafeLookup(boolean clientSide, java.util.function.Supplier<T> lookup) {
+        try {
+            return lookup.get();
+        } catch (IllegalArgumentException clientWorldQuery) {
+            if (!clientSide) {
+                throw clientWorldQuery;
+            }
+            return null;
+        }
     }
 
     public static @Nullable IFluidHandler getBlockFluidHandler(Level level, BlockPos pos, @Nullable Direction side) {
@@ -388,7 +418,7 @@ public final class ModCapabilities {
             return localHandler;
         }
 
-        Storage<FluidVariant> storage = FluidStorage.SIDED.find(level, pos, side);
+        Storage<FluidVariant> storage = findSidedFluid(level, pos, side);
         return storage == null ? null : new FabricFluidHandler(storage);
     }
 
