@@ -200,7 +200,7 @@
   "jei.deepnullreforged.desc4": "The Diamond DeepNull (MK V) is the 5th tier with 45 slots and up to 32 stacks in each slot.",
   "jei.deepnullreforged.desc5": "The Emerald DeepNull (MK VI) is the top tier with 54 slots and up to 2.14 billion of an item per slot.",
   "jei.deepnullreforged.transfer.missing": "Missing ingredients in inventory or DeepNulls.",
-  "jei.deepnull_dock.desc": "-Right-click with a Null in hand to place it in the docking station\n-Shift-right-click with any held item to retrieve the docked Null\n-Shift-right-click with an empty hand to toggle Auto-Export\n-Mining the dock preserves its stored Null and generator buffer\n-Items can only be extracted from the Null, not inserted from the bottom\n-Speed is determined by the block pulling from the dock",
+  "jei.deepnull_dock.desc": "-Right-click with a Null in hand to place it in the docking station\n-Shift-right-click with any held item to retrieve the docked Null\n-Shift-right-click with an empty hand to toggle Auto-Export, which makes the dock push energy and generator output into touching blocks\n-Hoppers, pipes and storage buses can always pull, leaving what each slot keeps\n-Mining the dock preserves its stored Null and generator buffer\n-Items can only be extracted from the Null, not inserted from the bottom\n-Speed is determined by the block pulling from the dock",
   "upgrade.filter_upgrade.desc": "Adds a configurable ghost-item filter with whitelist, blacklist, and preset modes.",
   "upgrade.filter_upgrade.tiers": "Available on %s",
   "upgrade.filter_upgrade.installed": "Filter upgrade installed",
