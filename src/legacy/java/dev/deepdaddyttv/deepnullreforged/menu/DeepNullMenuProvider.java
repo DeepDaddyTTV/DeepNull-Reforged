@@ -42,6 +42,10 @@ public class DeepNullMenuProvider implements INamedContainerProvider {
     /** Opens the docked DeepNull's storage screen; the client finds the Null through the dock's position. */
     public static void openDock(ServerPlayerEntity player, final DeepNullDockBlockEntity dock) {
         final ItemStack docked = dock.getNull();
+        if (docked.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DampNullItem) {
+            DampNullMenu.openDocked(player, dock);
+            return;
+        }
         if (!(docked.getItem() instanceof DeepNullItem)) return;
         final DeepNullTier tier = ((DeepNullItem) docked.getItem()).getTier();
         net.minecraftforge.fml.network.NetworkHooks.openGui(player, new INamedContainerProvider() {

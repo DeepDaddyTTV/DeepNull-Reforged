@@ -92,6 +92,14 @@ public class DampNullItem extends Item {
     @Override
     public ActionResult<ItemStack> use(World world, PlayerEntity player, Hand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        // Shift+right-click into the air opens the tank screen (main line).
+        if (player.isShiftKeyDown()
+                && getPlayerPOVHitResult(world, player, RayTraceContext.FluidMode.NONE).getType() != net.minecraft.util.math.RayTraceResult.Type.BLOCK) {
+            if (!world.isClientSide && player instanceof net.minecraft.entity.player.ServerPlayerEntity) {
+                dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu.openHeld((net.minecraft.entity.player.ServerPlayerEntity) player, hand);
+            }
+            return ActionResult.sidedSuccess(stack, world.isClientSide);
+        }
         BlockRayTraceResult hit = getPlayerPOVHitResult(world, player, RayTraceContext.FluidMode.SOURCE_ONLY);
         if (!world.isClientSide) {
             if (DeepNullConfig.isSpongeUpgradeEnabled()
@@ -106,7 +114,10 @@ public class DampNullItem extends Item {
             }
 
             DampNullFluidHandler handler = createHandler(stack);
-            FluidStack selected = handler.drain(1000, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE);
+            // The tank selected in the screen places first (main line), else the first tank with fluid.
+            FluidStack selected = handler.drainTank(stack.getOrCreateTag().getInt(DeepNullItem.SELECTED_SLOT_TAG), 1000,
+                    net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE);
+            if (selected.isEmpty()) selected = handler.drain(1000, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE);
             if (!selected.isEmpty() && FluidUtil.tryPlaceFluid(player, world, hand, hit.getBlockPos().relative(hit.getDirection()), handler, selected)) {
                 return ActionResult.success(stack);
             }

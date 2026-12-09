@@ -8,7 +8,7 @@ import net.minecraftforge.fml.network.simple.SimpleChannel;
 import java.util.Optional;
 
 public final class DeepNullNetwork {
-    private static final String VERSION = "8";
+    private static final String VERSION = "9";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             DeepNullReforged.id("main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -37,6 +37,10 @@ public final class DeepNullNetwork {
                 ExtractionEditResultPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(id++, EnderUnlinkPacket.class, EnderUnlinkPacket::encode, EnderUnlinkPacket::decode,
                 EnderUnlinkPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(id++, DampNullTankClickPacket.class, DampNullTankClickPacket::encode, DampNullTankClickPacket::decode,
+                DampNullTankClickPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(id++, DampNullTanksPacket.class, DampNullTanksPacket::encode, DampNullTanksPacket::decode,
+                DampNullTanksPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(id, ExtendedSlotPacket.class, ExtendedSlotPacket::encode, ExtendedSlotPacket::decode,
                 ExtendedSlotPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }

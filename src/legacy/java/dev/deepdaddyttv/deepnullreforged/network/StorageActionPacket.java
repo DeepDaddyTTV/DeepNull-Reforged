@@ -42,7 +42,11 @@ public class StorageActionPacket {
         context.enqueueWork(() -> {
             ServerPlayerEntity player = context.getSender();
             if (player == null) return;
-            boolean success = apply(player.containerMenu instanceof DeepNullMenu ? (DeepNullMenu) player.containerMenu : null, message);
+            boolean success = player.containerMenu instanceof dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu
+                    ? player.containerMenu.containerId == message.containerId && player.containerMenu.stillValid(player)
+                    && ((dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu) player.containerMenu)
+                    .applyStorageAction(message.nonce, message.actionId, message.sourceSlot, message.targetSlot)
+                    : apply(player.containerMenu instanceof DeepNullMenu ? (DeepNullMenu) player.containerMenu : null, message);
             DeepNullNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new StorageActionResultPacket(
                     message.containerId, message.nonce, message.actionId, message.sourceSlot, message.targetSlot, success));
         });

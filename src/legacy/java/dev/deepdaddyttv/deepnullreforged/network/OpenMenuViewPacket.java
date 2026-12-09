@@ -57,6 +57,9 @@ public final class OpenMenuViewPacket {
         if (open instanceof DeepNullMenu) {
             dockPos = ((DeepNullMenu) open).getDockPos();
             hand = ((DeepNullMenu) open).getHand();
+        } else if (open instanceof dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu) {
+            dockPos = ((dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu) open).getDockPos();
+            hand = ((dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu) open).getHand();
         } else if (open instanceof DeepNullUpgradeMenu) {
             dockPos = ((DeepNullUpgradeMenu) open).getDockPos();
             hand = ((DeepNullUpgradeMenu) open).getHand();
@@ -70,8 +73,10 @@ public final class OpenMenuViewPacket {
             if (dock != null) DeepNullUpgradeMenu.openDocked(player, dock); else DeepNullUpgradeMenu.openHeld(player, hand);
         } else if (view == MAIN) {
             ItemStack target = dock != null ? dock.getNull() : player.getItemInHand(hand);
-            if (!(target.getItem() instanceof DeepNullItem)) {
-                // DampNulls have no storage screen to go back to yet.
+            if (target.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DampNullItem) {
+                if (dock != null) dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu.openDocked(player, dock);
+                else dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu.openHeld(player, hand);
+            } else if (!(target.getItem() instanceof DeepNullItem)) {
                 player.closeContainer();
             } else if (dock != null) {
                 DeepNullMenuProvider.openDock(player, dock);
