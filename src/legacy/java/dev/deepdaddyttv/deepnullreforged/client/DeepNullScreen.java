@@ -895,6 +895,22 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
         }
     }
 
+    // ---- JEI ----
+
+    /** Areas JEI keeps its item list out of: the side tabs, the open side panel and the shortcut rail (main line). */
+    public List<net.minecraft.client.renderer.Rectangle2d> getJeiExclusionAreas() {
+        List<net.minecraft.client.renderer.Rectangle2d> areas = new ArrayList<>();
+        int tabBottom = stoneworksInstalled() ? STONEWORKS_BUTTON_Y + TAB_BUTTON_HEIGHT : UPGRADE_BUTTON_Y + TAB_BUTTON_HEIGHT;
+        areas.add(new net.minecraft.client.renderer.Rectangle2d(upgradeButtonX(), topPos + INFO_BUTTON_Y, TAB_BUTTON_WIDTH, tabBottom - INFO_BUTTON_Y));
+        if (sidePanelOpen()) {
+            int[] panel = infoPanelBounds();
+            areas.add(new net.minecraft.client.renderer.Rectangle2d(panel[0], panel[1], panel[2], panel[3]));
+        }
+        int[] rail = shortcutController.drawnRailArea(SHORTCUT_ACTIONS);
+        if (rail != null) areas.add(new net.minecraft.client.renderer.Rectangle2d(rail[0], rail[1], rail[2], rail[3]));
+        return areas;
+    }
+
     // ---- Stoneworks panel ----
 
     private boolean stoneworksInstalled() {
