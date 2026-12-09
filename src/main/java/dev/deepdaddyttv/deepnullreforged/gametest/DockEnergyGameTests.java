@@ -102,6 +102,25 @@ public final class DockEnergyGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void machines_draw_energy_from_a_dock_with_auto_export_off(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        var dock = energyDock(helper, pos, 0);
+        int rate = dock.createInventory().getEnergyTransferRate();
+        dock.createInventory().receiveEnergy(rate, false);
+        helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export is off");
+        EnergyStorage energy = EnergyStorage.SIDED.find(helper.getLevel(), helper.absolutePos(pos), null);
+        helper.assertTrue(energy != null, "The dock exposes energy");
+        helper.assertTrue(energy.supportsExtraction(), "Machines may draw from the dock");
+        int before = dock.createInventory().getEnergyStored();
+        try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertTrue(energy.extract(rate, tx) > 0, "A machine draws energy");
+            tx.commit();
+        }
+        helper.assertTrue(dock.createInventory().getEnergyStored() < before, "The energy left the Null");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void docked_energy_push_skips_other_docks(GameTestHelper helper) {
         var source = energyDock(helper, new BlockPos(1, 1, 1), 0);
         source.createInventory().receiveEnergy(source.createInventory().getEnergyTransferRate(), false);
