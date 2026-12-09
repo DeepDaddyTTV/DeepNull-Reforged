@@ -24,4 +24,14 @@ class ContainedSpinTest {
     void heldNullsKeepSpinning() {
         assertTrue(ContainedSpin.degrees(TransformType.FIRST_PERSON_RIGHT_HAND, MILLIS, false) > 0.0F, "A held Null keeps spinning");
     }
+
+    @Test
+    void dockedNullTurnsSteadilyWithAnimationOn() {
+        assertTrue(ContainedSpin.dockedNullDegrees(2_000L, true) > ContainedSpin.dockedNullDegrees(1_000L, true), "A docked Null turns steadily with animation on");
+    }
+
+    @Test
+    void dockedNullHoldsStillWithAnimationOff() {
+        assertEquals(ContainedSpin.dockedNullDegrees(2_000L, false), ContainedSpin.dockedNullDegrees(9_000L, false), "and holds still with it off");
+    }
 }
