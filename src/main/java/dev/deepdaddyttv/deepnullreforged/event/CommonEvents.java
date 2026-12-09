@@ -43,7 +43,9 @@ public final class CommonEvents {
             event.setCancellationResult(InteractionResult.SUCCESS);
             return;
         }
-        if (!player.isSecondaryUseActive() || event.getItemStack().isEmpty()) {
+        // An Ender Upgrade keeps its own crouch-click on a dock: it links the docked Null to a channel.
+        if (!player.isSecondaryUseActive() || event.getItemStack().isEmpty()
+                || event.getItemStack().getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem) {
             return;
         }
         if (event.getLevel().getBlockEntity(event.getPos()) instanceof DeepNullDockBlockEntity dock && dock.hasStoredDeepNull()) {
