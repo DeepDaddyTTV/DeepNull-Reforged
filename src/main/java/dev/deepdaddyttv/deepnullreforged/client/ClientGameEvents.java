@@ -46,6 +46,7 @@ public final class ClientGameEvents {
             return;
         }
         DeepNullHud.tick(ClientHeldNull.find(player));
+        DeepNullUpdateChecker.tick(minecraft);
 
         if (ClientKeys.TOGGLE_HUD.consumeClick()) {
             boolean enabled = DeepNullConfig.toggleHudEnabled();

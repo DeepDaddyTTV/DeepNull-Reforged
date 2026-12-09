@@ -42,6 +42,12 @@ import java.util.List;
 import java.util.Map;
 
 public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
+    /** Slot count text for stored stacks: compact 1.5K / 2M, or the full number with showFullDeepNullCounts. */
+    public static String countText(int count) {
+        return dev.deepdaddyttv.deepnullreforged.DeepNullConfig.showFullDeepNullCounts()
+                ? DeepNullCountFormatter.formatExact(count) : DeepNullCountFormatter.formatCompact(count);
+    }
+
     private static final List<NullShortcutController.Action> SHORTCUT_ACTIONS = Arrays.asList(
             NullShortcutController.Action.SWAP,
             NullShortcutController.Action.MERGE,
@@ -204,6 +210,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         renderBackground(matrix);
         if (stoneworksPanelOpen && !stoneworksInstalled()) closeStoneworksPanel();
         shortcutController.setAvoid(sidePanelOpen() ? infoPanelBounds() : null);
+        // Stored counts draw compact (1.5K) or in full through AbstractContainerScreenCountMixin.
         super.render(matrix, mouseX, mouseY, partialTicks);
         renderAnimations(matrix);
         if (infoPanelOpen) renderInfoPanel(matrix);
@@ -1212,7 +1219,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         lineY = drawWrapped(matrix, stack.getHoverName(), textX + 20, lineY, besideIconWidth, 0xFFFFFF);
         lineY = Math.max(lineY, itemY + 16) + 4;
         lineY = drawWrapped(matrix, infoLabel("dn.count.desc", new net.minecraft.network.chat.TextComponent(
-                String.format(java.util.Locale.ROOT, "%,d", stack.getCount()))), textX, lineY, textWidth, 0xE8EDF5);
+                DeepNullCountFormatter.formatExact(stack.getCount()))), textX, lineY, textWidth, 0xE8EDF5);
         lineY = drawWrapped(matrix, infoLabel("dn.extract.desc", handler().getExtractionTooltip(storageSlot)), textX, lineY, textWidth, 0xE8EDF5);
         lineY = drawWrapped(matrix, infoLabel("dn.place.desc", handler().getPlacementMode(storageSlot).tooltip()), textX, lineY, textWidth, 0xE8EDF5);
         return renderUpgradeSummary(panelX, startY + INFO_TAB_HEIGHT - 30 - INFO_PANEL_PADDING, lineY, panelWidth);
