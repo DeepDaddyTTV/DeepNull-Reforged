@@ -1,6 +1,10 @@
 package dev.deepdaddyttv.deepnullreforged.integration.ae2;
 
 import appeng.api.config.Actionable;
+import appeng.api.networking.IGridNode;
+import appeng.api.parts.IPart;
+import appeng.api.parts.IPartHost;
+import appeng.api.storage.ITerminalHost;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
@@ -74,7 +78,34 @@ public final class Ae2TransferCompat {
         if (storage == null) {
             storage = MEStorage.SIDED.find(context.getLevel(), context.getClickedPos(), null);
         }
+        if (storage == null) {
+            storage = getNetworkStorage(context);
+        }
         return storage;
+    }
+
+    /**
+     * Terminals (ME Terminal, Crafting Terminal and the like) are parts on a cable bus and don't expose
+     * MEStorage.SIDED, but they talk to the network directly, so a click on one uses the network's storage.
+     * Cables, drives and energy cells stay inert: only terminals, the ME Chest and the ME Interface take part.
+     * An unpowered or channel-less terminal refuses, like AE2 itself.
+     */
+    private static @Nullable MEStorage getNetworkStorage(UseOnContext context) {
+        if (!(context.getLevel().getBlockEntity(context.getClickedPos()) instanceof IPartHost host)) {
+            return null;
+        }
+        IPart part = host.selectPartWorld(context.getClickLocation()).part;
+        if (part == null) {
+            part = host.getPart(context.getClickedFace());
+        }
+        if (!(part instanceof ITerminalHost terminal)) {
+            return null;
+        }
+        IGridNode node = part.getGridNode();
+        if (node == null || !node.isActive()) {
+            return null;
+        }
+        return terminal.getInventory();
     }
 
     public static boolean moveItemsToStorage(DeepNullInventory inventory, MEStorage storage, IActionSource actionSource) {
