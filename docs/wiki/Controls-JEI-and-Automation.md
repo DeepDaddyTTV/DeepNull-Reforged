@@ -141,7 +141,7 @@ When transfer is unlocked:
 
 - `Shift + Right Click` on a compatible inventory or tank tries to push contents into it.
 - If nothing can be pushed, it tries to pull matching contents back in.
-- An Applied Energistics 2 block, or any block on a Refined Storage network (cable, controller, disk drive, interface), counts as a target. The Null pushes into the network's storage, or refills the stacks and fluids it already holds from it.
+- An Applied Energistics 2 terminal (ME Terminal, Crafting Terminal and the like), ME Chest or ME Interface, or a Refined Storage Grid, Crafting Grid, Pattern Grid or Interface, counts as a target while its network is powered. Cables, controllers, drives and energy cells do nothing. The Null pushes into the network's storage, or refills the stacks and fluids it already holds from it.
 - If you're aiming at a normal block instead of a transfer target, normal placement still works.
 - If you're not aiming at a reachable block, `Shift + Right Click` opens the GUI.
 
