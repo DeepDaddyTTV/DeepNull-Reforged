@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraftforge.energy.CapabilityEnergy;
 import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -100,6 +101,22 @@ public final class DockEnergyGameTests {
         int before = dock.createInventory().getEnergyStored();
         GameTestAsserts.assertValueEqual(helper, dock.pushEnergyTo(List.of(full)), 0, "A full receiver takes nothing");
         GameTestAsserts.assertValueEqual(helper, dock.createInventory().getEnergyStored(), before, "Nothing is lost when no one accepts");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void machines_draw_energy_from_a_dock_with_auto_export_off(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        var dock = energyDock(helper, pos, 0);
+        int rate = dock.createInventory().getEnergyTransferRate();
+        dock.createInventory().receiveEnergy(rate, false);
+        GameTestAsserts.assertFalse(helper, dock.isAutoExportEnabled(), "Auto-Export is off");
+        IEnergyStorage energy = dock.getCapability(CapabilityEnergy.ENERGY, null).orElse(null);
+        GameTestAsserts.assertTrue(helper, energy != null, "The dock exposes energy");
+        GameTestAsserts.assertTrue(helper, energy.canExtract(), "A machine may draw from it");
+        int before = dock.createInventory().getEnergyStored();
+        GameTestAsserts.assertTrue(helper, energy.extractEnergy(rate, false) > 0, "A machine draws energy");
+        GameTestAsserts.assertTrue(helper, dock.createInventory().getEnergyStored() < before, "The energy left the Null");
         helper.succeed();
     }
 
