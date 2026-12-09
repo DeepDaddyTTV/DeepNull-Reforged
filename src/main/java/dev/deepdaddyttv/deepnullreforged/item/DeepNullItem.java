@@ -52,7 +52,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import dev.deepdaddyttv.deepnullreforged.compat.Capabilities;
 import net.minecraftforge.energy.IEnergyStorage;
-import net.minecraftforge.fluids.FluidActionResult;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidAttributes;
 import net.minecraftforge.fluids.FluidUtil;
@@ -1085,37 +1084,87 @@ public class DeepNullItem extends Item {
             Direction side,
             SourceAbsorbPlan plan
     ) {
+        BlockState original = level.getBlockState(clickedPos);
+        // Pick up world sources ourselves. Forge's bucket pickup wrapper removes the block first and then
+        // returns nothing when the bucket it got back isn't a BucketItem or holds another fluid, which deleted
+        // the source. Here a failed pickup or a refused insert puts the block back.
+        if (original.getBlock() instanceof net.minecraft.world.level.block.BucketPickup bucketPickup
+                && level.getFluidState(clickedPos).isSource()) {
+            ItemStack picked = bucketPickup.pickupBlock(level, clickedPos, original);
+            FluidStack pickedUp = fluidInPickedUpItem(picked);
+            return storeOrRestorePickedUpSource(level, clickedPos, original, pickedUp, inventory, deepNullStack, plan);
+        }
+
         IFluidHandler targetHandler = getSourceFluidHandler(level, player, clickedPos, side);
         if (targetHandler == null) {
             return false;
         }
-
-        FluidActionResult bucketPickup = FluidUtil.tryPickUpFluid(new ItemStack(Items.BUCKET), player, level, clickedPos, side);
-        FluidStack pickedUp = bucketPickup.isSuccess()
-                ? FluidUtil.getFluidContained(bucketPickup.getResult()).orElse(plan.fluid())
-                : FluidStack.EMPTY;
-        if (pickedUp.isEmpty() && !bucketPickup.isSuccess()) {
-            pickedUp = targetHandler.drain(plan.fluid().getAmount(), IFluidHandler.FluidAction.EXECUTE);
-        }
-        if (pickedUp.isEmpty()) {
+        FluidStack drained = targetHandler.drain(plan.fluid().getAmount(), IFluidHandler.FluidAction.EXECUTE);
+        if (drained.isEmpty()) {
             return false;
         }
+        if (storePickedUpFluid(drained, inventory, deepNullStack, plan)) {
+            return true;
+        }
+        targetHandler.fill(drained, IFluidHandler.FluidAction.EXECUTE);
+        return false;
+    }
 
+    /** The fluid in an item a block handed back from pickup, as a source fluid; empty if it holds none. */
+    public static FluidStack fluidInPickedUpItem(ItemStack picked) {
+        if (picked.isEmpty()) {
+            return FluidStack.EMPTY;
+        }
+        FluidStack contained = FluidUtil.getFluidContained(picked).orElse(FluidStack.EMPTY);
+        if (contained.isEmpty() && picked.getItem() instanceof net.minecraft.world.item.BucketItem bucket
+                && bucket.getFluid() != net.minecraft.world.level.material.Fluids.EMPTY) {
+            contained = new FluidStack(bucket.getFluid(), FluidAttributes.BUCKET_VOLUME);
+        }
+        if (!contained.isEmpty() && contained.getFluid() instanceof net.minecraft.world.level.material.FlowingFluid flowing
+                && contained.getFluid() != flowing.getSource()) {
+            contained = new FluidStack(flowing.getSource(), contained.getAmount());
+        }
+        return contained;
+    }
+
+    /** Stores a source that was already taken from the world, or puts the block back if the Null can't take all of it. */
+    public static boolean storeOrRestorePickedUpSource(
+            Level level,
+            BlockPos pos,
+            BlockState original,
+            FluidStack pickedUp,
+            DeepNullInventory inventory,
+            ItemStack deepNullStack,
+            SourceAbsorbPlan plan
+    ) {
+        if (!pickedUp.isEmpty() && storePickedUpFluid(pickedUp, inventory, deepNullStack, plan)) {
+            return true;
+        }
+        if (!level.getBlockState(pos).equals(original)) {
+            level.setBlock(pos, original, 3);
+        }
+        return false;
+    }
+
+    private static boolean storePickedUpFluid(FluidStack pickedUp, DeepNullInventory inventory, ItemStack deepNullStack, SourceAbsorbPlan plan) {
+        boolean planned = pickedUp.isFluidEqual(plan.fluid());
         if (plan.voidExcess()) {
+            if (!planned) {
+                return false;
+            }
             inventory.setSelectedSlot(plan.targetSlot());
             return true;
         }
-
-        DeepNullFluidHandler internalHandler = new DeepNullFluidHandler(inventory, deepNullStack, plan.targetSlot());
-        int inserted = internalHandler.fill(
-                Stacks.copyWithAmount(pickedUp, Math.min(plan.fluid().getAmount(), pickedUp.getAmount())),
-                IFluidHandler.FluidAction.EXECUTE
-        );
-        if (inserted <= 0) {
+        int slot = planned ? plan.targetSlot() : inventory.findFluidInsertSlot(pickedUp);
+        if (slot < 0) {
             return false;
         }
-
-        inventory.setSelectedSlot(plan.targetSlot());
+        DeepNullFluidHandler internalHandler = new DeepNullFluidHandler(inventory, deepNullStack, slot);
+        if (internalHandler.fill(pickedUp, IFluidHandler.FluidAction.SIMULATE) < pickedUp.getAmount()) {
+            return false;
+        }
+        internalHandler.fill(pickedUp, IFluidHandler.FluidAction.EXECUTE);
+        inventory.setSelectedSlot(slot);
         return true;
     }
 
@@ -1137,7 +1186,7 @@ public class DeepNullItem extends Item {
         return FluidStack.EMPTY;
     }
 
-    private record SourceAbsorbPlan(int targetSlot, FluidStack fluid, boolean voidExcess) {
+    public record SourceAbsorbPlan(int targetSlot, FluidStack fluid, boolean voidExcess) {
     }
 
 }
