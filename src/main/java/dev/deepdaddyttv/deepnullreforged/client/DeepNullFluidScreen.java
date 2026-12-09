@@ -780,7 +780,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         int panelWidth = area.getWidth();
         int panelY = topPos + 4;
         int tankIndex = getContextTankIndex();
-        graphics.blit(INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, panelWidth, INFO_TAB_HEIGHT, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
+        graphics.blit(INFO_TAB_TEXTURE, panelX, panelY, panelWidth, INFO_TAB_HEIGHT, (float) INFO_TAB_U, (float) INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
         InfoPanelScroll.fittedText(graphics, font, infoPanelTitle(), panelX + 14, panelY + 12, panelWidth - 22, 0xFFFFFFFF);
         infoTextScale = InfoPanelScroll.textScale(panelWidth, (int) minecraft.getWindow().getGuiScale());
         try {
