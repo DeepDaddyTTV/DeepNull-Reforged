@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import team.reborn.energy.api.EnergyStorage;
 
 import java.util.List;
@@ -96,6 +97,25 @@ public final class DockEnergyGameTests {
         int before = dock.createInventory().getEnergyStored();
         helper.assertValueEqual(dock.pushEnergyTo(List.of(full)), 0, "A full receiver takes nothing");
         helper.assertValueEqual(dock.createInventory().getEnergyStored(), before, "Nothing is lost when no one accepts");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void machines_draw_energy_from_a_dock_with_auto_export_off(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        var dock = energyDock(helper, pos, 0);
+        int rate = dock.createInventory().getEnergyTransferRate();
+        dock.createInventory().receiveEnergy(rate, false);
+        helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export is off");
+        EnergyStorage energy = EnergyStorage.SIDED.find(helper.getLevel(), helper.absolutePos(pos), null);
+        helper.assertTrue(energy != null, "The dock exposes energy");
+        helper.assertTrue(energy.supportsExtraction(), "Machines may draw energy");
+        int before = dock.createInventory().getEnergyStored();
+        try (var tx = Transaction.openOuter()) {
+            helper.assertTrue(energy.extract(rate, tx) > 0, "A machine draws energy");
+            tx.commit();
+        }
+        helper.assertTrue(dock.createInventory().getEnergyStored() < before, "The energy left the Null");
         helper.succeed();
     }
 
