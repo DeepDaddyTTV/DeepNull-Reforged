@@ -32,15 +32,11 @@ This page covers controls, transfer behavior, JEI, EMI and REI integration, and 
 
 When transfer is unlocked:
 
-- `Shift + Right Click` on a compatible inventory or tank tries to push contents into it
-- if nothing can be pushed, it tries to pull matching contents back in
-- any block on a Refined Storage network (cable, controller, disk drive, interface) counts as a target: the Null pushes into the network's storage, or refills the stacks and fluids it already holds from it
-- if you are aiming at a normal block instead of a transfer target, normal placement still works
-- if you are not aiming at a reachable block, `Shift + Right Click` opens the GUI
-
-## Worn Nulls (Trinkets)
-
-With Trinkets installed, DeepNulls and DampNulls fit the belt and back trinket slots. A worn Null:
+- `Shift + Right Click` on a compatible inventory or tank tries to push contents into it.
+- If nothing can be pushed, it tries to pull matching contents back in.
+- An Applied Energistics 2 terminal (ME Terminal, Crafting Terminal and the like), ME Chest or ME Interface, or a Refined Storage Grid, Crafting Grid, Pattern Grid or Interface, counts as a target while its network is powered. Cables, controllers, drives and energy cells do nothing. The Null pushes into the network's storage, or refills the stacks and fluids it already holds from it.
+- If you're aiming at a normal block instead of a transfer target, normal placement still works.
+- If you're not aiming at a reachable block, `Shift + Right Click` opens the GUI.
 
 - picks up items with Auto-Pickup, like one in your inventory
 - runs its generators and charging
