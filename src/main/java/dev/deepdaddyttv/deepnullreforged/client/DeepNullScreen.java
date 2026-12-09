@@ -137,6 +137,7 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
     private int pendingMergeSlot = -1;
     private int pendingClearSlot = -1;
     private ItemStack pendingClearIdentity = ItemStack.EMPTY;
+    private final ClearConfirmPrompt clearConfirm = new ClearConfirmPrompt();
     private boolean shiftQuickMoveDragging;
     private int shiftQuickMoveButton = -1;
     private final Set<Integer> shiftQuickMovedSlots = new HashSet<>();
@@ -347,10 +348,36 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
             renderStoneworksTooltip(guiGraphics, mouseX, mouseY);
         }
         shortcutController.renderTooltip(guiGraphics, font, mouseX, mouseY, SHORTCUT_ACTIONS);
+        if (clearConfirm.isOpen()) {
+            guiGraphics.pose().pushPose();
+            guiGraphics.pose().translate(0.0F, 0.0F, 500.0F);
+            clearConfirm.layout(font, leftPos, topPos, baseImageWidth, imageHeight);
+            clearConfirm.render(guiGraphics, font, mouseX, mouseY);
+            guiGraphics.pose().popPose();
+        }
+    }
+
+    private void confirmPendingClear() {
+        int slot = pendingClearSlot;
+        clearConfirm.close();
+        if (validStorageSlot(slot) && ItemStack.matches(menu.getDankInventory().getStackInSlot(slot), pendingClearIdentity)) {
+            requestStorageAction(NullStorageAction.CLEAR, slot, slot);
+        } else {
+            clearPendingClear();
+        }
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (clearConfirm.isOpen()) {
+            ClearConfirmPrompt.Click click = clearConfirm.click(mouseX, mouseY);
+            if (click == ClearConfirmPrompt.Click.CONFIRM) {
+                confirmPendingClear();
+            } else if (click == ClearConfirmPrompt.Click.CANCEL) {
+                clearPendingClear();
+            }
+            return true;
+        }
         NullShortcutController.Action chip = shortcutController.handleClick(mouseX, mouseY, button, SHORTCUT_ACTIONS);
         if (chip != null) {
             if (shortcutController.isArmed(chip)) {
@@ -470,6 +497,14 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (clearConfirm.isOpen()) {
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                confirmPendingClear();
+            } else if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                clearPendingClear();
+            }
+            return true;
+        }
         if (customExtractionBox != null && customExtractionBox.isFocused()) {
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 closeCustomExtractionEditor(true);
@@ -522,7 +557,7 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
         if (shortcutController.shouldCancelPendingOnRelease(NullShortcutController.Action.MERGE)) {
             pendingMergeSlot = -1;
         }
-        if (shortcutController.shouldCancelPendingOnRelease(NullShortcutController.Action.CLEAR)) {
+        if (shortcutController.shouldCancelPendingOnRelease(NullShortcutController.Action.CLEAR) && !clearConfirm.isOpen()) {
             clearPendingClear();
         }
         return super.keyReleased(keyCode, scanCode, modifiers);
@@ -543,7 +578,7 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
     protected void containerTick() {
         super.containerTick();
         if (pendingClearSlot >= 0
-                && (shortcutController.activeAction(SHORTCUT_ACTIONS) != NullShortcutController.Action.CLEAR
+                && ((!clearConfirm.isOpen() && shortcutController.activeAction(SHORTCUT_ACTIONS) != NullShortcutController.Action.CLEAR)
                 || !validStorageSlot(pendingClearSlot)
                 || !ItemStack.matches(menu.getDankInventory().getStackInSlot(pendingClearSlot), pendingClearIdentity))) {
             clearPendingClear();
@@ -1733,16 +1768,9 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
                 clearPendingClear();
                 return true;
             }
-            if (pendingClearSlot < 0) {
-                pendingClearSlot = slot;
-                pendingClearIdentity = stack.copy();
-                return true;
-            }
-            if (pendingClearSlot != slot || !ItemStack.matches(stack, pendingClearIdentity)) {
-                clearPendingClear();
-                return true;
-            }
-            requestStorageAction(NullStorageAction.CLEAR, slot, slot);
+            pendingClearSlot = slot;
+            pendingClearIdentity = stack.copy();
+            clearConfirm.open(new TranslatableComponent("dn.clear_confirm.title"), new TranslatableComponent("dn.clear_confirm.items", stack.getCount(), stack.getHoverName()));
             return true;
         }
         if (activeAction == NullShortcutController.Action.SELECT) {
@@ -1926,6 +1954,7 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
     }
 
     private void clearPendingClear() {
+        clearConfirm.close();
         pendingClearSlot = -1;
         pendingClearIdentity = ItemStack.EMPTY;
     }

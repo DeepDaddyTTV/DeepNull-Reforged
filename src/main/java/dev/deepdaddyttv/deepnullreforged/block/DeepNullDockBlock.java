@@ -6,6 +6,8 @@ import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
 import dev.deepdaddyttv.deepnullreforged.capability.DeepNullFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
+import dev.deepdaddyttv.deepnullreforged.inventory.UpgradeInstall;
+import net.minecraft.ChatFormatting;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenuOpener;
 import net.minecraft.core.BlockPos;
@@ -120,6 +122,22 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             } else {
                 dock.setStoredDeepNull(stack.copy());
                 player.setItemInHand(hand, ItemStack.EMPTY);
+            }
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
+
+        if (dock.hasStoredDeepNull() && player.isShiftKeyDown() && UpgradeInstall.isUpgrade(stack)) {
+            // Crouch right-click with an upgrade installs it in the docked Null instead of taking the Null out.
+            if (!level.isClientSide) {
+                if (UpgradeInstall.tryInstall(dock.getStoredDeepNull(), stack, level.registryAccess(), false)) {
+                    dock.markStoredDeepNullChanged();
+                    UpgradeInstall.tell(player, UpgradeInstall.installedMessage(stack).withStyle(ChatFormatting.GREEN));
+                    if (!player.getAbilities().instabuild) {
+                        stack.shrink(1);
+                    }
+                } else {
+                    UpgradeInstall.tell(player, new TranslatableComponent("message.deepnullreforged.upgrade_not_installed").withStyle(ChatFormatting.RED));
+                }
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
