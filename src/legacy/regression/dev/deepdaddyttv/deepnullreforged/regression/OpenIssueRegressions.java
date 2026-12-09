@@ -136,6 +136,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "pickup/a nearly full Null with voiding off takes what fits and the inventory gets only the rest (no dupe)", this::pickupNoDupe);
         check(failures, "dampnull pickup/a source is only removed when its fluid is stored, flowing pickups store the source, refusals put the block back", this::dampNullSourcePickup);
         check(failures, "dampnull pickup/aiming at a source the tanks refuse places nothing", this::dampNullRefusedSourcePlacesNothing);
+        check(failures, "dampnull place/clicking a block fills the aimed flowing water, not along a source-only ray", this::dampNullPlacesIntoAimedFlowingWater);
         check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
         check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
         check(failures, "ender/crouch-click a dock with an Ender Upgrade links it instead of installing", this::enderDockCrouchLinks);
@@ -284,6 +285,50 @@ public final class OpenIssueRegressions implements IDataProvider {
         int before = block.taken;
         require(DampNullItem.pickUpSource(world, pos, fullTanks, null) == DampNullItem.PickupResult.REFUSED && block.taken == before,
                 "full tanks still took the source");
+    }
+
+    private void dampNullPlacesIntoAimedFlowingWater() {
+        net.minecraft.util.math.BlockPos floor = new net.minecraft.util.math.BlockPos(0, 63, 2);
+        net.minecraft.util.math.BlockPos flowing = floor.above();
+        World world = mock(World.class);
+        PlayerEntity player = player();
+        net.minecraft.world.DimensionType dimension = mock(net.minecraft.world.DimensionType.class);
+        when(world.dimensionType()).thenReturn(dimension);
+        player.level = world;
+        when(player.getAttribute(any())).thenReturn(new net.minecraft.entity.ai.attributes.ModifiableAttributeInstance(
+                net.minecraftforge.common.ForgeMod.REACH_DISTANCE.get(), attribute -> { }));
+        when(world.getBlockState(any())).thenReturn(Blocks.AIR.defaultBlockState());
+        when(world.isEmptyBlock(any())).thenReturn(true);
+        when(world.getFluidState(any())).thenReturn(Fluids.EMPTY.defaultFluidState());
+        when(world.getBlockState(floor)).thenReturn(Blocks.STONE.defaultBlockState());
+        when(world.isEmptyBlock(floor)).thenReturn(false);
+        when(world.getBlockState(flowing)).thenReturn(Fluids.FLOWING_WATER.getFlowing(5, false).createLegacyBlock());
+        when(world.isEmptyBlock(flowing)).thenReturn(false);
+        when(world.getFluidState(flowing)).thenReturn(Fluids.FLOWING_WATER.getFlowing(5, false));
+        when(world.setBlock(any(), any(), anyInt())).thenReturn(true);
+        // The source-only ray passes through flowing water and misses.
+        when(world.clip(any())).thenReturn(net.minecraft.util.math.BlockRayTraceResult.miss(
+                net.minecraft.util.math.vector.Vector3d.ZERO, net.minecraft.util.Direction.UP, net.minecraft.util.math.BlockPos.ZERO));
+
+        ItemStack bag = new ItemStack(ModContent.DAMP_NULLS[0].get());
+        DampNullFluidHandler handler = ((DampNullItem) bag.getItem()).createHandler(bag);
+        handler.fillTank(0, new FluidStack(Fluids.WATER, 2000), EXECUTE);
+        bag.getOrCreateTag().putInt(DeepNullItem.SELECTED_SLOT_TAG, 0);
+        when(player.getItemInHand(Hand.MAIN_HAND)).thenReturn(bag);
+        when(player.getMainHandItem()).thenReturn(bag);
+
+        net.minecraft.item.ItemUseContext context = new net.minecraft.item.ItemUseContext(player, Hand.MAIN_HAND,
+                new net.minecraft.util.math.BlockRayTraceResult(new net.minecraft.util.math.vector.Vector3d(0.5, 64, 2.5),
+                        net.minecraft.util.Direction.UP, floor, false));
+        require(bag.getItem().useOn(context).consumesAction(), "clicking the floor under flowing water placed nothing");
+        verify(world).setBlock(eq(flowing), any(), anyInt());
+        verify(world, never()).setBlock(eq(floor), any(), anyInt());
+        require(((DampNullItem) bag.getItem()).createHandler(bag).getFluidInTank(0).getAmount() == 1000, "placing did not drain one bucket");
+
+        // Aiming at air places nothing along the ray (main line).
+        bag.getItem().use(world, player, Hand.MAIN_HAND);
+        require(((DampNullItem) bag.getItem()).createHandler(bag).getFluidInTank(0).getAmount() == 1000, "use() placed fluid along the ray");
+        verify(world, times(1)).setBlock(any(), any(), anyInt());
     }
 
     private void dampNullRefusedSourcePlacesNothing() {
