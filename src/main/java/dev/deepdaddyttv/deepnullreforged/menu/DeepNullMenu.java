@@ -892,9 +892,8 @@ public class DeepNullMenu extends AbstractContainerMenu {
         int playerEnd = playerStart + getPlayerSlotCount();
 
         if (index < storageSlots) {
-            ItemStack movable = slot instanceof DockStorageSlot
-                    ? dankInventory.extractItemIgnoreExtractionMode(index, stackInSlot.getMaxStackSize(), true)
-                    : dankInventory.getExtractableStackInSlot(index);
+            // Every way out of a Null, docked or held, leaves the slot's keep amount (Ryan).
+            ItemStack movable = dankInventory.getExtractableStackInSlot(index);
             if (movable.isEmpty()) {
                 return ItemStack.EMPTY;
             }
@@ -906,11 +905,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
             if (moved <= 0) {
                 return ItemStack.EMPTY;
             }
-            if (slot instanceof DockStorageSlot) {
-                dankInventory.extractItemIgnoreExtractionMode(index, moved, false);
-            } else {
-                dankInventory.extractItem(index, moved, false);
-            }
+            dankInventory.extractItem(index, moved, false);
             slot.setChanged();
             slot.onTake(player, movable.copyWithCount(moved));
             broadcastChanges();
@@ -1004,6 +999,13 @@ public class DeepNullMenu extends AbstractContainerMenu {
         if (clickType == ContainerInput.CLONE || clickType == ContainerInput.PICKUP_ALL) {
             return;
         }
+        if (clickType == ContainerInput.SWAP && isStorageSlot(slotId) && !isFluidStorageView()
+                && button >= 0 && button < 9 && !player.getInventory().getItem(button).isEmpty()
+                && !dankInventory.getStackInSlot(slotId).isEmpty()
+                && dankInventory.getExtractableAmount(slotId) < dankInventory.getStackInSlot(slotId).getCount()) {
+            // A hotbar swap would hand over the whole slot, past its keep amount.
+            return;
+        }
         if (clickType == ContainerInput.THROW && isStorageSlot(slotId)) {
             throwSingleStorageStack(slotId, button, player);
             return;
@@ -1079,9 +1081,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
             if (isFluidStorageView()) {
                 addSlot(new FluidStorageSlot(fluidSlotContainer, slotIndex, leftPadding + column * SLOT_SPACING, topPadding + row * SLOT_SPACING));
             } else {
-                addSlot(sourceType == SourceType.DOCK
-                        ? new DockStorageSlot(dankInventory, slotIndex, leftPadding + column * SLOT_SPACING, topPadding + row * SLOT_SPACING)
-                        : new StorageSlot(dankInventory, slotIndex, leftPadding + column * SLOT_SPACING, topPadding + row * SLOT_SPACING));
+                addSlot(new StorageSlot(dankInventory, slotIndex, leftPadding + column * SLOT_SPACING, topPadding + row * SLOT_SPACING));
             }
         }
         return slotCount;
@@ -1348,22 +1348,6 @@ public class DeepNullMenu extends AbstractContainerMenu {
         @Override
         public boolean mayPlace(ItemStack stack) {
             return false;
-        }
-    }
-
-    private static final class DockStorageSlot extends StorageSlot {
-        private DockStorageSlot(DeepNullInventory itemHandler, int index, int xPosition, int yPosition) {
-            super(itemHandler, index, xPosition, yPosition);
-        }
-
-        @Override
-        public boolean mayPickup(Player player) {
-            return !((DeepNullInventory) getItemHandler()).extractItemIgnoreExtractionMode(index, 1, true).isEmpty();
-        }
-
-        @Override
-        public ItemStack remove(int amount) {
-            return ((DeepNullInventory) getItemHandler()).extractItemIgnoreExtractionMode(index, amount, false);
         }
     }
 
