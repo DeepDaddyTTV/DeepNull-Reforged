@@ -119,6 +119,10 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
         }
 
+        if (player.isShiftKeyDown() && stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem) {
+            return InteractionResult.PASS; // the Ender Upgrade's own crouch-click links the docked Null
+        }
+
         if (dock.hasStoredDeepNull() && player.isShiftKeyDown() && UpgradeInstall.isUpgrade(stack)) {
             // Crouch right-click with an upgrade installs it in the docked Null instead of taking the Null out.
             // An upgrade the Null can't take does nothing (Ryan: like Mekanism).
