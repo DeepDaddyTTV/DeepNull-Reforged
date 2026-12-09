@@ -122,7 +122,9 @@ public final class CommonEvents {
             return true;
         }
 
-        itemEntity.setItem(pickupResult.remaining());
+        // Shrink the entity's own stack in place, so vanilla's playerTouch adds only what is left, however it
+        // reads the stack. Replacing it with setItem duped on lines where vanilla had already read the original.
+        itemEntity.getItem().setCount(pickupResult.remaining().getCount());
         return false;
     }
 
