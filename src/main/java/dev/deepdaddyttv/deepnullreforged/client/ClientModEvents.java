@@ -35,9 +35,6 @@ public final class ClientModEvents {
     public static final KeyMapping TOGGLE_AUTO_FEEDING = new KeyMapping("key.toggle_auto_feeding.desc", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), KEY_CATEGORY);
     public static final KeyMapping TOGGLE_AUTO_SMELTING = new KeyMapping("key.toggle_auto_smelting.desc", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), KEY_CATEGORY);
     public static final KeyMapping CYCLE_STONE_GENERATOR = new KeyMapping("key.cycle_stone_generator.desc", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), KEY_CATEGORY);
-    public static final KeyMapping GUI_PRIMARY_ACTION = new KeyMapping("key.gui_primary_action.desc", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT, KEY_CATEGORY);
-    public static final KeyMapping GUI_SECONDARY_ACTION = new KeyMapping("key.gui_secondary_action.desc", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_RIGHT, KEY_CATEGORY);
-    public static final KeyMapping GUI_TERTIARY_ACTION = new KeyMapping("key.gui_tertiary_action.desc", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, KEY_CATEGORY);
     private static boolean initialized;
     public static final KeyMapping NULL_SHORTCUT_SWAP = new KeyMapping("key.null_shortcut_swap.desc", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_TAB, KEY_CATEGORY);
     public static final KeyMapping NULL_SHORTCUT_MERGE = new KeyMapping("key.null_shortcut_merge.desc", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_GRAVE_ACCENT, KEY_CATEGORY);
@@ -71,9 +68,6 @@ public final class ClientModEvents {
         KeyMappingHelper.registerKeyMapping(TOGGLE_AUTO_FEEDING);
         KeyMappingHelper.registerKeyMapping(TOGGLE_AUTO_SMELTING);
         KeyMappingHelper.registerKeyMapping(CYCLE_STONE_GENERATOR);
-        KeyMappingHelper.registerKeyMapping(GUI_PRIMARY_ACTION);
-        KeyMappingHelper.registerKeyMapping(GUI_SECONDARY_ACTION);
-        KeyMappingHelper.registerKeyMapping(GUI_TERTIARY_ACTION);
         KeyMappingHelper.registerKeyMapping(NULL_SHORTCUT_SWAP);
         KeyMappingHelper.registerKeyMapping(NULL_SHORTCUT_MERGE);
         KeyMappingHelper.registerKeyMapping(NULL_SHORTCUT_CLEAR);
@@ -93,19 +87,18 @@ public final class ClientModEvents {
         };
     }
 
+    // Screens check mouse buttons directly. Registering them as key mappings on mouse 1-3 clashes with
+    // vanilla attack, use and pick block in Controls (#23).
     public static boolean isPrimaryGuiButton(int button) {
-        return matchesMouseButton(GUI_PRIMARY_ACTION, button);
+        return button == GLFW.GLFW_MOUSE_BUTTON_LEFT;
     }
 
     public static boolean isSecondaryGuiButton(int button) {
-        return matchesMouseButton(GUI_SECONDARY_ACTION, button);
+        return button == GLFW.GLFW_MOUSE_BUTTON_RIGHT;
     }
 
     public static boolean isTertiaryGuiButton(int button) {
-        return matchesMouseButton(GUI_TERTIARY_ACTION, button);
+        return button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE;
     }
 
-    private static boolean matchesMouseButton(KeyMapping keyMapping, int button) {
-        return keyMapping.saveString().equals(InputConstants.Type.MOUSE.getOrCreate(button).getName());
-    }
 }
