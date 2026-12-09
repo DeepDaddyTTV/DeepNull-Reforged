@@ -112,6 +112,40 @@ public final class NullWorkbenchRegressionGameTests implements FabricGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void jei_transfer_moves_real_stacks_and_never_feeds_a_filled_null_to_the_dampnull_craft(GameTestHelper helper) {
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        NullWorkbenchMenu menu = new NullWorkbenchMenu(0, player.getInventory(), workbench);
+        NullWorkbenchRecipes.CraftRecipe dampRecipe = NullWorkbenchTransferSupport.findRecipe(
+                net.minecraft.core.Registry.ITEM.getKey(ModItems.REDSTONE_DAMP_NULL.get()));
+        helper.assertTrue(dampRecipe != null, "The DampNull recipe exists");
+
+        // DeepPC's repro: the only Null holds 64 redstone. JEI must not move it in, and nothing may be lost.
+        ItemStack filled = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        new DeepNullInventory(DeepNullTier.REDSTONE, filled, helper.getLevel().registryAccess(), null)
+                .setStackInSlot(0, new ItemStack(Items.REDSTONE, 64));
+        player.getInventory().setItem(0, filled);
+        player.getInventory().setItem(1, new ItemStack(ModItems.FLUID_UPGRADE.get()));
+        helper.assertFalse(NullWorkbenchTransferSupport.canTransfer(menu, player, dampRecipe), "JEI won't offer a filled Null for a DampNull");
+        helper.assertFalse(NullWorkbenchTransferSupport.executeTransfer(menu, player, dampRecipe), "The transfer does nothing");
+        helper.assertValueEqual(new DeepNullInventory(DeepNullTier.REDSTONE, player.getInventory().getItem(0), helper.getLevel().registryAccess(), null)
+                .getStackInSlot(0).getCount(), 64, "The Null still holds its redstone");
+        helper.assertFalse(player.getInventory().getItem(1).isEmpty(), "The upgrade stays with the player");
+
+        // With an empty named Null as well, JEI takes that one, the real stack with its name.
+        ItemStack empty = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        empty.setHoverName(net.minecraft.network.chat.Component.literal("Spare"));
+        player.getInventory().setItem(2, empty);
+        helper.assertTrue(NullWorkbenchTransferSupport.executeTransfer(menu, player, dampRecipe), "The transfer runs");
+        ItemStack moved = workbench.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START);
+        helper.assertValueEqual(moved.getHoverName().getString(), "Spare", "The real Null moved in, name and all");
+        helper.assertFalse(player.getInventory().getItem(0).isEmpty(), "The filled Null stayed with the player");
+        helper.assertTrue(player.getInventory().getItem(2).isEmpty(), "The empty Null left the inventory");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void workbench_shift_click_fills_the_open_tab(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         var player = DeepNullGameTestSupport.fakePlayer(helper);
