@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.client.render;
 
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -156,7 +157,7 @@ public final class DeepNullSelectedItemModel implements ItemModel {
         poseStack.translate(0.5F, 0.5F, 0.5F);
         applyDeepNullDisplayTransform(poseStack, displayContext);
         applyContainedItemTransform(poseStack, selectedStack, displayContext, blockLike, customRendered);
-        applyContainedItemSpin(poseStack, selectedStack, blockLike, customRendered);
+        applyContainedItemSpin(poseStack, selectedStack, blockLike, customRendered, spinDegrees(displayContext));
         return new Matrix4f(poseStack.last().pose());
     }
 
@@ -165,7 +166,7 @@ public final class DeepNullSelectedItemModel implements ItemModel {
         poseStack.translate(0.5F, 0.5F, 0.5F);
         applyDeepNullDisplayTransform(poseStack, displayContext);
         applyContainedFluidTransform(poseStack, displayContext);
-        applyContainedFluidSpin(poseStack);
+        applyContainedFluidSpin(poseStack, spinDegrees(displayContext));
         return new Matrix4f(poseStack.last().pose());
     }
 
@@ -239,8 +240,11 @@ public final class DeepNullSelectedItemModel implements ItemModel {
         }
     }
 
-    private static void applyContainedItemSpin(PoseStack poseStack, ItemStack selectedStack, boolean blockLike, boolean customRendered) {
-        float rotation = (Util.getMillis() % 24_000L) * 0.015F;
+    private static float spinDegrees(ItemDisplayContext displayContext) {
+        return ContainedSpin.degrees(displayContext, Util.getMillis(), DeepNullConfig.animateDockedNulls());
+    }
+
+    private static void applyContainedItemSpin(PoseStack poseStack, ItemStack selectedStack, boolean blockLike, boolean customRendered, float rotation) {
 
         if (customRendered) {
             if (selectedStack.is(ModItems.DEEP_NULL_DOCK.get())) {
@@ -270,8 +274,7 @@ public final class DeepNullSelectedItemModel implements ItemModel {
         poseStack.translate(0.9D, firstPerson ? 1.18D : 0.9D, 0.9D);
     }
 
-    private static void applyContainedFluidSpin(PoseStack poseStack) {
-        float rotation = (Util.getMillis() % 24_000L) * 0.015F;
+    private static void applyContainedFluidSpin(PoseStack poseStack, float rotation) {
         poseStack.mulPose(Axis.YP.rotationDegrees(rotation));
     }
 
