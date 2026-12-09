@@ -1,6 +1,10 @@
 package dev.deepdaddyttv.deepnullreforged.network;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullTransfers;
+import dev.deepdaddyttv.deepnullreforged.inventory.TransferDirectionMode;
+import dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode;
+import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState;
 import net.minecraft.world.entity.player.Inventory;
@@ -16,12 +20,14 @@ import java.util.function.Supplier;
 
 /**
  * Client hotkey actions on a DeepNull carried in a player inventory slot (0-35, or 40 for the offhand).
- * The server re-validates the slot contents before acting.
+ * The server re-validates the slot contents before acting. Transfer mode changes use {@link #OPEN_MENU_SLOT} for
+ * the Null whose storage screen is open, docked or carried.
  */
 public final class HeldNullActionPacket {
     public static final int OFFHAND_SLOT = 40;
+    public static final int OPEN_MENU_SLOT = -1;
 
-    public enum Action { OPEN, SELECT_SLOT, AUTO_PICKUP, AUTO_FEEDING, AUTO_SMELTING, GLOBAL_AUTO_PICKUP }
+    public enum Action { OPEN, SELECT_SLOT, AUTO_PICKUP, AUTO_FEEDING, AUTO_SMELTING, GLOBAL_AUTO_PICKUP, TRANSFER_MODE, TRANSFER_DIRECTION }
 
     private final int inventorySlot;
     private final Action action;
@@ -62,6 +68,10 @@ public final class HeldNullActionPacket {
                     ? "dn.global_auto_pickup_enabled.desc" : "dn.global_auto_pickup_disabled.desc"), false);
             return;
         }
+        if (action == Action.TRANSFER_MODE || action == Action.TRANSFER_DIRECTION) {
+            setTransferMode(player, inventorySlot, action, value);
+            return;
+        }
         ItemStack stack = stackAt(player.inventory, inventorySlot);
         if (!(stack.getItem() instanceof DeepNullItem)) return;
         DeepNullItem item = (DeepNullItem) stack.getItem();
@@ -85,6 +95,16 @@ public final class HeldNullActionPacket {
             default:
                 break;
         }
+    }
+
+    private static void setTransferMode(ServerPlayer player, int inventorySlot, Action action, int value) {
+        DeepNullMenu menu = inventorySlot == OPEN_MENU_SLOT && player.containerMenu instanceof DeepNullMenu
+                ? (DeepNullMenu) player.containerMenu : null;
+        ItemStack stack = menu != null ? menu.getHandler().getOwner() : stackAt(player.inventory, inventorySlot);
+        if (!NullTransfers.isNull(stack)) return;
+        if (action == Action.TRANSFER_MODE) NullTransfers.setOutputMode(stack, TransferOutputMode.byId(value));
+        else NullTransfers.setDirectionMode(stack, TransferDirectionMode.byId(value));
+        if (menu != null) menu.broadcastChanges();
     }
 
     private static void open(ServerPlayer player, int inventorySlot, DeepNullItem item) {

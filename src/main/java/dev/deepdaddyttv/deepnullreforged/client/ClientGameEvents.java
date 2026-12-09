@@ -65,6 +65,15 @@ public final class ClientGameEvents {
 
         if (ClientKeys.TOGGLE_GLOBAL_AUTO_PICKUP.consumeClick()) send(0, Action.GLOBAL_AUTO_PICKUP, 0);
 
+        boolean transferLock = ClientKeys.TOGGLE_TRANSFER_LOCK.consumeClick();
+        boolean transferDirection = ClientKeys.TOGGLE_TRANSFER_DIRECTION.consumeClick();
+        int transferSlot = transferLock || transferDirection ? ClientTransferModes.heldSlot(player) : -1;
+        if (transferSlot >= 0) {
+            ItemStack transferNull = HeldNullActionPacket.stackAt(player.inventory, transferSlot);
+            if (transferLock) player.displayClientMessage(ClientTransferModes.cycleOutput(transferNull, transferSlot), false);
+            if (transferDirection) player.displayClientMessage(ClientTransferModes.cycleDirection(transferNull, transferSlot), false);
+        }
+
         // consumeClick() resets each key's click count, so every binding is polled every tick.
         boolean autoPickup = ClientKeys.TOGGLE_AUTO_PICKUP.consumeClick();
         boolean autoFeeding = ClientKeys.TOGGLE_AUTO_FEEDING.consumeClick();
