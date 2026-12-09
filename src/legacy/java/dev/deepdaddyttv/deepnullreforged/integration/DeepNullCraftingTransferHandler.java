@@ -45,7 +45,7 @@ public final class DeepNullCraftingTransferHandler<C extends Container> implemen
         }
         if (NullCraftingTransfer.resolveContext(container) == null) return transferHelper.createInternalError();
         if (NullCraftingTransfer.planTransfer(container, player, crafting, maxTransfer) == null) {
-            return transferHelper.createUserErrorWithTooltip(new TranslationTextComponent("jei.deepnullreforged.transfer.missing"));
+            return transferHelper.createUserErrorWithTooltip(new TranslationTextComponent("jei.deepnullreforged.transfer.missing").getString());
         }
         if (doTransfer) DeepNullNetwork.CHANNEL.sendToServer(new CraftingTransferPacket(crafting.getId(), maxTransfer));
         return null;
