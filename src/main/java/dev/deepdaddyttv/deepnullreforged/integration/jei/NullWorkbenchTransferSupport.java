@@ -9,6 +9,13 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
+import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
+import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 public final class NullWorkbenchTransferSupport {
@@ -26,85 +33,98 @@ public final class NullWorkbenchTransferSupport {
     }
 
     public static boolean canTransfer(NullWorkbenchMenu menu, Player player, NullWorkbenchRecipes.CraftRecipe recipe) {
-        if (!menu.hasWorkbench()) {
+        return menu.hasWorkbench() && plan(menu, player, recipe) != null;
+    }
+
+    /**
+     * Moves the player's real stacks into the grid, components and all, so a Null keeps its contents, upgrades
+     * and name. Nothing is taken unless every ingredient can be filled.
+     */
+    public static boolean executeTransfer(NullWorkbenchMenu menu, Player player, NullWorkbenchRecipes.CraftRecipe recipe) {
+        NullWorkbenchBlockEntity workbench = menu.getWorkbench();
+        if (!menu.hasWorkbench() || workbench == null) {
+            return false;
+        }
+        List<List<Take>> plan = plan(menu, player, recipe);
+        if (plan == null) {
             return false;
         }
         Inventory inventory = player.getInventory();
+        for (int i = 0; i < plan.size(); i++) {
+            int slotIndex = NullWorkbenchBlockEntity.INPUT_SLOT_START + i;
+            ItemStack updated = workbench.getItemHandler().getStackInSlot(slotIndex).copy();
+            for (Take take : plan.get(i)) {
+                ItemStack taken = inventory.getItem(take.slot()).split(take.count());
+                if (updated.isEmpty()) {
+                    updated = taken;
+                } else {
+                    updated.grow(taken.getCount());
+                }
+            }
+            if (!plan.get(i).isEmpty()) {
+                workbench.getItemHandler().setStackInSlot(slotIndex, updated);
+            }
+        }
+        inventory.setChanged();
+        workbench.setChangedAndSync();
+        return true;
+    }
+
+    private record Take(int slot, int count) {
+    }
+
+    /** Which inventory stacks fill each ingredient slot, or null if the recipe can't be filled. */
+    private static @Nullable List<List<Take>> plan(NullWorkbenchMenu menu, Player player, NullWorkbenchRecipes.CraftRecipe recipe) {
+        Inventory inventory = player.getInventory();
+        int[] reserved = new int[inventory.items.size()];
+        List<List<Take>> plan = new ArrayList<>();
         for (int i = 0; i < recipe.ingredients().size(); i++) {
             ItemStack slotStack = menu.slots.get(NullWorkbenchBlockEntity.INPUT_SLOT_START + i).getItem();
             NullWorkbenchRecipes.IngredientCount ingredient = recipe.ingredients().get(i);
             if (!slotStack.isEmpty() && (!slotStack.is(ingredient.stack().getItem()) || slotStack.getCount() > ingredient.stack().getCount())) {
-                return false;
+                return null;
             }
-            int existing = slotStack.is(ingredient.stack().getItem()) ? slotStack.getCount() : 0;
-            int missing = ingredient.stack().getCount() - existing;
-            if (missing > 0 && countInInventory(inventory, ingredient.stack()) < missing) {
-                return false;
+            int missing = ingredient.stack().getCount() - slotStack.getCount();
+            ItemStack match = slotStack;
+            List<Take> takes = new ArrayList<>();
+            for (int slot = 0; slot < inventory.items.size() && missing > 0; slot++) {
+                ItemStack stack = inventory.getItem(slot);
+                int available = stack.getCount() - reserved[slot];
+                if (available <= 0 || !stack.is(ingredient.stack().getItem()) || !usable(stack, recipe, player)) {
+                    continue;
+                }
+                // One grid slot holds one kind of stack: later stacks must match the first one exactly.
+                if (!match.isEmpty() && !ItemStack.isSameItemSameTags(match, stack)) {
+                    continue;
+                }
+                int take = Math.min(missing, available);
+                takes.add(new Take(slot, take));
+                reserved[slot] += take;
+                missing -= take;
+                if (match.isEmpty()) {
+                    match = stack;
+                }
             }
+            if (missing > 0) {
+                return null;
+            }
+            plan.add(takes);
         }
-
         for (int i = recipe.ingredients().size(); i < NullWorkbenchBlockEntity.INPUT_SLOT_COUNT; i++) {
             if (!menu.slots.get(NullWorkbenchBlockEntity.INPUT_SLOT_START + i).getItem().isEmpty()) {
-                return false;
+                return null;
             }
         }
-        return true;
+        return plan;
     }
 
-    public static boolean executeTransfer(NullWorkbenchMenu menu, Player player, NullWorkbenchRecipes.CraftRecipe recipe) {
-        if (!canTransfer(menu, player, recipe) || menu.getWorkbench() == null) {
-            return false;
+    /** A Null that holds anything can't become a DampNull, so JEI never picks one for that recipe. */
+    private static boolean usable(ItemStack stack, NullWorkbenchRecipes.CraftRecipe recipe, Player player) {
+        if (!(recipe.result().getItem() instanceof DampNullItem) || !(stack.getItem() instanceof DeepNullItem item)
+                || stack.getItem() instanceof DampNullItem) {
+            return true;
         }
-
-        Inventory inventory = player.getInventory();
-        for (int i = 0; i < recipe.ingredients().size(); i++) {
-            int slotIndex = NullWorkbenchBlockEntity.INPUT_SLOT_START + i;
-            ItemStack existing = menu.getWorkbench().getItemHandler().getStackInSlot(slotIndex);
-            NullWorkbenchRecipes.IngredientCount ingredient = recipe.ingredients().get(i);
-            int existingCount = existing.is(ingredient.stack().getItem()) ? existing.getCount() : 0;
-            int missing = ingredient.stack().getCount() - existingCount;
-            if (missing <= 0) {
-                continue;
-            }
-            int extracted = extractFromInventory(inventory, ingredient.stack(), missing);
-            if (extracted != missing) {
-                return false;
-            }
-            ItemStack updated = existing.isEmpty() ? ingredient.stack().copy() : existing.copy();
-            updated.setCount(existingCount + extracted);
-            menu.getWorkbench().getItemHandler().setStackInSlot(slotIndex, updated);
-        }
-        menu.getWorkbench().setChangedAndSync();
-        return true;
-    }
-
-    private static int countInInventory(Inventory inventory, ItemStack template) {
-        int total = 0;
-        for (ItemStack stack : inventory.items) {
-            if (stack.is(template.getItem())) {
-                total += stack.getCount();
-            }
-        }
-        return total;
-    }
-
-    private static int extractFromInventory(Inventory inventory, ItemStack template, int amount) {
-        int remaining = amount;
-        for (ItemStack stack : inventory.items) {
-            if (!stack.is(template.getItem())) {
-                continue;
-            }
-            int toTake = Math.min(remaining, stack.getCount());
-            if (toTake <= 0) {
-                continue;
-            }
-            stack.shrink(toTake);
-            remaining -= toTake;
-            if (remaining <= 0) {
-                break;
-            }
-        }
-        inventory.setChanged();
-        return amount - remaining;
+        DeepNullInventory inventory = new DeepNullInventory(item.tier(), stack.copyWithCount(1), player.level().registryAccess(), null);
+        return !NullWorkbenchBlockEntity.holdsAnything(inventory);
     }
 }
