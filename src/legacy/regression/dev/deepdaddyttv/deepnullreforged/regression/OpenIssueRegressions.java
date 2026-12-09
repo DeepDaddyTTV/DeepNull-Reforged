@@ -134,6 +134,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "bucket upgrade/stored buckets and fluid containers count as usable buckets, milk does not", this::bucketUpgradeTargets);
         check(failures, "chemical upgrade/DampNull tanks hold a fluid or a Mekanism gas, never both, and gases save, swap, drain and clear", this::dampNullGasTanks);
         check(failures, "pickup/a nearly full Null with voiding off takes what fits and the inventory gets only the rest (no dupe)", this::pickupNoDupe);
+        check(failures, "dampnull pickup/a source is only removed when its fluid is stored, flowing pickups store the source, refusals put the block back", this::dampNullSourcePickup);
         check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
         check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
         check(failures, "ender/crouch-click a dock with an Ender Upgrade links it instead of installing", this::enderDockCrouchLinks);
@@ -237,6 +238,53 @@ public final class OpenIssueRegressions implements IDataProvider {
         require(event.isCanceled() && handler.getStackInSlot(0).getCount() == 192, "matching pickup failed");
         verify(entity).remove();
     }
+    /** A bucket-pickup block whose takeLiquid hands back whatever the test sets, like some mods' fluids. */
+    private static final class PickupBlock extends net.minecraft.block.Block implements net.minecraft.block.IBucketPickupHandler {
+        net.minecraft.fluid.Fluid gives = Fluids.FLOWING_WATER;
+        int taken;
+        PickupBlock() { super(net.minecraft.block.AbstractBlock.Properties.of(net.minecraft.block.material.Material.WATER)); }
+        @Override
+        public net.minecraft.fluid.Fluid takeLiquid(net.minecraft.world.IWorld world, net.minecraft.util.math.BlockPos pos, BlockState state) {
+            taken++;
+            return gives;
+        }
+    }
+
+    private void dampNullSourcePickup() {
+        PickupBlock block = new PickupBlock();
+        BlockState state = block.defaultBlockState();
+        net.minecraft.util.math.BlockPos pos = new net.minecraft.util.math.BlockPos(1, 64, 1);
+        World world = mock(World.class);
+        when(world.getBlockState(pos)).thenReturn(state);
+        when(world.getFluidState(pos)).thenReturn(Fluids.WATER.getSource(false));
+
+        ItemStack bag = new ItemStack(ModContent.DAMP_NULLS[0].get());
+        DampNullFluidHandler handler = ((DampNullItem) bag.getItem()).createHandler(bag);
+        // Every tank but the first is full of water, so lava has nowhere to go later.
+        for (int tank = 1; tank < handler.getTanks(); tank++) handler.fillTank(tank, new FluidStack(Fluids.WATER, Integer.MAX_VALUE), EXECUTE);
+        require(DampNullItem.pickUpSource(world, pos, handler, null) == DampNullItem.PickupResult.STORED, "a flowing pickup was not stored");
+        require(handler.getFluidInTank(0).getFluid() == Fluids.WATER && handler.getFluidInTank(0).getAmount() == 1000,
+                "stored " + handler.getFluidInTank(0).getFluid().getRegistryName() + " instead of the water source");
+
+        // The pickup hands back a fluid the tanks refuse: the block goes back.
+        block.gives = Fluids.LAVA;
+        require(DampNullItem.pickUpSource(world, pos, handler, null) == DampNullItem.PickupResult.REFUSED, "a refused pickup counted as stored");
+        verify(world).setBlock(pos, state, 11);
+        require(handler.getFluidInTank(0).getAmount() == 1000, "the refused pickup changed the tanks");
+
+        // Nothing comes back from the block: nothing stored.
+        block.gives = Fluids.EMPTY;
+        require(DampNullItem.pickUpSource(world, pos, handler, null) == DampNullItem.PickupResult.REFUSED, "an empty pickup counted as stored");
+
+        // Tanks that can't take the bucket never touch the block.
+        ItemStack full = new ItemStack(ModContent.DAMP_NULLS[0].get());
+        DampNullFluidHandler fullTanks = ((DampNullItem) full.getItem()).createHandler(full);
+        for (int tank = 0; tank < fullTanks.getTanks(); tank++) fullTanks.fillTank(tank, new FluidStack(Fluids.LAVA, Integer.MAX_VALUE), EXECUTE);
+        int before = block.taken;
+        require(DampNullItem.pickUpSource(world, pos, fullTanks, null) == DampNullItem.PickupResult.REFUSED && block.taken == before,
+                "full tanks still took the source");
+    }
+
     private void pickupNoDupe() {
         PlayerEntity player = player();
         World world = mock(World.class);
