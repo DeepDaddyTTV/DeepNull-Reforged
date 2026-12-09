@@ -48,6 +48,15 @@ public final class FluidUtil {
         }
     }
 
+    /** Lava-tagged fluids; falls back to vanilla lava before tags are bound (headless checks). */
+    private static boolean isLava(Fluid fluid) {
+        try {
+            return fluid.is(FluidTags.LAVA);
+        } catch (IllegalStateException unbound) {
+            return fluid.isSame(Fluids.LAVA);
+        }
+    }
+
     public static FluidStack tryFluidTransfer(IFluidHandler destination, IFluidHandler source, int maxAmount, boolean doTransfer) {
         FluidStack drainable = source.drain(maxAmount, IFluidHandler.FluidAction.SIMULATE);
         if (drainable.isEmpty()) return FluidStack.EMPTY;
@@ -73,8 +82,15 @@ public final class FluidUtil {
         if (handler.fill(source, IFluidHandler.FluidAction.SIMULATE) != 1000) return FluidActionResult.FAILURE;
         Fluid taken = ((BucketPickup) state.getBlock()).takeLiquid(level, pos, state);
         if (taken == Fluids.EMPTY) return FluidActionResult.FAILURE;
-        handler.fill(new FluidStack(taken, 1000), IFluidHandler.FluidAction.EXECUTE);
-        SoundEvent sound = taken.is(FluidTags.LAVA) ? SoundEvents.BUCKET_FILL_LAVA : SoundEvents.BUCKET_FILL;
+        // Some mods hand back the flowing variant of the source they removed (Create honey, chocolate): store the
+        // source that was there. If the tanks refuse what came back, put the block back so no fluid is lost.
+        FluidStack stored = taken.isSame(source.getFluid()) ? source : new FluidStack(taken, 1000);
+        if (handler.fill(stored, IFluidHandler.FluidAction.SIMULATE) != 1000) {
+            level.setBlock(pos, state, 11);
+            return FluidActionResult.FAILURE;
+        }
+        handler.fill(stored, IFluidHandler.FluidAction.EXECUTE);
+        SoundEvent sound = isLava(stored.getFluid()) ? SoundEvents.BUCKET_FILL_LAVA : SoundEvents.BUCKET_FILL;
         level.playSound(null, pos, sound, SoundSource.BLOCKS, 1.0F, 1.0F);
         return new FluidActionResult(container);
     }

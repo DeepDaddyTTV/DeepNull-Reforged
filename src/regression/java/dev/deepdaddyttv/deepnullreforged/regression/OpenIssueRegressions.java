@@ -133,6 +133,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "stoneworks/cobble becomes each monitored output up to the target; clay takes water, glass Auto-Smelting", this::stoneworksCycle);
         check(failures, "stoneworks/a docked Null makes clay from a DampNull docked in a touching dock", this::stoneworksDockedClay);
         check(failures, "bucket upgrade/stored buckets and fluid containers count as usable buckets, milk does not", this::bucketUpgradeTargets);
+        check(failures, "dampnull pickup/a source is only removed when its fluid is stored, flowing pickups store the source, refusals put the block back", this::dampNullSourcePickup);
         check(failures, "client lookup/DampNull and Shift-transfer storage lookups on a client world count as no storage", this::clientSidedLookup);
         check(failures, "pickup dupe/nearly full Null without voiding gives only the rest, via the real playerTouch", this::pickupNearlyFullNoVoid);
         check(failures, "rei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
@@ -1293,6 +1294,58 @@ public final class OpenIssueRegressions implements ModInitializer {
         require(player.inventory.getItem(1).isEmpty(), "key 2 took items at the keep amount");
         menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
         require(player.inventory.getCarried().isEmpty(), "picking up from a slot at its keep amount took items");
+    }
+
+    /** A bucket-pickup block whose takeLiquid hands back whatever the test sets, like some mods' fluids. */
+    private static final class PickupBlock extends net.minecraft.world.level.block.Block implements net.minecraft.world.level.block.BucketPickup {
+        net.minecraft.world.level.material.Fluid gives = Fluids.FLOWING_WATER;
+        int taken;
+        PickupBlock() { super(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of(net.minecraft.world.level.material.Material.WATER)); }
+        @Override
+        public net.minecraft.world.level.material.Fluid takeLiquid(net.minecraft.world.level.LevelAccessor world, BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+            taken++;
+            return gives;
+        }
+    }
+
+    private void dampNullSourcePickup() {
+        PickupBlock block = new PickupBlock();
+        net.minecraft.world.level.block.state.BlockState state = block.defaultBlockState();
+        BlockPos pos = new BlockPos(1, 64, 1);
+        Level world = mock(Level.class);
+        Player player = player();
+        when(world.getBlockState(pos)).thenReturn(state);
+        when(world.getFluidState(pos)).thenReturn(Fluids.WATER.getSource(false));
+        when(world.mayInteract(any(), any())).thenReturn(true);
+
+        ItemStack bag = new ItemStack(ModContent.DAMP_NULLS[0].get());
+        DampNullFluidHandler handler = ((DampNullItem) bag.getItem()).createHandler(bag);
+        // Every tank but the first is full of water, so lava has nowhere to go later.
+        for (int tank = 1; tank < handler.getTanks(); tank++) handler.fillTank(tank, new FluidStack(Fluids.WATER, Integer.MAX_VALUE), EXECUTE);
+        require(dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidUtil.tryPickUpFluid(bag, player, world, pos, net.minecraft.core.Direction.UP, handler).isSuccess(),
+                "a flowing pickup was not stored");
+        require(handler.getFluidInTank(0).getFluid() == Fluids.WATER && handler.getFluidInTank(0).getAmount() == 1000,
+                "stored the flowing variant instead of the water source");
+
+        // The pickup hands back a fluid the tanks refuse: the block goes back.
+        block.gives = Fluids.LAVA;
+        require(!dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidUtil.tryPickUpFluid(bag, player, world, pos, net.minecraft.core.Direction.UP, handler).isSuccess(),
+                "a refused pickup counted as stored");
+        verify(world).setBlock(pos, state, 11);
+        require(handler.getFluidInTank(0).getAmount() == 1000, "the refused pickup changed the tanks");
+
+        // Nothing comes back from the block: nothing stored.
+        block.gives = Fluids.EMPTY;
+        require(!dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidUtil.tryPickUpFluid(bag, player, world, pos, net.minecraft.core.Direction.UP, handler).isSuccess(),
+                "an empty pickup counted as stored");
+
+        // Tanks that can't take the bucket never touch the block.
+        ItemStack full = new ItemStack(ModContent.DAMP_NULLS[0].get());
+        DampNullFluidHandler fullTanks = ((DampNullItem) full.getItem()).createHandler(full);
+        for (int tank = 0; tank < fullTanks.getTanks(); tank++) fullTanks.fillTank(tank, new FluidStack(Fluids.LAVA, Integer.MAX_VALUE), EXECUTE);
+        int before = block.taken;
+        require(!dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidUtil.tryPickUpFluid(full, player, world, pos, net.minecraft.core.Direction.UP, fullTanks).isSuccess()
+                && block.taken == before, "full tanks still took the source");
     }
 
     private void clientSidedLookup() {

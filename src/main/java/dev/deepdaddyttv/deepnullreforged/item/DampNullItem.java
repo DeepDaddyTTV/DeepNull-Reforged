@@ -120,9 +120,19 @@ public class DampNullItem extends Item {
                 // A full matching tank still clears the source when voiding is enabled.
                 boolean voidable = !fits && DeepNullConfig.voidFullFluidsOnSponge() && handler.containsFluid(fluid);
                 if (fits || voidable) {
-                    if (fits) handler.fill(fluid, dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler.FluidAction.EXECUTE);
-                    world.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-                    absorbed++;
+                    net.minecraft.world.level.block.state.BlockState blockState = world.getBlockState(pos);
+                    boolean removed = true;
+                    if (blockState.getBlock() instanceof net.minecraft.world.level.block.BucketPickup) {
+                        // Bucket pickup drains waterlogged blocks instead of deleting them.
+                        removed = ((net.minecraft.world.level.block.BucketPickup) blockState.getBlock()).takeLiquid(world, pos, blockState)
+                                != net.minecraft.world.level.material.Fluids.EMPTY;
+                    } else {
+                        world.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+                    }
+                    if (removed) {
+                        if (fits) handler.fill(fluid, dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler.FluidAction.EXECUTE);
+                        absorbed++;
+                    }
                 }
             }
             for (Direction direction : Direction.values()) queue.add(pos.relative(direction));
