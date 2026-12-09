@@ -67,6 +67,23 @@ public class DeepNullDockBlock extends ContainerBlock {
                 }
                 return ActionResultType.sidedSuccess(world.isClientSide);
             }
+            dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType upgrade =
+                    dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.typeOf(held);
+            if (docked && upgrade != null) {
+                // Crouch right-click with an upgrade installs it in the docked Null instead of taking the Null out (main line).
+                if (!world.isClientSide) {
+                    if (dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.install(dock.getNull(), upgrade)) {
+                        dock.markNullChanged();
+                        player.displayClientMessage(new TranslationTextComponent("upgrade." + upgrade.itemId() + ".installed")
+                                .withStyle(net.minecraft.util.text.TextFormatting.GREEN), true);
+                        if (!player.abilities.instabuild) held.shrink(1);
+                    } else {
+                        player.displayClientMessage(new TranslationTextComponent("message.deepnullreforged.upgrade_not_installed")
+                                .withStyle(net.minecraft.util.text.TextFormatting.RED), true);
+                    }
+                }
+                return ActionResultType.sidedSuccess(world.isClientSide);
+            }
             if (docked) {
                 if (!world.isClientSide) {
                     ItemStack removed = dock.removeNull();
