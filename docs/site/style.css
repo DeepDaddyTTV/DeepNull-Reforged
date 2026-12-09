@@ -50,9 +50,12 @@ code { background: var(--slot); border: 1px solid var(--line); border-radius: 4p
 .hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .22; filter: saturate(1.1); }
 .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #12081c55 0%, #12081cdd 75%, var(--bg) 100%); pointer-events: none; }
 .hero-in { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: clamp(32px, 6vw, 72px) 20px 36px; text-align: center; }
-.hero-top { display: grid; grid-template-columns: minmax(0, 1fr) clamp(120px, 12vw, 160px); align-items: center; gap: 24px; }
-.hero-copy { text-align: center; }
-.spin { position: relative; margin: 0; aspect-ratio: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; --t: var(--tier-redstone); }
+.hero-top { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.hero-copy { display: contents; }
+.hero-top .logo { order: 1; }
+.hero-top .lede { order: 3; }
+.hero-top .cta { order: 4; }
+.spin { order: 2; width: 150px; margin: 8px auto 14px; position: relative; aspect-ratio: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; --t: var(--tier-redstone); }
 .spin::before { content: ""; position: absolute; inset: 12%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--t) 45%, transparent) 0%, transparent 68%); filter: blur(18px); transition: background .8s; }
 .spin canvas { position: relative; width: 100% !important; height: 100% !important; display: block; }
 
@@ -154,13 +157,7 @@ td[data-tier]::before { content: ""; display: inline-block; width: 10px; height:
   .side { position: fixed; top: var(--top); left: 0; bottom: 0; height: auto; width: min(300px, 86vw); background: var(--bg); z-index: 15; transform: translateX(-100%); transition: transform .2s; box-shadow: 20px 0 40px #000a; }
   body.nav-open .side { transform: none; }
   .ver { display: none; }
-  .hero-top { grid-template-columns: minmax(0, 1fr); }
-  .hero-copy { display: contents; }
-  .hero-top { gap: 0; }
-  .hero-top .logo { order: 1; }
-  .spin { order: 2; width: 120px; margin: 6px auto 12px; }
-  .hero-top .lede { order: 3; }
-  .hero-top .cta { order: 4; }
+  .spin { width: 120px; margin: 6px auto 12px; }
   .lineup { gap: 6px; }
   .lineup .slot, .lineup img { width: 44px; height: 44px; }
   .lineup b { font-size: 13px; }
