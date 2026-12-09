@@ -76,7 +76,9 @@ The Docking Station exposes:
 - fluid storage
 - energy storage
 
-That makes it useful with pipes, storage buses, tanks, and other standard NeoForge automation systems.
+That makes it useful with pipes, storage buses, tanks, and other standard Fabric transfer automation.
+
+Automation can always put things in and take things out, but only takes what each slot's extraction setting allows. AE2 and Refined Storage show the stored amount minus what is kept. **Auto-Export** is separate: it makes the dock push energy and generator output into touching blocks on its own. It is off by default. Shift-right-click the dock with an empty hand to toggle it. See [Docking Station](Docking-Station).
 
 ## Related Pages
 

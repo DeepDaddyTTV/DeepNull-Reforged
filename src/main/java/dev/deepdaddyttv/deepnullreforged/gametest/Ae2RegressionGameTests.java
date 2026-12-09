@@ -123,11 +123,10 @@ public final class Ae2RegressionGameTests {
                     .createWrapper(false, () -> { });
             AEItemKey iron = AEItemKey.of(Items.IRON_INGOT);
             IActionSource source = IActionSource.empty();
-            helper.assertValueEqual(bus.getAvailableStacks().get(iron), 30L, "The storage bus sees the docked Null's items");
+            helper.assertValueEqual(bus.getAvailableStacks().get(iron), 29L, "The storage bus sees the docked Null's items minus the one Keep 1 holds");
 
-            helper.assertValueEqual(bus.extract(iron, 12, Actionable.MODULATE, source), 0L, "The storage bus can't drain a dock while Auto-Export is off");
-            dock.setAutoExportEnabled(true);
-            helper.assertValueEqual(bus.extract(iron, 12, Actionable.MODULATE, source), 12L, "With Auto-Export on, the storage bus can take items out");
+            helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export is off");
+            helper.assertValueEqual(bus.extract(iron, 12, Actionable.MODULATE, source), 12L, "The storage bus can take items out with Auto-Export off");
             helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 18, "Taking through the bus empties the Null");
             helper.assertValueEqual(bus.insert(iron, 5, Actionable.MODULATE, source), 5L, "The storage bus can put items back");
             helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 23, "Inserting through the bus fills the Null");
