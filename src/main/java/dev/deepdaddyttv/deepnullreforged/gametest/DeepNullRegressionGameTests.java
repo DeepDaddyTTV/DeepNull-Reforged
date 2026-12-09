@@ -1120,6 +1120,48 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void extraction_edit_syncs_the_applied_setting_to_the_client_copy(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        ItemStack heldNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        player.getInventory().setItem(0, heldNull);
+        new DeepNullInventory(DeepNullTier.EMERALD, heldNull, helper.getLevel().registryAccess(), null)
+                .setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        DeepNullMenu serverMenu = DeepNullMenu.forItem(1, player.getInventory(), 0, DeepNullTier.EMERALD);
+        // Stands in for the client's copy, loaded when the screen opened.
+        DeepNullMenu clientMenu = DeepNullMenu.forItem(1, player.getInventory(), 0, DeepNullTier.EMERALD);
+
+        helper.assertTrue(serverMenu.beginExtractionEdit(1L, 0, false), "Begin the edit");
+        helper.assertTrue(serverMenu.setExtractionEdit(1L, ItemExtractionMode.KEEP_16, 0), "Apply Keep 16");
+        DeepNullGameTestSupport.assertValueEqual(helper, clientMenu.getDankInventory().getExtractionMode(0), ItemExtractionMode.KEEP_1, "Before the sync the client copy is stale");
+
+        List<Integer> slots = serverMenu.extractionEditSlots();
+        List<Integer> modes = slots.stream().map(slot -> serverMenu.getDankInventory().getExtractionMode(slot).protocolId()).toList();
+        List<Integer> amounts = slots.stream().map(slot -> serverMenu.getDankInventory().getCustomExtractionAmount(slot)).toList();
+        clientMenu.acceptExtractionSettings(slots, modes, amounts);
+        DeepNullGameTestSupport.assertValueEqual(helper, clientMenu.getDankInventory().getExtractionMode(0), ItemExtractionMode.KEEP_16, "The Info tab reads the applied setting");
+
+        helper.assertTrue(serverMenu.undoExtractionEdit(1L), "Undo");
+        modes = slots.stream().map(slot -> serverMenu.getDankInventory().getExtractionMode(slot).protocolId()).toList();
+        amounts = slots.stream().map(slot -> serverMenu.getDankInventory().getCustomExtractionAmount(slot)).toList();
+        clientMenu.acceptExtractionSettings(slots, modes, amounts);
+        DeepNullGameTestSupport.assertValueEqual(helper, clientMenu.getDankInventory().getExtractionMode(0), ItemExtractionMode.KEEP_1, "Undo is synced too");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void docked_null_contents_hold_still_when_dock_animation_is_off(GameTestHelper helper) {
+        long millis = 5_000L;
+        DeepNullGameTestSupport.assertValueEqual(helper, dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.degrees(
+                net.minecraft.world.item.ItemDisplayContext.NONE, millis, false), 0.0F, "Docked contents don't spin with animation off");
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.degrees(
+                net.minecraft.world.item.ItemDisplayContext.NONE, millis, true) > 0.0F, "Docked contents spin with animation on");
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.degrees(
+                net.minecraft.world.item.ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, millis, false) > 0.0F, "A held Null keeps spinning");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void dock_screen_shift_click_and_hotbar_swap_leave_the_keep_amount(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 1, 1);
         helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -1147,6 +1189,41 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void number_key_swap_on_a_docked_null_keeps_the_keep_amount(GameTestHelper helper) {
+        BlockPos relativePos = new BlockPos(1, 1, 1);
+        helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(relativePos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        DeepNullInventory dockInventory = dock.createInventory();
+        dockInventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        dockInventory.setExtractionMode(0, ItemExtractionMode.KEEP_16);
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        DeepNullMenu dockMenu = DeepNullMenu.forDock(1, player.getInventory(), dock);
+
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 5));
+        dockMenu.clicked(0, 0, ClickType.SWAP, player);
+        DeepNullGameTestSupport.assertValueEqual(helper, player.getInventory().getItem(0).getCount(), 24, "Key 1 gives the cobblestone past Keep 16");
+        helper.assertTrue(player.getInventory().getItem(0).is(Items.COBBLESTONE), "The hotbar now holds the cobblestone");
+        DeepNullInventory after = dock.createInventory();
+        DeepNullGameTestSupport.assertValueEqual(helper, after.getStackInSlot(0).getCount(), 16, "The slot keeps 16");
+        helper.assertTrue(after.containsMatchingStack(new ItemStack(Items.DIRT)), "The dirt went into the Null");
+
+        dockMenu.clicked(0, 1, ClickType.SWAP, player);
+        helper.assertTrue(player.getInventory().getItem(1).isEmpty(), "Nothing past the keep amount is left to take");
+
+        // DeepPC case: Keep 1, a full stack, number key 3 over an empty hotbar slot.
+        DeepNullInventory keepOne = dock.createInventory();
+        keepOne.setStackInSlot(8, new ItemStack(Items.COBBLESTONE, 64));
+        keepOne.setExtractionMode(8, ItemExtractionMode.KEEP_1);
+        DeepNullMenu keepOneMenu = DeepNullMenu.forDock(2, player.getInventory(), dock);
+        keepOneMenu.clicked(8, 2, ClickType.SWAP, player);
+        DeepNullGameTestSupport.assertValueEqual(helper, player.getInventory().getItem(2).getCount(), 63, "Key 3 takes all but the kept one");
+        DeepNullGameTestSupport.assertValueEqual(helper, dock.createInventory().getStackInSlot(8).getCount(), 1, "The slot keeps 1");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void offhand_upgrade_installs_into_the_held_null(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().clearContent();
@@ -1162,8 +1239,10 @@ public final class DeepNullRegressionGameTests {
         DeepNullGameTestSupport.assertValueEqual(helper, player.getOffhandItem().getCount(), 1, "A slot that already has one takes no second upgrade");
 
         player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.SPONGE_UPGRADE.get()));
-        player.gameMode.useItem(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+        helper.assertTrue(player.gameMode.useItem(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND).consumesAction(),
+                "An invalid upgrade uses up the click, so the Null screen doesn't open");
         DeepNullGameTestSupport.assertValueEqual(helper, player.getOffhandItem().getCount(), 1, "An upgrade the Upgrades screen would refuse is not installed");
+        helper.assertTrue(player.containerMenu == player.inventoryMenu, "No screen opens");
         helper.succeed();
     }
 
