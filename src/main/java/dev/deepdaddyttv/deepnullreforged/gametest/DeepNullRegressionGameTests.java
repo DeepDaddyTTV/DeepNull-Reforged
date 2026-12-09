@@ -1189,6 +1189,9 @@ public final class DeepNullRegressionGameTests {
         GameTestAsserts.assertValueEqual(helper, filled.max(Direction.Axis.Y), 12.0D / 16.0D, "The docked Null tops out at 12 px");
         GameTestAsserts.assertTrue(helper, containsPixel(filled, 8, 8, 8), "The docked Null is inside the outline");
         GameTestAsserts.assertFalse(helper, containsPixel(filled, 1, 10, 1), "No overhanging outline past the Null");
+        GameTestAsserts.assertFalse(helper, containsPixel(filled, 2, 8, 2), "The corners around the spinning Null stay open for clicks");
+        GameTestAsserts.assertFalse(helper, containsPixel(filled, 13, 8, 13), "The corners around the spinning Null stay open for clicks");
+        GameTestAsserts.assertTrue(helper, containsPixel(filled, 2, 8, 8), "The Null's reach mid-spin is covered");
         GameTestAsserts.assertFalse(helper, state.getCollisionShape(helper.getLevel(), pos).isEmpty(), "The dock still has collision");
 
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
@@ -1201,6 +1204,72 @@ public final class DeepNullRegressionGameTests {
         try {
             player.gameMode.useItemOn(player, helper.getLevel(), head, InteractionHand.MAIN_HAND, hit);
             GameTestAsserts.assertFalse(helper, dock.hasStoredDeepNull(), "Crouch-click still takes the Null out");
+        } finally {
+            player.setShiftKeyDown(false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dock_goes_on_walls_and_ceilings_and_its_outline_turns_with_it(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+
+        // A wall: click the north face of a stone block, like hanging a button.
+        BlockPos wallRel = new BlockPos(2, 2, 2);
+        helper.setBlock(wallRel, Blocks.STONE);
+        helper.setBlock(wallRel.north(), Blocks.AIR);
+        BlockPos wall = helper.absolutePos(wallRel);
+        ItemStack dockItem = new ItemStack(ModBlocks.DEEP_NULL_DOCK.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, dockItem);
+        player.gameMode.useItemOn(player, helper.getLevel(), dockItem, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(wall).relative(Direction.NORTH, 0.5D), Direction.NORTH, wall, false));
+        BlockPos wallDock = wall.north();
+        var wallState = helper.getLevel().getBlockState(wallDock);
+        GameTestAsserts.assertTrue(helper, wallState.is(ModBlocks.DEEP_NULL_DOCK.get()), "The dock hangs on the wall");
+        GameTestAsserts.assertValueEqual(helper, wallState.getValue(DeepNullDockBlock.FACING), Direction.NORTH, "A wall dock points out of the wall");
+        var wallEmpty = wallState.getShape(helper.getLevel(), wallDock);
+        GameTestAsserts.assertTrue(helper, containsPixel(wallEmpty, 8, 8, 15), "The base plate sits against the wall");
+        GameTestAsserts.assertFalse(helper, containsPixel(wallEmpty, 8, 8, 8), "An empty wall dock is only 3 px deep");
+
+        // Dock a Null on it through a real click on the cradle.
+        ItemStack deepNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        player.setItemInHand(InteractionHand.MAIN_HAND, deepNull);
+        BlockHitResult wallHit = new BlockHitResult(Vec3.atCenterOf(wallDock), Direction.NORTH, wallDock, false);
+        player.gameMode.useItemOn(player, helper.getLevel(), deepNull, InteractionHand.MAIN_HAND, wallHit);
+        DeepNullDockBlockEntity wallDockEntity = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(wallDock);
+        GameTestAsserts.assertTrue(helper, wallDockEntity.hasStoredDeepNull(), "A Null docks on a wall dock");
+        var wallFilled = wallState.getShape(helper.getLevel(), wallDock);
+        GameTestAsserts.assertTrue(helper, containsPixel(wallFilled, 8, 8, 5), "The docked Null sticks out of the wall");
+        GameTestAsserts.assertFalse(helper, containsPixel(wallFilled, 8, 8, 3), "The outline stops where the Null does");
+        GameTestAsserts.assertFalse(helper, containsPixel(wallFilled, 2, 2, 8), "The corners stay open on a wall too");
+
+        // A ceiling: click the underside of a stone block.
+        BlockPos roofRel = new BlockPos(5, 4, 5);
+        helper.setBlock(roofRel, Blocks.STONE);
+        helper.setBlock(roofRel.below(), Blocks.AIR);
+        BlockPos roof = helper.absolutePos(roofRel);
+        dockItem = new ItemStack(ModBlocks.DEEP_NULL_DOCK.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, dockItem);
+        player.gameMode.useItemOn(player, helper.getLevel(), dockItem, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(roof).relative(Direction.DOWN, 0.5D), Direction.DOWN, roof, false));
+        BlockPos roofDock = roof.below();
+        var roofState = helper.getLevel().getBlockState(roofDock);
+        GameTestAsserts.assertTrue(helper, roofState.is(ModBlocks.DEEP_NULL_DOCK.get()), "The dock hangs upside down");
+        GameTestAsserts.assertValueEqual(helper, roofState.getValue(DeepNullDockBlock.FACING), Direction.DOWN, "A ceiling dock points down");
+        DeepNullDockBlockEntity roofDockEntity = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(roofDock);
+        roofDockEntity.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        var roofFilled = roofState.getShape(helper.getLevel(), roofDock);
+        GameTestAsserts.assertValueEqual(helper, roofFilled.max(Direction.Axis.Y), 1.0D, "The base plate is on the ceiling");
+        GameTestAsserts.assertValueEqual(helper, roofFilled.min(Direction.Axis.Y), 4.0D / 16.0D, "The Null hangs 12 px down");
+
+        // Crouch-click with an item still takes the Null off the wall dock.
+        player.setShiftKeyDown(true);
+        ItemStack head = new ItemStack(Items.CREEPER_HEAD);
+        player.setItemInHand(InteractionHand.MAIN_HAND, head);
+        try {
+            player.gameMode.useItemOn(player, helper.getLevel(), head, InteractionHand.MAIN_HAND, wallHit);
+            GameTestAsserts.assertFalse(helper, wallDockEntity.hasStoredDeepNull(), "Crouch-click takes the Null off a wall dock");
         } finally {
             player.setShiftKeyDown(false);
         }
