@@ -136,8 +136,7 @@ public final class DeepNullJeiPlugin implements IModPlugin {
         List<CraftingRecipe> recipes = new ArrayList<>();
         for (DeepNullTier tier : List.of(DeepNullTier.REDSTONE, DeepNullTier.LAPIS, DeepNullTier.IRON, DeepNullTier.GOLD, DeepNullTier.DIAMOND)) {
             DeepNullTier nextTier = tier.next();
-            CraftingRecipe recipe = registration.getVanillaRecipeFactory()
-                    .createShapedRecipeBuilder(List.of(deepNullStack(nextTier)))
+            CraftingRecipe recipe = ShapedDisplay.of(deepNullStack(nextTier))
                     .pattern(" a ")
                     .pattern("aca")
                     .pattern(" a ")
@@ -152,8 +151,7 @@ public final class DeepNullJeiPlugin implements IModPlugin {
     private static List<CraftingRecipe> createDampNullUpgradeDisplayRecipes(IRecipeRegistration registration) {
         List<CraftingRecipe> recipes = new ArrayList<>();
 
-        CraftingRecipe tierOneRecipe = registration.getVanillaRecipeFactory()
-                .createShapedRecipeBuilder(List.of(dampNullStack(DeepNullTier.REDSTONE)))
+        CraftingRecipe tierOneRecipe = ShapedDisplay.of(dampNullStack(DeepNullTier.REDSTONE))
                 .pattern("bab")
                 .pattern("aca")
                 .pattern("bab")
@@ -165,8 +163,7 @@ public final class DeepNullJeiPlugin implements IModPlugin {
 
         for (DeepNullTier tier : List.of(DeepNullTier.REDSTONE, DeepNullTier.LAPIS, DeepNullTier.IRON, DeepNullTier.GOLD, DeepNullTier.DIAMOND)) {
             DeepNullTier nextTier = tier.next();
-            CraftingRecipe recipe = registration.getVanillaRecipeFactory()
-                    .createShapedRecipeBuilder(List.of(dampNullStack(nextTier)))
+            CraftingRecipe recipe = ShapedDisplay.of(dampNullStack(nextTier))
                     .pattern("bab")
                     .pattern("aca")
                     .pattern("bab")
@@ -183,8 +180,7 @@ public final class DeepNullJeiPlugin implements IModPlugin {
         List<CraftingRecipe> recipes = new ArrayList<>();
 
         for (StoneGeneratorVariant variant : StoneGeneratorVariant.values()) {
-            CraftingRecipe recipe = registration.getVanillaRecipeFactory()
-                    .createShapedRecipeBuilder(List.of(variant.stack()))
+            CraftingRecipe recipe = ShapedDisplay.of(variant.stack())
                     .pattern("wl")
                     .pattern("su")
                     .define('w', Ingredient.of(new ItemStack(Items.WATER_BUCKET)))
@@ -195,8 +191,7 @@ public final class DeepNullJeiPlugin implements IModPlugin {
             recipes.add(recipe);
         }
 
-        CraftingRecipe obsidianRecipe = registration.getVanillaRecipeFactory()
-                .createShapedRecipeBuilder(List.of(new ItemStack(Items.OBSIDIAN)))
+        CraftingRecipe obsidianRecipe = ShapedDisplay.of(new ItemStack(Items.OBSIDIAN))
                 .pattern("wl")
                 .pattern("ou")
                 .define('w', Ingredient.of(new ItemStack(Items.WATER_BUCKET)))
@@ -242,8 +237,7 @@ public final class DeepNullJeiPlugin implements IModPlugin {
             Ingredient top,
             Ingredient bottom
     ) {
-        CraftingRecipe recipe = registration.getVanillaRecipeFactory()
-                .createShapedRecipeBuilder(List.of(output))
+        CraftingRecipe recipe = ShapedDisplay.of(output)
                 .pattern("a")
                 .pattern("b")
                 .define('a', top)
@@ -260,8 +254,7 @@ public final class DeepNullJeiPlugin implements IModPlugin {
             Ingredient bottomLeft,
             Ingredient topRight
     ) {
-        CraftingRecipe recipe = registration.getVanillaRecipeFactory()
-                .createShapedRecipeBuilder(List.of(output))
+        CraftingRecipe recipe = ShapedDisplay.of(output)
                 .pattern("ab")
                 .pattern("c ")
                 .define('a', topLeft)
@@ -319,5 +312,48 @@ public final class DeepNullJeiPlugin implements IModPlugin {
             case DIAMOND -> new ItemStack(ModItems.DIAMOND_PANEL.get());
             case EMERALD, CREATIVE -> new ItemStack(ModItems.EMERALD_PANEL.get());
         };
+    }
+
+    /**
+     * Builds a shaped crafting recipe for display only. JEI's own recipe builder (IVanillaRecipeFactory
+     * createShapedRecipeBuilder) is missing from the JEI 11.x builds that 1.19.2 packs ship, so the plugin makes
+     * the vanilla recipe itself.
+     */
+    private static final class ShapedDisplay {
+        private static int nextId;
+        private final ItemStack output;
+        private final List<String> rows = new ArrayList<>();
+        private final java.util.Map<Character, Ingredient> keys = new java.util.HashMap<>();
+
+        private ShapedDisplay(ItemStack output) {
+            this.output = output;
+        }
+
+        static ShapedDisplay of(ItemStack output) {
+            return new ShapedDisplay(output);
+        }
+
+        ShapedDisplay pattern(String row) {
+            rows.add(row);
+            return this;
+        }
+
+        ShapedDisplay define(char key, Ingredient ingredient) {
+            keys.put(key, ingredient);
+            return this;
+        }
+
+        CraftingRecipe build() {
+            int width = rows.get(0).length();
+            int height = rows.size();
+            net.minecraft.core.NonNullList<Ingredient> ingredients = net.minecraft.core.NonNullList.withSize(width * height, Ingredient.EMPTY);
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    ingredients.set(y * width + x, keys.getOrDefault(rows.get(y).charAt(x), Ingredient.EMPTY));
+                }
+            }
+            ResourceLocation id = new ResourceLocation(DeepNullReforged.MODID, "jei_display/shaped_" + nextId++);
+            return new net.minecraft.world.item.crafting.ShapedRecipe(id, "", width, height, ingredients, output);
+        }
     }
 }

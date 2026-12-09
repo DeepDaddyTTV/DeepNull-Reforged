@@ -32,3 +32,10 @@ ${mod_description}
     versionRange="${mekanism_version_range}"
     ordering="AFTER"
     side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="jei"
+    mandatory=false
+    versionRange="[11.3,)"
+    ordering="NONE"
+    side="CLIENT"
