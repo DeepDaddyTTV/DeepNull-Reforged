@@ -12,6 +12,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.StoneGeneratorVariant;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
+import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.RecipeTypes;
@@ -66,14 +67,15 @@ public final class DeepNullJeiPlugin implements IModPlugin {
                 new ItemStack(ModItems.DIAMOND_DEEP_NULL.get()),
                 new ItemStack(ModItems.EMERALD_DEEP_NULL.get())
         );
-        registration.addItemStackInfo(deepNulls, Components.translatable("jei.deepnullreforged.desc"));
-        registration.addItemStackInfo(new ItemStack(ModItems.REDSTONE_DEEP_NULL.get()), Components.translatable("jei.deepnullreforged.desc0"));
-        registration.addItemStackInfo(new ItemStack(ModItems.LAPIS_DEEP_NULL.get()), Components.translatable("jei.deepnullreforged.desc1"));
-        registration.addItemStackInfo(new ItemStack(ModItems.IRON_DEEP_NULL.get()), Components.translatable("jei.deepnullreforged.desc2"));
-        registration.addItemStackInfo(new ItemStack(ModItems.GOLD_DEEP_NULL.get()), Components.translatable("jei.deepnullreforged.desc3"));
-        registration.addItemStackInfo(new ItemStack(ModItems.DIAMOND_DEEP_NULL.get()), Components.translatable("jei.deepnullreforged.desc4"));
-        registration.addItemStackInfo(new ItemStack(ModItems.EMERALD_DEEP_NULL.get()), Components.translatable("jei.deepnullreforged.desc5"));
-        registration.addItemStackInfo(new ItemStack(ModBlocks.DEEP_NULL_DOCK.get()), Components.translatable("jei.deepnull_dock.desc"));
+        // addIngredientInfo, not addItemStackInfo: the latter only arrived in later JEI 10.x builds.
+        registration.addIngredientInfo(deepNulls, VanillaTypes.ITEM_STACK, Components.translatable("jei.deepnullreforged.desc"));
+        registration.addIngredientInfo(new ItemStack(ModItems.REDSTONE_DEEP_NULL.get()), VanillaTypes.ITEM_STACK, Components.translatable("jei.deepnullreforged.desc0"));
+        registration.addIngredientInfo(new ItemStack(ModItems.LAPIS_DEEP_NULL.get()), VanillaTypes.ITEM_STACK, Components.translatable("jei.deepnullreforged.desc1"));
+        registration.addIngredientInfo(new ItemStack(ModItems.IRON_DEEP_NULL.get()), VanillaTypes.ITEM_STACK, Components.translatable("jei.deepnullreforged.desc2"));
+        registration.addIngredientInfo(new ItemStack(ModItems.GOLD_DEEP_NULL.get()), VanillaTypes.ITEM_STACK, Components.translatable("jei.deepnullreforged.desc3"));
+        registration.addIngredientInfo(new ItemStack(ModItems.DIAMOND_DEEP_NULL.get()), VanillaTypes.ITEM_STACK, Components.translatable("jei.deepnullreforged.desc4"));
+        registration.addIngredientInfo(new ItemStack(ModItems.EMERALD_DEEP_NULL.get()), VanillaTypes.ITEM_STACK, Components.translatable("jei.deepnullreforged.desc5"));
+        registration.addIngredientInfo(new ItemStack(ModBlocks.DEEP_NULL_DOCK.get()), VanillaTypes.ITEM_STACK, Components.translatable("jei.deepnull_dock.desc"));
     }
 
     @Override
