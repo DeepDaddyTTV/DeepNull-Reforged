@@ -8,12 +8,15 @@ import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.drawable.IDrawableAnimated;
 import mezz.jei.api.gui.drawable.IDrawableStatic;
 import mezz.jei.api.helpers.IGuiHelper;
+import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 
 public final class NullWorkbenchRecipeCategory implements IRecipeCategory<NullWorkbenchRecipes.CraftRecipe> {
     public static final RecipeType<NullWorkbenchRecipes.CraftRecipe> RECIPE_TYPE =
@@ -38,11 +41,15 @@ public final class NullWorkbenchRecipeCategory implements IRecipeCategory<NullWo
 
     private final IDrawable background;
     private final IDrawable icon;
+    private final IDrawable slot;
     private final IDrawableAnimated progress;
 
     public NullWorkbenchRecipeCategory(IGuiHelper guiHelper) {
         this.background = guiHelper.createDrawable(BACKGROUND_TEXTURE, BACKGROUND_U, BACKGROUND_V, BACKGROUND_WIDTH, BACKGROUND_HEIGHT);
-        this.icon = guiHelper.createDrawableItemLike(ModBlocks.NULL_WORKBENCH.get());
+        // createDrawableItemLike and the addInputSlot/addOutputSlot builders are newer than JEI 15.2, which packs such
+        // as ATM9 still ship, so stick to the calls every JEI 15.x has.
+        this.icon = guiHelper.createDrawableIngredient(VanillaTypes.ITEM_STACK, new ItemStack(ModBlocks.NULL_WORKBENCH.get()));
+        this.slot = guiHelper.getSlotDrawable();
         IDrawableStatic progressStatic = guiHelper.createDrawable(PROGRESS_TEXTURE, 61, 93, PROGRESS_WIDTH, PROGRESS_HEIGHT);
         this.progress = guiHelper.createAnimatedDrawable(progressStatic, 72, IDrawableAnimated.StartDirection.LEFT, false);
     }
@@ -70,13 +77,13 @@ public final class NullWorkbenchRecipeCategory implements IRecipeCategory<NullWo
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, NullWorkbenchRecipes.CraftRecipe recipe, IFocusGroup focuses) {
         for (int i = 0; i < recipe.ingredients().size(); i++) {
-            builder.addInputSlot(INPUT_X + (i * INPUT_SPACING), INPUT_Y)
+            builder.addSlot(RecipeIngredientRole.INPUT, INPUT_X + (i * INPUT_SPACING), INPUT_Y)
                     .addItemStack(recipe.ingredients().get(i).stack())
-                    .setStandardSlotBackground();
+                    .setBackground(slot, -1, -1);
         }
-        builder.addOutputSlot(OUTPUT_X, OUTPUT_Y)
+        builder.addSlot(RecipeIngredientRole.OUTPUT, OUTPUT_X, OUTPUT_Y)
                 .addItemStack(recipe.result())
-                .setOutputSlotBackground();
+                .setBackground(slot, -1, -1);
     }
 
     @Override
