@@ -135,6 +135,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "chemical upgrade/DampNull tanks hold a fluid or a Mekanism gas, never both, and gases save, swap, drain and clear", this::dampNullGasTanks);
         check(failures, "pickup/a nearly full Null with voiding off takes what fits and the inventory gets only the rest (no dupe)", this::pickupNoDupe);
         check(failures, "dampnull pickup/a source is only removed when its fluid is stored, flowing pickups store the source, refusals put the block back", this::dampNullSourcePickup);
+        check(failures, "dampnull pickup/aiming at a source the tanks refuse places nothing", this::dampNullRefusedSourcePlacesNothing);
         check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
         check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
         check(failures, "ender/crouch-click a dock with an Ender Upgrade links it instead of installing", this::enderDockCrouchLinks);
@@ -283,6 +284,37 @@ public final class OpenIssueRegressions implements IDataProvider {
         int before = block.taken;
         require(DampNullItem.pickUpSource(world, pos, fullTanks, null) == DampNullItem.PickupResult.REFUSED && block.taken == before,
                 "full tanks still took the source");
+    }
+
+    private void dampNullRefusedSourcePlacesNothing() {
+        net.minecraft.util.math.BlockPos pos = new net.minecraft.util.math.BlockPos(2, 64, 2);
+        World world = mock(World.class);
+        PlayerEntity player = player();
+        when(world.getBlockState(any())).thenReturn(Blocks.AIR.defaultBlockState());
+        when(world.isEmptyBlock(any())).thenReturn(true);
+        when(world.mayInteract(any(), any())).thenReturn(true);
+        when(world.getFluidState(any())).thenReturn(Fluids.EMPTY.defaultFluidState());
+        when(world.getFluidState(pos)).thenReturn(Fluids.LAVA.getSource(false));
+        when(world.getBlockState(pos)).thenReturn(Blocks.LAVA.defaultBlockState());
+        when(player.getAttribute(any())).thenReturn(new net.minecraft.entity.ai.attributes.ModifiableAttributeInstance(
+                net.minecraftforge.common.ForgeMod.REACH_DISTANCE.get(), attribute -> { }));
+        when(world.clip(any())).thenReturn(new net.minecraft.util.math.BlockRayTraceResult(
+                new net.minecraft.util.math.vector.Vector3d(2.5, 65, 2.5), net.minecraft.util.Direction.UP, pos, false));
+
+        ItemStack bag = new ItemStack(ModContent.DAMP_NULLS[0].get());
+        DampNullFluidHandler handler = ((DampNullItem) bag.getItem()).createHandler(bag);
+        handler.fillTank(0, new FluidStack(Fluids.WATER, 2000), EXECUTE);
+        for (int tank = 1; tank < handler.getTanks(); tank++) handler.fillTank(tank, new FluidStack(Fluids.LAVA, Integer.MAX_VALUE), EXECUTE);
+        bag.getOrCreateTag().putInt(DeepNullItem.SELECTED_SLOT_TAG, 0);
+        when(player.getItemInHand(Hand.MAIN_HAND)).thenReturn(bag);
+        when(player.getMainHandItem()).thenReturn(bag);
+
+        net.minecraft.util.ActionResult<ItemStack> result = bag.getItem().use(world, player, Hand.MAIN_HAND);
+        require(!result.getResult().consumesAction(), "a refused source pickup still counted as a use");
+        DampNullFluidHandler after = ((DampNullItem) bag.getItem()).createHandler(bag);
+        require(after.getFluidInTank(0).getFluid() == Fluids.WATER && after.getFluidInTank(0).getAmount() == 2000,
+                "a refused source pickup placed the selected fluid instead");
+        verify(world, never()).setBlock(any(), any(), anyInt());
     }
 
     private void pickupNoDupe() {
