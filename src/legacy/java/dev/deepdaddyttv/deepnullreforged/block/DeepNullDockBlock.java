@@ -109,12 +109,14 @@ public class DeepNullDockBlock extends ContainerBlock {
                 }
                 return ActionResultType.sidedSuccess(world.isClientSide);
             }
+            // An Ender Upgrade keeps its own crouch-click on a dock: it links the docked Null to a channel.
+            if (held.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem) return ActionResultType.PASS;
             dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType upgrade =
                     dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.typeOf(held);
             if (docked && upgrade != null) {
                 // Crouch right-click with an upgrade installs it in the docked Null instead of taking the Null out (main line).
                 if (!world.isClientSide) {
-                    if (dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.install(dock.getNull(), upgrade)) {
+                    if (dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.installStack(dock.getNull(), held)) {
                         dock.markNullChanged();
                         player.displayClientMessage(new TranslationTextComponent("upgrade." + upgrade.itemId() + ".installed")
                                 .withStyle(net.minecraft.util.text.TextFormatting.GREEN), true);

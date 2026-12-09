@@ -1,6 +1,8 @@
 package dev.deepdaddyttv.deepnullreforged.capability;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels;
+import dev.deepdaddyttv.deepnullreforged.inventory.EnderLink;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.nbt.ListNBT;
@@ -17,6 +19,9 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
     private final DeepNullTier tier;
     private final FluidStack[] fluids;
     private CompoundNBT lastSaved;
+    // The Ender channel's contents (or the client's copy of them) this handler shows; null for the Null's own.
+    private CompoundNBT lastView;
+    private static final CompoundNBT EMPTY_VIEW = new CompoundNBT();
 
     public DampNullFluidHandler(ItemStack owner, DeepNullTier tier) {
         this.owner = owner;
@@ -138,23 +143,46 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
 
     private static int savedTankSpan(ItemStack owner) {
         CompoundNBT root = owner.getTagElement(TANKS);
-        if (root == null) return 0;
-        ListNBT list = root.getList("Fluids", Constants.NBT.TAG_COMPOUND);
+        CompoundNBT mirror = EnderLink.mirror(owner);
         int span = 0;
+        if (mirror != null) {
+            ListNBT shared = mirror.getList("Fluids", Constants.NBT.TAG_COMPOUND);
+            for (int i = 0; i < shared.size(); i++) span = Math.max(span, shared.getCompound(i).getInt("Tank") + 1);
+        }
+        if (root == null) return Math.min(span, 256);
+        ListNBT list = root.getList("Fluids", Constants.NBT.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) span = Math.max(span, list.getCompound(i).getInt("Tank") + 1);
         return Math.min(span, 256);
     }
 
     private boolean validTank(int tank) { return tank >= 0 && tank < fluids.length; }
 
+    /**
+     * What the tanks show when this DampNull is on an Ender channel: the channel's contents on the server, or the
+     * client's copy of them. Null when it shows its own tanks.
+     */
+    private CompoundNBT currentView() {
+        EnderChannels.Channel channel = EnderLink.resolve(owner);
+        if (channel != null) return channel.storage();
+        if (!EnderLink.isOnChannel(owner)) return null;
+        CompoundNBT mirror = EnderLink.mirror(owner);
+        return mirror == null ? EMPTY_VIEW : mirror;
+    }
+
     private void refresh() {
-        if (owner.getTagElement(TANKS) != lastSaved) load();
+        if (owner.getTagElement(TANKS) != lastSaved || currentView() != lastView) load();
     }
 
     private void load() {
         CompoundNBT root = owner.getTagElement(TANKS);
         lastSaved = root;
+        lastView = currentView();
         java.util.Arrays.fill(fluids, FluidStack.EMPTY);
+        if (lastView != null) {
+            EnderChannels.Channel channel = EnderLink.resolve(owner);
+            if (channel != null) EnderLink.updateMirror(owner, channel.storage());
+            root = lastView;
+        }
         if (root == null) return;
         ListNBT list = root.getList("Fluids", Constants.NBT.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
@@ -172,6 +200,20 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
             entry.putInt("Tank", tank);
             fluids[tank].writeToNBT(entry);
             list.add(entry);
+        }
+        CompoundNBT view = currentView();
+        if (view != null) {
+            // On an Ender channel the tanks hold the channel's contents: they go to the channel, never into this
+            // DampNull's own tanks, which stay hidden until it leaves the channel.
+            EnderChannels.Channel channel = EnderLink.resolve(owner);
+            if (channel != null) {
+                CompoundNBT storage = channel.storage().copy();
+                storage.put("Fluids", list);
+                channel.setStorage(storage);
+                EnderLink.updateMirror(owner, storage);
+                lastView = storage;
+            }
+            return;
         }
         CompoundNBT root = new CompoundNBT();
         root.put("Fluids", list);
