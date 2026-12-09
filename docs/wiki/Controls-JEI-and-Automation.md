@@ -30,6 +30,7 @@ Select and Cycle also work with either Alt or Ctrl key, not only the left ones.
 - `Shift + Scroll Wheel`: change the selected slot
 - `Middle Click` on a block: select a matching stored block when there is one
 - Right-click: place or use the selected item, as if it were in your hand
+- Right-click with an upgrade in your off-hand: install it, if the Null's Upgrades screen would take it. An upgrade the Null can't take, or one whose slot is already filled, does nothing: no screen opens and the upgrade stays in your off-hand.
 
 ## The Shortcut Rail
 
@@ -56,14 +57,15 @@ Example: slot 1 holds 100 Cobblestone and slot 5 holds 40. Merge from 1 into 5, 
 
 ### Clear
 
-Clear **voids** a slot or tank permanently. To stop accidents, it needs two clicks on the same target:
+Clear **voids** a slot or tank permanently, so it asks first:
 
-1. With Clear held or armed, left-click the slot. It's now marked for clearing.
-2. Left-click the same slot again to void it.
+1. Hold `Delete` (or arm the Clear chip) and left-click the slot. While the key is held the chip shows the key, `Delete`.
+2. A prompt names what will be destroyed, for example "This destroys 40 Cobblestone in this slot."
+3. Click **Destroy** or press `Enter` to clear it. Click **Cancel**, press `Esc` or click outside the prompt to keep it.
 
-To cancel safely, right-click, click a different or empty slot, let go of the key, or press `Esc`. If the slot's contents change between the two clicks, the mark is dropped.
+If the slot's contents change while the prompt is open, nothing is cleared. Clicking an empty slot with Clear does nothing.
 
-On a DampNull, `Shift + Left Click` on a tank does the same thing: two clicks on the same tank clear it.
+On a DampNull, `Shift + Left Click` on a tank opens the same prompt for that tank.
 
 ### Select
 
@@ -82,6 +84,15 @@ Click a slot to step its extraction limit forward, or right-click to step it bac
 - An occupied slot only takes the item it already holds, up to the tier's limit per slot.
 
 Example: you carry 64 Iron Ingots and the slot holds 10. Left-click, and the slot holds 74 while your cursor is empty.
+
+### Taking Items Out
+
+Every way of taking items out leaves the slot's extraction limit behind, in your hand or in a dock: clicking, `Shift + Click`, `Ctrl + Q`, and number keys.
+
+- `Shift + Click` moves what the slot can give into your inventory.
+- Number keys (and the off-hand key) over a slot swap with that hotbar slot. You get what the slot can give, and the item you held goes into the Null. If it can't all go in, nothing moves. The Null you have open is never moved.
+
+Example: a slot holds 40 Cobblestone set to Keep 16. `Shift + Click` gives you 24 and leaves 16. With 5 Dirt in hotbar slot 1, pressing `1` over the slot gives you the 24 Cobblestone in that hotbar slot and puts the 5 Dirt into the Null.
 
 ### Other Slot Clicks
 
@@ -104,7 +115,7 @@ Middle-click an **occupied** slot to open its extraction editor. The extraction 
 - **0** lets everything out. **Keep All** lets nothing out.
 - Type any number into the box for a custom amount, such as 32 or 500.
 - **Undo** puts back the settings the slot had when you opened the editor.
-- A slot keeps its limit after it empties, so the next item put there gets the same limit.
+- A slot keeps its limit, and its placement mode, after it empties, so the next item put there gets the same settings.
 - `Enter` or `Esc` closes the editor and keeps your change.
 
 `Ctrl + Middle Click` opens the editor in **Apply All** mode, or click the **Apply All** toggle on the editor's heading row. Your change then goes to every occupied slot in that Null at once, and Undo restores each of them. Switching the toggle keeps the limit you already picked.
@@ -114,7 +125,7 @@ Example: Apply All with the slider on 64 makes every stored item keep at least 6
 ## DampNull Screen
 
 - Left-click a tank to select it. The whole tank is the target, not just its fluid line.
-- `Shift + Left Click` twice on the same tank clears it, as described under Clear.
+- `Shift + Left Click` on a tank asks to clear it, as described under Clear.
 - The rail has Swap, Merge, Clear and Select. There is no Cycle.
 - When you fill a DampNull from filled containers such as buckets, you get the empty containers back.
 
