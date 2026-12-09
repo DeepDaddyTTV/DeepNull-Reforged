@@ -140,7 +140,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "modes/extraction keeps back the slot amount and persists", this::extractionModes);
         check(failures, "modes/shift-click and dock automation keep the extraction amount", this::extractionPaths);
         check(failures, "modes/slot clicks cycle extraction and placement, placement gates use", this::modeClicks);
-        check(failures, "dock/Auto-Export gates items, fluids and energy, insertion stays open", this::dockAutoExport);
+        check(failures, "dock/automation pulls items, fluids and energy with Auto-Export off; storage sees stored minus Keep", this::dockAutoExport);
         check(failures, "dock/Auto-Export pushes energy to neighbours at the Null's rate", this::dockEnergyPush);
         check(failures, "upgrades/tier rules and shared slots", this::upgradeRules);
         check(failures, "upgrades/screen installs, swaps and removes upgrades", this::upgradeMenu);
@@ -474,13 +474,7 @@ public final class OpenIssueRegressions implements ModInitializer {
             automated = dock.getItemStorage(Direction.UP).extract(ItemVariant.of(Items.CLAY), 64, transaction);
             transaction.commit();
         }
-        require(automated == 0, "dock gave items with Auto-Export off");
-        dock.setAutoExportEnabled(true);
-        try (Transaction transaction = Transaction.openOuter()) {
-            automated = dock.getItemStorage(Direction.UP).extract(ItemVariant.of(Items.CLAY), 64, transaction);
-            transaction.commit();
-        }
-        require(automated == 4, "dock automation emptied a Keep 1 slot");
+        require(automated == 4, "dock automation with Auto-Export off did not take all but the Keep 1 item");
         try (Transaction transaction = Transaction.openOuter()) {
             automated = dock.getItemStorage(Direction.UP).extract(ItemVariant.of(Items.CLAY), 64, transaction);
             transaction.commit();
@@ -848,12 +842,27 @@ public final class OpenIssueRegressions implements ModInitializer {
             tx.commit();
         }
         try (Transaction tx = Transaction.openOuter()) {
-            require(dock.getItemStorage(Direction.UP).extract(ItemVariant.of(Items.CLAY), 10, tx) == 0, "items left with Auto-Export off");
+            require(dock.getItemStorage(Direction.UP).extract(ItemVariant.of(Items.CLAY), 10, tx) == 9, "a hopper could not pull past Keep 1 with Auto-Export off");
         }
         dock.setAutoExportEnabled(true);
         try (Transaction tx = Transaction.openOuter()) {
             require(dock.getItemStorage(Direction.UP).extract(ItemVariant.of(Items.CLAY), 10, tx) == 9, "Auto-Export ignored Keep 1");
         }
+        // Storage mods see stored minus Keep; with networkedStorageCompatibility off they see the full amount.
+        IItemHandler view = dock.getAutomationItems();
+        require(view.getStackInSlot(0).getCount() == 9, "automation saw the kept clay");
+        DeepNullConfig.setNetworkedStorageCompatibilityForTests(false);
+        try {
+            require(view.getStackInSlot(0).getCount() == 10, "networkedStorageCompatibility off still hid the kept clay");
+            require(view.extractItem(0, 64, true).getCount() == 9, "networkedStorageCompatibility off let automation take the kept clay");
+        } finally {
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setNetworkedStorageCompatibilityForTests(true);
+        }
+        // Writing back the visible part keeps the hidden kept item.
+        ((dev.deepdaddyttv.deepnullreforged.platform.items.IItemHandlerModifiable) view).setStackInSlot(0, ItemStack.EMPTY);
+        require(dock.createNullHandler().getStackInSlot(0).getCount() == 1, "writing the visible slot dropped the kept clay");
+        ((dev.deepdaddyttv.deepnullreforged.platform.items.IItemHandlerModifiable) view).setStackInSlot(0, new ItemStack(Items.CLAY, 4));
+        require(dock.createNullHandler().getStackInSlot(0).getCount() == 5, "writing the visible slot lost the kept clay");
         CompoundTag saved = dock.save(new CompoundTag());
         DeepNullDockBlockEntity loaded = new DeepNullDockBlockEntity();
         loaded.load(ModContent.DEEP_NULL_DOCK.get().defaultBlockState(), saved);
@@ -866,7 +875,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         net.fabricmc.fabric.api.transfer.v1.storage.Storage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant> fluids = damp.getFluidStorage(Direction.UP);
         require(fluids != null, "docked DampNull exposes no fluids");
         try (Transaction tx = Transaction.openOuter()) {
-            require(fluids.extract(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(Fluids.WATER), 81000, tx) == 0, "fluid left with Auto-Export off");
+            require(fluids.extract(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(Fluids.WATER), 81000, tx) == 81000, "a pipe could not drain with Auto-Export off");
             require(fluids.insert(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(Fluids.WATER), 81000, tx) == 81000, "docked DampNull refused fluid");
         }
         damp.setAutoExportEnabled(true);
@@ -880,7 +889,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         ((DeepNullItem) charged.getItem()).createEnergyStorage(charged).receiveEnergy(1000, false);
         energy.insertNull(charged);
         require(team.reborn.energy.Energy.valid(energy), "dock exposes no energy");
-        require(team.reborn.energy.Energy.of(energy).getMaxOutput() == 0, "energy left with Auto-Export off: out " + team.reborn.energy.Energy.of(energy).getMaxOutput() + " in " + team.reborn.energy.Energy.of(energy).getMaxInput());
+        require(team.reborn.energy.Energy.of(energy).getMaxOutput() > 0, "a machine could not draw energy with Auto-Export off");
         energy.setAutoExportEnabled(true);
         require(team.reborn.energy.Energy.of(energy).getMaxOutput() > 0, "Auto-Export did not open energy output: stored " + team.reborn.energy.Energy.of(energy).getEnergy() + " cap " + DeepNullConfig.getEnergyCapacity(DeepNullTier.GOLD) + " rate " + DeepNullConfig.getEnergyTransfer(DeepNullTier.GOLD));
     }
@@ -1199,7 +1208,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         for (int slot = 0; slot < items.getSlots() && !remaining.isEmpty(); slot++) remaining = items.insertItem(slot, remaining, false);
         require(remaining.isEmpty(), "hopper-style insert left cobblestone over");
         require(items.insertItem(0, new ItemStack(Items.DIRT, 2), false).isEmpty(), "an empty slot refused a new item");
-        require(items.getStackInSlot(3).getCount() == 15, "cobblestone did not join its slot");
+        require(items.getStackInSlot(3).getCount() == 14, "cobblestone did not join its slot (15 stored, Keep 1 hidden)");
         require(items.getStackInSlot(0).getItem() == Items.DIRT, "slot 0 does not hold the dirt");
         require(items.getStackInSlot(1).isEmpty(), "another slot was used");
         // The same order through the Transfer API storage that Fabric hoppers use.
@@ -1207,7 +1216,7 @@ public final class OpenIssueRegressions implements ModInitializer {
             require(dock.getItemStorage(Direction.UP).insert(ItemVariant.of(Items.COBBLESTONE), 3, tx) == 3, "storage refused cobblestone");
             tx.commit();
         }
-        require(items.getStackInSlot(3).getCount() == 18 && items.getStackInSlot(1).isEmpty(), "storage insert started a new slot");
+        require(items.getStackInSlot(3).getCount() == 17 && items.getStackInSlot(1).isEmpty(), "storage insert started a new slot");
     }
 
     private void dockScreenKeepAmounts() {

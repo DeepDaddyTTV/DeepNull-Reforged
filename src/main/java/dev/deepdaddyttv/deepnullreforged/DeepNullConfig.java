@@ -75,6 +75,7 @@ public final class DeepNullConfig {
     private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_SPONGE_UPGRADE;
     private static final ForgeConfigSpec.BooleanValue SERVER_VOID_FULL_ITEMS_ON_PICKUP;
     private static final ForgeConfigSpec.BooleanValue SERVER_VOID_FULL_FLUIDS_ON_SPONGE;
+    private static final ForgeConfigSpec.BooleanValue SERVER_NETWORKED_STORAGE_COMPATIBILITY;
     private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ITEM_CAPACITY_BY_TIER;
     private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_FLUID_CAPACITY_BY_TIER;
     private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ENERGY_CAPACITY_BY_TIER;
@@ -106,6 +107,7 @@ public final class DeepNullConfig {
     private static volatile boolean serverEnableSpongeUpgrade = true;
     private static volatile boolean serverVoidFullItemsOnPickup = true;
     private static volatile boolean serverVoidFullFluidsOnSponge = true;
+    private static volatile boolean networkedStorageCompatibility = true;
     private static volatile int[] itemCapacityByTier = DEFAULT_ITEM_CAPACITY_BY_TIER.clone();
     private static volatile int[] fluidCapacityByTier = DEFAULT_FLUID_CAPACITY_BY_TIER.clone();
     private static volatile int[] energyCapacityByTier = DEFAULT_ENERGY_CAPACITY_BY_TIER.clone();
@@ -173,6 +175,13 @@ public final class DeepNullConfig {
                 .define("voidFullItemsOnPickup", true);
         SERVER_VOID_FULL_FLUIDS_ON_SPONGE = server.comment("When the Sponge Upgrade hits a matching tank that is already full, still absorb and void those matching source blocks.")
                 .define("voidFullFluidsOnSponge", true);
+        SERVER_NETWORKED_STORAGE_COMPATIBILITY = server.comment(
+                        "Networked storage compatibility.",
+                        "When true, storage mods, hoppers and other automation see each docked slot as its stored amount",
+                        "minus what the slot's extraction setting keeps, so 64 Cobblestone on Keep 1 shows as 63 and kept items are",
+                        "never listed as available. When false, they see the full stored amount, as in older versions.",
+                        "Either way, automation can only take out what the extraction setting allows.")
+                .define("networkedStorageCompatibility", true);
         server.pop();
 
         server.push("tiers");
@@ -238,6 +247,10 @@ public final class DeepNullConfig {
     public static boolean isSpongeUpgradeEnabled() { return serverEnableSpongeUpgrade; }
     public static boolean voidFullItemsOnPickup() { return serverVoidFullItemsOnPickup; }
     public static boolean voidFullFluidsOnSponge() { return serverVoidFullFluidsOnSponge; }
+    /** Whether docked slots report their stored amount minus what the extraction setting keeps. */
+    public static boolean networkedStorageCompatibility() { return networkedStorageCompatibility; }
+    /** For regression checks: switches the option without touching the config file. Not saved. */
+    public static void setNetworkedStorageCompatibilityForTests(boolean enabled) { networkedStorageCompatibility = enabled; }
 
     public static int getItemCapacity(DeepNullTier tier) { return tierValue(itemCapacityByTier, tier); }
     public static int getFluidCapacity(DeepNullTier tier) { return tierValue(fluidCapacityByTier, tier); }
@@ -283,6 +296,7 @@ public final class DeepNullConfig {
         serverEnableSpongeUpgrade = SERVER_ENABLE_SPONGE_UPGRADE.get();
         serverVoidFullItemsOnPickup = SERVER_VOID_FULL_ITEMS_ON_PICKUP.get();
         serverVoidFullFluidsOnSponge = SERVER_VOID_FULL_FLUIDS_ON_SPONGE.get();
+        networkedStorageCompatibility = SERVER_NETWORKED_STORAGE_COMPATIBILITY.get();
         itemCapacityByTier = normalizeIntList(SERVER_ITEM_CAPACITY_BY_TIER.get(), DEFAULT_ITEM_CAPACITY_BY_TIER);
         fluidCapacityByTier = normalizeFluidCapacityByTier(SERVER_FLUID_CAPACITY_BY_TIER.get());
         energyCapacityByTier = normalizeIntList(SERVER_ENERGY_CAPACITY_BY_TIER.get(), DEFAULT_ENERGY_CAPACITY_BY_TIER);

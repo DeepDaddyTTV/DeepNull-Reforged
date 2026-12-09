@@ -27,9 +27,8 @@ public final class RebornEnergyBridge implements EnergyStorage {
     public static synchronized void register() {
         if (registered) return;
         registered = true;
-        // A dock gives energy only with Auto-Export on; it always accepts it.
-        Energy.registerHolder(holder -> find(holder) != null, holder -> new RebornEnergyBridge(find(holder),
-                !(holder instanceof DeepNullDockBlockEntity) || ((DeepNullDockBlockEntity) holder).isAutoExportEnabled()));
+        // Machines may always draw energy from a docked Null; Auto-Export only turns on the dock's own push.
+        Energy.registerHolder(holder -> find(holder) != null, holder -> new RebornEnergyBridge(find(holder), true));
     }
 
     private static IEnergyStorage find(Object holder) {
