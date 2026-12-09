@@ -17,6 +17,10 @@ import net.minecraftforge.event.entity.player.PlayerContainerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.Event;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.inventory.UpgradeInstall;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.ChatFormatting;
 
 public final class CommonEvents {
     private static final int THROWN_ITEM_PICKUP_DELAY_TICKS = 20 * 5;
@@ -29,12 +33,49 @@ public final class CommonEvents {
     @SubscribeEvent
     public void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         Player player = event.getEntity();
+        if (event.getHand() == InteractionHand.MAIN_HAND && installOffhandUpgrade(player)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            return;
+        }
         if (!player.isSecondaryUseActive() || event.getItemStack().isEmpty()) {
             return;
         }
         if (event.getLevel().getBlockEntity(event.getPos()) instanceof DeepNullDockBlockEntity dock && dock.hasStoredDeepNull()) {
             event.setUseBlock(Event.Result.ALLOW);
         }
+    }
+
+    @SubscribeEvent
+    public void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (event.getHand() == InteractionHand.MAIN_HAND && installOffhandUpgrade(event.getEntity())) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS);
+        }
+    }
+
+    /**
+     * Right-clicking with a Null in the main hand and an upgrade in the off-hand installs the upgrade, if the
+     * Upgrades screen would take it. Otherwise the click does what it normally does.
+     */
+    private static boolean installOffhandUpgrade(Player player) {
+        ItemStack nullStack = player.getMainHandItem();
+        ItemStack upgrade = player.getOffhandItem();
+        if (!(nullStack.getItem() instanceof DeepNullItem) || !UpgradeInstall.isUpgrade(upgrade)) {
+            return false;
+        }
+        var registries = player.level().registryAccess();
+        if (!UpgradeInstall.tryInstall(nullStack, upgrade, registries, true)) {
+            return false;
+        }
+        if (!player.level().isClientSide()) {
+            UpgradeInstall.tryInstall(nullStack, upgrade, registries, false);
+            UpgradeInstall.tell(player, UpgradeInstall.installedMessage(upgrade).withStyle(ChatFormatting.GREEN));
+            if (!player.getAbilities().instabuild) {
+                upgrade.shrink(1);
+            }
+        }
+        return true;
     }
 
     @SubscribeEvent
