@@ -1335,6 +1335,69 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dampnull_right_click_picks_up_a_water_source(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
+        player.setItemInHand(InteractionHand.MAIN_HAND, dampNull);
+        BlockPos sourcePos = new BlockPos(1, 2, 1);
+        helper.setBlock(sourcePos.below(), Blocks.STONE);
+        helper.setBlock(sourcePos, Blocks.WATER);
+        player.setPos(helper.absoluteVec(new Vec3(1.5D, 3.2D, 1.5D)));
+        player.setXRot(90.0F);
+        player.setYRot(0.0F);
+
+        dampNull.getItem().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+
+        helper.assertFalse(helper.getLevel().getFluidState(helper.absolutePos(sourcePos)).isSource(), "The water source is taken");
+        var tanks = new DeepNullInventory(DeepNullTier.REDSTONE, player.getItemInHand(InteractionHand.MAIN_HAND), helper.getLevel().registryAccess(), null);
+        DeepNullGameTestSupport.assertValueEqual(helper, tanks.getFluidInSlot(0).getAmount(), 1000, "The DampNull holds the 1000 mB it picked up");
+        helper.assertTrue(tanks.getFluidInSlot(0).getFluid() == Fluids.WATER, "It holds water");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void a_source_the_dampnull_cannot_store_is_put_back(GameTestHelper helper) {
+        ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
+        DeepNullInventory tanks = new DeepNullInventory(DeepNullTier.REDSTONE, dampNull, helper.getLevel().registryAccess(), null);
+        for (int tank = 0; tank < tanks.getFluidSlotCount(); tank++) {
+            tanks.fillFluid(tank, new FluidStack(Fluids.LAVA, tanks.getFluidCapacity()), false);
+        }
+        BlockPos sourcePos = new BlockPos(1, 2, 1);
+        BlockPos absolute = helper.absolutePos(sourcePos);
+        helper.setBlock(sourcePos.below(), Blocks.STONE);
+        helper.setBlock(sourcePos, Blocks.WATER);
+        var original = helper.getLevel().getBlockState(absolute);
+        var plan = new DeepNullItem.SourceAbsorbPlan(0, new FluidStack(Fluids.WATER, 1000), false);
+
+        // The pickup already took the block, then the fluid couldn't be stored: a refused insert.
+        helper.getLevel().setBlock(absolute, Blocks.AIR.defaultBlockState(), 3);
+        boolean stored = DeepNullItem.storeOrRestorePickedUpSource(helper.getLevel(), absolute, original, new FluidStack(Fluids.WATER, 1000), tanks, dampNull, plan);
+        helper.assertFalse(stored, "Full lava tanks can't take water");
+        helper.assertTrue(helper.getLevel().getFluidState(absolute).isSource(), "The water source is put back");
+
+        // The block handed back an item that holds no fluid (not a bucket the DampNull understands).
+        helper.getLevel().setBlock(absolute, Blocks.AIR.defaultBlockState(), 3);
+        FluidStack fromItem = DeepNullItem.fluidInPickedUpItem(new ItemStack(Items.POWDER_SNOW_BUCKET));
+        helper.assertTrue(fromItem.isEmpty(), "Powder snow has no fluid");
+        helper.assertFalse(DeepNullItem.storeOrRestorePickedUpSource(helper.getLevel(), absolute, original, fromItem, tanks, dampNull, plan), "Nothing to store");
+        helper.assertTrue(helper.getLevel().getFluidState(absolute).isSource(), "The water source is put back again");
+        for (int tank = 0; tank < tanks.getFluidSlotCount(); tank++) {
+            DeepNullGameTestSupport.assertValueEqual(helper, tanks.getFluidInSlot(tank).getAmount(), tanks.getFluidCapacity(), "Tank " + tank + " is unchanged");
+        }
+
+        // A different fluid than planned goes to a tank that fits it.
+        ItemStack emptyDamp = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
+        DeepNullInventory empty = new DeepNullInventory(DeepNullTier.REDSTONE, emptyDamp, helper.getLevel().registryAccess(), null);
+        empty.fillFluid(0, new FluidStack(Fluids.WATER, 1000), false);
+        helper.getLevel().setBlock(absolute, Blocks.AIR.defaultBlockState(), 3);
+        FluidStack lava = DeepNullItem.fluidInPickedUpItem(new ItemStack(Items.LAVA_BUCKET));
+        helper.assertTrue(DeepNullItem.storeOrRestorePickedUpSource(helper.getLevel(), absolute, original, lava, empty, emptyDamp, plan), "Lava fits in an empty tank");
+        DeepNullGameTestSupport.assertValueEqual(helper, empty.getFluidInSlot(1).getAmount(), 1000, "The lava went into the next tank");
+        helper.assertTrue(helper.getLevel().getBlockState(absolute).isAir(), "A stored pickup isn't put back");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void dock_screen_shift_click_and_hotbar_swap_leave_the_keep_amount(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 1, 1);
         helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
