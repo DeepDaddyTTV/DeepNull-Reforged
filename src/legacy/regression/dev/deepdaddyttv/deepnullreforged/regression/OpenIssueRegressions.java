@@ -137,6 +137,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "dampnull pickup/a source is only removed when its fluid is stored, flowing pickups store the source, refusals put the block back", this::dampNullSourcePickup);
         check(failures, "dampnull pickup/aiming at a source the tanks refuse places nothing", this::dampNullRefusedSourcePlacesNothing);
         check(failures, "dampnull place/clicking a block fills the aimed flowing water, not along a source-only ray", this::dampNullPlacesIntoAimedFlowingWater);
+        check(failures, "dampnull place/like a bucket: grass and snow stay and the fluid goes on the clicked face; a slab is waterlogged", this::dampNullPlacesLikeABucket);
         check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
         check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
         check(failures, "ender/crouch-click a dock with an Ender Upgrade links it instead of installing", this::enderDockCrouchLinks);
@@ -329,6 +330,57 @@ public final class OpenIssueRegressions implements IDataProvider {
         bag.getItem().use(world, player, Hand.MAIN_HAND);
         require(((DampNullItem) bag.getItem()).createHandler(bag).getFluidInTank(0).getAmount() == 1000, "use() placed fluid along the ray");
         verify(world, times(1)).setBlock(any(), any(), anyInt());
+    }
+
+    private void dampNullPlacesLikeABucket() {
+        World world = mock(World.class);
+        PlayerEntity player = player();
+        net.minecraft.world.DimensionType dimension = mock(net.minecraft.world.DimensionType.class);
+        when(world.dimensionType()).thenReturn(dimension);
+        player.level = world;
+        when(player.getAttribute(any())).thenReturn(new net.minecraft.entity.ai.attributes.ModifiableAttributeInstance(
+                net.minecraftforge.common.ForgeMod.REACH_DISTANCE.get(), attribute -> { }));
+        when(world.getBlockState(any())).thenReturn(Blocks.AIR.defaultBlockState());
+        when(world.isEmptyBlock(any())).thenReturn(true);
+        when(world.getFluidState(any())).thenReturn(Fluids.EMPTY.defaultFluidState());
+        when(world.setBlock(any(), any(), anyInt())).thenReturn(true);
+        when(world.clip(any())).thenReturn(net.minecraft.util.math.BlockRayTraceResult.miss(
+                net.minecraft.util.math.vector.Vector3d.ZERO, net.minecraft.util.Direction.UP, net.minecraft.util.math.BlockPos.ZERO));
+
+        ItemStack bag = new ItemStack(ModContent.DAMP_NULLS[0].get());
+        DampNullFluidHandler handler = ((DampNullItem) bag.getItem()).createHandler(bag);
+        handler.fillTank(0, new FluidStack(Fluids.WATER, 4000), EXECUTE);
+        bag.getOrCreateTag().putInt(DeepNullItem.SELECTED_SLOT_TAG, 0);
+        when(player.getItemInHand(Hand.MAIN_HAND)).thenReturn(bag);
+        when(player.getMainHandItem()).thenReturn(bag);
+
+        // Replaceable blocks (grass, a snow layer) stay; the water goes on the clicked face, as a water bucket does.
+        net.minecraft.block.Block[] blocks = {Blocks.GRASS, Blocks.SNOW};
+        for (int i = 0; i < blocks.length; i++) {
+            net.minecraft.util.math.BlockPos clicked = new net.minecraft.util.math.BlockPos(1, 64, 1 + 2 * i);
+            when(world.getBlockState(clicked)).thenReturn(blocks[i].defaultBlockState());
+            when(world.isEmptyBlock(clicked)).thenReturn(false);
+            net.minecraft.item.ItemUseContext context = new net.minecraft.item.ItemUseContext(player, Hand.MAIN_HAND,
+                    new net.minecraft.util.math.BlockRayTraceResult(net.minecraft.util.math.vector.Vector3d.atCenterOf(clicked),
+                            net.minecraft.util.Direction.UP, clicked, false));
+            require(bag.getItem().useOn(context).consumesAction(), "clicking " + blocks[i].getRegistryName() + " placed nothing");
+            verify(world, never()).setBlock(eq(clicked), any(), anyInt());
+            verify(world).setBlock(eq(clicked.above()), any(), anyInt());
+        }
+
+        // A waterloggable block takes the water in place.
+        net.minecraft.util.math.BlockPos slab = new net.minecraft.util.math.BlockPos(3, 64, 1);
+        when(world.getBlockState(slab)).thenReturn(Blocks.STONE_SLAB.defaultBlockState());
+        when(world.getLiquidTicks()).thenReturn(mock(net.minecraft.world.ITickList.class));
+        when(world.isEmptyBlock(slab)).thenReturn(false);
+        net.minecraft.item.ItemUseContext slabClick = new net.minecraft.item.ItemUseContext(player, Hand.MAIN_HAND,
+                new net.minecraft.util.math.BlockRayTraceResult(net.minecraft.util.math.vector.Vector3d.atCenterOf(slab),
+                        net.minecraft.util.Direction.UP, slab, false));
+        require(bag.getItem().useOn(slabClick).consumesAction(), "clicking a slab placed nothing");
+        verify(world).setBlock(eq(slab), argThat(state -> state.getBlock() == Blocks.STONE_SLAB
+                && state.getValue(net.minecraft.state.properties.BlockStateProperties.WATERLOGGED)), anyInt());
+        verify(world, never()).setBlock(eq(slab.above()), any(), anyInt());
+        require(((DampNullItem) bag.getItem()).createHandler(bag).getFluidInTank(0).getAmount() == 1000, "three buckets were not used");
     }
 
     private void dampNullRefusedSourcePlacesNothing() {
