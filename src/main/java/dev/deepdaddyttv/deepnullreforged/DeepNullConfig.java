@@ -463,6 +463,11 @@ public final class DeepNullConfig {
         return serverVoidFullItemsOnPickup;
     }
 
+    /** For GameTests: switches the option without touching the config file. Not saved. */
+    public static void setVoidFullItemsOnPickupForTests(boolean enabled) {
+        serverVoidFullItemsOnPickup = enabled;
+    }
+
     public static boolean voidFullFluidsOnSponge() {
         return serverVoidFullFluidsOnSponge;
     }
