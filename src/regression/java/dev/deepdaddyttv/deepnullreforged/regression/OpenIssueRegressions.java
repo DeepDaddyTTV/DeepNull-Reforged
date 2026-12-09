@@ -133,6 +133,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "stoneworks/cobble becomes each monitored output up to the target; clay takes water, glass Auto-Smelting", this::stoneworksCycle);
         check(failures, "stoneworks/a docked Null makes clay from a DampNull docked in a touching dock", this::stoneworksDockedClay);
         check(failures, "bucket upgrade/stored buckets and fluid containers count as usable buckets, milk does not", this::bucketUpgradeTargets);
+        check(failures, "pickup dupe/nearly full Null without voiding gives only the rest, via the real playerTouch", this::pickupNearlyFullNoVoid);
         check(failures, "rei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
         check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
         check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
@@ -311,16 +312,15 @@ public final class OpenIssueRegressions implements ModInitializer {
                 DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
                 handler.insertItem(0, new ItemStack(Items.CLAY, 100), false);
                 ItemEntity entity = mock(ItemEntity.class);
-                when(entity.getItem()).thenReturn(new ItemStack(Items.CLAY, 64));
+                ItemStack ground = new ItemStack(Items.CLAY, 64);
+                when(entity.getItem()).thenReturn(ground);
                 boolean canceled = dev.deepdaddyttv.deepnullreforged.DeepNullEvents.onPickup(player, entity);
                 int stored = handler.getStackInSlot(0).getCount();
                 if (mode == 0) {
                     require(!canceled && stored == 100, "disabled pickup still collected");
                 } else if (mode == 1) {
                     require(!canceled && stored == 128, "full Null without voiding did not leave overflow");
-                    ArgumentCaptor<ItemStack> left = ArgumentCaptor.forClass(ItemStack.class);
-                    verify(entity).setItem(left.capture());
-                    require(left.getValue().getCount() == 36, "wrong overflow left on ground");
+                    require(ground.getCount() == 36, "wrong overflow left on ground");
                 } else {
                     require(canceled && stored == 128, "voiding pickup did not absorb overflow");
                     verify(entity).remove();
@@ -1292,6 +1292,37 @@ public final class OpenIssueRegressions implements ModInitializer {
         require(player.inventory.getItem(1).isEmpty(), "key 2 took items at the keep amount");
         menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
         require(player.inventory.getCarried().isEmpty(), "picking up from a slot at its keep amount took items");
+    }
+
+    private void pickupNearlyFullNoVoid() {
+        Object voiding = staticField("serverVoidFullItemsOnPickup");
+        try {
+            setConfig("serverVoidFullItemsOnPickup", false);
+            Player player = player();
+            Level world = mock(Level.class);
+            player.level = world;
+            net.minecraft.world.item.crafting.RecipeManager recipes = mock(net.minecraft.world.item.crafting.RecipeManager.class);
+            when(world.getRecipeManager()).thenReturn(recipes);
+            when(recipes.getRecipeFor(any(), any(), eq(world))).thenReturn(java.util.Optional.empty());
+            ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[0].get());
+            player.inventory.setItem(0, bag);
+            DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+            int limit = handler.getSlotLimit(0);
+            handler.insertItem(0, new ItemStack(Items.COBBLESTONE, limit - 12), false);
+            ItemEntity pickup = new ItemEntity(world, 0.5D, 0.5D, 0.5D, new ItemStack(Items.COBBLESTONE, 20));
+            pickup.setNoPickUpDelay();
+            pickup.playerTouch(player);
+            DeepNullItemHandler after = ((DeepNullItem) bag.getItem()).createHandler(bag);
+            require(after.getStackInSlot(0).getCount() == limit, "the Null did not fill to its limit");
+            int carried = 0;
+            for (int slot = 1; slot < player.inventory.getContainerSize(); slot++) {
+                ItemStack stack = player.inventory.getItem(slot);
+                if (stack.getItem() == Items.COBBLESTONE) carried += stack.getCount();
+            }
+            require(carried == 8, "the inventory got " + carried + " cobblestone instead of the 8 that did not fit");
+        } finally {
+            setConfig("serverVoidFullItemsOnPickup", voiding);
+        }
     }
 
     private void offhandUpgradeInstall() {

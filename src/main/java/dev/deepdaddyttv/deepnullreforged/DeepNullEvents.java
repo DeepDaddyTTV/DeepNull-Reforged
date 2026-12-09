@@ -82,7 +82,14 @@ public final class DeepNullEvents {
             entity.remove();
             return true;
         }
-        if (remainder.getCount() != incoming.getCount()) entity.setItem(remainder);
+        if (remainder == incoming) return false;
+        // Shrink the entity's own stack when only the count changed, so any code holding that stack sees the
+        // real amount left (main 350c4ad: replacing it let vanilla add the whole original stack, a dupe).
+        if (ItemStack.isSame(remainder, incoming) && ItemStack.tagMatches(remainder, incoming)) {
+            incoming.setCount(remainder.getCount());
+        } else {
+            entity.setItem(remainder);
+        }
         return false;
     }
 
