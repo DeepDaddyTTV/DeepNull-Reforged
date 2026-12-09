@@ -115,6 +115,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "dock screen/shift-click, Ctrl+Q, pickup and hotbar swap leave the keep amount", this::dockScreenKeepAmounts);
         check(failures, "upgrades/off-hand install uses the Upgrades screen rules", this::offhandUpgradeInstall);
         check(failures, "dock/crouch right-click with an upgrade installs it", this::dockCrouchInstallsUpgrade);
+        check(failures, "dock/outline follows the model and the docked Null", this::dockOutlineFitsModel);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
         java.nio.file.Files.createDirectories(report.getParent());
@@ -1204,6 +1205,28 @@ public final class OpenIssueRegressions implements IDataProvider {
         new dev.deepdaddyttv.deepnullreforged.DeepNullEvents().onSneakUseDock(
                 new net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, Hand.MAIN_HAND, BlockPos.ZERO, hit));
         require(dock.getNull().isEmpty(), "another item no longer takes the Null out");
+    }
+
+    private void dockOutlineFitsModel() {
+        World level = mock(World.class);
+        DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+        when(level.getBlockEntity(BlockPos.ZERO)).thenReturn(dock);
+        net.minecraft.block.BlockState state = ModContent.DEEP_NULL_DOCK.get().defaultBlockState();
+        net.minecraft.util.math.shapes.VoxelShape empty = state.getShape(level, BlockPos.ZERO);
+        require(empty.max(net.minecraft.util.Direction.Axis.Y) == 3.0D / 16.0D, "an empty dock is not 3 px tall");
+        require(!containsPixel(empty, 1, 2, 1), "the outline covers the empty corner of the base plate");
+        require(containsPixel(empty, 8, 2, 8), "the cradle is outside the outline");
+        dock.insertNull(new ItemStack(ModContent.DEEP_NULLS[2].get()));
+        net.minecraft.util.math.shapes.VoxelShape filled = state.getShape(level, BlockPos.ZERO);
+        require(filled.max(net.minecraft.util.Direction.Axis.Y) == 14.0D / 16.0D, "the docked Null does not top out at 14 px");
+        require(containsPixel(filled, 8, 8, 8), "the docked Null is outside the outline");
+        require(!containsPixel(filled, 1, 10, 1), "the outline overhangs past the Null");
+        require(!state.getCollisionShape(level, BlockPos.ZERO).isEmpty(), "the dock lost its collision");
+    }
+    private static boolean containsPixel(net.minecraft.util.math.shapes.VoxelShape shape, int x, int y, int z) {
+        double px = (x + 0.5D) / 16.0D, py = (y + 0.5D) / 16.0D, pz = (z + 0.5D) / 16.0D;
+        for (net.minecraft.util.math.AxisAlignedBB box : shape.toAabbs()) if (box.contains(px, py, pz)) return true;
+        return false;
     }
 
 }
