@@ -1096,6 +1096,20 @@ public class DeepNullItem extends Item {
             return FluidStack.EMPTY;
         }
         FluidStack contained = FluidUtil.getFluidContained(picked).orElse(FluidStack.EMPTY);
+        if (contained.isEmpty()) {
+            // Not a BucketItem: ask the item's own Fabric fluid storage (modded containers), in whole millibuckets.
+            var storage = net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext.withConstant(picked)
+                    .find(net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.ITEM);
+            if (storage != null) {
+                long dropletsPerMb = net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET / FluidType.BUCKET_VOLUME;
+                for (var view : storage) {
+                    if (!view.isResourceBlank() && view.getAmount() >= dropletsPerMb) {
+                        contained = new FluidStack(view.getResource().getFluid(), (int) Math.min(Integer.MAX_VALUE, view.getAmount() / dropletsPerMb));
+                        break;
+                    }
+                }
+            }
+        }
         if (!contained.isEmpty() && contained.getFluid() instanceof net.minecraft.world.level.material.FlowingFluid flowing
                 && contained.getFluid() != flowing.getSource()) {
             contained = new FluidStack(flowing.getSource(), contained.getAmount());
