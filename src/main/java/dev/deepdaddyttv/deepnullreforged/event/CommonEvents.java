@@ -103,7 +103,9 @@ public final class CommonEvents {
             return true;
         }
 
-        itemEntity.setItem(pickupResult.remaining());
+        // Shrink the entity's own stack in place, as on NeoForge, so anything that already holds this stack
+        // (vanilla's playerTouch included) only hands the leftover to the inventory.
+        itemEntity.getItem().setCount(pickupResult.remaining().getCount());
         return false;
     }
 
