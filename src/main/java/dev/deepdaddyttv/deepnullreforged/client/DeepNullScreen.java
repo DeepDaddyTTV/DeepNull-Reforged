@@ -10,6 +10,7 @@ import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullLayout;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullNetwork;
+import dev.deepdaddyttv.deepnullreforged.network.HeldNullActionPacket;
 import dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket;
 import dev.deepdaddyttv.deepnullreforged.network.ExtractionEditResultPacket;
 import dev.deepdaddyttv.deepnullreforged.network.MenuSlotActionPacket;
@@ -63,6 +64,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
     private static final ResourceLocation INFO_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_info_button.png");
     private static final ResourceLocation INFO_TAB_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_info_tab.png");
     private static final int INFO_BUTTON_V = 16;
+    private static final ResourceLocation LOCK_BUTTON_OFF_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_lock_button_off.png");
+    private static final ResourceLocation LOCK_BUTTON_ON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_lock_button_on.png");
+    private static final int LOCK_BUTTON_V = 37;
+    private static final int LOCK_BUTTON_Y = 59;
     private static final int INFO_BUTTON_Y = 38;
     private static final int INFO_TAB_U = 105;
     private static final int INFO_TAB_V = 6;
@@ -170,6 +175,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
                     new TranslatableComponent("dn.apply_all.tooltip")), mouseX, mouseY);
         } else if (minecraft.player.inventory.getCarried().isEmpty() && isOverInfoButton(mouseX, mouseY)) {
             renderTooltip(matrix, new TranslatableComponent("dn.info.desc"), mouseX, mouseY);
+        } else if (minecraft.player.inventory.getCarried().isEmpty() && isOverLockButton(mouseX, mouseY)) {
+            renderTooltip(matrix, ClientTransferModes.outputMessage(handler().getOwner(),
+                    dev.deepdaddyttv.deepnullreforged.inventory.NullTransfers.outputMode(handler().getOwner())), mouseX, mouseY);
         } else if (!(editorVisible() && isWithin(customExtractionPopupBounds(), mouseX, mouseY))
                 && !(infoPanelOpen && isWithin(infoPanelBounds(), mouseX, mouseY))) {
             renderTooltip(matrix, mouseX, mouseY);
@@ -188,6 +196,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         blit(matrix, upgradeButtonX(), topPos + UPGRADE_BUTTON_Y, TAB_BUTTON_U, UPGRADE_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
         minecraft.getTextureManager().bind(INFO_BUTTON_TEXTURE);
         blit(matrix, upgradeButtonX(), topPos + INFO_BUTTON_Y, TAB_BUTTON_U, INFO_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
+        minecraft.getTextureManager().bind(dev.deepdaddyttv.deepnullreforged.inventory.NullTransfers.outputMode(handler().getOwner()).isLocked()
+                ? LOCK_BUTTON_ON_TEXTURE : LOCK_BUTTON_OFF_TEXTURE);
+        blit(matrix, upgradeButtonX(), topPos + LOCK_BUTTON_Y, TAB_BUTTON_U, LOCK_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
         highlightSelectedSlot(matrix);
     }
 
@@ -325,6 +336,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         return mouseX >= x && mouseX < x + TAB_BUTTON_WIDTH && mouseY >= y && mouseY < y + TAB_BUTTON_HEIGHT;
     }
 
+    private boolean isOverLockButton(double mouseX, double mouseY) {
+        return isWithin(mouseX, mouseY, upgradeButtonX(), topPos + LOCK_BUTTON_Y, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
+    }
+
     private boolean isOverInfoButton(double mouseX, double mouseY) {
         return isWithin(mouseX, mouseY, upgradeButtonX(), topPos + INFO_BUTTON_Y, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
     }
@@ -334,6 +349,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
         return super.hasClickedOutside(mouseX, mouseY, left, top, button)
                 && !isOverUpgradeButton(mouseX, mouseY)
                 && !isOverInfoButton(mouseX, mouseY)
+                && !isOverLockButton(mouseX, mouseY)
                 && !(infoPanelOpen && isWithin(infoPanelBounds(), mouseX, mouseY))
                 && !shortcutController.isOverRail(mouseX, mouseY, SHORTCUT_ACTIONS);
     }
@@ -368,6 +384,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
             return true;
         }
         if (infoPanelOpen && isWithin(infoPanelBounds(), mouseX, mouseY)) return true;
+        if (button == 0 && isOverLockButton(mouseX, mouseY)) {
+            ClientTransferModes.cycleOutput(handler().getOwner(), HeldNullActionPacket.OPEN_MENU_SLOT);
+            return true;
+        }
         if (button == 0 && isOverUpgradeButton(mouseX, mouseY)) {
             if (minecraft.player.inventory.getCarried().isEmpty()) {
                 DeepNullNetwork.CHANNEL.sendToServer(new OpenMenuViewPacket(OpenMenuViewPacket.UPGRADES));
@@ -461,6 +481,15 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
             }
         }
         if (pressed != null) return true;
+        // The transfer hotkeys work with the screen open too (main line); 1.16 key bindings only see presses here.
+        if (ClientKeys.TOGGLE_TRANSFER_LOCK.matches(keyCode, scanCode)) {
+            minecraft.player.displayClientMessage(ClientTransferModes.cycleOutput(handler().getOwner(), HeldNullActionPacket.OPEN_MENU_SLOT), false);
+            return true;
+        }
+        if (ClientKeys.TOGGLE_TRANSFER_DIRECTION.matches(keyCode, scanCode)) {
+            minecraft.player.displayClientMessage(ClientTransferModes.cycleDirection(handler().getOwner(), HeldNullActionPacket.OPEN_MENU_SLOT), false);
+            return true;
+        }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 

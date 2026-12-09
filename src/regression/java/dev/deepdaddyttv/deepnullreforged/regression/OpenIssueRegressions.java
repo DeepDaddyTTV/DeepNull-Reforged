@@ -2,6 +2,9 @@ package dev.deepdaddyttv.deepnullreforged.regression;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels;
 import dev.deepdaddyttv.deepnullreforged.inventory.EnderLink;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullTransfers;
+import dev.deepdaddyttv.deepnullreforged.inventory.TransferDirectionMode;
+import dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode;
 import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.BlockHitResult;
@@ -123,6 +126,8 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "dock/crouch right-click with an upgrade installs it", this::dockCrouchInstallsUpgrade);
         check(failures, "dock/outline follows the model and the docked Null", this::dockOutlineFitsModel);
         check(failures, "dock/goes on walls and ceilings and its outline and Null turn with it", this::dockFacing);
+        check(failures, "transfer/Shift+right-click modes: All, Matching and Locked, keep amounts and matching pulls", this::shiftTransferModes);
+        check(failures, "transfer/DampNull Shift+right-click moves fluids out and pulls only matching fluids back", this::shiftTransferFluids);
         check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
         check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
         check(failures, "ender/crouch-click a dock with an Ender Upgrade links it instead of installing", this::enderDockCrouchLinks);
@@ -1349,6 +1354,53 @@ public final class OpenIssueRegressions implements ModInitializer {
             }
         }
     }
+    private void shiftTransferModes() {
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        require(NullTransfers.outputMode(bag) == TransferOutputMode.ALL && NullTransfers.directionMode(bag) == TransferDirectionMode.OMNIDIRECTIONAL,
+                "a new Null does not start on Transfer All and Omnidirectional");
+        bag.getOrCreateTag().putBoolean(NullTransfers.LOCKED_TAG, true);
+        require(NullTransfers.outputMode(bag) == TransferOutputMode.LOCKED, "an old locked Null lost its lock");
+        NullTransfers.setOutputMode(bag, TransferOutputMode.MATCHING);
+        require(NullTransfers.outputMode(bag) == TransferOutputMode.MATCHING && !bag.getTag().contains(NullTransfers.LOCKED_TAG),
+                "the output mode was not saved");
+        DeepNullItemHandler storage = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        storage.insertItem(0, new ItemStack(Items.COBBLESTONE, 64), false);
+        storage.insertItem(1, new ItemStack(Items.DIRT, 10), false);
+        dev.deepdaddyttv.deepnullreforged.platform.items.ItemStackHandler chest = new dev.deepdaddyttv.deepnullreforged.platform.items.ItemStackHandler(4);
+        chest.insertItem(0, new ItemStack(Items.DIRT, 1), false);
+        require(!NullTransfers.itemsToTarget(storage, chest, TransferOutputMode.LOCKED), "a locked Null gave items away");
+        require(NullTransfers.itemsToTarget(storage, chest, TransferOutputMode.MATCHING), "Transfer Matching moved nothing");
+        int keptDirt = storage.getStackInSlot(1).getCount();
+        require(storage.getStackInSlot(0).getCount() == 64 && keptDirt == storage.getExtractionMinimum(1),
+                "Transfer Matching moved cobblestone the chest did not have, or went past the keep amount");
+        require(NullTransfers.itemsToTarget(storage, chest, TransferOutputMode.ALL), "Transfer All moved nothing");
+        require(storage.getStackInSlot(0).getCount() == storage.getExtractionMinimum(0), "Transfer All went past the keep amount");
+        dev.deepdaddyttv.deepnullreforged.platform.items.ItemStackHandler barrel = new dev.deepdaddyttv.deepnullreforged.platform.items.ItemStackHandler(2);
+        barrel.insertItem(0, new ItemStack(Items.COBBLESTONE, 5), false);
+        barrel.insertItem(1, new ItemStack(Items.STONE, 5), false);
+        require(NullTransfers.itemsFromTargetMatching(storage, barrel), "the matching pull moved nothing");
+        require(barrel.getStackInSlot(0).isEmpty() && barrel.getStackInSlot(1).getCount() == 5
+                && storage.getStackInSlot(0).getCount() == storage.getExtractionMinimum(0) + 5, "the pull took a new item or lost cobblestone");
+        NullTransfers.setDirectionMode(bag, TransferDirectionMode.INSERT.cycle());
+        require(NullTransfers.directionMode(bag) == TransferDirectionMode.EXTRACT && !NullTransfers.directionMode(bag).allowsInsert(),
+                "the direction mode was not saved");
+    }
+
+    private void shiftTransferFluids() {
+        ItemStack damp = new ItemStack(ModContent.DAMP_NULLS[2].get());
+        DampNullFluidHandler tanks = ((DampNullItem) damp.getItem()).createHandler(damp);
+        tanks.fill(new FluidStack(Fluids.WATER, 4000), EXECUTE);
+        FluidTank lavaTank = new FluidTank(8000);
+        lavaTank.fill(new FluidStack(Fluids.LAVA, 1000), EXECUTE);
+        require(!NullTransfers.fluidsToTarget(tanks, lavaTank, TransferOutputMode.MATCHING), "Transfer Matching put water in a lava tank");
+        FluidTank tank = new FluidTank(3000);
+        require(NullTransfers.fluidsToTarget(tanks, tank, TransferOutputMode.ALL) && tank.getFluidAmount() == 3000
+                && tanks.getFluidInTank(0).getAmount() == 1000, "Transfer All did not fill the tank");
+        require(!NullTransfers.fluidsFromTargetMatching(tanks, lavaTank) && lavaTank.getFluidAmount() == 1000, "the matching pull took lava");
+        require(NullTransfers.fluidsFromTargetMatching(tanks, tank) && tank.isEmpty() && tanks.getFluidInTank(0).getAmount() == 4000,
+                "the matching pull did not bring the water back");
+    }
+
     private static ItemStack enderCard() {
         return new ItemStack(ModContent.UPGRADES.get("ender_upgrade").get());
     }

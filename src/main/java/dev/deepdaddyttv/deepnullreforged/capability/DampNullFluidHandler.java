@@ -54,11 +54,20 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
 
     @Override
     public int fill(FluidStack resource, FluidAction action) {
+        return fill(resource, action, false);
+    }
+
+    /** Fills only tanks that already hold this fluid (main line: Shift+right-click pulls matching fluids). */
+    public int fillExisting(FluidStack resource, FluidAction action) {
+        return fill(resource, action, true);
+    }
+
+    private int fill(FluidStack resource, FluidAction action, boolean existingOnly) {
         refresh();
         if (resource.isEmpty()) return 0;
         if (tier.creative()) {
             int tank = findMatching(resource);
-            if (tank < 0) tank = findEmpty();
+            if (tank < 0 && !existingOnly) tank = findEmpty();
             if (tank < 0) return 0;
             if (action.execute() && fluids[tank].isEmpty()) {
                 fluids[tank] = resource.copy();
@@ -69,7 +78,7 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
         }
         int remaining = resource.getAmount();
         // Top up matching tanks before using empty ones, including overflow.
-        for (int pass = 0; pass < 2 && remaining > 0; pass++) {
+        for (int pass = 0; pass < (existingOnly ? 1 : 2) && remaining > 0; pass++) {
             for (int tank = 0; tank < fluids.length && remaining > 0; tank++) {
                 boolean empty = fluids[tank].isEmpty();
                 if (pass == 0 ? empty || !fluids[tank].isFluidEqual(resource) : !empty || tank >= tier.tanks()) continue;
