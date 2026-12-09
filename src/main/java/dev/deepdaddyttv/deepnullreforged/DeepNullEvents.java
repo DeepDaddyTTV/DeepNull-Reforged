@@ -89,7 +89,8 @@ public final class DeepNullEvents {
     private static ItemStack applyAutoSmelting(Player player, ItemStack carried, DeepNullItemHandler handler, ItemStack incoming) {
         if (incoming.isEmpty() || !DeepNullConfig.isAutoSmeltingEnabled()
                 || !DeepNullData.hasUpgrade(carried, "auto_smelting_upgrade")
-                || !DeepNullData.isAutoSmeltingEnabled(carried)) return incoming;
+                || !DeepNullData.isAutoSmeltingEnabled(carried)
+                || !dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.passesAutoSmelt(carried, incoming)) return incoming;
         SimpleContainer input = new SimpleContainer(incoming.copy());
         java.util.Optional<SmeltingRecipe> recipe = player.level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, input, player.level);
         if (!recipe.isPresent()) return incoming;

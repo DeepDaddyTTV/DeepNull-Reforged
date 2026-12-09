@@ -71,6 +71,7 @@ public final class ModContent {
     public static final RegistryObject<MenuType<DeepNullUpgradeMenu>> DEEP_NULL_UPGRADE_MENU;
     public static final RegistryObject<RecipeSerializer<?>> DEEP_NULL_UPGRADE_RECIPE;
     public static final RegistryObject<MenuType<dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu>> DAMP_NULL_MENU;
+    public static final RegistryObject<MenuType<dev.deepdaddyttv.deepnullreforged.menu.DeepNullFilterMenu>> DEEP_NULL_FILTER_MENU;
     public static final RegistryObject<RecipeSerializer<?>> DAMP_NULL_UPGRADE_RECIPE;
     public static final RegistryObject<RecipeSerializer<?>> SYNCHRONIZER_CLEAR_RECIPE;
 
@@ -120,6 +121,8 @@ public final class ModContent {
                 ScreenHandlerRegistry.registerExtended(DeepNullReforged.id("deep_null_upgrades"), DeepNullUpgradeMenu::fromNetwork));
         DAMP_NULL_MENU = RegistryObject.of(DeepNullReforged.id("damp_null"),
                 ScreenHandlerRegistry.registerExtended(DeepNullReforged.id("damp_null"), dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu::fromNetwork));
+        DEEP_NULL_FILTER_MENU = RegistryObject.of(DeepNullReforged.id("deep_null_filter"),
+                ScreenHandlerRegistry.registerExtended(DeepNullReforged.id("deep_null_filter"), dev.deepdaddyttv.deepnullreforged.menu.DeepNullFilterMenu::fromNetwork));
         DEEP_NULL_UPGRADE_RECIPE = RECIPES.register("deepnull_upgrade",
                 () -> new SimpleRecipeSerializer<DeepNullUpgradeRecipe>(DeepNullUpgradeRecipe::new));
         DAMP_NULL_UPGRADE_RECIPE = RECIPES.register("dampnull_upgrade",
