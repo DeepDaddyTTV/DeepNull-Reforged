@@ -16,7 +16,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
 public final class DeepNullDockRenderer implements BlockEntityRenderer<DeepNullDockBlockEntity, DeepNullDockRenderer.RenderState> {
     private final ItemModelResolver itemModelResolver;
@@ -46,9 +45,7 @@ public final class DeepNullDockRenderer implements BlockEntityRenderer<DeepNullD
             return;
         }
 
-        state.rotation = DeepNullConfig.animateDockedNulls()
-                ? -((System.currentTimeMillis() % 24_000L) * 0.015F)
-                : -35.0F;
+        state.rotation = ContainedSpin.dockedNullDegrees(System.currentTimeMillis(), DeepNullConfig.animateDockedNulls());
         itemModelResolver.updateForTopItem(state.item, storedDeepNull, ItemDisplayContext.NONE, dock.getLevel(), null, dock.getBlockPos().hashCode());
     }
 
@@ -60,7 +57,8 @@ public final class DeepNullDockRenderer implements BlockEntityRenderer<DeepNullD
 
         poseStack.pushPose();
         poseStack.translate(0.5D, 0.48D, 0.5D);
-        poseStack.mulPose(Axis.of(new Vector3f(1.0F, 1.0F, 1.0F)).rotationDegrees(state.rotation));
+        // Turns upright around its vertical axis, like a globe.
+        poseStack.mulPose(Axis.YP.rotationDegrees(state.rotation));
         poseStack.scale(0.5F, 0.5F, 0.5F);
         state.item.submit(poseStack, submitNodeCollector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
         poseStack.popPose();
