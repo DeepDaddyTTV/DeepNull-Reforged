@@ -871,12 +871,14 @@ public class DeepNullItem extends Item {
 
         DeepNullFluidHandler sourceHandler = new DeepNullFluidHandler(inventory, context.getItemInHand(), selectedSlot);
         FluidStack placeAmount = selectedFluid.copyWithAmount(Math.min(selectedFluid.getAmount(), FluidType.BUCKET_VOLUME));
-        if (FluidUtil.tryPlaceFluid(player, level, context.getHand(), clickedPos, sourceHandler, placeAmount)) {
-            return InteractionResult.sidedSuccess(level.isClientSide);
-        }
-
-        BlockPos adjacentPos = clickedPos.relative(side);
-        if (!adjacentPos.equals(clickedPos) && FluidUtil.tryPlaceFluid(player, level, context.getHand(), adjacentPos, sourceHandler, placeAmount)) {
+        // Place like a vanilla bucket: into the clicked block only when it can hold the fluid (a waterloggable
+        // block), otherwise on the clicked face. Trying the clicked block first replaced any block that counts as
+        // replaceable, such as modded fluid blocks, instead of placing next to it.
+        BlockState clickedState = level.getBlockState(clickedPos);
+        boolean fillsClickedBlock = clickedState.getBlock() instanceof net.minecraft.world.level.block.LiquidBlockContainer container
+                && container.canPlaceLiquid(level, clickedPos, clickedState, placeAmount.getFluid());
+        BlockPos targetPos = fillsClickedBlock ? clickedPos : clickedPos.relative(side);
+        if (FluidUtil.tryPlaceFluid(player, level, context.getHand(), targetPos, sourceHandler, placeAmount)) {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
