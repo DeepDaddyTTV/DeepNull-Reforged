@@ -15,6 +15,7 @@ import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.network.chat.Component;
@@ -58,7 +59,7 @@ public class DampNullItem extends Item {
         if (player.isShiftKeyDown()) return dev.deepdaddyttv.deepnullreforged.inventory.NullTransfers.tryShiftTransfer(context);
         IFluidHandler external = FluidUtil.getFluidHandler(context.getLevel(), context.getClickedPos(),
                 context.getClickedFace());
-        if (external == null) return InteractionResult.PASS;
+        if (external == null) return useStoredFluid(context, player);
         if (context.getLevel().isClientSide) return InteractionResult.SUCCESS;
         // Generic bucket interaction discards the filled copy for creative players.
         // Persistent storage must transfer against the live held stack on the server.
@@ -66,6 +67,36 @@ public class DampNullItem extends Item {
         if (!FluidUtil.tryFluidTransfer(storage, external, Integer.MAX_VALUE, true).isEmpty()
                 || !FluidUtil.tryFluidTransfer(external, storage, Integer.MAX_VALUE, true).isEmpty())
             return InteractionResult.CONSUME;
+        return InteractionResult.PASS;
+    }
+
+    /**
+     * Right-click on a block that has no fluid storage (main line): an aimed fluid source is left to {@link #use} for
+     * pickup, otherwise the selected tank places into the clicked block, or the block on the clicked face.
+     */
+    private InteractionResult useStoredFluid(UseOnContext context, Player player) {
+        Level world = context.getLevel();
+        ItemStack stack = context.getItemInHand();
+        BlockHitResult sourceHit = getPlayerPOVHitResult(world, player, ClipContext.Fluid.SOURCE_ONLY);
+        if (sourceHit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && world.getFluidState(sourceHit.getBlockPos()).isSource()) {
+            return InteractionResult.PASS;
+        }
+        if (world.getFluidState(context.getClickedPos()).isSource()) return InteractionResult.PASS;
+        DampNullFluidHandler handler = createHandler(stack);
+        boolean sponge = DeepNullConfig.isSpongeUpgradeEnabled()
+                && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData.hasUpgrade(stack, "sponge_upgrade");
+        // The tank selected in the screen places first (main line), else the first tank with fluid.
+        FluidStack selected = handler.drainTank(stack.getOrCreateTag().getInt(DeepNullItem.SELECTED_SLOT_TAG), 1000,
+                dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler.FluidAction.SIMULATE);
+        if (selected.isEmpty()) selected = handler.drain(1000, dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler.FluidAction.SIMULATE);
+        if (world.isClientSide) return sponge || !selected.isEmpty() ? InteractionResult.SUCCESS : InteractionResult.PASS;
+        if (sponge && absorbSources(world, context.getClickedPos(), handler) > 0) return InteractionResult.CONSUME;
+        if (selected.isEmpty()) return InteractionResult.PASS;
+        BlockPos clicked = context.getClickedPos();
+        if (FluidUtil.tryPlaceFluid(player, world, context.getHand(), clicked, handler, selected)
+                || FluidUtil.tryPlaceFluid(player, world, context.getHand(), clicked.relative(context.getClickedFace()), handler, selected)) {
+            return InteractionResult.CONSUME;
+        }
         return InteractionResult.PASS;
     }
 
@@ -97,14 +128,7 @@ public class DampNullItem extends Item {
                 return InteractionResultHolder.fail(stack);
             }
 
-            DampNullFluidHandler handler = createHandler(stack);
-            // The tank selected in the screen places first (main line), else the first tank with fluid.
-            FluidStack selected = handler.drainTank(stack.getOrCreateTag().getInt(DeepNullItem.SELECTED_SLOT_TAG), 1000,
-                    dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler.FluidAction.SIMULATE);
-            if (selected.isEmpty()) selected = handler.drain(1000, dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler.FluidAction.SIMULATE);
-            if (!selected.isEmpty() && FluidUtil.tryPlaceFluid(player, world, hand, hit.getBlockPos().relative(hit.getDirection()), handler, selected)) {
-                return InteractionResultHolder.success(stack);
-            }
+            // Placing happens on the clicked block in useOn (main line), never along this ray.
         }
         return InteractionResultHolder.sidedSuccess(stack, world.isClientSide);
     }
