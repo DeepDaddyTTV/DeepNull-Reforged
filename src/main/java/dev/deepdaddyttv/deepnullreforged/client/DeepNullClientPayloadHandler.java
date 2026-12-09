@@ -28,6 +28,14 @@ public final class DeepNullClientPayloadHandler {
         }
     }
 
+    public static void handleExtractionSettings(DeepNullPayloads.ExtractionSettingsPayload payload) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null && minecraft.player.containerMenu instanceof DeepNullMenu menu
+                && menu.containerId == payload.containerId()) {
+            menu.acceptExtractionSettings(payload.slots(), payload.modeIds(), payload.amounts());
+        }
+    }
+
     public static void handleExtractionEditResult(DeepNullPayloads.ExtractionEditResultPayload payload) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.player.containerMenu.containerId != payload.containerId()) {
