@@ -114,11 +114,15 @@ public class DampNullItem extends Item {
             // never removed unless its fluid is stored (Create's honey and chocolate were lost on Forge's path).
             PickupResult source = pickUpSource(world, hit.getBlockPos(), createHandler(stack), player);
             if (source == PickupResult.STORED) return ActionResult.success(stack);
-            FluidActionResult pickedUp = source == PickupResult.NOT_A_SOURCE
-                    ? FluidUtil.tryPickUpFluid(stack, player, world, hit.getBlockPos(), hit.getDirection()) : FluidActionResult.FAILURE;
+            // Aiming at a fluid source the tanks refuse does nothing (main line): never place the selected fluid instead.
+            if (source == PickupResult.REFUSED) return ActionResult.fail(stack);
+            FluidActionResult pickedUp = FluidUtil.tryPickUpFluid(stack, player, world, hit.getBlockPos(), hit.getDirection());
             if (pickedUp.isSuccess()) {
                 player.setItemInHand(hand, pickedUp.getResult());
                 return ActionResult.success(pickedUp.getResult());
+            }
+            if (hit.getType() == net.minecraft.util.math.RayTraceResult.Type.BLOCK && world.getFluidState(hit.getBlockPos()).isSource()) {
+                return ActionResult.fail(stack);
             }
 
             DampNullFluidHandler handler = createHandler(stack);
