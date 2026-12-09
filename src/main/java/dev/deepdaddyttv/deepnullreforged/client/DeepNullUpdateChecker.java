@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 public final class DeepNullUpdateChecker {
-    private static final String GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/MMFQDEATH/DeepNull-Reforged/releases/latest";
+    private static final String GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/DeepDaddyTTV/DeepNull-Reforged/releases/latest";
     private static final String CURSEFORGE_PROJECT_URL = "https://www.curseforge.com/minecraft/mc-mods/deepnull-reforged";
     private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
@@ -120,7 +120,8 @@ public final class DeepNullUpdateChecker {
         return prefix.append(body).append(link);
     }
 
-    private static boolean isNewerVersion(String remoteVersion, String localVersion) {
+    /** Package-private for tests. Compares only the mod version, so a tag like v4.3.0-forge-1.16.5 reads as 4.3.0. */
+    static boolean isNewerVersion(String remoteVersion, String localVersion) {
         List<Integer> remoteParts = versionParts(remoteVersion);
         List<Integer> localParts = versionParts(localVersion);
         int max = Math.max(remoteParts.size(), localParts.size());
@@ -151,7 +152,10 @@ public final class DeepNullUpdateChecker {
         if (normalized.startsWith("v") || normalized.startsWith("V")) {
             normalized = normalized.substring(1);
         }
-        return normalized;
+        // Release tags carry the loader and Minecraft version after the mod version (v4.3.0-forge-1.16.5).
+        // Those numbers aren't part of the mod version, so drop everything after the first dash.
+        int dash = normalized.indexOf('-');
+        return dash >= 0 ? normalized.substring(0, dash) : normalized;
     }
 
     private record ReleaseInfo(String version) {
