@@ -1093,6 +1093,85 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dock_screen_shift_click_and_hotbar_swap_leave_the_keep_amount(GameTestHelper helper) {
+        BlockPos relativePos = new BlockPos(1, 1, 1);
+        helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(relativePos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        DeepNullInventory dockInventory = dock.createInventory();
+        dockInventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        dockInventory.setExtractionMode(0, ItemExtractionMode.KEEP_16);
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+
+        DeepNullMenu dockMenu = DeepNullMenu.forDock(1, player.getInventory(), dock);
+        dockMenu.quickMoveStack(player, 0);
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 16, "Shift-click from the dock screen leaves Keep 16");
+        helper.assertValueEqual(player.getInventory().countItem(Items.COBBLESTONE), 24, "The player gets only the extra 24");
+
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 5));
+        dockMenu.clicked(0, 0, ClickType.SWAP, player);
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 16, "A hotbar swap can't take the kept items");
+        helper.assertValueEqual(player.getInventory().getItem(0).getCount(), 5, "The hotbar item stays put");
+
+        dockMenu.clicked(0, 0, ClickType.PICKUP, player);
+        helper.assertTrue(dockMenu.getCarried().isEmpty(), "Picking up from a slot at its keep amount takes nothing");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void offhand_upgrade_installs_into_the_held_null(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        ItemStack heldNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        player.setItemInHand(InteractionHand.MAIN_HAND, heldNull);
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.FILTER_UPGRADE.get(), 2));
+        player.gameMode.useItem(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+        DeepNullInventory installed = new DeepNullInventory(DeepNullTier.EMERALD, player.getMainHandItem(), helper.getLevel().registryAccess(), null);
+        helper.assertTrue(installed.hasUpgrade(DeepNullUpgradeType.FILTER), "Right-click installs the off-hand upgrade");
+        helper.assertValueEqual(player.getOffhandItem().getCount(), 1, "One upgrade is used");
+
+        player.gameMode.useItem(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+        helper.assertValueEqual(player.getOffhandItem().getCount(), 1, "A slot that already has one takes no second upgrade");
+
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.SPONGE_UPGRADE.get()));
+        player.gameMode.useItem(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+        helper.assertValueEqual(player.getOffhandItem().getCount(), 1, "An upgrade the Upgrades screen would refuse is not installed");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dock_crouch_click_with_an_upgrade_installs_it(GameTestHelper helper) {
+        BlockPos relativePos = new BlockPos(1, 1, 1);
+        helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
+        BlockPos pos = helper.absolutePos(relativePos);
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(pos);
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        helper.setBlock(relativePos.above(), Blocks.AIR);
+        ItemStack upgrade = new ItemStack(ModItems.FILTER_UPGRADE.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, upgrade);
+        player.setShiftKeyDown(true);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        try {
+            player.gameMode.useItemOn(player, helper.getLevel(), upgrade, InteractionHand.MAIN_HAND, hit);
+            helper.assertTrue(dock.hasStoredDeepNull(), "An upgrade does not take the Null out");
+            helper.assertTrue(new DeepNullInventory(DeepNullTier.EMERALD, dock.getStoredDeepNull(), helper.getLevel().registryAccess(), null)
+                    .hasUpgrade(DeepNullUpgradeType.FILTER), "The docked Null gets the upgrade");
+            helper.assertTrue(player.getMainHandItem().isEmpty(), "The upgrade is used");
+
+            ItemStack head = new ItemStack(Items.CREEPER_HEAD);
+            player.setItemInHand(InteractionHand.MAIN_HAND, head);
+            player.gameMode.useItemOn(player, helper.getLevel(), head, InteractionHand.MAIN_HAND, hit);
+            helper.assertFalse(dock.hasStoredDeepNull(), "Any other item still takes the Null out");
+        } finally {
+            player.setShiftKeyDown(false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void dock_crouch_click_with_item_in_hand_takes_the_docked_null(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 1, 1);
         helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -1595,11 +1674,11 @@ public final class DeepNullRegressionGameTests {
             return;
         }
         dockInventory.setStackInSlot(0, new ItemStack(Items.CLAY, 500_000));
-        dockInventory.setExtractionMode(0, ItemExtractionMode.KEEP_ALL);
+        dockInventory.setExtractionMode(0, ItemExtractionMode.KEEP_1);
 
         DeepNullMenu dockMenu = DeepNullMenu.forDock(1, player.getInventory(), dock);
         dockMenu.clicked(0, 1, ClickType.THROW, player);
-        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 499_936, "Docked Ctrl+Q must be bounded while retaining dock extraction semantics");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 499_936, "Docked Ctrl+Q must be bounded");
         helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Docked Ctrl+Q must drop one normal stack");
         helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D).forEach(ItemEntity::discard);
 
