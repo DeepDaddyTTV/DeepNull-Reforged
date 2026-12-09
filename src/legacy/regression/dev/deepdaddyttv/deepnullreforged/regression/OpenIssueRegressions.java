@@ -1065,9 +1065,9 @@ public final class OpenIssueRegressions implements IDataProvider {
         dock.insertNull(new ItemStack(ModContent.DEEP_NULLS[2].get()));
         net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock loaded =
                 new net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, Hand.MAIN_HAND, BlockPos.ZERO, hit);
+        when(level.getBlockState(BlockPos.ZERO)).thenReturn(ModContent.DEEP_NULL_DOCK.get().defaultBlockState());
         new dev.deepdaddyttv.deepnullreforged.DeepNullEvents().onSneakUseDock(loaded);
-        require(loaded.getUseBlock() == net.minecraftforge.eventbus.api.Event.Result.ALLOW, "sneak-use with a held item skipped the loaded dock");
-        ModContent.DEEP_NULL_DOCK.get().use(ModContent.DEEP_NULL_DOCK.get().defaultBlockState(), level, BlockPos.ZERO, player, Hand.MAIN_HAND, hit);
+        require(loaded.isCanceled() && loaded.getCancellationResult().consumesAction(), "sneak-use with a held item skipped the loaded dock");
         require(dock.getNull().isEmpty(), "sneak-use with a pickaxe left the Null in the dock");
     }
 
@@ -1183,12 +1183,18 @@ public final class OpenIssueRegressions implements IDataProvider {
         when(player.getItemInHand(Hand.MAIN_HAND)).thenReturn(upgrade);
         net.minecraft.util.math.BlockRayTraceResult hit = new net.minecraft.util.math.BlockRayTraceResult(
                 net.minecraft.util.math.vector.Vector3d.ZERO, net.minecraft.util.Direction.UP, BlockPos.ZERO, false);
-        ModContent.DEEP_NULL_DOCK.get().use(ModContent.DEEP_NULL_DOCK.get().defaultBlockState(), level, BlockPos.ZERO, player, Hand.MAIN_HAND, hit);
+        when(player.getCommandSenderWorld()).thenReturn(level);
+        when(level.getBlockState(BlockPos.ZERO)).thenReturn(ModContent.DEEP_NULL_DOCK.get().defaultBlockState());
+        net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock install =
+                new net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, Hand.MAIN_HAND, BlockPos.ZERO, hit);
+        new dev.deepdaddyttv.deepnullreforged.DeepNullEvents().onSneakUseDock(install);
+        require(install.isCanceled(), "the crouch-click with an upgrade never reached the dock");
         require(!dock.getNull().isEmpty(), "an upgrade took the Null out of the dock");
         require(DeepNullUpgrades.has(dock.getNull(), DeepNullUpgradeType.FILTER), "the docked Null did not get the upgrade");
         require(upgrade.isEmpty(), "the upgrade was not used");
         when(player.getItemInHand(Hand.MAIN_HAND)).thenReturn(new ItemStack(Items.CREEPER_HEAD));
-        ModContent.DEEP_NULL_DOCK.get().use(ModContent.DEEP_NULL_DOCK.get().defaultBlockState(), level, BlockPos.ZERO, player, Hand.MAIN_HAND, hit);
+        new dev.deepdaddyttv.deepnullreforged.DeepNullEvents().onSneakUseDock(
+                new net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, Hand.MAIN_HAND, BlockPos.ZERO, hit));
         require(dock.getNull().isEmpty(), "another item no longer takes the Null out");
     }
 
