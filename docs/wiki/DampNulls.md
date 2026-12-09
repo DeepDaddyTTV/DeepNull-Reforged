@@ -12,6 +12,16 @@ DampNulls are the fluid-storage half of the mod. They store fluids by tank, can 
 - Shift-right-click transfer with compatible tanks
 - Optional Mekanism chemical support through the Chemical Upgrade
 
+## Tank Screen
+
+Shift-right-click into the air with a DampNull, use the open hotkey, or right-click a docked DampNull to open its tank screen.
+
+- Hover a tank for its fluid, amount, and capacity. The Info tab shows the same details for the hovered or selected tank.
+- Left-click a tank to select it. The selected tank is the one the DampNull places from.
+- Click a tank while holding a bucket or other fluid container to pour it into that tank. Shift-click a container in your inventory to pour it into the first matching or empty tank.
+- The shortcut rail swaps, merges, clears, and selects tanks, just like the DeepNull screen. Clearing a tank, by holding the Clear key or Shift-clicking the tank, asks you to confirm first because it destroys the fluid.
+- The lock tab cycles Transfer All, Transfer Matching, and Transfer Locked for shift-right-click transfers. The Upgrades tab opens the DampNull's upgrades.
+
 ## Tier Breakdown
 
 | Tier | Tanks | Capacity Per Tank |

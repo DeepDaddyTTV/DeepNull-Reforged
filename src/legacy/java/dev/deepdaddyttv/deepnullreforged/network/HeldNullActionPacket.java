@@ -73,6 +73,10 @@ public final class HeldNullActionPacket {
             return;
         }
         ItemStack stack = stackAt(player.inventory, inventorySlot);
+        if (action == Action.OPEN && stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DampNullItem) {
+            openDampNull(player, inventorySlot);
+            return;
+        }
         if (!(stack.getItem() instanceof DeepNullItem)) return;
         DeepNullItem item = (DeepNullItem) stack.getItem();
         switch (action) {
@@ -98,13 +102,37 @@ public final class HeldNullActionPacket {
     }
 
     private static void setTransferMode(ServerPlayerEntity player, int inventorySlot, Action action, int value) {
-        DeepNullMenu menu = inventorySlot == OPEN_MENU_SLOT && player.containerMenu instanceof DeepNullMenu
-                ? (DeepNullMenu) player.containerMenu : null;
-        ItemStack stack = menu != null ? menu.getHandler().getOwner() : stackAt(player.inventory, inventorySlot);
+        net.minecraft.inventory.container.Container open = inventorySlot == OPEN_MENU_SLOT ? player.containerMenu : null;
+        ItemStack stack;
+        if (open instanceof DeepNullMenu) stack = ((DeepNullMenu) open).getHandler().getOwner();
+        else if (open instanceof dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu) stack = ((dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu) open).owner();
+        else if (inventorySlot == OPEN_MENU_SLOT) return;
+        else stack = stackAt(player.inventory, inventorySlot);
         if (!NullTransfers.isNull(stack)) return;
         if (action == Action.TRANSFER_MODE) NullTransfers.setOutputMode(stack, TransferOutputMode.byId(value));
         else NullTransfers.setDirectionMode(stack, TransferDirectionMode.byId(value));
-        if (menu != null) menu.broadcastChanges();
+        if (open instanceof DeepNullMenu) open.broadcastChanges();
+        if (open instanceof dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu) {
+            net.minecraft.util.math.BlockPos dockPos = ((dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu) open).getDockPos();
+            net.minecraft.tileentity.TileEntity dock = dockPos == null ? null : player.level.getBlockEntity(dockPos);
+            if (dock instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity) {
+                ((dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity) dock).markNullChanged();
+            }
+            open.broadcastChanges();
+        }
+    }
+
+    private static void openDampNull(ServerPlayerEntity player, int inventorySlot) {
+        if (inventorySlot == OFFHAND_SLOT) {
+            dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu.openHeld(player, Hand.OFF_HAND);
+            return;
+        }
+        if (!PlayerInventory.isHotbarSlot(inventorySlot)) return;
+        if (player.inventory.selected != inventorySlot) {
+            player.inventory.selected = inventorySlot;
+            player.connection.send(new SHeldItemChangePacket(inventorySlot));
+        }
+        dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu.openHeld(player, Hand.MAIN_HAND);
     }
 
     private static void open(ServerPlayerEntity player, int inventorySlot, DeepNullItem item) {

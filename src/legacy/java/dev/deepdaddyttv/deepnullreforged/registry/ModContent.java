@@ -70,6 +70,7 @@ public final class ModContent {
     public static final RegistryObject<TileEntityType<NullWorkbenchBlockEntity>> NULL_WORKBENCH_TILE;
     public static final RegistryObject<ContainerType<NullWorkbenchMenu>> NULL_WORKBENCH_MENU;
     public static final RegistryObject<ContainerType<DeepNullUpgradeMenu>> DEEP_NULL_UPGRADE_MENU;
+    public static final RegistryObject<ContainerType<dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu>> DAMP_NULL_MENU;
     public static final RegistryObject<IRecipeSerializer<?>> DEEP_NULL_UPGRADE_RECIPE;
     public static final RegistryObject<IRecipeSerializer<?>> DAMP_NULL_UPGRADE_RECIPE;
     public static final RegistryObject<IRecipeSerializer<?>> SYNCHRONIZER_CLEAR_RECIPE;
@@ -118,6 +119,8 @@ public final class ModContent {
                 () -> IForgeContainerType.create(DeepNullMenu::fromNetwork));
         DEEP_NULL_UPGRADE_MENU = MENUS.register("deep_null_upgrades",
                 () -> IForgeContainerType.create(DeepNullUpgradeMenu::fromNetwork));
+        DAMP_NULL_MENU = MENUS.register("damp_null",
+                () -> IForgeContainerType.create(dev.deepdaddyttv.deepnullreforged.menu.DampNullMenu::fromNetwork));
         DEEP_NULL_UPGRADE_RECIPE = RECIPES.register("deepnull_upgrade",
                 () -> new SpecialRecipeSerializer<DeepNullUpgradeRecipe>(DeepNullUpgradeRecipe::new));
         DAMP_NULL_UPGRADE_RECIPE = RECIPES.register("dampnull_upgrade",

@@ -135,7 +135,7 @@ public class DeepNullDockBlock extends ContainerBlock {
             }
             return ActionResultType.PASS;
         }
-        if (docked && dock.getNull().getItem() instanceof DeepNullItem && hand == Hand.MAIN_HAND) {
+        if (docked && (dock.getNull().getItem() instanceof DeepNullItem || dock.getNull().getItem() instanceof DampNullItem) && hand == Hand.MAIN_HAND) {
             if (!world.isClientSide && player instanceof ServerPlayerEntity) DeepNullMenuProvider.openDock((ServerPlayerEntity) player, dock);
             return ActionResultType.sidedSuccess(world.isClientSide);
         }
