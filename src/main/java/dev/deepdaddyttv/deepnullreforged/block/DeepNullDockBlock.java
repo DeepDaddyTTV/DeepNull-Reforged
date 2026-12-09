@@ -41,8 +41,8 @@ public class DeepNullDockBlock extends BaseEntityBlock {
     public static final VoxelShape EMPTY_SHAPE = Shapes.or(
             box(0.0D, 0.0D, 0.0D, 16.0D, 1.0D, 16.0D),
             box(3.0D, 1.0D, 3.0D, 13.0D, 3.0D, 13.0D));
-    // The docked Null is drawn as a half-size cube centred 7.7 px up and tilted; this box holds it at rest.
-    public static final VoxelShape FILLED_SHAPE = Shapes.or(EMPTY_SHAPE, box(2.0D, 1.0D, 2.0D, 14.0D, 14.0D, 14.0D));
+    // The docked Null is an upright half-size cube centred 7.7 px up, turning around its vertical axis.
+    public static final VoxelShape FILLED_SHAPE = Shapes.or(EMPTY_SHAPE, box(2.0D, 1.0D, 2.0D, 14.0D, 12.0D, 14.0D));
     private static final VoxelShape FULL_SUPPORT_SHAPE = Shapes.block();
 
     public DeepNullDockBlock() {
