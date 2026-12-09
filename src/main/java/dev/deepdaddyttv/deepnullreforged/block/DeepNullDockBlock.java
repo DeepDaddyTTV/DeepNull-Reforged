@@ -117,10 +117,8 @@ public class DeepNullDockBlock extends BaseEntityBlock {
                 player.displayClientMessage(new TranslatableComponent("upgrade." + upgrade.itemId() + ".installed")
                         .withStyle(ChatFormatting.GREEN), true);
                 if (!player.abilities.instabuild) held.shrink(1);
-            } else {
-                player.displayClientMessage(new TranslatableComponent("message.deepnullreforged.upgrade_not_installed")
-                        .withStyle(ChatFormatting.RED), true);
             }
+            // An upgrade the Null can't take does nothing (like Mekanism).
         }
         return InteractionResult.sidedSuccess(world.isClientSide);
     }

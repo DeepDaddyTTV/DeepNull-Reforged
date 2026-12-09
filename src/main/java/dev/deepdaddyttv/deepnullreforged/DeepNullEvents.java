@@ -140,7 +140,9 @@ public final class DeepNullEvents {
         ItemStack upgradeStack = player.getOffhandItem();
         if (!(nullStack.getItem() instanceof DeepNullItem || nullStack.getItem() instanceof DampNullItem)) return false;
         DeepNullUpgradeType type = DeepNullUpgrades.typeOf(upgradeStack);
-        if (type == null || !DeepNullUpgrades.canInstall(nullStack, type)) return false;
+        if (type == null) return false;
+        // An upgrade it can't take does nothing at all (like Mekanism): the click is used up and the upgrade stays.
+        if (!DeepNullUpgrades.canInstall(nullStack, type)) return true;
         // The client only predicts the result; the server installs.
         if (!player.level.isClientSide && DeepNullUpgrades.install(nullStack, type)) {
             // Named from the upgrade id: the offhand stack may be empty once it is consumed.
