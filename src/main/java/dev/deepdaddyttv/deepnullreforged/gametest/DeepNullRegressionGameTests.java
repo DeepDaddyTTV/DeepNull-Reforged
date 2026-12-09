@@ -807,7 +807,7 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
-    public static void dock_extraction_requires_auto_export(GameTestHelper helper) {
+    public static void dock_fluid_extraction_does_not_need_auto_export(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
         helper.setBlock(relativeDockPos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -827,10 +827,9 @@ public final class DeepNullRegressionGameTests {
         IFluidHandler handler = helper.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, absoluteDockPos, Direction.NORTH);
         helper.assertTrue(handler != null, "Dock should expose a fluid capability for the stored DampNull");
         helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export must start off");
-        helper.assertTrue(handler.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE).isEmpty(), "Dock must not export fluid while Auto-Export is off");
         helper.assertValueEqual(handler.fill(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), IFluidHandler.FluidAction.SIMULATE), FluidType.BUCKET_VOLUME, "Dock should still accept fluid while Auto-Export is off");
-        dock.setAutoExportEnabled(true);
-        helper.assertValueEqual(handler.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE).getAmount(), FluidType.BUCKET_VOLUME, "Dock should export fluid once Auto-Export is on");
+        // Auto-Export is the dock pushing out on its own; pipes may drain either way.
+        helper.assertValueEqual(handler.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE).getAmount(), FluidType.BUCKET_VOLUME, "Dock exports fluid with Auto-Export off");
         helper.succeed();
     }
 
@@ -1434,9 +1433,8 @@ public final class DeepNullRegressionGameTests {
         defaultInventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 20));
 
         IItemHandler dockHandler = dock.getAutomationHandler(null);
-        helper.assertTrue(dockHandler.extractItem(0, 64, false).isEmpty(), "Dock automation should not export while Auto-Export is off by default");
-        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 20, "Disabled Auto-Export should leave stored items untouched");
-        dock.setAutoExportEnabled(true);
+        helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export is off by default");
+        // Auto-Export is the dock pushing out on its own; pulling works either way.
         ItemStack keepOneExtracted = dockHandler.extractItem(0, 64, false);
         helper.assertValueEqual(keepOneExtracted.getCount(), 19, "Dock automation respects a default Keep 1 slot");
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 1, "Keep 1 leaves one item behind");
@@ -1456,8 +1454,87 @@ public final class DeepNullRegressionGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void storage_grids_see_the_dock_stored_amount_minus_keep_and_can_pull_with_auto_export_off(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 1, 1);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        DeepNullInventory docked = dock.createInventory();
+        docked.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        docked.setStackInSlot(1, new ItemStack(Items.DIRT, 64));
+        docked.setExtractionMode(1, ItemExtractionMode.KEEP_16);
+        docked.setStackInSlot(2, new ItemStack(Items.SAND, 64));
+        docked.setExtractionMode(2, ItemExtractionMode.KEEP_ALL);
+        docked.setStackInSlot(3, new ItemStack(Items.GRAVEL, 1));
+        helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export is off");
+
+        IItemHandler items = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(dockPos), null);
+        helper.assertValueEqual(items.getStackInSlot(0).getCount(), 63, "64 cobblestone on Keep 1 shows as 63");
+        helper.assertValueEqual(items.getStackInSlot(1).getCount(), 48, "64 dirt on Keep 16 shows as 48");
+        helper.assertTrue(items.getStackInSlot(2).isEmpty(), "Keep All shows nothing to take");
+        helper.assertTrue(items.getStackInSlot(3).isEmpty(), "A single kept gravel shows nothing to take");
+
+        helper.assertValueEqual(items.extractItem(0, 100, false).getCount(), 63, "A storage bus pulls everything it was shown");
+        helper.assertTrue(items.extractItem(2, 10, false).isEmpty(), "Keep All gives nothing");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 1, "Keep 1 leaves one cobblestone");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(2).getCount(), 64, "The sand stays");
+
+        // Inserting through the reduced view still adds to the real stack.
+        helper.assertTrue(items.insertItem(0, new ItemStack(Items.COBBLESTONE, 5), false).isEmpty(), "Cobblestone goes back in");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 6, "The kept cobblestone is still there");
+        helper.assertValueEqual(items.getStackInSlot(0).getCount(), 5, "Six stored on Keep 1 shows as five");
+
+        // A caller that reads, changes and writes back a slot keeps the hidden part.
+        ((IItemHandlerModifiable) items).setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 2));
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 3, "Writing 2 visible keeps the kept one");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void networked_storage_compatibility_off_shows_the_full_stored_amount(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 1, 1);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        DeepNullInventory docked = dock.createInventory();
+        docked.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        docked.setStackInSlot(1, new ItemStack(Items.GRAVEL, 1));
+        IItemHandler items = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(dockPos), null);
+        helper.assertTrue(DeepNullConfig.networkedStorageCompatibility(), "The option is on by default");
+        DeepNullConfig.setNetworkedStorageCompatibilityForTests(false);
+        try {
+            helper.assertValueEqual(items.getStackInSlot(0).getCount(), 64, "With the option off, 64 cobblestone on Keep 1 shows as 64");
+            helper.assertValueEqual(items.getStackInSlot(1).getCount(), 1, "With the option off, the kept gravel is listed");
+            helper.assertValueEqual(items.extractItem(0, 100, false).getCount(), 63, "Keep 1 still holds one back");
+            helper.assertTrue(items.extractItem(1, 1, false).isEmpty(), "The kept gravel stays");
+        } finally {
+            DeepNullConfig.setNetworkedStorageCompatibilityForTests(true);
+        }
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 1, "One cobblestone is left");
+        helper.assertTrue(items.getStackInSlot(0).isEmpty(), "With the option back on, the kept cobblestone is hidden");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void pipes_drain_a_docked_dampnull_with_auto_export_off(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 1, 1);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON));
+        IFluidHandler fluids = helper.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, helper.absolutePos(dockPos), null);
+        helper.assertValueEqual(fluids.fill(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME * 2), IFluidHandler.FluidAction.EXECUTE),
+                FluidType.BUCKET_VOLUME * 2, "Two buckets go in");
+        helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export is off");
+        helper.assertValueEqual(fluids.drain(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), IFluidHandler.FluidAction.EXECUTE).getAmount(),
+                FluidType.BUCKET_VOLUME, "A pipe drains a bucket");
+        helper.assertValueEqual(fluids.drain(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME * 4), IFluidHandler.FluidAction.SIMULATE).getAmount(),
+                FluidType.BUCKET_VOLUME, "One bucket is left");
+        helper.succeed();
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
-    public static void hopper_under_an_auto_export_dock_respects_extraction_settings(GameTestHelper helper) {
+    public static void hopper_pulls_from_a_dock_with_auto_export_off_and_respects_extraction_settings(GameTestHelper helper) {
         BlockPos dockPos = new BlockPos(1, 2, 1);
         BlockPos hopperPos = new BlockPos(1, 1, 1);
         helper.setBlock(hopperPos, Blocks.HOPPER);
@@ -1469,7 +1546,8 @@ public final class DeepNullRegressionGameTests {
         docked.setStackInSlot(1, new ItemStack(Items.DIRT, 3));
         docked.setStackInSlot(2, new ItemStack(Items.SAND, 2));
         docked.setExtractionMode(2, ItemExtractionMode.KEEP_ALL);
-        dock.setAutoExportEnabled(true);
+        // Auto-Export stays off: a hopper pulling from the dock doesn't need it.
+        helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export is off");
 
         helper.runAfterDelay(120, () -> {
             DeepNullInventory after = dock.createInventory();
