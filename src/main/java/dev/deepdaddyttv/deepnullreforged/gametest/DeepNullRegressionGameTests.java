@@ -260,6 +260,37 @@ public final class DeepNullRegressionGameTests {
         helper.succeed();
     }
 
+    public static void pickup_into_a_nearly_full_null_without_void_adds_only_the_rest_to_the_inventory(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        player.getInventory().setItem(0, deepNullStack);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null);
+        int limit = inventory.getSlotLimit(0);
+        inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, limit - 12));
+
+        ItemEntity pickup = itemInTestArea(helper, 1.5D, 1.5D, 1.5D, new ItemStack(Items.COBBLESTONE, 20));
+        pickup.setNoPickUpDelay();
+        helper.getLevel().addFreshEntity(pickup);
+        boolean voidBefore = DeepNullConfig.voidFullItemsOnPickup();
+        DeepNullConfig.setVoidFullItemsOnPickupForTests(false);
+        try {
+            pickup.playerTouch(player);
+        } finally {
+            DeepNullConfig.setVoidFullItemsOnPickupForTests(voidBefore);
+        }
+
+        var after = new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(after.getStackInSlot(0).getCount(), limit, "The Null fills to its limit");
+        int carried = 0;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (stack.is(Items.COBBLESTONE)) carried += stack.getCount();
+        }
+        helper.assertValueEqual(carried, 8, "Only the 8 that didn't fit go into the inventory");
+        helper.assertTrue(pickup.isRemoved() || pickup.getItem().isEmpty(), "Nothing is left on the ground");
+        helper.succeed();
+    }
+
     public static void player_tossed_items_get_a_five_second_pickup_delay(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
