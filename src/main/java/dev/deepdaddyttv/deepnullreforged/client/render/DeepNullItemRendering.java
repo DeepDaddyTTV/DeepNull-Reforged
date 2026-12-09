@@ -121,13 +121,13 @@ public final class DeepNullItemRendering {
                 if (!renderContents.storedFluid().isEmpty() && displayContext != TransformType.GUI) {
                     poseStack.pushPose();
                     applyContainedFluidTransform(poseStack, displayContext);
-                    applyContainedFluidSpin(poseStack);
+                    applyContainedFluidSpin(poseStack, spinDegrees(displayContext));
                     renderStoredFluid(renderContents.storedFluid(), poseStack, buffer, packedLight, packedOverlay);
                     poseStack.popPose();
                 } else if (!renderContents.storedChemical().isEmpty() && displayContext != TransformType.GUI) {
                     poseStack.pushPose();
                     applyContainedFluidTransform(poseStack, displayContext);
-                    applyContainedFluidSpin(poseStack);
+                    applyContainedFluidSpin(poseStack, spinDegrees(displayContext));
                     renderStoredChemical(renderContents.storedChemical(), poseStack, buffer, packedLight, packedOverlay);
                     poseStack.popPose();
                 }
@@ -137,7 +137,7 @@ public final class DeepNullItemRendering {
                 poseStack.pushPose();
                 boolean blockLike = isFullBlockItem(selectedStack);
                 applyContainedItemTransform(poseStack, selectedStack, selectedModel, displayContext, blockLike);
-                applyContainedItemSpin(poseStack, selectedStack, selectedModel, blockLike);
+                applyContainedItemSpin(poseStack, selectedStack, selectedModel, blockLike, spinDegrees(displayContext));
                 renderSelectedItem(itemRenderer, selectedStack, selectedModel, poseStack, buffer, packedLight, packedOverlay);
                 poseStack.popPose();
             }
@@ -262,8 +262,11 @@ public final class DeepNullItemRendering {
             }
         }
 
-        private static void applyContainedItemSpin(PoseStack poseStack, ItemStack selectedStack, BakedModel selectedModel, boolean blockLike) {
-            float rotation = (Util.getMillis() % 24_000L) * 0.015F;
+        private static float spinDegrees(TransformType displayContext) {
+            return ContainedSpin.degrees(displayContext == TransformType.NONE, Util.getMillis(), dev.deepdaddyttv.deepnullreforged.DeepNullConfig.animateDockedNulls());
+        }
+
+        private static void applyContainedItemSpin(PoseStack poseStack, ItemStack selectedStack, BakedModel selectedModel, boolean blockLike, float rotation) {
             boolean customRendered = selectedModel.isCustomRenderer();
 
             if (customRendered) {
@@ -292,8 +295,7 @@ public final class DeepNullItemRendering {
             poseStack.translate(0.9D, firstPerson ? 1.18D : 0.9D, 0.9D);
         }
 
-        private static void applyContainedFluidSpin(PoseStack poseStack) {
-            float rotation = (Util.getMillis() % 24_000L) * 0.015F;
+        private static void applyContainedFluidSpin(PoseStack poseStack, float rotation) {
             poseStack.mulPose(Vector3f.YP.rotationDegrees(rotation));
         }
 
