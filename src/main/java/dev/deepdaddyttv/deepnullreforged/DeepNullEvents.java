@@ -24,6 +24,7 @@ import dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidStack;
 import dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.registry.ModContent;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.ChatFormatting;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -39,11 +40,15 @@ public final class DeepNullEvents {
         ServerPlayerEvents.COPY_FROM.register((original, clone, alive) -> DeepNullPlayerState.copyForClone(original, clone));
         dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock.registerSneakRetrieval();
         UseItemCallback.EVENT.register((player, world, hand) -> {
-            if (hand != InteractionHand.MAIN_HAND || world.isClientSide) return InteractionResultHolder.pass(ItemStack.EMPTY);
-            return onInstallUpgrade(player)
+            if (hand != InteractionHand.MAIN_HAND) return InteractionResultHolder.pass(ItemStack.EMPTY);
+            return installOffhandUpgrade(player)
                     ? InteractionResultHolder.success(player.getItemInHand(hand))
                     : InteractionResultHolder.pass(ItemStack.EMPTY);
         });
+        // The same off-hand install when the click lands on a block (main line).
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, world, hand, hit) ->
+                hand == InteractionHand.MAIN_HAND && !player.isSpectator() && installOffhandUpgrade(player)
+                        ? InteractionResult.sidedSuccess(world.isClientSide) : InteractionResult.PASS);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) onPlayerTick(player);
         });
@@ -130,16 +135,19 @@ public final class DeepNullEvents {
     }
 
     /** Off-hand upgrade install: the tier must accept the upgrade and its slot must be free (main line). */
-    public static boolean onInstallUpgrade(Player player) {
+    public static boolean installOffhandUpgrade(Player player) {
         ItemStack nullStack = player.getMainHandItem();
         ItemStack upgradeStack = player.getOffhandItem();
         if (!(nullStack.getItem() instanceof DeepNullItem || nullStack.getItem() instanceof DampNullItem)) return false;
         DeepNullUpgradeType type = DeepNullUpgrades.typeOf(upgradeStack);
-        if (type == null || !DeepNullUpgrades.install(nullStack, type)) return false;
-        // Named from the upgrade id: the offhand stack may be empty once it is consumed.
-        if (!player.abilities.instabuild) upgradeStack.shrink(1);
-        player.displayClientMessage(new net.minecraft.network.chat.TranslatableComponent("upgrade." + type.itemId() + ".installed")
-                .withStyle(ChatFormatting.GREEN), false);
+        if (type == null || !DeepNullUpgrades.canInstall(nullStack, type)) return false;
+        // The client only predicts the result; the server installs.
+        if (!player.level.isClientSide && DeepNullUpgrades.install(nullStack, type)) {
+            // Named from the upgrade id: the offhand stack may be empty once it is consumed.
+            if (!player.abilities.instabuild) upgradeStack.shrink(1);
+            player.displayClientMessage(new net.minecraft.network.chat.TranslatableComponent("upgrade." + type.itemId() + ".installed")
+                    .withStyle(ChatFormatting.GREEN), false);
+        }
         return true;
     }
 

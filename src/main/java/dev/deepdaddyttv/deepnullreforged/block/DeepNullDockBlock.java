@@ -11,6 +11,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.ChatFormatting;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.core.BlockPos;
@@ -68,7 +71,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
                 }
                 return InteractionResult.sidedSuccess(world.isClientSide);
             }
-            return docked ? retrieveNull(world, dock, player) : InteractionResult.PASS;
+            return docked ? sneakUseWithItem(world, dock, player, held) : InteractionResult.PASS;
         }
         if (docked && dock.getNull().getItem() instanceof DeepNullItem && hand == InteractionHand.MAIN_HAND) {
             if (!world.isClientSide && player instanceof ServerPlayer) DeepNullMenuProvider.openDock((ServerPlayer) player, dock);
@@ -98,7 +101,28 @@ public class DeepNullDockBlock extends BaseEntityBlock {
         if (!player.isSecondaryUseActive() || player.isSpectator() || player.getItemInHand(hand).isEmpty()) return InteractionResult.PASS;
         BlockEntity tile = world.getBlockEntity(hit.getBlockPos());
         if (!(tile instanceof DeepNullDockBlockEntity) || ((DeepNullDockBlockEntity) tile).getNull().isEmpty()) return InteractionResult.PASS;
-        return retrieveNull(world, (DeepNullDockBlockEntity) tile, player);
+        return sneakUseWithItem(world, (DeepNullDockBlockEntity) tile, player, player.getItemInHand(hand));
+    }
+
+    /**
+     * Crouch right-click on a docked Null with an item: an upgrade is installed in the docked Null (main line),
+     * anything else takes the Null back.
+     */
+    private static InteractionResult sneakUseWithItem(Level world, DeepNullDockBlockEntity dock, Player player, ItemStack held) {
+        DeepNullUpgradeType upgrade = DeepNullUpgrades.typeOf(held);
+        if (upgrade == null) return retrieveNull(world, dock, player);
+        if (!world.isClientSide) {
+            if (DeepNullUpgrades.install(dock.getNull(), upgrade)) {
+                dock.markNullChanged();
+                player.displayClientMessage(new TranslatableComponent("upgrade." + upgrade.itemId() + ".installed")
+                        .withStyle(ChatFormatting.GREEN), true);
+                if (!player.abilities.instabuild) held.shrink(1);
+            } else {
+                player.displayClientMessage(new TranslatableComponent("message.deepnullreforged.upgrade_not_installed")
+                        .withStyle(ChatFormatting.RED), true);
+            }
+        }
+        return InteractionResult.sidedSuccess(world.isClientSide);
     }
 
     @Override
