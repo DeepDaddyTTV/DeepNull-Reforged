@@ -1,7 +1,30 @@
 {
   "variants": {
-    "": {
+    "facing=up": {
       "model": "deepnullreforged:block/deepnull_dock"
+    },
+    "facing=down": {
+      "model": "deepnullreforged:block/deepnull_dock",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "deepnullreforged:block/deepnull_dock",
+      "x": 90
+    },
+    "facing=east": {
+      "model": "deepnullreforged:block/deepnull_dock",
+      "x": 90,
+      "y": 90
+    },
+    "facing=south": {
+      "model": "deepnullreforged:block/deepnull_dock",
+      "x": 90,
+      "y": 180
+    },
+    "facing=west": {
+      "model": "deepnullreforged:block/deepnull_dock",
+      "x": 90,
+      "y": 270
     }
   }
 }
