@@ -63,6 +63,8 @@ The Docking Station exposes:
 
 That makes it useful with pipes, storage buses, tanks, and other standard automation systems on Fabric.
 
+Automation can always put things in and take things out, but only takes what each slot's extraction setting allows. Networked storage and hoppers see the stored amount minus what is kept. **Auto-Export** is separate: it makes the dock push energy and generator output into touching blocks on its own. It is off by default. Shift-right-click the dock with an empty hand to toggle it.
+
 ## Related Pages
 
 - [Docking Station](Docking-Station)
