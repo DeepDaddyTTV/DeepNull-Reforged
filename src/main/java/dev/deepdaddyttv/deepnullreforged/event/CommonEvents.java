@@ -17,6 +17,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import dev.deepdaddyttv.deepnullreforged.inventory.UpgradeInstall;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.ChatFormatting;
+import net.minecraft.world.InteractionResultHolder;
 
 public final class CommonEvents {
     private static final int THROWN_ITEM_PICKUP_DELAY_TICKS = 20 * 5;
@@ -26,6 +30,7 @@ public final class CommonEvents {
 
     public static void register() {
         UseBlockCallback.EVENT.register(CommonEvents::onUseBlock);
+        UseItemCallback.EVENT.register(CommonEvents::onUseItem);
     }
 
     /**
@@ -34,8 +39,14 @@ public final class CommonEvents {
      * Let the dock handle it; an empty dock keeps the normal behaviour.
      */
     private static InteractionResult onUseBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
+        if (player.isSpectator()) {
+            return InteractionResult.PASS;
+        }
+        if (hand == InteractionHand.MAIN_HAND && installOffhandUpgrade(player)) {
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
         ItemStack stack = player.getItemInHand(hand);
-        if (player.isSpectator() || !player.isSecondaryUseActive() || stack.isEmpty()) {
+        if (!player.isSecondaryUseActive() || stack.isEmpty()) {
             return InteractionResult.PASS;
         }
         BlockPos pos = hit.getBlockPos();
@@ -48,6 +59,38 @@ public final class CommonEvents {
         }
         InteractionResult result = dockBlock.useItemOn(stack, state, level, pos, player, hand, hit).result();
         return result.consumesAction() ? result : InteractionResult.PASS;
+    }
+
+    private static InteractionResultHolder<ItemStack> onUseItem(Player player, Level level, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        if (!player.isSpectator() && hand == InteractionHand.MAIN_HAND && installOffhandUpgrade(player)) {
+            return InteractionResultHolder.sidedSuccess(held, level.isClientSide);
+        }
+        return InteractionResultHolder.pass(held);
+    }
+
+    /**
+     * Right-clicking with a Null in the main hand and an upgrade in the off-hand installs the upgrade, if the
+     * Upgrades screen would take it. Otherwise the click does what it normally does.
+     */
+    private static boolean installOffhandUpgrade(Player player) {
+        ItemStack nullStack = player.getMainHandItem();
+        ItemStack upgrade = player.getOffhandItem();
+        if (!(nullStack.getItem() instanceof DeepNullItem) || !UpgradeInstall.isUpgrade(upgrade)) {
+            return false;
+        }
+        var registries = player.level().registryAccess();
+        if (!UpgradeInstall.tryInstall(nullStack, upgrade, registries, true)) {
+            return false;
+        }
+        if (!player.level().isClientSide()) {
+            UpgradeInstall.tryInstall(nullStack, upgrade, registries, false);
+            UpgradeInstall.tell(player, UpgradeInstall.installedMessage(upgrade).withStyle(ChatFormatting.GREEN));
+            if (!player.getAbilities().instabuild) {
+                upgrade.shrink(1);
+            }
+        }
+        return true;
     }
 
     public static void markPlayerTossedItem(Player player, ItemEntity itemEntity) {
