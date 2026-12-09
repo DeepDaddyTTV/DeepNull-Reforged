@@ -39,10 +39,13 @@ public final class NullWorkbenchRecipeCategory implements IRecipeCategory<NullWo
     private final IDrawable background;
     private final IDrawable icon;
     private final IDrawableAnimated progress;
+    // Early JEI 19 builds have no addInputSlot or setStandardSlotBackground, so use the calls every 19.x has.
+    private final IDrawable slot;
 
     public NullWorkbenchRecipeCategory(IGuiHelper guiHelper) {
         this.background = guiHelper.createDrawable(BACKGROUND_TEXTURE, BACKGROUND_U, BACKGROUND_V, BACKGROUND_WIDTH, BACKGROUND_HEIGHT);
-        this.icon = guiHelper.createDrawableItemLike(ModBlocks.NULL_WORKBENCH.get());
+        this.icon = guiHelper.createDrawableIngredient(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, new net.minecraft.world.item.ItemStack(ModBlocks.NULL_WORKBENCH.get()));
+        this.slot = guiHelper.getSlotDrawable();
         IDrawableStatic progressStatic = guiHelper.createDrawable(PROGRESS_TEXTURE, 61, 93, PROGRESS_WIDTH, PROGRESS_HEIGHT);
         this.progress = guiHelper.createAnimatedDrawable(progressStatic, 72, IDrawableAnimated.StartDirection.LEFT, false);
     }
@@ -70,13 +73,13 @@ public final class NullWorkbenchRecipeCategory implements IRecipeCategory<NullWo
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, NullWorkbenchRecipes.CraftRecipe recipe, IFocusGroup focuses) {
         for (int i = 0; i < recipe.ingredients().size(); i++) {
-            builder.addInputSlot(INPUT_X + (i * INPUT_SPACING), INPUT_Y)
+            builder.addSlot(mezz.jei.api.recipe.RecipeIngredientRole.INPUT, INPUT_X + (i * INPUT_SPACING), INPUT_Y)
                     .addItemStack(recipe.ingredients().get(i).stack())
-                    .setStandardSlotBackground();
+                    .setBackground(slot, -1, -1);
         }
-        builder.addOutputSlot(OUTPUT_X, OUTPUT_Y)
+        builder.addSlot(mezz.jei.api.recipe.RecipeIngredientRole.OUTPUT, OUTPUT_X, OUTPUT_Y)
                 .addItemStack(recipe.result())
-                .setOutputSlotBackground();
+                .setBackground(slot, -1, -1);
     }
 
     @Override
