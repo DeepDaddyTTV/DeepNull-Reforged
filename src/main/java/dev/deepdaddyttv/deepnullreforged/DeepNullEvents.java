@@ -158,6 +158,7 @@ public final class DeepNullEvents {
     static void onPlayerTick(Player player) {
         if (player.level.isClientSide || player.tickCount % 20 != 0) return;
         runDampNullGenerators(player);
+        runStoneworks(player);
         if (!DeepNullConfig.isAutoFeedingEnabled() || !player.canEat(false)) return;
 
         for (int slot = 0; slot < player.inventory.getContainerSize(); slot++) {
@@ -175,6 +176,17 @@ public final class DeepNullEvents {
                     return;
                 }
             }
+        }
+    }
+
+    private static void runStoneworks(Player player) {
+        if (!DeepNullConfig.isStoneworksEnabled()) return;
+        for (int slot = 0; slot < player.inventory.getContainerSize(); slot++) {
+            ItemStack carried = player.inventory.getItem(slot);
+            if (!(carried.getItem() instanceof DeepNullItem) || !dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.isInstalled(carried)) continue;
+            DeepNullItemHandler handler = ((DeepNullItem) carried.getItem()).createHandler(carried);
+            dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.runCycle(handler, player.level,
+                    dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.carriedWater(player));
         }
     }
 

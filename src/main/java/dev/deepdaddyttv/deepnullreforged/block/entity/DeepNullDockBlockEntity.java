@@ -172,9 +172,18 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
 
     @Override
     public void tick() {
-        if (level == null || level.isClientSide || !autoExportEnabled) return;
+        if (level == null || level.isClientSide) return;
         ItemStack nested = getNull();
-        if (nested.getItem() instanceof DeepNullItem && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.hasEnergy(nested)) pushEnergy();
+        if (!(nested.getItem() instanceof DeepNullItem)) return;
+        if (autoExportEnabled && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.hasEnergy(nested)) pushEnergy();
+        // Stoneworks runs on a docked Null too; clay takes its water from a DampNull docked in a touching dock.
+        if (level.getGameTime() % 20L == 0L && dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.isInstalled(nested)) {
+            DeepNullItemHandler handler = createNullHandler();
+            if (handler != null && dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.runCycle(handler, level,
+                    dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.nearbyDockWater(level, worldPosition))) {
+                markNullChanged();
+            }
+        }
     }
 
     /**
