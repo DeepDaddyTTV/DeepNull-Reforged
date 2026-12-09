@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
+
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -161,6 +163,30 @@ public final class AutomationTransferGameTests {
         }
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 6, "The kept cobblestone is still there");
         helper.assertValueEqual(items.getAmountAsLong(0), 5L, "Six stored on Keep 1 shows as five");
+        helper.succeed();
+    }
+
+    public static void networked_storage_compatibility_off_shows_the_full_stored_amount(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        DeepNullInventory docked = dock.createInventory();
+        docked.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        docked.setStackInSlot(1, new ItemStack(Items.GRAVEL, 1));
+        ResourceHandler<ItemResource> items = helper.getLevel().getCapability(Capabilities.Item.BLOCK, helper.absolutePos(DOCK), null);
+        helper.assertTrue(DeepNullConfig.networkedStorageCompatibility(), "The option is on by default");
+        DeepNullConfig.setNetworkedStorageCompatibilityForTests(false);
+        try {
+            helper.assertValueEqual(items.getAmountAsLong(0), 64L, "With the option off, 64 cobblestone on Keep 1 shows as 64");
+            helper.assertValueEqual(items.getAmountAsLong(1), 1L, "With the option off, the kept gravel is listed");
+            try (var tx = Transaction.openRoot()) {
+                helper.assertValueEqual(items.extract(ItemResource.of(Items.COBBLESTONE), 100, tx), 63, "Keep 1 still holds one back");
+                helper.assertValueEqual(items.extract(ItemResource.of(Items.GRAVEL), 1, tx), 0, "The kept gravel stays");
+                tx.commit();
+            }
+        } finally {
+            DeepNullConfig.setNetworkedStorageCompatibilityForTests(true);
+        }
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 1, "One cobblestone is left");
+        helper.assertTrue(items.getResource(0).isEmpty(), "With the option back on, the kept cobblestone is hidden");
         helper.succeed();
     }
 
