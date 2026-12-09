@@ -368,7 +368,8 @@ public final class DeepNullConfig {
     }
 
     public static boolean animateDockedNulls() {
-        return clientAnimateDockedNulls;
+        // Read the live value: a config screen edit on 1.20.1 does not always fire the reload event.
+        return CLIENT_SPEC.isLoaded() ? CLIENT_ANIMATE_DOCKED_NULLS.get() : clientAnimateDockedNulls;
     }
 
     public static boolean showFullDeepNullCounts() {
