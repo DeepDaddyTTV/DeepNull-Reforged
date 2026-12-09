@@ -8,6 +8,15 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenuOpener;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import java.util.Map;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -37,13 +46,24 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
 import org.jetbrains.annotations.Nullable;
 
 public class DeepNullDockBlock extends BaseEntityBlock {
+    /** Which way the dock's cradle points: UP on a floor, DOWN on a ceiling, or the wall's outward side. */
+    public static final DirectionProperty FACING = BlockStateProperties.FACING;
+
+    // Shapes below are for a floor dock (FACING UP); the others are turned to match the blockstate model.
     // Follows deepnull_dock.json: a 1 px base plate and the 10x10 cradle on top of it, 3 px tall in all.
     public static final VoxelShape EMPTY_SHAPE = Shapes.or(
             box(0.0D, 0.0D, 0.0D, 16.0D, 1.0D, 16.0D),
             box(3.0D, 1.0D, 3.0D, 13.0D, 3.0D, 13.0D));
-    // The docked Null is an upright half-size cube centred 7.7 px up, turning around its vertical axis.
-    public static final VoxelShape FILLED_SHAPE = Shapes.or(EMPTY_SHAPE, box(2.0D, 1.0D, 2.0D, 14.0D, 12.0D, 14.0D));
+    // The docked Null is an upright 8 px cube centred 7.7 px up, turning around its vertical axis. Block shapes
+    // can't turn with it, so this cross covers every angle of the spin and leaves the four corners open, so
+    // clicks there reach whatever is behind the dock.
+    public static final VoxelShape FILLED_SHAPE = Shapes.or(
+            EMPTY_SHAPE,
+            box(2.0D, 3.0D, 4.0D, 14.0D, 12.0D, 12.0D),
+            box(4.0D, 3.0D, 2.0D, 12.0D, 12.0D, 14.0D));
     private static final VoxelShape FULL_SUPPORT_SHAPE = Shapes.block();
+    private static final Map<Direction, VoxelShape> EMPTY_SHAPES = DockFacing.shapes(EMPTY_SHAPE);
+    private static final Map<Direction, VoxelShape> FILLED_SHAPES = DockFacing.shapes(FILLED_SHAPE);
 
     public DeepNullDockBlock() {
         this(BlockBehaviour.Properties.of(Material.METAL, MaterialColor.METAL).requiresCorrectToolForDrops().strength(5.0F, 6.0F).noOcclusion());
@@ -51,6 +71,30 @@ public class DeepNullDockBlock extends BaseEntityBlock {
 
     private DeepNullDockBlock(BlockBehaviour.Properties properties) {
         super(properties);
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.UP));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        // Like a button or lever: on a floor it points up, on a ceiling down, on a wall out from the wall.
+        return defaultBlockState().setValue(FACING, context.getClickedFace());
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 
     @Override
@@ -61,10 +105,11 @@ public class DeepNullDockBlock extends BaseEntityBlock {
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         BlockEntity blockEntity = level.getBlockEntity(pos);
+        Direction facing = state.getValue(FACING);
         if (blockEntity instanceof DeepNullDockBlockEntity dock && dock.hasStoredDeepNull()) {
-            return FILLED_SHAPE;
+            return FILLED_SHAPES.get(facing);
         }
-        return EMPTY_SHAPE;
+        return EMPTY_SHAPES.get(facing);
     }
 
     @Override
