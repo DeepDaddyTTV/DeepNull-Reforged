@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.integration;
 
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.client.DampNullScreen;
 import dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen;
@@ -17,6 +18,8 @@ import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import net.minecraft.client.renderer.Rectangle2d;
+import net.minecraft.inventory.container.PlayerContainer;
+import net.minecraft.inventory.container.WorkbenchContainer;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -69,6 +72,12 @@ public class DeepNullJeiPlugin implements IModPlugin {
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         registration.addRecipeCatalyst(new ItemStack(ModContent.NULL_WORKBENCH_ITEM.get()), NullWorkbenchRecipeCategory.UID);
+        // Carried Nulls feed crafting grids through the transfer button (main line).
+        if (DeepNullConfig.enableJeiCraftingTransfer()) {
+            for (int i = 0; i < 6; i++) {
+                registration.addRecipeCatalyst(new ItemStack(ModContent.DEEP_NULLS[i].get()), VanillaRecipeCategoryUid.CRAFTING);
+            }
+        }
     }
 
     @Override
@@ -90,6 +99,13 @@ public class DeepNullJeiPlugin implements IModPlugin {
     @Override
     public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
         registration.addRecipeTransferHandler(new NullWorkbenchRecipeTransferHandler(registration.getTransferHelper()), NullWorkbenchRecipeCategory.UID);
+        // With the option off, JEI keeps its own transfer for crafting grids.
+        if (DeepNullConfig.enableJeiCraftingTransfer()) {
+            registration.addRecipeTransferHandler(new DeepNullCraftingTransferHandler<PlayerContainer>(registration.getTransferHelper(),
+                    PlayerContainer.class), VanillaRecipeCategoryUid.CRAFTING);
+            registration.addRecipeTransferHandler(new DeepNullCraftingTransferHandler<WorkbenchContainer>(registration.getTransferHelper(),
+                    WorkbenchContainer.class), VanillaRecipeCategoryUid.CRAFTING);
+        }
     }
 
     /**

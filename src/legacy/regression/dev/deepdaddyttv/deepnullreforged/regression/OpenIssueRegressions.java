@@ -114,6 +114,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "workbench/style Reset and replaced glass hand back the style item", this::workbenchStyleRefund);
         check(failures, "workbench/shift-click fills the open tab's slots", this::workbenchTabShiftClick);
         check(failures, "jei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
+        check(failures, "jei/crafting transfer takes from carried Nulls within Keep and returns the grid to them on close", this::craftingTransferFromNulls);
         check(failures, "storage/swap, merge, sort, clear, select and cycle shortcuts", this::storageShortcuts);
         check(failures, "storage/custom extraction editor sets, applies to all and undoes", this::extractionEditor);
         check(failures, "dock/Shift-right-click with a held item takes the docked Null back", this::dockSneakRetrieve);
@@ -1000,6 +1001,41 @@ public final class OpenIssueRegressions implements IDataProvider {
         menu.quickMoveStack(player, hotbar);
         require(!items.getStackInSlot(9).isEmpty(), "Style tab did not take the style item");
     }
+    private void craftingTransferFromNulls() {
+        PlayerEntity player = player();
+        when(player.getUUID()).thenReturn(java.util.UUID.randomUUID());
+        player.level = mock(World.class);
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[0].get());
+        DeepNullItemHandler storage = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        storage.insertItem(0, new ItemStack(Items.OAK_PLANKS, 10), false);
+        player.inventory.setItem(0, bag);
+        player.inventory.setItem(1, new ItemStack(Items.OAK_PLANKS, 1));
+        net.minecraft.inventory.container.WorkbenchContainer menu = new net.minecraft.inventory.container.WorkbenchContainer(7, player.inventory);
+        field(player, PlayerEntity.class, "containerMenu", menu);
+        net.minecraft.util.NonNullList<net.minecraft.item.crafting.Ingredient> ingredients =
+                net.minecraft.util.NonNullList.withSize(2, net.minecraft.item.crafting.Ingredient.of(Items.OAK_PLANKS));
+        net.minecraft.item.crafting.ShapedRecipe sticks = new net.minecraft.item.crafting.ShapedRecipe(
+                new net.minecraft.util.ResourceLocation("minecraft", "stick"), "", 1, 2, ingredients, new ItemStack(Items.STICK, 4));
+        dev.deepdaddyttv.deepnullreforged.inventory.NullCraftingTransfer.TransferPlan max =
+                dev.deepdaddyttv.deepnullreforged.inventory.NullCraftingTransfer.planTransfer(menu, player, sticks, true);
+        require(max != null && max.craftCount() == 5, "max transfer did not count the Null's extractable planks (Keep 1)");
+        require(dev.deepdaddyttv.deepnullreforged.inventory.NullCraftingTransfer.executeTransfer(menu, player, sticks, false), "the transfer failed");
+        require(menu.getSlot(1).getItem().getCount() == 1 && menu.getSlot(4).getItem().getCount() == 1
+                && menu.getSlot(1).getItem().getItem() == Items.OAK_PLANKS, "the grid was not laid out as the recipe");
+        require(player.inventory.getItem(1).isEmpty() && storage.getStackInSlot(0).getCount() == 9,
+                "loose planks were not used before the Null's");
+
+        dev.deepdaddyttv.deepnullreforged.inventory.NullCraftingTransfer.captureGrid(player);
+        // Closing the table moves the grid into the inventory before the close event.
+        player.inventory.setItem(5, new ItemStack(Items.OAK_PLANKS, 2));
+        menu.getSlot(1).set(ItemStack.EMPTY);
+        menu.getSlot(4).set(ItemStack.EMPTY);
+        require(dev.deepdaddyttv.deepnullreforged.inventory.NullCraftingTransfer.returnOnClose(player, menu), "nothing went back on close");
+        require(player.inventory.getItem(5).isEmpty() && storage.getStackInSlot(0).getCount() == 11,
+                "the grid's planks did not go back into the Null");
+        require(!dev.deepdaddyttv.deepnullreforged.inventory.NullCraftingTransfer.hasSession(player, menu.containerId), "the return session stayed open");
+    }
+
     private void workbenchJeiTransfer() {
         PlayerEntity player = player();
         player.level = mock(World.class);

@@ -182,8 +182,19 @@ public class DeepNullEvents {
         return true;
     }
 
+    /** Items JEI took from carried Nulls for a crafting grid go back into them when the screen closes (main line). */
+    @SubscribeEvent
+    public void onContainerClose(net.minecraftforge.event.entity.player.PlayerContainerEvent.Close event) {
+        if (!event.getPlayer().level.isClientSide) {
+            dev.deepdaddyttv.deepnullreforged.inventory.NullCraftingTransfer.returnOnClose(event.getPlayer(), event.getContainer());
+        }
+    }
+
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END && !event.player.level.isClientSide) {
+            dev.deepdaddyttv.deepnullreforged.inventory.NullCraftingTransfer.captureGrid(event.player);
+        }
         if (event.phase != TickEvent.Phase.END || event.player.level.isClientSide || event.player.tickCount % 20 != 0) return;
         PlayerEntity player = event.player;
         runDampNullGenerators(player);
