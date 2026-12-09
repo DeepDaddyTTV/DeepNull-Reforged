@@ -118,7 +118,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             if (held.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem) return InteractionResult.PASS;
             return docked ? sneakUseWithItem(world, dock, player, held) : InteractionResult.PASS;
         }
-        if (docked && dock.getNull().getItem() instanceof DeepNullItem && hand == InteractionHand.MAIN_HAND) {
+        if (docked && (dock.getNull().getItem() instanceof DeepNullItem || dock.getNull().getItem() instanceof DampNullItem) && hand == InteractionHand.MAIN_HAND) {
             if (!world.isClientSide && player instanceof ServerPlayer) DeepNullMenuProvider.openDock((ServerPlayer) player, dock);
             return InteractionResult.sidedSuccess(world.isClientSide);
         }

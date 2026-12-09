@@ -133,6 +133,107 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
         return FluidStack.EMPTY;
     }
 
+    // ---- Single-tank operations for the DampNull screen (main line) ----
+
+    /** Tanks shown in the screen: the configured count, plus any older tanks that still hold fluid. */
+    public int visibleTanks() {
+        refresh();
+        int count = Math.min(fluids.length, tier.tanks());
+        for (int tank = count; tank < fluids.length; tank++) if (!fluids[tank].isEmpty()) count = tank + 1;
+        return count;
+    }
+
+    /** Fills one tank only, if it is empty or already holds this fluid. */
+    public int fillTank(int tank, FluidStack resource, FluidAction action) {
+        refresh();
+        if (!validTank(tank) || resource.isEmpty()) return 0;
+        FluidStack existing = fluids[tank];
+        if (!existing.isEmpty() && !existing.isFluidEqual(resource)) return 0;
+        if (existing.isEmpty() && tank >= tier.tanks()) return 0;
+        if (tier.creative()) {
+            if (action.execute() && existing.isEmpty()) {
+                fluids[tank] = resource.copy();
+                fluids[tank].setAmount(Math.min(1000, resource.getAmount()));
+                save();
+            }
+            return resource.getAmount();
+        }
+        int accepted = Math.min(resource.getAmount(), Math.max(0, tier.fluidCapacity() - existing.getAmount()));
+        if (accepted > 0 && action.execute()) {
+            if (existing.isEmpty()) {
+                fluids[tank] = resource.copy();
+                fluids[tank].setAmount(accepted);
+            } else fluids[tank].grow(accepted);
+            save();
+        }
+        return accepted;
+    }
+
+    /** Empties one tank, destroying its fluid. */
+    public boolean clearTank(int tank) {
+        refresh();
+        if (!validTank(tank) || fluids[tank].isEmpty()) return false;
+        fluids[tank] = FluidStack.EMPTY;
+        save();
+        return true;
+    }
+
+    /** Swaps two tanks' contents; one of them may be empty. */
+    public boolean swapTanks(int first, int second) {
+        refresh();
+        if (!validTank(first) || !validTank(second) || first == second) return false;
+        if (fluids[first].isEmpty() && fluids[second].isEmpty()) return false;
+        // A tank above the configured count only drains, so nothing new moves into it.
+        if ((first >= tier.tanks() && fluids[first].isEmpty()) || (second >= tier.tanks() && fluids[second].isEmpty())) return false;
+        FluidStack held = fluids[first];
+        fluids[first] = fluids[second];
+        fluids[second] = held;
+        save();
+        return true;
+    }
+
+    /** Moves as much of {@code source} into {@code target} as fits; both must hold the same fluid. */
+    public boolean mergeTanks(int source, int target) {
+        refresh();
+        if (!validTank(source) || !validTank(target) || source == target) return false;
+        FluidStack from = fluids[source];
+        FluidStack to = fluids[target];
+        if (from.isEmpty() || to.isEmpty() || !from.isFluidEqual(to)) return false;
+        if (tier.creative()) {
+            fluids[source] = FluidStack.EMPTY;
+            save();
+            return true;
+        }
+        int moved = Math.min(from.getAmount(), Math.max(0, tier.fluidCapacity() - to.getAmount()));
+        if (moved <= 0) return false;
+        to.grow(moved);
+        from.shrink(moved);
+        if (from.isEmpty()) fluids[source] = FluidStack.EMPTY;
+        save();
+        return true;
+    }
+
+    /** Drains up to {@code amount} from one tank. */
+    public FluidStack drainTank(int tank, int amount, FluidAction action) {
+        refresh();
+        if (!validTank(tank) || amount <= 0 || fluids[tank].isEmpty()) return FluidStack.EMPTY;
+        FluidStack result = fluids[tank].copy();
+        result.setAmount(tier.creative() ? amount : Math.min(amount, fluids[tank].getAmount()));
+        if (action.execute() && !tier.creative()) {
+            fluids[tank].shrink(result.getAmount());
+            if (fluids[tank].isEmpty()) fluids[tank] = FluidStack.EMPTY;
+            save();
+        }
+        return result;
+    }
+
+    /** First tank holding this fluid, else the first empty usable tank; -1 when none. */
+    public int tankFor(FluidStack stack) {
+        refresh();
+        int tank = findMatching(stack);
+        return tank >= 0 ? tank : findEmpty();
+    }
+
     /** True when some tank already holds this fluid. */
     public boolean containsFluid(FluidStack stack) {
         refresh();

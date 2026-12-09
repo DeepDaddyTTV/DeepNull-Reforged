@@ -35,9 +35,10 @@ final class ClientHeldNull {
 
     /** Selected hotbar Null if any, else the first hotbar Null; -1 when none. */
     static int findHotbarSlot(Inventory inventory) {
-        if (inventory.getItem(inventory.selected).getItem() instanceof DeepNullItem) return inventory.selected;
+        // DampNulls open their tank screen the same way (main line).
+        if (dev.deepdaddyttv.deepnullreforged.inventory.NullTransfers.isNull(inventory.getItem(inventory.selected))) return inventory.selected;
         for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
-            if (inventory.getItem(slot).getItem() instanceof DeepNullItem) return slot;
+            if (dev.deepdaddyttv.deepnullreforged.inventory.NullTransfers.isNull(inventory.getItem(slot))) return slot;
         }
         return -1;
     }

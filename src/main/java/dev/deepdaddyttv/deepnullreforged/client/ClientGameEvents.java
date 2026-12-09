@@ -53,7 +53,7 @@ public final class ClientGameEvents {
         }
 
         if (ClientKeys.OPEN_DEEP_NULL.consumeClick()) {
-            if (minecraft.screen instanceof DeepNullScreen) {
+            if (minecraft.screen instanceof DeepNullScreen || minecraft.screen instanceof DampNullScreen) {
                 minecraft.player.closeContainer();
             } else if (minecraft.screen == null) {
                 int slot = ClientHeldNull.findHotbarSlot(player.inventory);

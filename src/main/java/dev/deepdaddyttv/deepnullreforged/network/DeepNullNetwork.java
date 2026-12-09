@@ -32,8 +32,12 @@ public final class DeepNullNetwork {
                 ExtractionEditPacket::handle, Direction.TO_SERVER);
         CHANNEL.registerMessage(id++, ExtractionEditResultPacket.class, ExtractionEditResultPacket::encode, ExtractionEditResultPacket::decode,
                 ExtractionEditResultPacket::handle, Direction.TO_CLIENT);
-        CHANNEL.registerMessage(id, EnderUnlinkPacket.class, EnderUnlinkPacket::encode, EnderUnlinkPacket::decode,
+        CHANNEL.registerMessage(id++, EnderUnlinkPacket.class, EnderUnlinkPacket::encode, EnderUnlinkPacket::decode,
                 EnderUnlinkPacket::handle, Direction.TO_SERVER);
+        CHANNEL.registerMessage(id++, DampNullTankClickPacket.class, DampNullTankClickPacket::encode, DampNullTankClickPacket::decode,
+                DampNullTankClickPacket::handle, Direction.TO_SERVER);
+        CHANNEL.registerMessage(id, DampNullTanksPacket.class, DampNullTanksPacket::encode, DampNullTanksPacket::decode,
+                DampNullTanksPacket::handle, Direction.TO_CLIENT);
         CHANNEL.registerServerReceiver();
     }
 }
