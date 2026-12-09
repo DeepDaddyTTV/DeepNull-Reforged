@@ -156,6 +156,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private boolean extractionEditReady;
     private boolean extractionSliderDragging;
     private boolean suppressExtractionResponder;
+    private final ExtractionBoxEdits extractionBoxEdits = new ExtractionBoxEdits();
 
     public DeepNullScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -1478,7 +1479,12 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     private void onCustomExtractionAmountChanged(String value) {
-        if (suppressExtractionResponder || !extractionEditReady || value.isEmpty()
+        if (suppressExtractionResponder || !extractionEditReady) {
+            return;
+        }
+        // EditBox reports a value change on every cursor move, such as a click in the field, with the text unchanged.
+        // Only real edits count, or a Do not extract slot (shown as its capacity) would be saved as a typed amount.
+        if (!extractionBoxEdits.accept(value) || value.isEmpty()
                 || customExtractionSlot < 0 || customExtractionSlot >= menu.getStorageSlotCount()) {
             return;
         }
@@ -1535,6 +1541,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return;
         }
         String value = Integer.toString(Math.max(0, amount));
+        extractionBoxEdits.shown(value);
         if (value.equals(customExtractionBox.getValue())) {
             return;
         }
@@ -1853,8 +1860,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 }
                 if (customExtractionBox != null) {
                     customExtractionBox.active = true;
+                    suppressExtractionResponder = true;
                     customExtractionBox.setCursorPosition(0);
                     customExtractionBox.setHighlightPos(customExtractionBox.getValue().length());
+                    suppressExtractionResponder = false;
                 }
             }
             case UNDO -> {
