@@ -153,6 +153,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private boolean extractionEditReady;
     private boolean extractionSliderDragging;
     private boolean suppressExtractionResponder;
+    private final ExtractionBoxEdits extractionBoxEdits = new ExtractionBoxEdits();
 
     public DeepNullScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -783,6 +784,15 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 : DeepNullCountFormatter.formatCompact(stack.getCount());
     }
 
+    /**
+     * Depth for stored counts. On 1.19.2 a slot's item model draws at the item renderer's blit offset + 100, and up to
+     * 50 deeper for block models; vanilla draws stack counts at blit offset + 200, above both and above the
+     * durability bar. Draw ours at the same depth so the model never covers the digits.
+     */
+    static float storageCountDepth(float itemBlitOffset) {
+        return itemBlitOffset + 200.0F;
+    }
+
     public void renderStorageCountOverlay(GuiGraphics graphics, Slot slot, String overlay) {
         if (customExtractionBox != null && customExtractionBox.visible) {
             Rect2i popup = customExtractionPopupBounds();
@@ -796,8 +806,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int drawX = slot.x + 16 - Math.round(textWidth * scale) - 1;
         int drawY = slot.y + 16 - Math.round(font.lineHeight * scale);
         graphics.pose().pushPose();
-        // Item icons draw at z 150; vanilla stack counts sit at z 200. Match that so the icon never covers the count.
-        graphics.pose().translate(drawX, drawY, 200.0F);
+        graphics.pose().translate(drawX, drawY, storageCountDepth(itemRenderer.blitOffset));
         graphics.pose().scale(scale, scale, 1.0F);
         graphics.drawString(font, overlay, 0, 0, 0xFFFFFFFF, true);
         graphics.pose().popPose();
@@ -1364,6 +1373,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 || customExtractionSlot < 0 || customExtractionSlot >= menu.getStorageSlotCount()) {
             return;
         }
+        // A click in the field fires the responder with unchanged text; only real edits count.
+        if (!extractionBoxEdits.accept(value)) {
+            return;
+        }
         int parsed;
         try {
             parsed = Integer.parseInt(value);
@@ -1417,6 +1430,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return;
         }
         String value = Integer.toString(Math.max(0, amount));
+        extractionBoxEdits.shown(value);
         if (value.equals(customExtractionBox.getValue())) {
             return;
         }
@@ -1734,8 +1748,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 }
                 if (customExtractionBox != null) {
                     customExtractionBox.active = true;
+                    suppressExtractionResponder = true;
                     customExtractionBox.setCursorPosition(0);
                     customExtractionBox.setHighlightPos(customExtractionBox.getValue().length());
+                    suppressExtractionResponder = false;
                 }
             }
             case UNDO -> {
