@@ -69,15 +69,15 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
                 context.getPlayer().sendSystemMessage(
                         Component.translatable("upgrade.ender_upgrade.relink_warning").withStyle(ChatFormatting.GOLD));
             }
-            context.getPlayer().displayClientMessage(
+            // In chat, like main: the action bar message was easy to miss.
+            context.getPlayer().sendSystemMessage(
                     Component.translatable(
                             "upgrade.ender_upgrade.linked_message",
                             linkedTargetName(storedNullItem instanceof DampNullItem, storedNullItem.tier()),
                             dock.getBlockPos().getX(),
                             dock.getBlockPos().getY(),
                             dock.getBlockPos().getZ()
-                    ).withStyle(ChatFormatting.AQUA),
-                    true
+                    ).withStyle(ChatFormatting.AQUA)
             );
         }
         return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
