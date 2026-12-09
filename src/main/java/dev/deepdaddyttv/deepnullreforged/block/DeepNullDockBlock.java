@@ -129,6 +129,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
 
         if (dock.hasStoredDeepNull() && player.isShiftKeyDown() && UpgradeInstall.isUpgrade(stack)) {
             // Crouch right-click with an upgrade installs it in the docked Null instead of taking the Null out.
+            // An upgrade the Null can't take does nothing (Ryan: like Mekanism).
             if (!level.isClientSide()) {
                 if (UpgradeInstall.tryInstall(dock.getStoredDeepNull(), stack, level.registryAccess(), false)) {
                     dock.markStoredDeepNullChanged();
@@ -136,8 +137,6 @@ public class DeepNullDockBlock extends BaseEntityBlock {
                     if (!player.getAbilities().instabuild) {
                         stack.shrink(1);
                     }
-                } else {
-                    UpgradeInstall.tell(player, Component.translatable("message.deepnullreforged.upgrade_not_installed").withStyle(ChatFormatting.RED));
                 }
             }
             return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
