@@ -17,11 +17,15 @@ This page covers controls, transfer behavior, JEI, EMI and REI integration, and 
 - `Ctrl + Click`: cycle extraction mode
 - A slot keeps its extraction setting after it empties, so the next item put there gets the same setting
 - `P + Click`: cycle placement mode
+- `Delete + Click` (or the armed Clear chip): clear a slot. Clear destroys the items, so a prompt names what will be destroyed first; click **Destroy** or press `Enter` to clear, or **Cancel**, `Esc` or a click outside to keep it
+- Every way of taking items out leaves the slot's extraction limit behind, held or docked: clicking, `Shift + Click`, `Ctrl + Q` and number keys
+- Number keys (and the off-hand key) over a slot swap with that hotbar slot: you get what the slot can give, and the held item goes into the Null. If it can't all go in, nothing moves
+- Right-click with a Null in your main hand and an upgrade in your off-hand to install the upgrade, if the Upgrades screen would take it. An upgrade it can't take does nothing
 
 ## DampNull Controls
 
 - `Left Click`: select tank
-- `Shift + Left Click`: clear tank
+- `Shift + Left Click`: clear tank (asks to confirm first)
 - `Shift + Right Click`: transfer with compatible tanks when transfer is unlocked
 
 ## Transfer Lock
