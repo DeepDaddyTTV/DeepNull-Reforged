@@ -15,10 +15,15 @@ public class DampNullTanksPacket {
     final int selectedTank;
     final int outputMode;
     final int capacity;
+    // Mekanism gases per tank: id ("" for none) and amount.
+    final String[] gasIds;
+    final long[] gasAmounts;
 
-    public DampNullTanksPacket(int containerId, FluidStack[] tanks, int selectedTank, int outputMode, int capacity) {
+    public DampNullTanksPacket(int containerId, FluidStack[] tanks, String[] gasIds, long[] gasAmounts, int selectedTank, int outputMode, int capacity) {
         this.containerId = containerId;
         this.tanks = tanks;
+        this.gasIds = gasIds;
+        this.gasAmounts = gasAmounts;
         this.selectedTank = selectedTank;
         this.outputMode = outputMode;
         this.capacity = capacity;
@@ -28,6 +33,10 @@ public class DampNullTanksPacket {
         buffer.writeVarInt(message.containerId);
         buffer.writeVarInt(message.tanks.length);
         for (FluidStack tank : message.tanks) tank.writeToPacket(buffer);
+        for (int i = 0; i < message.tanks.length; i++) {
+            buffer.writeUtf(message.gasIds[i]);
+            buffer.writeVarLong(message.gasAmounts[i]);
+        }
         buffer.writeVarInt(message.selectedTank);
         buffer.writeVarInt(message.outputMode);
         buffer.writeVarInt(message.capacity);
@@ -37,7 +46,13 @@ public class DampNullTanksPacket {
         int containerId = buffer.readVarInt();
         FluidStack[] tanks = new FluidStack[Math.min(256, buffer.readVarInt())];
         for (int i = 0; i < tanks.length; i++) tanks[i] = FluidStack.readFromPacket(buffer);
-        return new DampNullTanksPacket(containerId, tanks, buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt());
+        String[] gasIds = new String[tanks.length];
+        long[] gasAmounts = new long[tanks.length];
+        for (int i = 0; i < tanks.length; i++) {
+            gasIds[i] = buffer.readUtf(256);
+            gasAmounts[i] = buffer.readVarLong();
+        }
+        return new DampNullTanksPacket(containerId, tanks, gasIds, gasAmounts, buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt());
     }
 
     public static void handle(final DampNullTanksPacket message, Supplier<NetworkEvent.Context> contextSupplier) {

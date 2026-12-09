@@ -132,6 +132,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "stoneworks/cobble becomes each monitored output up to the target; clay takes water, glass Auto-Smelting", this::stoneworksCycle);
         check(failures, "stoneworks/a docked Null makes clay from a DampNull docked in a touching dock", this::stoneworksDockedClay);
         check(failures, "bucket upgrade/stored buckets and fluid containers count as usable buckets, milk does not", this::bucketUpgradeTargets);
+        check(failures, "chemical upgrade/DampNull tanks hold a fluid or a Mekanism gas, never both, and gases save, swap, drain and clear", this::dampNullGasTanks);
         check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
         check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
         check(failures, "ender/crouch-click a dock with an Ender Upgrade links it instead of installing", this::enderDockCrouchLinks);
@@ -910,7 +911,10 @@ public final class OpenIssueRegressions implements IDataProvider {
                 "Deep Energy alone gave no energy storage");
         require(!DeepNullUpgrades.install(emerald, DeepNullUpgradeType.ENERGY), "shared energy slot took a second upgrade");
         java.util.List<DeepNullUpgradeType> damp = DeepNullUpgrades.visibleTypes(DeepNullTier.REDSTONE, true);
-        require(damp.equals(java.util.Arrays.asList(DeepNullUpgradeType.STONE_GENERATOR, DeepNullUpgradeType.SPONGE, DeepNullUpgradeType.ENDER)),
+        java.util.List<DeepNullUpgradeType> expectedDamp = dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismSupport.isLoaded()
+                ? java.util.Arrays.asList(DeepNullUpgradeType.STONE_GENERATOR, DeepNullUpgradeType.SPONGE, DeepNullUpgradeType.GAS, DeepNullUpgradeType.ENDER)
+                : java.util.Arrays.asList(DeepNullUpgradeType.STONE_GENERATOR, DeepNullUpgradeType.SPONGE, DeepNullUpgradeType.ENDER);
+        require(damp.equals(expectedDamp),
                 "DampNull upgrade slots were " + damp);
         require(!DeepNullUpgrades.visibleTypes(DeepNullTier.REDSTONE, false).contains(DeepNullUpgradeType.FILTER)
                 && DeepNullUpgrades.visibleTypes(DeepNullTier.DIAMOND, false).contains(DeepNullUpgradeType.ENERGY),
@@ -1339,6 +1343,38 @@ public final class OpenIssueRegressions implements IDataProvider {
         when(world.getBlockEntity(any(BlockPos.class))).thenReturn(null);
         require(!dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.runCycle(storage, null,
                 dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.nearbyDockWater(world, pos)), "clay was made with no DampNull nearby");
+    }
+
+    private void dampNullGasTanks() {
+        ItemStack bag = new ItemStack(ModContent.DAMP_NULLS[4].get());
+        DampNullFluidHandler handler = ((DampNullItem) bag.getItem()).createHandler(bag);
+        int capacity = handler.getTankCapacity(0);
+        require(handler.fillGas(0, "mekanism:hydrogen", 500, true) == 500, "gas fills an empty tank");
+        require("mekanism:hydrogen".equals(handler.gasIn(0)) && handler.gasAmount(0) == 500, "gas is stored");
+        require(handler.fill(new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.EXECUTE) == 1000, "water still fits");
+        require(handler.getFluidInTank(0).isEmpty() && handler.getFluidInTank(1).getAmount() == 1000, "water skips the gas tank");
+        require(handler.fillTank(0, new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.EXECUTE) == 0, "no fluid into a gas tank");
+        require(handler.fillGas(1, "mekanism:hydrogen", 100, false) == 0, "no gas into a fluid tank");
+        require(handler.fillGas(0, "mekanism:oxygen", 100, false) == 0, "no second gas in one tank");
+        require(handler.gasTankFor("mekanism:hydrogen") == 0 && handler.gasTankFor("mekanism:oxygen") == 2, "gas tank lookup");
+        require(handler.fillGas(0, "mekanism:hydrogen", Long.MAX_VALUE / 4, true) == capacity - 500, "gas stops at capacity");
+        DampNullFluidHandler reloaded = ((DampNullItem) bag.getItem()).createHandler(ItemStack.of(bag.save(new CompoundNBT())));
+        require(reloaded.gasAmount(0) == capacity && reloaded.getFluidInTank(1).getAmount() == 1000, "gases survive a save");
+        require(handler.swapTanks(0, 2) && handler.gasIn(0) == null && "mekanism:hydrogen".equals(handler.gasIn(2)), "gas tanks swap");
+        require(handler.drainGas(2, 200, true) == 200 && handler.gasAmount(2) == capacity - 200, "gas drains");
+        require(handler.clearTank(2) && handler.gasIn(2) == null, "clear empties a gas tank");
+        CompoundNBT channelStorage = new CompoundNBT();
+        net.minecraft.nbt.ListNBT gases = new net.minecraft.nbt.ListNBT();
+        CompoundNBT entry = new CompoundNBT();
+        entry.putString("Gas", "mekanism:hydrogen");
+        entry.putLong("Amount", 10);
+        gases.add(entry);
+        channelStorage.put("Gases", gases);
+        require(!dev.deepdaddyttv.deepnullreforged.inventory.EnderLink.isStorageEmpty(channelStorage), "an Ender channel holding gas is not empty");
+        require(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.supports(DeepNullTier.DIAMOND, true,
+                dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType.GAS)
+                == dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismSupport.isLoaded(), "Chemical Upgrade needs Mekanism");
+        if (dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismSupport.isLoaded()) MekanismGasRegression.run();
     }
 
     private void bucketUpgradeTargets() {

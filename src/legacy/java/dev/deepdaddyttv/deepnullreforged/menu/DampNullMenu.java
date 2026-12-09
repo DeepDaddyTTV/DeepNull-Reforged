@@ -51,6 +51,8 @@ public class DampNullMenu extends Container {
 
     // What the client shows, and what the server last sent.
     private FluidStack[] tanks = new FluidStack[0];
+    private String[] gasIds = new String[0];
+    private long[] gasAmounts = new long[0];
     private int selectedTank = -1;
     private int outputMode;
     private int capacity;
@@ -170,6 +172,15 @@ public class DampNullMenu extends Container {
         return tank >= 0 && tank < tanks.length ? tanks[tank] : FluidStack.EMPTY;
     }
 
+    /** The Mekanism gas id in a tank, or "" when it holds none. */
+    public String gasId(int tank) {
+        return tank >= 0 && tank < gasIds.length ? gasIds[tank] : "";
+    }
+
+    public long gasAmount(int tank) {
+        return tank >= 0 && tank < gasAmounts.length ? gasAmounts[tank] : 0L;
+    }
+
     public int selectedTank() {
         return selectedTank;
     }
@@ -190,8 +201,10 @@ public class DampNullMenu extends Container {
         return capacity;
     }
 
-    public void acceptTanks(FluidStack[] tanks, int selectedTank, int outputMode, int capacity) {
+    public void acceptTanks(FluidStack[] tanks, String[] gasIds, long[] gasAmounts, int selectedTank, int outputMode, int capacity) {
         this.tanks = tanks;
+        this.gasIds = gasIds;
+        this.gasAmounts = gasAmounts;
         this.selectedTank = selectedTank;
         this.outputMode = outputMode;
         this.capacity = capacity;
@@ -206,14 +219,21 @@ public class DampNullMenu extends Container {
         DampNullFluidHandler handler = handler();
         if (handler == null) return;
         FluidStack[] current = new FluidStack[handler.visibleTanks()];
-        for (int tank = 0; tank < current.length; tank++) current[tank] = handler.getFluidInTank(tank);
+        String[] gases = new String[current.length];
+        long[] amounts = new long[current.length];
+        for (int tank = 0; tank < current.length; tank++) {
+            current[tank] = handler.getFluidInTank(tank);
+            String gas = handler.gasIn(tank);
+            gases[tank] = gas == null ? "" : gas;
+            amounts[tank] = gas == null ? 0L : handler.gasAmount(tank);
+        }
         int selected = owner().getOrCreateTag().getInt(SELECTED_TANK_TAG);
         int mode = NullTransfers.outputMode(owner()).ordinal();
         int cap = tier.fluidCapacity();
-        if (sameTanks(current, tanks) && selected == selectedTank && mode == outputMode && cap == capacity) return;
-        acceptTanks(current, selected, mode, cap);
+        if (sameTanks(current, tanks) && java.util.Arrays.equals(gases, gasIds) && java.util.Arrays.equals(amounts, gasAmounts) && selected == selectedTank && mode == outputMode && cap == capacity) return;
+        acceptTanks(current, gases, amounts, selected, mode, cap);
         DeepNullNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> (ServerPlayerEntity) menuPlayer),
-                new DampNullTanksPacket(containerId, current, selected, mode, cap));
+                new DampNullTanksPacket(containerId, current, gases, amounts, selected, mode, cap));
     }
 
     private static boolean sameTanks(FluidStack[] first, FluidStack[] second) {

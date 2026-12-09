@@ -310,7 +310,29 @@ public class DampNullScreen extends ContainerScreen<DampNullMenu> {
         for (int tank = 0; tank < visibleTankCount(); tank++) {
             FluidStack fluid = menu.tank(tank);
             if (!fluid.isEmpty()) renderFluid(matrix, tankWindows().get(tank), fluid, capacity);
+            else if (!menu.gasId(tank).isEmpty()) renderGas(matrix, tankWindows().get(tank), menu.gasId(tank), menu.gasAmount(tank), capacity);
         }
+    }
+
+    // Mekanism gas (Chemical Upgrade): drawn like a fluid with the gas's own texture and tint.
+    private void renderGas(MatrixStack matrix, int[] window, String gas, long amount, int capacity) {
+        ResourceLocation icon = dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismSupport.gasIcon(gas);
+        if (icon == null) return;
+        TextureAtlasSprite sprite = minecraft.getTextureAtlas(PlayerContainer.BLOCK_ATLAS).apply(icon);
+        int color = dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismSupport.gasTint(gas);
+        int x = leftPos + window[0] + TANK_FILL_INSET_X;
+        int width = Math.max(1, window[2] - TANK_FILL_INSET_X * 2);
+        int height = Math.max(1, window[3] - TANK_FILL_INSET_Y * 2);
+        float fraction = menu.getTier().creative() ? 1.0F : Math.min(1.0F, amount / (float) capacity);
+        int fillHeight = Math.max(1, Math.round(height * fraction));
+        int y = topPos + window[1] + TANK_FILL_INSET_Y + (height - fillHeight);
+        minecraft.getTextureManager().bind(PlayerContainer.BLOCK_ATLAS);
+        RenderSystem.enableBlend();
+        RenderSystem.color4f(((color >> 16) & 0xFF) / 255.0F, ((color >> 8) & 0xFF) / 255.0F, (color & 0xFF) / 255.0F, 1.0F);
+        for (int offset = 0; offset < fillHeight; offset += 16) {
+            blit(matrix, x, y + offset, getBlitOffset(), width, Math.min(16, fillHeight - offset), sprite);
+        }
+        RenderSystem.color4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     private void renderFluid(MatrixStack matrix, int[] window, FluidStack fluid, int capacity) {
@@ -338,7 +360,13 @@ public class DampNullScreen extends ContainerScreen<DampNullMenu> {
     private List<ITextComponent> tankTooltip(int tank) {
         FluidStack fluid = menu.tank(tank);
         List<ITextComponent> lines = new ArrayList<>();
-        if (fluid.isEmpty()) {
+        String gas = menu.gasId(tank);
+        if (fluid.isEmpty() && !gas.isEmpty()) {
+            lines.add(dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismSupport.gasName(gas));
+            lines.add(new TranslationTextComponent("dn.amount.desc").append(": ").append(menu.getTier().creative()
+                    ? new TranslationTextComponent("dn.infinite.desc") : new StringTextComponent(menu.gasAmount(tank) + " mB")));
+            lines.add(new TranslationTextComponent("dn.capacity.desc").append(": ").append(capacityText()));
+        } else if (fluid.isEmpty()) {
             lines.add(new TranslationTextComponent("dn.empty.desc"));
             lines.add(new TranslationTextComponent("dn.capacity.desc").append(": ").append(capacityText()));
             lines.add(new TranslationTextComponent("dn.fluid_empty_hint.desc"));

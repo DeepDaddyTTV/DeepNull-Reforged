@@ -74,11 +74,21 @@ public final class NullTransfers {
         TransferDirectionMode direction = directionMode(stack);
         if (stack.getItem() instanceof DampNullItem) {
             IFluidHandler target = capability(tile, CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, context.getClickedFace());
-            if (target == null) return ActionResultType.PASS;
+            boolean hasGas = dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismSupport.isEnabled()
+                    && capability(tile, dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismSupport.gasCapability(), context.getClickedFace()) != null;
+            if (target == null && !hasGas) return ActionResultType.PASS;
             if (context.getLevel().isClientSide) return ActionResultType.SUCCESS;
             DampNullFluidHandler storage = ((DampNullItem) stack.getItem()).createHandler(stack);
-            boolean moved = direction.allowsInsert() && fluidsToTarget(storage, target, outputMode(stack));
-            if (!moved && direction.allowsExtract()) moved = fluidsFromTargetMatching(storage, target);
+            boolean moved = false;
+            if (target != null) {
+                moved = direction.allowsInsert() && fluidsToTarget(storage, target, outputMode(stack));
+                if (!moved && direction.allowsExtract()) moved = fluidsFromTargetMatching(storage, target);
+            }
+            // Mekanism gases move the same way, with the same output and direction modes.
+            if (!moved && hasGas) {
+                moved = dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismSupport.shiftTransfer(tile, context.getClickedFace(),
+                        stack, storage, direction, outputMode(stack)) > 0;
+            }
             return moved ? ActionResultType.CONSUME : ActionResultType.FAIL;
         }
         IItemHandler target = capability(tile, CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, context.getClickedFace());

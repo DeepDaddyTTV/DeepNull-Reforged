@@ -59,12 +59,15 @@ public class DampNullItem extends Item {
     @Override
     public ICapabilityProvider initCapabilities(final ItemStack stack, @Nullable CompoundNBT nbt) {
         final LazyOptional<DampNullFluidHandler> handler = LazyOptional.of(() -> new DampNullFluidHandler(stack, tier));
+        final LazyOptional<Object> gasHandler = LazyOptional.of(() -> dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismSupport
+                .createGasHandler(() -> stack, () -> { }));
         return new ICapabilityProvider() {
             @Nonnull
             @Override
             public <T> LazyOptional<T> getCapability(@Nonnull Capability<T> capability, @Nullable Direction side) {
                 if (capability == CapabilityFluidHandler.FLUID_HANDLER_ITEM_CAPABILITY
                         || capability == CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY) return handler.cast();
+                if (dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismSupport.isGasCapability(capability)) return gasHandler.cast();
                 return LazyOptional.empty();
             }
         };
@@ -168,6 +171,14 @@ public class DampNullItem extends Item {
             FluidStack fluid = handler.getFluidInTank(tank);
             if (!fluid.isEmpty()) {
                 tooltip.add(new TranslationTextComponent("dn.fluid.desc").append(": ").append(fluid.getDisplayName()).withStyle(TextFormatting.GRAY));
+                break;
+            }
+        }
+        for (int tank = 0; tank < handler.getTanks(); tank++) {
+            String gas = handler.gasIn(tank);
+            if (gas != null) {
+                tooltip.add(new TranslationTextComponent("dn.chemical.desc").append(": ")
+                        .append(dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismSupport.gasName(gas)).withStyle(TextFormatting.GRAY));
                 break;
             }
         }

@@ -74,6 +74,7 @@ public final class DeepNullConfig {
     private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_COMPRESSION;
     private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_STONE_GENERATOR;
     private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_STONEWORKS;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_CHEMICAL_STORAGE;
     private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_OBSIDIAN_GENERATOR;
     private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_SPONGE_UPGRADE;
     private static final ForgeConfigSpec.BooleanValue SERVER_VOID_FULL_ITEMS_ON_PICKUP;
@@ -111,6 +112,7 @@ public final class DeepNullConfig {
     private static volatile boolean serverEnableCompression = true;
     private static volatile boolean serverEnableStoneGenerator = true;
     private static volatile boolean serverEnableStoneworks = true;
+    private static volatile boolean serverEnableChemicalStorage = true;
     private static volatile boolean serverEnableObsidianGenerator = true;
     private static volatile boolean serverEnableSpongeUpgrade = true;
     private static volatile boolean serverVoidFullItemsOnPickup = true;
@@ -185,6 +187,8 @@ public final class DeepNullConfig {
                 .define("enableStoneGenerator", true);
         SERVER_ENABLE_STONEWORKS = server.comment("Enable Stoneworks Upgrade behavior.")
                 .define("enableStoneworks", true);
+        SERVER_ENABLE_CHEMICAL_STORAGE = server.comment("Enable Mekanism chemical storage and transfer when Mekanism is installed.")
+                .define("enableChemicalStorage", true);
         SERVER_ENABLE_OBSIDIAN_GENERATOR = server.comment("Enable DampNull Obsidian Generator behavior.")
                 .define("enableObsidianGenerator", true);
         SERVER_ENABLE_SPONGE_UPGRADE = server.comment("Enable DampNull Sponge Upgrade behavior.")
@@ -272,6 +276,7 @@ public final class DeepNullConfig {
     public static boolean isCompressionEnabled() { return serverEnableCompression; }
     public static boolean isStoneGeneratorEnabled() { return serverEnableStoneGenerator; }
     public static boolean isStoneworksEnabled() { return serverEnableStoneworks; }
+    public static boolean isChemicalStorageEnabled() { return serverEnableChemicalStorage; }
     public static boolean isObsidianGeneratorEnabled() { return serverEnableObsidianGenerator; }
     public static boolean isSpongeUpgradeEnabled() { return serverEnableSpongeUpgrade; }
     public static boolean voidFullItemsOnPickup() { return serverVoidFullItemsOnPickup; }
@@ -321,6 +326,7 @@ public final class DeepNullConfig {
         serverEnableCompression = SERVER_ENABLE_COMPRESSION.get();
         serverEnableStoneGenerator = SERVER_ENABLE_STONE_GENERATOR.get();
         serverEnableStoneworks = SERVER_ENABLE_STONEWORKS.get();
+        serverEnableChemicalStorage = SERVER_ENABLE_CHEMICAL_STORAGE.get();
         serverEnableObsidianGenerator = SERVER_ENABLE_OBSIDIAN_GENERATOR.get();
         serverEnableSpongeUpgrade = SERVER_ENABLE_SPONGE_UPGRADE.get();
         serverVoidFullItemsOnPickup = SERVER_VOID_FULL_ITEMS_ON_PICKUP.get();
