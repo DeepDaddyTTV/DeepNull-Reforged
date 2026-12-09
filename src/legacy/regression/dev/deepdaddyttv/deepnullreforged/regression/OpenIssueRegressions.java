@@ -133,6 +133,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "stoneworks/a docked Null makes clay from a DampNull docked in a touching dock", this::stoneworksDockedClay);
         check(failures, "bucket upgrade/stored buckets and fluid containers count as usable buckets, milk does not", this::bucketUpgradeTargets);
         check(failures, "chemical upgrade/DampNull tanks hold a fluid or a Mekanism gas, never both, and gases save, swap, drain and clear", this::dampNullGasTanks);
+        check(failures, "pickup/a nearly full Null with voiding off takes what fits and the inventory gets only the rest (no dupe)", this::pickupNoDupe);
         check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
         check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
         check(failures, "ender/crouch-click a dock with an Ender Upgrade links it instead of installing", this::enderDockCrouchLinks);
@@ -236,6 +237,37 @@ public final class OpenIssueRegressions implements IDataProvider {
         require(event.isCanceled() && handler.getStackInSlot(0).getCount() == 192, "matching pickup failed");
         verify(entity).remove();
     }
+    private void pickupNoDupe() {
+        PlayerEntity player = player();
+        World world = mock(World.class);
+        player.level = world;
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[0].get());
+        player.inventory.setItem(0, bag);
+        DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        int limit = handler.getSlotLimit(0);
+        handler.insertItem(0, new ItemStack(Items.COBBLESTONE, limit - 12), false);
+        // The real pickup path: ItemEntity.playerTouch fires the pickup event, then adds its own stack.
+        ItemEntity pickup = new ItemEntity(world, 0.0D, 0.0D, 0.0D, new ItemStack(Items.COBBLESTONE, 20));
+        pickup.setNoPickUpDelay();
+        // Data runs stop before Forge starts its event bus; start it so the real pickup event reaches the handler.
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.start();
+        Object voidBefore = staticField("serverVoidFullItemsOnPickup");
+        setConfig("serverVoidFullItemsOnPickup", false);
+        try {
+            pickup.playerTouch(player);
+        } finally {
+            setConfig("serverVoidFullItemsOnPickup", voidBefore);
+        }
+        DeepNullItemHandler after = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        require(after.getStackInSlot(0).getCount() == limit, "the Null did not fill to its limit: " + after.getStackInSlot(0).getCount());
+        int carried = 0;
+        for (int slot = 0; slot < player.inventory.getContainerSize(); slot++) {
+            ItemStack stack = player.inventory.getItem(slot);
+            if (stack.getItem() == Items.COBBLESTONE) carried += stack.getCount();
+        }
+        require(carried == 8, "the inventory got " + carried + " cobblestone, expected the 8 that didn't fit");
+        require(pickup.removed, "the item entity stayed on the ground");
+    }
     private static Object staticField(String name) {
         try { Field f = DeepNullConfig.class.getDeclaredField(name); f.setAccessible(true); return f.get(null); }
         catch (ReflectiveOperationException e) { throw new AssertionError(e); }
@@ -276,7 +308,8 @@ public final class OpenIssueRegressions implements IDataProvider {
                 DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
                 handler.insertItem(0, new ItemStack(Items.CLAY, 100), false);
                 ItemEntity entity = mock(ItemEntity.class);
-                when(entity.getItem()).thenReturn(new ItemStack(Items.CLAY, 64));
+                ItemStack ground = new ItemStack(Items.CLAY, 64);
+                when(entity.getItem()).thenReturn(ground);
                 net.minecraftforge.event.entity.player.EntityItemPickupEvent event =
                         new net.minecraftforge.event.entity.player.EntityItemPickupEvent(player, entity);
                 new dev.deepdaddyttv.deepnullreforged.DeepNullEvents().onPickup(event);
@@ -285,9 +318,9 @@ public final class OpenIssueRegressions implements IDataProvider {
                     require(!event.isCanceled() && stored == 100, "disabled pickup still collected");
                 } else if (mode == 1) {
                     require(!event.isCanceled() && stored == 128, "full Null without voiding did not leave overflow");
-                    ArgumentCaptor<ItemStack> left = ArgumentCaptor.forClass(ItemStack.class);
-                    verify(entity).setItem(left.capture());
-                    require(left.getValue().getCount() == 36, "wrong overflow left on ground");
+                    // The entity's own stack shrinks in place: vanilla adds that same stack after the event.
+                    require(ground.getCount() == 36, "wrong overflow left on ground");
+                    verify(entity, never()).setItem(any());
                 } else {
                     require(event.isCanceled() && stored == 128, "voiding pickup did not absorb overflow");
                     verify(entity).remove();

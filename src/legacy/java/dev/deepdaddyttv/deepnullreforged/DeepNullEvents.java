@@ -60,7 +60,10 @@ public class DeepNullEvents {
             entity.remove();
             event.setCanceled(true);
         } else if (remainder.getCount() != incoming.getCount()) {
-            entity.setItem(remainder);
+            // Vanilla's playerTouch already holds this stack and adds it to the inventory after the event, so
+            // shrink it in place. Replacing it with setItem left vanilla adding the full stack (dupe).
+            // Every remainder here is the incoming item, so only the count changes.
+            incoming.setCount(remainder.getCount());
         }
     }
 
