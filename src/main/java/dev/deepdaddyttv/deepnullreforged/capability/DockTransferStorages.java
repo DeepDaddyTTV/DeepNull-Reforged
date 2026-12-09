@@ -297,7 +297,8 @@ public final class DockTransferStorages {
         public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction) {
             DeepNullInventory inventory = inventory();
             int millibuckets = clampInt(maxAmount / DROPLETS_PER_MB);
-            if (!dock.isAutoExportEnabled() || inventory == null || millibuckets <= 0 || !representable(resource)) {
+            // Pipes and tanks may always drain a docked DampNull; Auto-Export only decides whether the dock pushes.
+            if (inventory == null || millibuckets <= 0 || !representable(resource)) {
                 return 0;
             }
             FluidStack existing = inventory.getFluidInSlot(slot);
@@ -362,7 +363,8 @@ public final class DockTransferStorages {
         @Override
         public long extract(long maxAmount, TransactionContext transaction) {
             DeepNullInventory inventory = inventory();
-            if (!dock.isAutoExportEnabled() || inventory == null || maxAmount <= 0) {
+            // Machines may always draw energy from a docked Null; Auto-Export only turns on the dock's own push.
+            if (inventory == null || maxAmount <= 0) {
                 return 0;
             }
             int available = inventory.extractEnergy(clampInt(maxAmount), true);
@@ -376,7 +378,7 @@ public final class DockTransferStorages {
 
         @Override
         public boolean supportsExtraction() {
-            return dock.isAutoExportEnabled();
+            return true;
         }
 
         @Override

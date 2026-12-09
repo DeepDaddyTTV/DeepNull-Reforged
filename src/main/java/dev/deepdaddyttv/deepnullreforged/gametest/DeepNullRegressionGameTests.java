@@ -807,7 +807,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         var storage = net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(helper.getLevel(), absoluteDockPos, net.minecraft.core.Direction.UP);
         helper.assertTrue(storage instanceof dev.deepdaddyttv.deepnullreforged.compat.transfer.SlottedStorage<?>, "Dock item storage should be slotted");
         var slot = ((dev.deepdaddyttv.deepnullreforged.compat.transfer.SlottedStorage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>) storage).getSlot(0);
-        helper.assertValueEqual(slot.getAmount(), 100L, "Dock item storage should expose the full stored count");
+        helper.assertValueEqual(slot.getAmount(), 99L, "Dock item storage exposes large counts, minus the Keep 1 it holds back");
         helper.assertValueEqual(slot.getCapacity(), (long) inventory.getSlotLimit(0), "Dock item storage should report the DeepNull slot limit");
 
         var cobble = net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(Items.COBBLESTONE);
@@ -1051,7 +1051,8 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
             return;
         }
         defaultInventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 20));
-        dock.setAutoExportEnabled(true);
+        helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export is off by default");
+        // Auto-Export is the dock pushing out on its own; pulling works either way.
 
         IItemHandler dockHandler = dock.getAutomationHandler(null);
         ItemStack keepOneExtracted = dockHandler.extractItem(0, 64, false);
@@ -1074,7 +1075,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
-    public static void hopper_under_an_auto_export_dock_respects_extraction_settings(GameTestHelper helper) {
+    public static void hopper_pulls_from_a_dock_with_auto_export_off_and_respects_extraction_settings(GameTestHelper helper) {
         BlockPos dockPos = new BlockPos(1, 2, 1);
         BlockPos hopperPos = new BlockPos(1, 1, 1);
         helper.setBlock(hopperPos, Blocks.HOPPER);
@@ -1086,7 +1087,8 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         docked.setStackInSlot(1, new ItemStack(Items.DIRT, 3));
         docked.setStackInSlot(2, new ItemStack(Items.SAND, 2));
         docked.setExtractionMode(2, ItemExtractionMode.KEEP_ALL);
-        dock.setAutoExportEnabled(true);
+        // Auto-Export stays off: a hopper pulling from the dock doesn't need it.
+        helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export is off");
 
         helper.runAfterDelay(120, () -> {
             DeepNullInventory after = dock.createInventory();
@@ -1826,7 +1828,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
-    public static void dock_automation_extraction_requires_auto_export(GameTestHelper helper) {
+    public static void dock_automation_drains_and_fills_with_auto_export_off(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
         helper.setBlock(relativeDockPos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -1837,10 +1839,10 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         var water = net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(Fluids.WATER);
         var storage = net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.find(helper.getLevel(), absoluteDockPos, Direction.NORTH);
         try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
-            helper.assertValueEqual(storage.extract(water, net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET, transaction), 0L,
-                    "Automation must not drain a dock while Auto-Export is off");
+            helper.assertValueEqual(storage.extract(water, net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET, transaction),
+                    net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET, "A pipe drains a docked DampNull with Auto-Export off");
             helper.assertTrue(storage.insert(water, net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET, transaction) > 0,
-                    "Automation may still fill a dock while Auto-Export is off");
+                    "Automation fills a dock with Auto-Export off");
         }
         helper.succeed();
     }

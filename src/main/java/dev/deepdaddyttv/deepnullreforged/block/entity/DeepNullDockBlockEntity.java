@@ -590,7 +590,15 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (inventory.isFluidOnly()) {
                 return ItemStack.EMPTY;
             }
-            return inventory.getStackInSlot(slot).copy();
+            ItemStack stored = inventory.getStackInSlot(slot);
+            // The networkedStorageCompatibility server option turns this off to show the full stored amount.
+            if (!DeepNullConfig.networkedStorageCompatibility()) {
+                return stored.copy();
+            }
+            // Storage grids (AE2) and hoppers see only what they could take out: the stored amount minus what the
+            // slot's extraction setting keeps. 64 cobblestone on Keep 1 shows as 63.
+            int extractable = stored.isEmpty() ? 0 : inventory.getExtractableAmount(slot);
+            return extractable <= 0 ? ItemStack.EMPTY : stored.copyWithCount(extractable);
         }
 
         @Override
@@ -631,10 +639,8 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            // Automation may only pull from a dock once Auto-Export is turned on.
-            if (!dock.autoExportEnabled) {
-                return ItemStack.EMPTY;
-            }
+            // Hoppers, pipes and storage buses may always pull, whatever Auto-Export says, but only what each
+            // slot's extraction setting and the Null's filters allow. Auto-Export is the dock pushing out itself.
             DeepNullInventory inventory = dock.automationInventory();
             if (inventory == null) {
                 return ItemStack.EMPTY;
@@ -693,7 +699,17 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (inventory.isFluidOnly()) {
                 return;
             }
-            inventory.setStackInSlot(slot, stack);
+            // getStackInSlot hides what the extraction setting keeps, so a caller that reads, changes and writes
+            // back a slot works on the visible part only. Keep the hidden part when writing.
+            ItemStack stored = inventory.getStackInSlot(slot);
+            int hidden = stored.isEmpty() ? 0 : stored.getCount() - getStackInSlot(slot).getCount();
+            if (hidden <= 0) {
+                inventory.setStackInSlot(slot, stack);
+            } else if (stack.isEmpty()) {
+                inventory.setStackInSlot(slot, stored.copyWithCount(hidden));
+            } else if (ItemStack.isSameItemSameTags(stack, stored)) {
+                inventory.setStackInSlot(slot, stack.copyWithCount(stack.getCount() + hidden));
+            }
         }
     }
 }

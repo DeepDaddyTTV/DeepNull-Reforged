@@ -1,9 +1,12 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
+
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
@@ -110,6 +113,74 @@ public final class AutomationTransferGameTests {
             tx.commit();
         }
         helper.assertValueEqual(water(dock.createInventory()), BUCKET * 3, "A committed fill reaches the channel");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void storage_grids_see_the_dock_stored_amount_minus_keep_and_can_pull_with_auto_export_off(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        DeepNullInventory docked = dock.createInventory();
+        docked.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        docked.setStackInSlot(1, new ItemStack(Items.DIRT, 64));
+        docked.setExtractionMode(1, ItemExtractionMode.KEEP_16);
+        docked.setStackInSlot(2, new ItemStack(Items.SAND, 64));
+        docked.setExtractionMode(2, ItemExtractionMode.KEEP_ALL);
+        docked.setStackInSlot(3, new ItemStack(Items.GRAVEL, 1));
+        helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export is off");
+
+        var items = (SlottedStorage<ItemVariant>) ItemStorage.SIDED.find(helper.getLevel(), helper.absolutePos(DOCK), null);
+        helper.assertValueEqual(items.getSlot(0).getAmount(), 63L, "64 cobblestone on Keep 1 shows as 63");
+        helper.assertValueEqual(items.getSlot(1).getAmount(), 48L, "64 dirt on Keep 16 shows as 48");
+        helper.assertTrue(items.getSlot(2).isResourceBlank(), "Keep All shows nothing to take");
+        helper.assertTrue(items.getSlot(3).isResourceBlank(), "A single kept gravel shows nothing to take");
+        helper.assertTrue(items.getSlot(3).getCapacity() > 0, "A slot holding only kept items still reports its capacity");
+
+        try (var tx = Transaction.openOuter()) {
+            helper.assertValueEqual(items.extract(ItemVariant.of(Items.COBBLESTONE), 100, tx), 63L, "A storage bus pulls everything it was shown");
+            helper.assertValueEqual(items.extract(ItemVariant.of(Items.SAND), 10, tx), 0L, "Keep All gives nothing");
+            tx.commit();
+        }
+        DeepNullInventory after = dock.createInventory();
+        helper.assertValueEqual(after.getStackInSlot(0).getCount(), 1, "Keep 1 leaves one cobblestone");
+        helper.assertValueEqual(after.getStackInSlot(2).getCount(), 64, "The sand stays");
+
+        // Inserting through the reduced view still adds to the real stack.
+        try (var tx = Transaction.openOuter()) {
+            helper.assertValueEqual(items.insert(ItemVariant.of(Items.COBBLESTONE), 5, tx), 5L, "Cobblestone goes back in");
+            tx.commit();
+        }
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 6, "The kept cobblestone is still there");
+        helper.assertValueEqual(items.getSlot(0).getAmount(), 5L, "Six stored on Keep 1 shows as five");
+
+        // Writing a slot back through the automation handler keeps the hidden part.
+        var handler = (net.neoforged.neoforge.items.IItemHandlerModifiable) dock.getAutomationHandler(null);
+        handler.setStackInSlot(0, ItemStack.EMPTY);
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 1, "Clearing the visible part leaves the kept one");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void networked_storage_compatibility_off_shows_the_full_stored_amount(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        DeepNullInventory docked = dock.createInventory();
+        docked.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        docked.setStackInSlot(1, new ItemStack(Items.GRAVEL, 1));
+        var items = (SlottedStorage<ItemVariant>) ItemStorage.SIDED.find(helper.getLevel(), helper.absolutePos(DOCK), null);
+        helper.assertTrue(DeepNullConfig.networkedStorageCompatibility(), "The option is on by default");
+        DeepNullConfig.setNetworkedStorageCompatibilityForTests(false);
+        try {
+            helper.assertValueEqual(items.getSlot(0).getAmount(), 64L, "With the option off, 64 cobblestone on Keep 1 shows as 64");
+            helper.assertValueEqual(items.getSlot(1).getAmount(), 1L, "With the option off, the kept gravel is listed");
+            try (var tx = Transaction.openOuter()) {
+                helper.assertValueEqual(items.extract(ItemVariant.of(Items.COBBLESTONE), 100, tx), 63L, "Keep 1 still holds one back");
+                helper.assertValueEqual(items.extract(ItemVariant.of(Items.GRAVEL), 1, tx), 0L, "The kept gravel stays");
+                tx.commit();
+            }
+        } finally {
+            DeepNullConfig.setNetworkedStorageCompatibilityForTests(true);
+        }
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 1, "One cobblestone is left");
+        helper.assertTrue(items.getSlot(0).isResourceBlank(), "With the option back on, the kept cobblestone is hidden");
         helper.succeed();
     }
 
