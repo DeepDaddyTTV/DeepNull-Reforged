@@ -132,6 +132,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "filter/whitelist, blacklist and presets decide what enters; the auto-smelt filter decides what smelts", this::filterUpgrade);
         check(failures, "stoneworks/cobble becomes each monitored output up to the target; clay takes water, glass Auto-Smelting", this::stoneworksCycle);
         check(failures, "stoneworks/a docked Null makes clay from a DampNull docked in a touching dock", this::stoneworksDockedClay);
+        check(failures, "bucket upgrade/stored buckets and fluid containers count as usable buckets, milk does not", this::bucketUpgradeTargets);
         check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
         check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
         check(failures, "ender/crouch-click a dock with an Ender Upgrade links it instead of installing", this::enderDockCrouchLinks);
@@ -1283,6 +1284,13 @@ public final class OpenIssueRegressions implements ModInitializer {
         when(player.getOffhandItem()).thenReturn(sponge);
         require(dev.deepdaddyttv.deepnullreforged.DeepNullEvents.installOffhandUpgrade(player) && sponge.getCount() == 1, "a DeepNull took a Sponge Upgrade, or the click opened the Null");
         require(!DeepNullUpgrades.has(held, DeepNullUpgradeType.SPONGE), "the Sponge Upgrade was installed");
+    }
+
+    private void bucketUpgradeTargets() {
+        require(DeepNullItem.isStoredBucket(new ItemStack(Items.BUCKET, 16)) && DeepNullItem.isStoredBucket(new ItemStack(Items.WATER_BUCKET))
+                && DeepNullItem.isStoredBucket(new ItemStack(Items.LAVA_BUCKET)), "a bucket was not usable through the Bucket Upgrade");
+        require(!DeepNullItem.isStoredBucket(new ItemStack(Items.MILK_BUCKET)) && !DeepNullItem.isStoredBucket(new ItemStack(Items.COBBLESTONE)),
+                "milk or a block counted as a bucket");
     }
 
     private void dockCrouchInstallsUpgrade() {
