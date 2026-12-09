@@ -127,7 +127,7 @@ public final class FluidUtil {
             if (!level.setBlock(pos, fluid.defaultFluidState().createLegacyBlock(), 11)) return false;
         }
         source.drain(drained, IFluidHandler.FluidAction.EXECUTE);
-        SoundEvent sound = fluid.is(FluidTags.LAVA) ? SoundEvents.BUCKET_EMPTY_LAVA : SoundEvents.BUCKET_EMPTY;
+        SoundEvent sound = isLava(fluid) ? SoundEvents.BUCKET_EMPTY_LAVA : SoundEvents.BUCKET_EMPTY;
         level.playSound(null, pos, sound, SoundSource.BLOCKS, 1.0F, 1.0F);
         return true;
     }
