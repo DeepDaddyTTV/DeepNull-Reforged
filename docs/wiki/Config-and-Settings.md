@@ -32,6 +32,7 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `defaultAutoFeedingEnabled` | Sets the starting Auto-Feeding state when that upgrade is installed. |
 | `defaultAutoSmeltingEnabled` | Sets the starting Auto-Smelting state when that upgrade is installed. |
 | `defaultStoneworksAmount` | Sets the initial Stoneworks monitor value for new DeepNulls. |
+| `enableJeiCraftingTransfer` | Lets JEI's transfer button fill crafting grids from carried DeepNulls. Turn it off to leave crafting grids to JEI's own transfer, for example when it misbehaves with modded crafting tables. Takes effect the next time you join a world; the Null Workbench keeps its own transfer either way. |
 
 ## Server Feature Toggles
 
