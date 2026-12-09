@@ -319,11 +319,53 @@ public class DeepNullMenu extends Container {
                 if (!dropped.isEmpty()) player.drop(dropped, true);
                 return ItemStack.EMPTY;
             }
-            if (clickType == ClickType.SWAP || clickType == ClickType.QUICK_CRAFT || clickType == ClickType.PICKUP_ALL) {
+            if (clickType == ClickType.SWAP) {
+                swapWithHotbar(slotId, button, player);
+                return ItemStack.EMPTY;
+            }
+            if (clickType == ClickType.QUICK_CRAFT || clickType == ClickType.PICKUP_ALL) {
                 return ItemStack.EMPTY;
             }
         }
         return super.clicked(slotId, button, clickType, player);
+    }
+
+    /**
+     * Number keys (and the off-hand key) over a storage slot, docked or held (main line). The player gets what the
+     * slot can give past its keep amount, and the item they held goes into the Null; if it can't all go in, nothing
+     * moves. The open Null itself is never moved.
+     */
+    private void swapWithHotbar(int slotId, int button, PlayerEntity player) {
+        PlayerInventory inventory = player.inventory;
+        if (button != 40 && (button < 0 || button >= 9)) return;
+        if (dockPos == null && button == (hand == Hand.OFF_HAND ? 40 : inventory.selected)) return;
+        ItemStack held = inventory.getItem(button);
+        ItemStack out = handler.getExtractableStackInSlot(slotId);
+        if (held.isEmpty()) {
+            if (out.isEmpty()) return;
+            inventory.setItem(button, handler.extractItem(slotId, out.getCount(), false));
+        } else if (out.isEmpty()) {
+            if (!handler.getStackInSlot(slotId).isEmpty()) return;
+            inventory.setItem(button, handler.insertItem(slotId, held.copy(), false));
+        } else {
+            if (ItemStack.isSame(held, out) && ItemStack.tagMatches(held, out)) return;
+            if (!fitsInNull(held)) return;
+            ItemStack taken = handler.extractItem(slotId, out.getCount(), false);
+            handler.insertMatching(held.copy(), true);
+            inventory.setItem(button, taken);
+        }
+        broadcastChanges();
+    }
+
+    private boolean fitsInNull(ItemStack stack) {
+        ItemStack remainder = stack.copy();
+        for (int pass = 0; pass < 2 && !remainder.isEmpty(); pass++) {
+            for (int i = 0; i < handler.getSlots() && !remainder.isEmpty(); i++) {
+                if (handler.getStackInSlot(i).isEmpty() == (pass == 0)) continue;
+                remainder = handler.insertItem(i, remainder, true);
+            }
+        }
+        return remainder.isEmpty();
     }
 
     @Override
