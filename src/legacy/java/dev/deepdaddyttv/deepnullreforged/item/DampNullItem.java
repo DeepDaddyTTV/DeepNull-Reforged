@@ -94,7 +94,7 @@ public class DampNullItem extends Item {
 
     /**
      * Right-click on a block that has no fluid storage (main line): an aimed fluid source is left to {@link #use} for
-     * pickup, otherwise the selected tank places into the clicked block, or the block on the clicked face.
+     * pickup, otherwise the selected tank places like a bucket: into a waterloggable clicked block, else on its face.
      */
     private ActionResultType useStoredFluid(ItemUseContext context, PlayerEntity player) {
         World world = context.getLevel();
@@ -115,8 +115,14 @@ public class DampNullItem extends Item {
         if (sponge && absorbSources(world, context.getClickedPos(), handler) > 0) return ActionResultType.CONSUME;
         if (selected.isEmpty()) return ActionResultType.PASS;
         net.minecraft.util.math.BlockPos clicked = context.getClickedPos();
-        if (FluidUtil.tryPlaceFluid(player, world, context.getHand(), clicked, handler, selected)
-                || FluidUtil.tryPlaceFluid(player, world, context.getHand(), clicked.relative(context.getClickedFace()), handler, selected)) {
+        // Place like a vanilla bucket: into the clicked block only when it can hold the fluid (a waterloggable
+        // block), otherwise on the clicked face. Trying the clicked block first replaced any block that counts as
+        // replaceable, such as tall grass, snow layers or modded fluid blocks, instead of placing next to it.
+        net.minecraft.block.BlockState clickedState = world.getBlockState(clicked);
+        boolean fillsClickedBlock = clickedState.getBlock() instanceof net.minecraft.block.ILiquidContainer
+                && ((net.minecraft.block.ILiquidContainer) clickedState.getBlock()).canPlaceLiquid(world, clicked, clickedState, selected.getFluid());
+        net.minecraft.util.math.BlockPos target = fillsClickedBlock ? clicked : clicked.relative(context.getClickedFace());
+        if (FluidUtil.tryPlaceFluid(player, world, context.getHand(), target, handler, selected)) {
             return ActionResultType.CONSUME;
         }
         return ActionResultType.PASS;
