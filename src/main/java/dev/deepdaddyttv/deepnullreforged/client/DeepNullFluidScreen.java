@@ -102,6 +102,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     private int pendingSwapTank = -1;
     private int pendingMergeTank = -1;
     private int pendingClearTank = -1;
+    private final ClearConfirmPrompt clearConfirm = new ClearConfirmPrompt();
     private TankContents pendingClearContents = TankContents.EMPTY;
 
     public DeepNullFluidScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
@@ -126,6 +127,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     public void containerTick() {
         super.containerTick();
         if (pendingClearTank >= 0
+                && !clearConfirm.isOpen()
                 && shortcutController.activeAction(SHORTCUT_ACTIONS) != NullShortcutController.Action.CLEAR
                 && !isShiftDown()) {
             clearPendingClear();
@@ -183,6 +185,11 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
                 getInfoPanelArea(),
                 this::hasPendingAction
         );
+        if (clearConfirm.isOpen()) {
+            graphics.pose().translate(0.0F, 0.0F, 100.0F);
+            clearConfirm.layout(font, leftPos, topPos, imageWidth, imageHeight);
+            clearConfirm.render(graphics, font, mouseX, mouseY);
+        }
         graphics.pose().popPose();
 
         renderTooltip(graphics.pose(), mouseX, mouseY);
@@ -211,6 +218,15 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (clearConfirm.isOpen()) {
+            ClearConfirmPrompt.Click click = clearConfirm.click(event.x(), event.y());
+            if (click == ClearConfirmPrompt.Click.CONFIRM) {
+                confirmPendingClear();
+            } else if (click == ClearConfirmPrompt.Click.CANCEL) {
+                clearPendingClear();
+            }
+            return true;
+        }
         NullShortcutController.Action chip = shortcutController.handleClick(event.x(), event.y(), event.button(), SHORTCUT_ACTIONS);
         if (chip != null) {
             if (shortcutController.isArmed(chip)) {
@@ -291,6 +307,14 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     public boolean keyPressed(KeyEvent event) {
+        if (clearConfirm.isOpen()) {
+            if (event.isConfirmation()) {
+                confirmPendingClear();
+            } else if (event.isEscape()) {
+                clearPendingClear();
+            }
+            return true;
+        }
         if (shortcutController.handleEscape(event.key())) {
             cancelAllPendingActions();
             return true;
@@ -314,7 +338,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         if (shortcutController.shouldCancelPendingOnRelease(NullShortcutController.Action.MERGE)) {
             pendingMergeTank = -1;
         }
-        if (shortcutController.shouldCancelPendingOnRelease(NullShortcutController.Action.CLEAR)) {
+        if (shortcutController.shouldCancelPendingOnRelease(NullShortcutController.Action.CLEAR) && !clearConfirm.isOpen()) {
             clearPendingClear();
         }
         return super.keyReleased(event.key(), event.scancode(), event.modifiers());
@@ -379,16 +403,10 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             clearPendingClear();
             return;
         }
-        if (pendingClearTank < 0) {
-            pendingClearTank = tankIndex;
-            pendingClearContents = contents;
-            return;
-        }
-        if (pendingClearTank != tankIndex || !contents.matches(pendingClearContents)) {
-            clearPendingClear();
-            return;
-        }
-        requestStorageAction(NullStorageAction.CLEAR, tankIndex, tankIndex);
+        pendingClearTank = tankIndex;
+        pendingClearContents = contents;
+        Component name = !contents.fluid().isEmpty() ? contents.fluid().getHoverName() : contents.chemical().getHoverName();
+        clearConfirm.open(Component.translatable("dn.clear_confirm.tank_title"), Component.translatable("dn.clear_confirm.tank", contents.amount(), name));
     }
 
     private void requestStorageAction(NullStorageAction action, int sourceTank, int targetTank) {
@@ -573,6 +591,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     private void clearPendingClear() {
+        clearConfirm.close();
         pendingClearTank = -1;
         pendingClearContents = TankContents.EMPTY;
     }
@@ -864,6 +883,16 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     /** The column of side tabs on the screen's right edge. */
+    private void confirmPendingClear() {
+        int tank = pendingClearTank;
+        clearConfirm.close();
+        if (tank >= 0 && tankContents(tank).matches(pendingClearContents)) {
+            requestStorageAction(NullStorageAction.CLEAR, tank, tank);
+        } else {
+            clearPendingClear();
+        }
+    }
+
     private int titleRoom() {
         return shortcutController.titleWidthClearOfRail(leftPos, topPos, imageWidth, imageHeight, SHORTCUT_ACTIONS,
                 getInfoPanelArea(), titleLabelX, titleLabelY, font.lineHeight);
