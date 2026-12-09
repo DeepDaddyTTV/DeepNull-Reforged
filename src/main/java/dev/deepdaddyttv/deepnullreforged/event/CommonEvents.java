@@ -61,7 +61,8 @@ public final class CommonEvents {
 
     /**
      * Right-clicking with a Null in the main hand and an upgrade in the off-hand installs the upgrade, if the
-     * Upgrades screen would take it. Otherwise the click does what it normally does.
+     * Upgrades screen would take it. An upgrade it can't take does nothing at all (Ryan: like Mekanism): the
+     * click is used up, no screen opens and the upgrade stays in the off-hand.
      */
     private static boolean installOffhandUpgrade(Player player) {
         ItemStack nullStack = player.getMainHandItem();
@@ -71,7 +72,7 @@ public final class CommonEvents {
         }
         var registries = player.level.registryAccess();
         if (!UpgradeInstall.tryInstall(nullStack, upgrade, registries, true)) {
-            return false;
+            return true;
         }
         if (!player.level.isClientSide()) {
             UpgradeInstall.tryInstall(nullStack, upgrade, registries, false);
