@@ -11,6 +11,8 @@ The Docking Station holds one DeepNull or DampNull and exposes it to automation.
 
 ## Notes
 
+- Place the Docking Station on a floor, a wall or a ceiling, like a button. It points out of the block you placed it on, and the docked Null turns around that axis
+- The docked Null's outline is a cross that leaves the four corners open, so clicks there reach the block behind the dock
 - Auto-Export is off by default. Shift-right-click the Docking Station with an empty hand to toggle it
 - Shift-right-click with an upgrade in hand to install it in the docked Null. An upgrade the Null can't take, or one whose slot is already filled, does nothing and stays in your hand
 - Shift-right-click with any other item in hand to retrieve the docked DeepNull or DampNull
