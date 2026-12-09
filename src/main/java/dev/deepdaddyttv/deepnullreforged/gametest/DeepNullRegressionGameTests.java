@@ -1640,6 +1640,48 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void dock_outline_follows_the_model(GameTestHelper helper) {
+        BlockPos relativePos = new BlockPos(1, 1, 1);
+        helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
+        BlockPos pos = helper.absolutePos(relativePos);
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(pos);
+        var state = helper.getLevel().getBlockState(pos);
+        var empty = state.getShape(helper.getLevel(), pos);
+        helper.assertValueEqual(empty.max(Direction.Axis.Y), 3.0D / 16.0D, "An empty dock is 3 px tall");
+        helper.assertFalse(containsPixel(empty, 1, 2, 1), "No outline over the empty corner of the base plate");
+        helper.assertTrue(containsPixel(empty, 8, 2, 8), "The cradle is inside the outline");
+
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        var filled = state.getShape(helper.getLevel(), pos);
+        helper.assertValueEqual(filled.max(Direction.Axis.Y), 14.0D / 16.0D, "The docked Null tops out at 14 px");
+        helper.assertTrue(containsPixel(filled, 8, 8, 8), "The docked Null is inside the outline");
+        helper.assertFalse(containsPixel(filled, 1, 10, 1), "No overhanging outline past the Null");
+        helper.assertFalse(state.getCollisionShape(helper.getLevel(), pos).isEmpty(), "The dock still has collision");
+
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        player.setShiftKeyDown(true);
+        ItemStack head = new ItemStack(Items.CREEPER_HEAD);
+        player.setItemInHand(InteractionHand.MAIN_HAND, head);
+        try {
+            player.gameMode.useItemOn(player, helper.getLevel(), head, InteractionHand.MAIN_HAND, hit);
+            helper.assertFalse(dock.hasStoredDeepNull(), "Crouch-click still takes the Null out");
+        } finally {
+            player.setShiftKeyDown(false);
+        }
+        helper.succeed();
+    }
+
+    private static boolean containsPixel(net.minecraft.world.phys.shapes.VoxelShape shape, int x, int y, int z) {
+        double px = (x + 0.5D) / 16.0D;
+        double py = (y + 0.5D) / 16.0D;
+        double pz = (z + 0.5D) / 16.0D;
+        return shape.toAabbs().stream().anyMatch(box -> box.contains(px, py, pz));
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void dock_crouch_click_with_item_in_hand_takes_the_docked_null(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 1, 1);
         helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
