@@ -1,6 +1,10 @@
 package dev.deepdaddyttv.deepnullreforged.integration.ae2;
 
 import appeng.api.config.Actionable;
+import appeng.api.networking.IGridNode;
+import appeng.api.parts.IPart;
+import appeng.api.parts.IPartHost;
+import appeng.api.storage.ITerminalHost;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
@@ -27,7 +31,7 @@ public final class Ae2TransferCompat {
     public static @Nullable InteractionResult tryShiftItemTransfer(UseOnContext context, DeepNullInventory inventory) {
         if (context.getLevel().isClientSide) {
             // The client has no grid to open, so it only checks that an ME block answers here.
-            return findAccessor(context) != null ? InteractionResult.sidedSuccess(true) : null;
+            return findAccessor(context) != null || terminalPart(context) != null ? InteractionResult.sidedSuccess(true) : null;
         }
         MEStorage storage = getStorage(context);
         if (storage == null) {
@@ -48,7 +52,7 @@ public final class Ae2TransferCompat {
     public static @Nullable InteractionResult tryShiftFluidTransfer(UseOnContext context, DeepNullInventory inventory) {
         if (context.getLevel().isClientSide) {
             // The client has no grid to open, so it only checks that an ME block answers here.
-            return findAccessor(context) != null ? InteractionResult.sidedSuccess(true) : null;
+            return findAccessor(context) != null || terminalPart(context) != null ? InteractionResult.sidedSuccess(true) : null;
         }
         MEStorage storage = getStorage(context);
         if (storage == null) {
@@ -76,7 +80,39 @@ public final class Ae2TransferCompat {
      */
     public static @Nullable MEStorage getStorage(UseOnContext context) {
         IStorageMonitorableAccessor accessor = findAccessor(context);
-        return accessor != null ? accessor.getInventory(actionSource(context)) : null;
+        if (accessor != null) {
+            return accessor.getInventory(actionSource(context));
+        }
+        return getNetworkStorage(context);
+    }
+
+    /**
+     * Terminals (ME Terminal, Crafting Terminal and the like) are parts on a cable bus and don't answer the
+     * accessor lookup, but they talk to the network directly, so a click on one uses the network's storage.
+     * Cables, drives and energy cells stay inert: only terminals, the ME Chest and the ME Interface take part.
+     * An unpowered or channel-less terminal refuses, like AE2 itself.
+     */
+    private static @Nullable MEStorage getNetworkStorage(UseOnContext context) {
+        IPart part = terminalPart(context);
+        if (part == null) {
+            return null;
+        }
+        IGridNode node = part.getGridNode();
+        if (node == null || !node.isActive()) {
+            return null;
+        }
+        return ((ITerminalHost) part).getInventory();
+    }
+
+    private static @Nullable IPart terminalPart(UseOnContext context) {
+        if (!(context.getLevel().getBlockEntity(context.getClickedPos()) instanceof IPartHost host)) {
+            return null;
+        }
+        IPart part = host.selectPartWorld(context.getClickLocation()).part;
+        if (part == null) {
+            part = host.getPart(context.getClickedFace());
+        }
+        return part instanceof ITerminalHost ? part : null;
     }
 
     private static @Nullable IStorageMonitorableAccessor findAccessor(UseOnContext context) {
