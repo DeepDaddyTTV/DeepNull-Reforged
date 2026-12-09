@@ -205,7 +205,14 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
         renderBackground(matrix);
         if (stoneworksPanelOpen && !stoneworksInstalled()) closeStoneworksPanel();
         shortcutController.setAvoid(sidePanelOpen() ? infoPanelBounds() : null);
-        super.render(matrix, mouseX, mouseY, partialTicks);
+        // Stored counts draw compact (1.5K) or in full, per the showFullDeepNullCounts option.
+        net.minecraft.client.renderer.ItemRenderer vanillaItems = itemRenderer;
+        itemRenderer = CountingItemRenderer.get(minecraft);
+        try {
+            super.render(matrix, mouseX, mouseY, partialTicks);
+        } finally {
+            itemRenderer = vanillaItems;
+        }
         renderAnimations(matrix);
         if (infoPanelOpen) renderInfoPanel(matrix);
         else if (stoneworksPanelOpen) renderStoneworksPanel(matrix, mouseX, mouseY, partialTicks);
@@ -1213,7 +1220,7 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
         lineY = drawWrapped(matrix, stack.getHoverName(), textX + 20, lineY, besideIconWidth, 0xFFFFFF);
         lineY = Math.max(lineY, itemY + 16) + 4;
         lineY = drawWrapped(matrix, infoLabel("dn.count.desc", new net.minecraft.util.text.StringTextComponent(
-                String.format(java.util.Locale.ROOT, "%,d", stack.getCount()))), textX, lineY, textWidth, 0xE8EDF5);
+                DeepNullCountFormatter.formatExact(stack.getCount()))), textX, lineY, textWidth, 0xE8EDF5);
         lineY = drawWrapped(matrix, infoLabel("dn.extract.desc", handler().getExtractionTooltip(storageSlot)), textX, lineY, textWidth, 0xE8EDF5);
         lineY = drawWrapped(matrix, infoLabel("dn.place.desc", handler().getPlacementMode(storageSlot).tooltip()), textX, lineY, textWidth, 0xE8EDF5);
         return renderUpgradeSummary(panelX, startY + INFO_TAB_HEIGHT - 30 - INFO_PANEL_PADDING, lineY, panelWidth);
