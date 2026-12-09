@@ -108,7 +108,8 @@ public class DeepNullItemHandler extends ItemStackHandler {
 
     @Override
     public boolean isItemValid(int slot, @Nonnull ItemStack stack) {
-        return !(stack.getItem() instanceof DeepNullItem) && !(stack.getItem() instanceof DampNullItem);
+        return !(stack.getItem() instanceof DeepNullItem) && !(stack.getItem() instanceof DampNullItem)
+                && DeepNullFilters.passes(owner, stack);
     }
 
     @Override

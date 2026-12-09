@@ -64,6 +64,7 @@ public final class DeepNullReforged {
                     ScreenManager.register(ModContent.DEEP_NULL_MENU.get(), DeepNullScreen::new);
                     ScreenManager.register(ModContent.DEEP_NULL_UPGRADE_MENU.get(), dev.deepdaddyttv.deepnullreforged.client.DeepNullUpgradeScreen::new);
                     ScreenManager.register(ModContent.DAMP_NULL_MENU.get(), dev.deepdaddyttv.deepnullreforged.client.DampNullScreen::new);
+                    ScreenManager.register(ModContent.DEEP_NULL_FILTER_MENU.get(), dev.deepdaddyttv.deepnullreforged.client.DeepNullFilterScreen::new);
                     ScreenManager.register(ModContent.NULL_WORKBENCH_MENU.get(), dev.deepdaddyttv.deepnullreforged.client.NullWorkbenchScreen::new);
                     net.minecraftforge.fml.client.registry.ClientRegistry.bindTileEntityRenderer(ModContent.NULL_WORKBENCH_TILE.get(),
                             dev.deepdaddyttv.deepnullreforged.client.render.NullWorkbenchRenderer::new);

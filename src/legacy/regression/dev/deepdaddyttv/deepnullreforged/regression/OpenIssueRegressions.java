@@ -126,6 +126,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "transfer/Shift+right-click modes: All, Matching and Locked, keep amounts and matching pulls", this::shiftTransferModes);
         check(failures, "transfer/DampNull Shift+right-click moves fluids out and pulls only matching fluids back", this::shiftTransferFluids);
         check(failures, "dampnull screen/tank swap, merge, clear and select, and buckets pour into the clicked tank", this::dampNullScreenTanks);
+        check(failures, "filter/whitelist, blacklist and presets decide what enters; the auto-smelt filter decides what smelts", this::filterUpgrade);
         check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
         check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
         check(failures, "ender/crouch-click a dock with an Ender Upgrade links it instead of installing", this::enderDockCrouchLinks);
@@ -1168,6 +1169,44 @@ public final class OpenIssueRegressions implements IDataProvider {
         menu.quickMoveStack(player, 0);
         require(player.inventory.getItem(9).getItem() == Items.BUCKET && view.getFluidInTank(0).getFluid() == Fluids.LAVA,
                 "shift-clicking a lava bucket did not fill the first empty tank");
+    }
+
+    private void filterUpgrade() {
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        DeepNullItemHandler storage = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        require(storage.insertItem(0, new ItemStack(Items.DIRT, 4), true).isEmpty(), "a Null without a Filter refused dirt");
+        DeepNullData.addUpgrade(bag, "filter_upgrade");
+        require(!storage.insertItem(0, new ItemStack(Items.DIRT, 4), true).isEmpty(), "an empty whitelist let dirt in");
+        PlayerEntity player = player();
+        World level = mock(World.class);
+        player.level = level;
+        when(player.getItemInHand(Hand.MAIN_HAND)).thenReturn(bag);
+        dev.deepdaddyttv.deepnullreforged.menu.DeepNullFilterMenu menu = new dev.deepdaddyttv.deepnullreforged.menu.DeepNullFilterMenu(
+                1, player.inventory, DeepNullTier.IRON, Hand.MAIN_HAND, null, false,
+                dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.stacks(bag, false),
+                dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.mode(bag, false));
+        menu.setGhost(0, new ItemStack(Items.COBBLESTONE, 12));
+        require(menu.stillValid(player) && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.stacks(bag, false).get(0).getCount() == 1,
+                "the ghost was not saved as a single item");
+        require(storage.insertItem(0, new ItemStack(Items.COBBLESTONE, 4), false).isEmpty()
+                && !storage.insertItem(1, new ItemStack(Items.DIRT, 4), true).isEmpty(), "the whitelist did not decide what entered");
+        menu.setMode(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.BLACKLIST);
+        require(storage.insertItem(1, new ItemStack(Items.DIRT, 4), false).isEmpty()
+                && !storage.insertItem(0, new ItemStack(Items.COBBLESTONE, 4), true).isEmpty(), "the blacklist did not flip the rule");
+        menu.setMode(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.BUILDER);
+        require(storage.insertItem(2, new ItemStack(Items.STONE, 1), true).isEmpty()
+                && !storage.insertItem(2, new ItemStack(Items.STICK, 1), true).isEmpty(), "the Builder preset did not take only blocks");
+        require(menu.freeGhostSlot(new ItemStack(Items.COBBLESTONE)) == -1 && menu.freeGhostSlot(new ItemStack(Items.DIRT)) == 1,
+                "shift-click ghost placement picked the wrong slot");
+        DeepNullData.addUpgrade(bag, "auto_smelting_upgrade");
+        require(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.passesAutoSmelt(bag, new ItemStack(Items.IRON_ORE)),
+                "a new auto-smelt filter blocked smelting");
+        dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.setMode(bag, true, dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.MINER);
+        require(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.mode(bag, true) == dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.BLACKLIST,
+                "the auto-smelt filter took a preset mode");
+        dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.setMode(bag, true, dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.WHITELIST);
+        require(!dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.passesAutoSmelt(bag, new ItemStack(Items.IRON_ORE)),
+                "an empty auto-smelt whitelist still smelted");
     }
 
     private static ItemStack enderCard() {
