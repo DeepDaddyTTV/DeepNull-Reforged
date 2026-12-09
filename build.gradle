@@ -62,6 +62,8 @@ dependencies {
     }
 
     modCompileOnly("me.shedaniel:RoughlyEnoughItems-api:${rei_version}") { transitive = false }
+    // Crafting-page displays (tier upgrades, generators, Stoneworks) use REI's default crafting display.
+    modCompileOnly("me.shedaniel:RoughlyEnoughItems-default-plugin:${rei_version}") { transitive = false }
     // REI's widget API uses Point and Rectangle from Cloth's basic-math.
     modCompileOnly("me.shedaniel.cloth:basic-math:0.5.1") { transitive = false }
     compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
