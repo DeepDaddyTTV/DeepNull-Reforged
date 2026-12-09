@@ -160,14 +160,16 @@ public class DeepNullEvents {
 
     /**
      * Right-clicking with a Null in the main hand and an upgrade in the off-hand installs the upgrade, if the
-     * Upgrades screen would take it (tier rules, free slot). Otherwise the click does what it normally does.
+     * Upgrades screen would take it (tier rules, free slot). An upgrade it can't take does nothing at all
+     * (Ryan: like Mekanism): the click is used up, no screen opens and the upgrade stays in the off-hand.
      */
     public static boolean installOffhandUpgrade(PlayerEntity player) {
         ItemStack nullStack = player.getMainHandItem();
         ItemStack upgradeStack = player.getOffhandItem();
         if (!(nullStack.getItem() instanceof DeepNullItem || nullStack.getItem() instanceof DampNullItem)) return false;
         dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType type = dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.typeOf(upgradeStack);
-        if (type == null || !dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.canInstall(nullStack, type)) return false;
+        if (type == null) return false;
+        if (!dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.canInstall(nullStack, type)) return true;
         if (!player.level.isClientSide && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.install(nullStack, type)) {
             // Named from the upgrade id: the offhand stack may be empty once it is consumed.
             if (!player.abilities.instabuild) upgradeStack.shrink(1);

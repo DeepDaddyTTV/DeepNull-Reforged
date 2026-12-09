@@ -270,7 +270,6 @@
   "dn.shortcut_legend.swap.tooltip": "Swap two storage positions. Tab+Arrow also moves the active entry.",
   "dn.shortcut_legend.merge.tooltip": "Merge matching contents into a target that has available capacity.",
   "dn.shortcut_legend.clear.tooltip": "Permanently void a slot or tank. Asks you to confirm first.",
-  "message.deepnullreforged.upgrade_not_installed": "This Null can't take that upgrade, or already has one in its slot.",
   "dn.clear_confirm.title": "Clear this slot?",
   "dn.clear_confirm.items": "This destroys %s %s in this slot.",
   "dn.clear_confirm.tank_title": "Clear this tank?",

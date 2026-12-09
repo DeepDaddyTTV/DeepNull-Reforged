@@ -77,10 +77,8 @@ public class DeepNullDockBlock extends ContainerBlock {
                         player.displayClientMessage(new TranslationTextComponent("upgrade." + upgrade.itemId() + ".installed")
                                 .withStyle(net.minecraft.util.text.TextFormatting.GREEN), true);
                         if (!player.abilities.instabuild) held.shrink(1);
-                    } else {
-                        player.displayClientMessage(new TranslationTextComponent("message.deepnullreforged.upgrade_not_installed")
-                                .withStyle(net.minecraft.util.text.TextFormatting.RED), true);
                     }
+                    // An upgrade the Null can't take does nothing (Ryan: like Mekanism).
                 }
                 return ActionResultType.sidedSuccess(world.isClientSide);
             }

@@ -1152,6 +1152,13 @@ public final class OpenIssueRegressions implements IDataProvider {
         menu.clicked(0, 0, net.minecraft.inventory.container.ClickType.SWAP, player);
         require(dock.createNullHandler().getStackInSlot(0).getCount() == 16, "a hotbar swap took the kept items");
         require(player.inventory.getItem(0).getCount() == 5 && player.inventory.getItem(0).getItem() == Items.DIRT, "the hotbar item moved");
+        handler.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        menu.clicked(0, 0, net.minecraft.inventory.container.ClickType.SWAP, player);
+        require(player.inventory.getItem(0).getItem() == Items.COBBLESTONE && player.inventory.getItem(0).getCount() == 24, "key 1 did not give the cobblestone past Keep 16");
+        require(dock.createNullHandler().getStackInSlot(0).getCount() == 16, "key 1 took the kept items");
+        require(dock.createNullHandler().containsMatching(new ItemStack(Items.DIRT)), "the dirt did not go into the Null");
+        menu.clicked(0, 1, net.minecraft.inventory.container.ClickType.SWAP, player);
+        require(player.inventory.getItem(1).isEmpty(), "key 2 took items at the keep amount");
         menu.clicked(0, 0, net.minecraft.inventory.container.ClickType.PICKUP, player);
         require(player.inventory.getCarried().isEmpty(), "picking up from a slot at its keep amount took items");
     }
@@ -1165,10 +1172,11 @@ public final class OpenIssueRegressions implements IDataProvider {
         when(player.getOffhandItem()).thenReturn(filters);
         require(dev.deepdaddyttv.deepnullreforged.DeepNullEvents.installOffhandUpgrade(player), "the off-hand Filter Upgrade was not installed");
         require(DeepNullUpgrades.has(held, DeepNullUpgradeType.FILTER) && filters.getCount() == 1, "the install did not use one upgrade");
-        require(!dev.deepdaddyttv.deepnullreforged.DeepNullEvents.installOffhandUpgrade(player) && filters.getCount() == 1, "a filled slot took a second upgrade");
+        require(dev.deepdaddyttv.deepnullreforged.DeepNullEvents.installOffhandUpgrade(player) && filters.getCount() == 1, "a filled slot took a second upgrade, or the click opened the Null");
         ItemStack sponge = new ItemStack(ModContent.UPGRADES.get("sponge_upgrade").get());
         when(player.getOffhandItem()).thenReturn(sponge);
-        require(!dev.deepdaddyttv.deepnullreforged.DeepNullEvents.installOffhandUpgrade(player) && sponge.getCount() == 1, "a DeepNull took a Sponge Upgrade");
+        require(dev.deepdaddyttv.deepnullreforged.DeepNullEvents.installOffhandUpgrade(player) && sponge.getCount() == 1, "a DeepNull took a Sponge Upgrade, or the click opened the Null");
+        require(!DeepNullUpgrades.has(held, DeepNullUpgradeType.SPONGE), "the Sponge Upgrade was installed");
     }
 
     private void dockCrouchInstallsUpgrade() {
