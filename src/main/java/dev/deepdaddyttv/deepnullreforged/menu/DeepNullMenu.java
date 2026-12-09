@@ -211,6 +211,21 @@ public class DeepNullMenu extends AbstractContainerMenu {
         return true;
     }
 
+    /** The slots the open extraction edit changes, for syncing their settings back to the client. */
+    public List<Integer> extractionEditSlots() {
+        List<Integer> slots = new ArrayList<Integer>(extractionSnapshots.size());
+        for (ExtractionSnapshot snapshot : extractionSnapshots) slots.add(snapshot.slot);
+        return slots;
+    }
+
+    /** Client side: takes the server's extraction settings so the screen and Info tab show what was applied. */
+    public void acceptExtractionSettings(int[] slots, int[] modeIds, int[] amounts) {
+        for (int i = 0; i < slots.length && i < modeIds.length && i < amounts.length; i++) {
+            ItemExtractionMode mode = ItemExtractionMode.byProtocolId(modeIds[i]);
+            if (mode != null && slots[i] >= 0 && slots[i] < handler.getSlots()) handler.setExtractionSetting(slots[i], mode, amounts[i]);
+        }
+    }
+
     public boolean undoExtractionEdit(long editId) {
         if (!hasExtractionEdit(editId)) return false;
         if (!isExtractionSourceValid()) {
