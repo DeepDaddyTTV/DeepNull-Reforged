@@ -82,7 +82,8 @@ public final class NullTransfers {
             if (!moved && direction.allowsExtract()) moved = fluidsFromTargetMatching(storage, target);
             return moved ? InteractionResult.CONSUME : InteractionResult.FAIL;
         }
-        Storage<ItemVariant> found = ItemStorage.SIDED.find(context.getLevel(), context.getClickedPos(), context.getClickedFace());
+        Storage<ItemVariant> found = FluidUtil.clientSafe(context.getLevel(),
+                () -> ItemStorage.SIDED.find(context.getLevel(), context.getClickedPos(), context.getClickedFace()));
         IItemHandler target = found == null ? null : new StorageItemHandler(found);
         if (target == null) return InteractionResult.PASS;
         if (context.getLevel().isClientSide) return InteractionResult.SUCCESS;

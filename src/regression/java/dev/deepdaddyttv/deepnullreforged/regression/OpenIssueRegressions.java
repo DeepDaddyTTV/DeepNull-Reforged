@@ -133,6 +133,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "stoneworks/cobble becomes each monitored output up to the target; clay takes water, glass Auto-Smelting", this::stoneworksCycle);
         check(failures, "stoneworks/a docked Null makes clay from a DampNull docked in a touching dock", this::stoneworksDockedClay);
         check(failures, "bucket upgrade/stored buckets and fluid containers count as usable buckets, milk does not", this::bucketUpgradeTargets);
+        check(failures, "client lookup/DampNull and Shift-transfer storage lookups on a client world count as no storage", this::clientSidedLookup);
         check(failures, "pickup dupe/nearly full Null without voiding gives only the rest, via the real playerTouch", this::pickupNearlyFullNoVoid);
         check(failures, "rei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
         check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
@@ -1292,6 +1293,26 @@ public final class OpenIssueRegressions implements ModInitializer {
         require(player.inventory.getItem(1).isEmpty(), "key 2 took items at the keep amount");
         menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
         require(player.inventory.getCarried().isEmpty(), "picking up from a slot at its keep amount took items");
+    }
+
+    private void clientSidedLookup() {
+        Level client = mock(Level.class);
+        field(client, Level.class, "isClientSide", true);
+        when(client.isClientSide()).thenReturn(true);
+        when(client.getBlockState(any())).thenReturn(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        BlockPos pos = new BlockPos(0, 64, 0);
+        boolean threw = false;
+        try {
+            net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.find(client, pos, net.minecraft.core.Direction.UP);
+        } catch (IllegalArgumentException expected) {
+            threw = true;
+        }
+        require(threw, "Fabric API's client fallback no longer throws; the guard may be unneeded");
+        require(dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidUtil.getFluidHandler(client, pos, net.minecraft.core.Direction.UP) == null,
+                "a client-side fluid lookup did not fall back to no storage");
+        require(dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidUtil.clientSafe(client,
+                () -> net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(client, pos, net.minecraft.core.Direction.UP)) == null,
+                "a client-side item lookup did not fall back to no storage");
     }
 
     private void pickupNearlyFullNoVoid() {

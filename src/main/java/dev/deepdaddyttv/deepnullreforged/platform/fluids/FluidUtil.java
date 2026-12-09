@@ -30,8 +30,22 @@ public final class FluidUtil {
 
     /** The fluid storage at {@code pos}, found through Fabric's Transfer API. */
     public static IFluidHandler getFluidHandler(Level level, BlockPos pos, Direction side) {
-        Storage<FluidVariant> storage = FluidStorage.SIDED.find(level, pos, side);
+        Storage<FluidVariant> storage = clientSafe(level, () -> FluidStorage.SIDED.find(level, pos, side));
         return storage == null ? null : new StorageFluidHandler(storage);
+    }
+
+    /**
+     * Runs a sided Transfer API lookup. On a client world Fabric API's fallback providers throw "Sided ... storage may
+     * only be queried for a server world" (e.g. clicking Tech Reborn oil), so there it counts as no storage and the
+     * click falls back to the block's own handling. Server lookups are left alone.
+     */
+    public static <T> T clientSafe(Level level, java.util.function.Supplier<T> lookup) {
+        if (level == null || !level.isClientSide) return lookup.get();
+        try {
+            return lookup.get();
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return null;
+        }
     }
 
     public static FluidStack tryFluidTransfer(IFluidHandler destination, IFluidHandler source, int maxAmount, boolean doTransfer) {
