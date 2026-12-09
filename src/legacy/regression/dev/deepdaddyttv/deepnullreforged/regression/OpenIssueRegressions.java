@@ -1230,6 +1230,18 @@ public final class OpenIssueRegressions implements IDataProvider {
         require(filled.max(net.minecraft.util.Direction.Axis.Y) == 12.0D / 16.0D, "the upright docked Null does not top out at 12 px");
         require(containsPixel(filled, 8, 8, 8), "the docked Null is outside the outline");
         require(!containsPixel(filled, 1, 10, 1), "the outline overhangs past the Null");
+        require(!containsPixel(filled, 2, 8, 2) && !containsPixel(filled, 13, 8, 13), "the corners around the spinning Null are not open");
+        require(containsPixel(filled, 2, 8, 8), "the Null's reach mid-spin is not covered");
+        net.minecraft.block.BlockState wall = state.setValue(dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock.FACING, net.minecraft.util.Direction.NORTH);
+        net.minecraft.util.math.shapes.VoxelShape wallFilled = wall.getShape(level, BlockPos.ZERO);
+        require(containsPixel(wallFilled, 8, 8, 15), "a wall dock's base plate is not against the wall");
+        require(containsPixel(wallFilled, 8, 8, 5) && !containsPixel(wallFilled, 8, 8, 3), "a wall dock's Null does not stick out 12 px");
+        require(!containsPixel(wallFilled, 2, 2, 8), "a wall dock's corners are not open");
+        net.minecraft.block.BlockState roof = state.setValue(dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock.FACING, net.minecraft.util.Direction.DOWN);
+        net.minecraft.util.math.shapes.VoxelShape roofFilled = roof.getShape(level, BlockPos.ZERO);
+        require(roofFilled.max(net.minecraft.util.Direction.Axis.Y) == 1.0D && roofFilled.min(net.minecraft.util.Direction.Axis.Y) == 4.0D / 16.0D, "a ceiling dock does not hang 12 px down");
+        require(ModContent.DEEP_NULL_DOCK.get().rotate(wall, net.minecraft.util.Rotation.CLOCKWISE_90)
+                .getValue(dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock.FACING) == net.minecraft.util.Direction.EAST, "rotating a wall dock did not turn it");
         require(!state.getCollisionShape(level, BlockPos.ZERO).isEmpty(), "the dock lost its collision");
     }
     private static boolean containsPixel(net.minecraft.util.math.shapes.VoxelShape shape, int x, int y, int z) {

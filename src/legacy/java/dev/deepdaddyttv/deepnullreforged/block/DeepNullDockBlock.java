@@ -25,15 +25,47 @@ import net.minecraft.entity.player.ServerPlayerEntity;
 import javax.annotation.Nullable;
 
 public class DeepNullDockBlock extends ContainerBlock {
+    /** Which way the dock's cradle points: UP on a floor, DOWN on a ceiling, or the wall's outward side. */
+    public static final net.minecraft.state.DirectionProperty FACING = net.minecraft.state.properties.BlockStateProperties.FACING;
+
+    // Shapes below are for a floor dock (FACING UP); the others are turned to match the blockstate model.
     // Follows deepnull_dock.json: a 1 px base plate and the 10x10 cradle on top of it, 3 px tall in all (main line).
     public static final VoxelShape EMPTY_SHAPE = net.minecraft.util.math.shapes.VoxelShapes.or(
             box(0.0D, 0.0D, 0.0D, 16.0D, 1.0D, 16.0D),
             box(3.0D, 1.0D, 3.0D, 13.0D, 3.0D, 13.0D));
-    // The docked Null is an upright half-size cube centred 7.7 px up, turning around its vertical axis.
-    public static final VoxelShape FILLED_SHAPE = net.minecraft.util.math.shapes.VoxelShapes.or(EMPTY_SHAPE, box(2.0D, 1.0D, 2.0D, 14.0D, 12.0D, 14.0D));
+    // The docked Null is an upright 8 px cube centred 7.7 px up, turning around its vertical axis. Block shapes
+    // can't turn with it, so this cross covers every angle of the spin and leaves the four corners open, so
+    // clicks there reach whatever is behind the dock.
+    public static final VoxelShape FILLED_SHAPE = net.minecraft.util.math.shapes.VoxelShapes.or(EMPTY_SHAPE,
+            box(2.0D, 3.0D, 4.0D, 14.0D, 12.0D, 12.0D),
+            box(4.0D, 3.0D, 2.0D, 12.0D, 12.0D, 14.0D));
+    private static final java.util.Map<net.minecraft.util.Direction, VoxelShape> EMPTY_SHAPES = DockFacing.shapes(EMPTY_SHAPE);
+    private static final java.util.Map<net.minecraft.util.Direction, VoxelShape> FILLED_SHAPES = DockFacing.shapes(FILLED_SHAPE);
 
     public DeepNullDockBlock(AbstractBlock.Properties properties) {
         super(properties);
+        registerDefaultState(stateDefinition.any().setValue(FACING, net.minecraft.util.Direction.UP));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(net.minecraft.state.StateContainer.Builder<net.minecraft.block.Block, BlockState> builder) {
+        builder.add(FACING);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(net.minecraft.item.BlockItemUseContext context) {
+        // Like a button or lever: on a floor it points up, on a ceiling down, on a wall out from the wall.
+        return defaultBlockState().setValue(FACING, context.getClickedFace());
+    }
+
+    @Override
+    public BlockState rotate(BlockState state, net.minecraft.util.Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    public BlockState mirror(BlockState state, net.minecraft.util.Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 
     @Nullable
@@ -46,7 +78,9 @@ public class DeepNullDockBlock extends ContainerBlock {
     @Override
     public VoxelShape getShape(BlockState state, IBlockReader world, BlockPos pos, ISelectionContext context) {
         TileEntity tile = world.getBlockEntity(pos);
-        return tile instanceof DeepNullDockBlockEntity && !((DeepNullDockBlockEntity) tile).getNull().isEmpty() ? FILLED_SHAPE : EMPTY_SHAPE;
+        net.minecraft.util.Direction facing = state.getValue(FACING);
+        return tile instanceof DeepNullDockBlockEntity && !((DeepNullDockBlockEntity) tile).getNull().isEmpty()
+                ? FILLED_SHAPES.get(facing) : EMPTY_SHAPES.get(facing);
     }
 
     /**
