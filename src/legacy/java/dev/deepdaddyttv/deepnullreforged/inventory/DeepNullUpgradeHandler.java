@@ -36,7 +36,7 @@ public class DeepNullUpgradeHandler implements IItemHandlerModifiable {
     @Override
     public ItemStack getStackInSlot(int slot) {
         DeepNullUpgradeType type = DeepNullUpgrades.installedAt(owner.get(), slot);
-        return type == null ? ItemStack.EMPTY : DeepNullUpgrades.itemFor(type);
+        return type == null ? ItemStack.EMPTY : DeepNullUpgrades.itemFor(owner.get(), type);
     }
 
     @Override
@@ -54,7 +54,7 @@ public class DeepNullUpgradeHandler implements IItemHandlerModifiable {
     public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
         if (stack.isEmpty() || !isItemValid(slot, stack) || !getStackInSlot(slot).isEmpty()) return stack;
         if (!simulate) {
-            DeepNullData.addUpgrade(owner.get(), DeepNullUpgrades.typeOf(stack).itemId());
+            DeepNullUpgrades.installStack(owner.get(), stack);
             onChanged.run();
         }
         ItemStack remainder = stack.copy();
@@ -67,20 +67,19 @@ public class DeepNullUpgradeHandler implements IItemHandlerModifiable {
         if (amount <= 0) return ItemStack.EMPTY;
         DeepNullUpgradeType type = DeepNullUpgrades.installedAt(owner.get(), slot);
         if (type == null) return ItemStack.EMPTY;
-        if (!simulate) {
-            DeepNullData.removeUpgrade(owner.get(), type.itemId());
-            onChanged.run();
-        }
-        return DeepNullUpgrades.itemFor(type);
+        if (simulate) return DeepNullUpgrades.itemFor(owner.get(), type);
+        ItemStack removed = DeepNullUpgrades.uninstall(owner.get(), type);
+        onChanged.run();
+        return removed;
     }
 
     @Override
     public void setStackInSlot(int slot, ItemStack stack) {
         ItemStack nullStack = owner.get();
         DeepNullUpgradeType current = DeepNullUpgrades.installedAt(nullStack, slot);
-        if (current != null) DeepNullData.removeUpgrade(nullStack, current.itemId());
+        if (current != null) DeepNullUpgrades.uninstall(nullStack, current);
         DeepNullUpgradeType incoming = DeepNullUpgrades.typeOf(stack);
-        if (!stack.isEmpty() && incoming != null && incoming.slot() == slot) DeepNullData.addUpgrade(nullStack, incoming.itemId());
+        if (!stack.isEmpty() && incoming != null && incoming.slot() == slot) DeepNullUpgrades.installStack(nullStack, stack);
         onChanged.run();
     }
 }

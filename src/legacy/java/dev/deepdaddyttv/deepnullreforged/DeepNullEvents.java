@@ -120,6 +120,8 @@ public class DeepNullEvents {
     @SubscribeEvent
     public void onSneakUseDock(PlayerInteractEvent.RightClickBlock event) {
         if (!event.getPlayer().isShiftKeyDown() || event.getItemStack().isEmpty()) return;
+        // An Ender Upgrade keeps its own crouch-click on a dock: it links the docked Null to a channel (main line).
+        if (event.getItemStack().getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem) return;
         net.minecraft.tileentity.TileEntity tile = event.getWorld().getBlockEntity(event.getPos());
         if (!(tile instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity)
                 || ((dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity) tile).getNull().isEmpty()) return;
@@ -170,7 +172,7 @@ public class DeepNullEvents {
         dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType type = dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.typeOf(upgradeStack);
         if (type == null) return false;
         if (!dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.canInstall(nullStack, type)) return true;
-        if (!player.level.isClientSide && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.install(nullStack, type)) {
+        if (!player.level.isClientSide && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.installStack(nullStack, upgradeStack)) {
             // Named from the upgrade id: the offhand stack may be empty once it is consumed.
             if (!player.abilities.instabuild) upgradeStack.shrink(1);
             player.displayClientMessage(new net.minecraft.util.text.TranslationTextComponent("upgrade." + type.itemId() + ".installed")

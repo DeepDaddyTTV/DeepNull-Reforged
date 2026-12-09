@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.block.entity;
 
+import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
+
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock;
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullConfiguration;
@@ -315,8 +317,9 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
     }
 
     private void tickCrafting() {
-        NullWorkbenchRecipes.CraftRecipe recipe = findCraftRecipe();
-        ItemStack result = recipe == null ? null : craftResult(recipe);
+        int enderBlank = enderCopyBlankSlot();
+        NullWorkbenchRecipes.CraftRecipe recipe = enderBlank >= 0 ? null : findCraftRecipe();
+        ItemStack result = enderBlank >= 0 ? enderCopyResult() : recipe == null ? null : craftResult(recipe);
         if (result == null || !canOutput(result)) {
             if (craftProgress != 0) {
                 craftProgress = 0;
@@ -330,7 +333,14 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
             setChanged();
             return;
         }
-        consumeIngredients(recipe);
+        if (enderBlank >= 0) {
+            // The blank card is used up; the original card stays in its slot.
+            ItemStack blank = items.getStackInSlot(enderBlank).copy();
+            blank.shrink(1);
+            items.setStackInSlot(enderBlank, blank.isEmpty() ? ItemStack.EMPTY : blank);
+        } else {
+            consumeIngredients(recipe);
+        }
         ItemStack output = items.getStackInSlot(OUTPUT_SLOT);
         if (output.isEmpty()) {
             items.setStackInSlot(OUTPUT_SLOT, result);
@@ -446,6 +456,38 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
 
     /** The stack a recipe makes now, or null while the craft must wait. */
     @Nullable
+    /**
+     * A card on an Ender channel plus a blank Ender Upgrade, and nothing else, copy the card (main line): the output
+     * is a second card on the same channel. Returns the blank card's slot, or -1 when the grid is not a copy.
+     */
+    private int enderCopyBlankSlot() {
+        int linkedSlot = -1;
+        int blankSlot = -1;
+        for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
+            ItemStack stack = items.getStackInSlot(slot);
+            if (stack.isEmpty()) continue;
+            if (!(stack.getItem() instanceof EnderUpgradeItem)) return -1;
+            if (EnderUpgradeItem.isLinked(stack)) {
+                if (linkedSlot >= 0) return -1;
+                linkedSlot = slot;
+            } else if (blankSlot < 0) {
+                blankSlot = slot;
+            }
+        }
+        return linkedSlot >= 0 && blankSlot >= 0 ? blankSlot : -1;
+    }
+
+    private ItemStack enderCopyResult() {
+        ItemStack linked = ItemStack.EMPTY;
+        ItemStack blank = ItemStack.EMPTY;
+        for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
+            ItemStack stack = items.getStackInSlot(slot);
+            if (EnderUpgradeItem.isLinked(stack)) linked = stack; else if (!stack.isEmpty()) blank = stack;
+        }
+        ItemStack copy = EnderUpgradeItem.channelCopy(linked, blank);
+        return copy.isEmpty() ? null : copy;
+    }
+
     private ItemStack craftResult(NullWorkbenchRecipes.CraftRecipe recipe) {
         if (recipe.result().getItem() instanceof DampNullItem) return dampNullResult(recipe);
         return recipe.result().copy();

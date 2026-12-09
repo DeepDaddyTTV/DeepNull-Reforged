@@ -74,6 +74,28 @@ public final class DeepNullUpgrades {
         return canInstall(nullStack, type) && DeepNullData.addUpgrade(nullStack, type.itemId());
     }
 
+    /** Installs this upgrade item. An Ender card brings its channel link with it. */
+    public static boolean installStack(ItemStack nullStack, ItemStack upgrade) {
+        DeepNullUpgradeType type = typeOf(upgrade);
+        if (type == null || !install(nullStack, type)) return false;
+        if (type == DeepNullUpgradeType.ENDER) EnderLink.onCardInstalled(nullStack, upgrade);
+        return true;
+    }
+
+    /** Takes an installed upgrade out and returns its item; an Ender card keeps its channel link. */
+    public static ItemStack uninstall(ItemStack nullStack, DeepNullUpgradeType type) {
+        ItemStack item = itemFor(nullStack, type);
+        if (!DeepNullData.removeUpgrade(nullStack, type.itemId())) return ItemStack.EMPTY;
+        if (type == DeepNullUpgradeType.ENDER) EnderLink.onCardRemoved(nullStack);
+        return item;
+    }
+
+    /** The item an installed upgrade shows as: an Ender card carries this Null's channel link. */
+    public static ItemStack itemFor(ItemStack nullStack, DeepNullUpgradeType type) {
+        ItemStack item = itemFor(type);
+        return type == DeepNullUpgradeType.ENDER ? EnderLink.cardFor(nullStack, item) : item;
+    }
+
     /** The Upgrades screen's slots for this Null, in main-line order. */
     public static List<DeepNullUpgradeType> visibleTypes(DeepNullTier tier, boolean fluidOnly) {
         List<DeepNullUpgradeType> types = new ArrayList<DeepNullUpgradeType>();

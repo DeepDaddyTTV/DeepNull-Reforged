@@ -51,7 +51,7 @@ The 1.16.5 port includes:
 - client, common and server config files (`deepnullreforged-client.toml`, `deepnullreforged-common.toml`, and the per-world `serverconfig/deepnullreforged-server.toml`) with the main-line feature toggles and per-tier capacity, tank, energy, generator and sponge values
 - Java 8 and Forge `36.2.42` compatibility
 
-Minecraft 1.16.5 has no GuideME release, and the 1.21.1 Mekanism chemical, AE2-aware crafting-transfer, workbench styling, and cross-dimensional Ender mirroring implementations do not have direct API equivalents in this branch. Their item IDs and recipes remain present for pack/world compatibility; the standard Forge item/fluid/energy dock capabilities remain available.
+Minecraft 1.16.5 has no GuideME release, and the Mekanism chemical and AE2-aware crafting-transfer implementations are not part of this branch yet. Their item IDs and recipes remain present for pack/world compatibility; the standard Forge item/fluid/energy dock capabilities remain available.
 
 ## Project Links
 
