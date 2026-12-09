@@ -46,7 +46,9 @@ public final class CommonEvents {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         ItemStack stack = player.getItemInHand(hand);
-        if (!player.isSecondaryUseActive() || stack.isEmpty()) {
+        // An Ender Upgrade keeps its own crouch-click on a dock: it links the docked Null to a channel.
+        if (!player.isSecondaryUseActive() || stack.isEmpty()
+                || stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem) {
             return InteractionResult.PASS;
         }
         BlockPos pos = hit.getBlockPos();
