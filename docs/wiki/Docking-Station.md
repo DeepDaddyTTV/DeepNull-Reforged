@@ -9,6 +9,10 @@ The Docking Station holds one DeepNull or DampNull and exposes it to automation.
 - Energy automation for docked DeepNulls with Energy Upgrade
 - Chemical automation for docked DampNulls with Chemical Upgrade
 
+## Placement
+
+Place the Docking Station on a floor, a wall or a ceiling, the same way as a button. The docked Null stands out from the cradle and turns around the dock's own axis, so on a ceiling it hangs upside down. The outline around a docked Null covers its spin but leaves the corners open, so you can click past it to the block behind.
+
 ## Notes
 
 - Auto-Export is off by default. Shift-right-click the Docking Station with an empty hand to toggle it
