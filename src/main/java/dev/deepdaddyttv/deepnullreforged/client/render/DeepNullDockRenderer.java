@@ -1,6 +1,5 @@
 package dev.deepdaddyttv.deepnullreforged.client.render;
 
-import dev.deepdaddyttv.deepnullreforged.compat.Rotations;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Vector3f;
@@ -26,12 +25,11 @@ public final class DeepNullDockRenderer implements BlockEntityRenderer<DeepNullD
         }
 
         Minecraft minecraft = Minecraft.getInstance();
-        float rotation = DeepNullConfig.animateDockedNulls()
-                ? -((Util.getMillis() % 24_000L) * 0.015F)
-                : -35.0F;
+        float rotation = ContainedSpin.dockedNullDegrees(Util.getMillis(), DeepNullConfig.animateDockedNulls());
         poseStack.pushPose();
         poseStack.translate(0.5D, 0.48D, 0.5D);
-        poseStack.mulPose(Rotations.axisDegrees(1.0F, 1.0F, 1.0F, rotation));
+        // Turns upright around its vertical axis, like a globe.
+        poseStack.mulPose(Vector3f.YP.rotationDegrees(rotation));
         poseStack.scale(0.5F, 0.5F, 0.5F);
         minecraft.getItemRenderer().renderStatic(storedDeepNull, TransformType.NONE, packedLight, packedOverlay, poseStack, buffer, 0);
         poseStack.popPose();
