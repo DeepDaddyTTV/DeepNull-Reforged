@@ -116,7 +116,13 @@ public class DeepNullItem extends Item {
     @Override
     public ActionResultType useOn(ItemUseContext context) {
         PlayerEntity player = context.getPlayer();
-        if (player == null || player.isSecondaryUseActive()) return ActionResultType.PASS;
+        if (player == null) return ActionResultType.PASS;
+        // Shift+right-click moves items between the Null and the block's inventory (main line).
+        if (player.isShiftKeyDown()) {
+            ActionResultType transfer = dev.deepdaddyttv.deepnullreforged.inventory.NullTransfers.tryShiftTransfer(context);
+            if (transfer != ActionResultType.PASS) return transfer;
+        }
+        if (player.isSecondaryUseActive()) return ActionResultType.PASS;
 
         ItemStack bag = context.getItemInHand();
         DeepNullItemHandler handler = createHandler(bag);
