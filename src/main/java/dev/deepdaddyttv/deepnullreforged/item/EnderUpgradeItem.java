@@ -77,7 +77,7 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
                             dock.getBlockPos().getY(),
                             dock.getBlockPos().getZ()
                     ).withStyle(ChatFormatting.AQUA),
-                    true
+                    false // in chat, as on main, so the link and its position stay readable
             );
         }
         return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
