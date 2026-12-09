@@ -58,15 +58,16 @@ public class DeepNullJeiPlugin implements IModPlugin {
             deepNulls.add(new ItemStack(ModContent.DEEP_NULLS[i].get()));
             dampNulls.add(new ItemStack(ModContent.DAMP_NULLS[i].get()));
         }
-        registration.addIngredientInfo(deepNulls, VanillaTypes.ITEM, new TranslationTextComponent("jei.deepnullreforged.desc"));
+        // Translation keys, not components: the component overloads are missing from early JEI 7 builds.
+        registration.addIngredientInfo(deepNulls, VanillaTypes.ITEM, "jei.deepnullreforged.desc");
         // One page per tier with its slots and stack size (main line).
         for (int i = 0; i < 6; i++) {
             registration.addIngredientInfo(new ItemStack(ModContent.DEEP_NULLS[i].get()), VanillaTypes.ITEM,
-                    new TranslationTextComponent("jei.deepnullreforged.desc" + i));
+                    "jei.deepnullreforged.desc" + i);
         }
-        registration.addIngredientInfo(dampNulls, VanillaTypes.ITEM, new TranslationTextComponent("dn.fluid_empty_hint.desc"));
+        registration.addIngredientInfo(dampNulls, VanillaTypes.ITEM, "dn.fluid_empty_hint.desc");
         registration.addIngredientInfo(new ItemStack(ModContent.DEEP_NULL_DOCK_ITEM.get()), VanillaTypes.ITEM,
-                new TranslationTextComponent("jei.deepnull_dock.desc"));
+                "jei.deepnull_dock.desc");
     }
 
     @Override

@@ -34,7 +34,7 @@ public final class NullWorkbenchRecipeTransferHandler implements IRecipeTransfer
         if (!(recipe instanceof NullWorkbenchRecipes.CraftRecipe)) return transferHelper.createInternalError();
         NullWorkbenchRecipes.CraftRecipe craft = (NullWorkbenchRecipes.CraftRecipe) recipe;
         if (!NullWorkbenchTransfer.canTransfer(container, player, craft)) {
-            return transferHelper.createUserErrorWithTooltip(new TranslationTextComponent("jei.deepnullreforged.transfer.missing"));
+            return transferHelper.createUserErrorWithTooltip(new TranslationTextComponent("jei.deepnullreforged.transfer.missing").getString());
         }
         if (doTransfer) DeepNullNetwork.CHANNEL.sendToServer(new NullWorkbenchTransferPacket(craft.result().getItem().getRegistryName()));
         return null;

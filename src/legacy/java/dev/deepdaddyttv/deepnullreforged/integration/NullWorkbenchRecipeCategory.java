@@ -65,13 +65,13 @@ public final class NullWorkbenchRecipeCategory implements IRecipeCategory<NullWo
         return NullWorkbenchRecipes.CraftRecipe.class;
     }
 
+    // JEI before 7.7 only has getTitle(); later builds also call getTitleAsTextComponent().
     @Override
-    @Deprecated
+    @SuppressWarnings("deprecation")
     public String getTitle() {
         return getTitleAsTextComponent().getString();
     }
 
-    @Override
     public ITextComponent getTitleAsTextComponent() {
         return new TranslationTextComponent("container.deepnullreforged.null_workbench");
     }
