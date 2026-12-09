@@ -57,5 +57,24 @@ public final class DeepNullReiPlugin implements REIPluginV0 {
                 EntryStack.create(new ItemStack(ModContent.NULL_WORKBENCH_ITEM.get())));
         // The Craft tab's progress bar opens the recipe list.
         recipeHelper.registerContainerClickArea(new Rectangle(61, 93, 133, 26), NullWorkbenchScreen.class, NullWorkbenchReiCategory.ID);
+        recipeHelper.registerAutoCraftingHandler(new NullWorkbenchReiTransferHandler());
+        // Keep REI's overlay off the storage screens' tabs, side panels and shortcut rail.
+        me.shedaniel.rei.api.BaseBoundsHandler bounds = me.shedaniel.rei.api.BaseBoundsHandler.getInstance();
+        bounds.registerExclusionZones(dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen.class, () -> zones(
+                net.minecraft.client.Minecraft.getInstance().screen instanceof dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen
+                        ? ((dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen) net.minecraft.client.Minecraft.getInstance().screen).getExclusionAreas()
+                        : java.util.Collections.<net.minecraft.client.renderer.Rect2i>emptyList()));
+        bounds.registerExclusionZones(dev.deepdaddyttv.deepnullreforged.client.DampNullScreen.class, () -> zones(
+                net.minecraft.client.Minecraft.getInstance().screen instanceof dev.deepdaddyttv.deepnullreforged.client.DampNullScreen
+                        ? ((dev.deepdaddyttv.deepnullreforged.client.DampNullScreen) net.minecraft.client.Minecraft.getInstance().screen).getExclusionAreas()
+                        : java.util.Collections.<net.minecraft.client.renderer.Rect2i>emptyList()));
+    }
+
+    private static List<Rectangle> zones(List<net.minecraft.client.renderer.Rect2i> areas) {
+        List<Rectangle> zones = new ArrayList<Rectangle>();
+        for (net.minecraft.client.renderer.Rect2i area : areas) {
+            zones.add(new Rectangle(area.getX(), area.getY(), area.getWidth(), area.getHeight()));
+        }
+        return zones;
     }
 }

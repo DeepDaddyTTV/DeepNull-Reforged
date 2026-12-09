@@ -467,6 +467,20 @@ public class DampNullScreen extends AbstractContainerScreen<DampNullMenu> {
         return leftPos + imageWidth - 1;
     }
 
+    /** Areas JEI keeps its item list out of: the side tabs, the open Info panel and the shortcut rail (main line). */
+    public List<net.minecraft.client.renderer.Rect2i> getExclusionAreas() {
+        List<net.minecraft.client.renderer.Rect2i> areas = new ArrayList<>();
+        areas.add(new net.minecraft.client.renderer.Rect2i(tabX(), topPos + INFO_BUTTON_Y, TAB_BUTTON_WIDTH,
+                UPGRADE_BUTTON_Y + TAB_BUTTON_HEIGHT - INFO_BUTTON_Y));
+        if (infoPanelOpen) {
+            int[] panel = infoPanelBounds();
+            areas.add(new net.minecraft.client.renderer.Rect2i(panel[0], panel[1], panel[2], panel[3]));
+        }
+        int[] rail = shortcutController.drawnRailArea(SHORTCUT_ACTIONS);
+        if (rail != null) areas.add(new net.minecraft.client.renderer.Rect2i(rail[0], rail[1], rail[2], rail[3]));
+        return areas;
+    }
+
     private int[] tabBounds(int y) {
         return new int[]{tabX(), topPos + y, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT};
     }

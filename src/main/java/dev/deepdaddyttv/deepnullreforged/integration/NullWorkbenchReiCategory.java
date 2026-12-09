@@ -67,12 +67,18 @@ public final class NullWorkbenchReiCategory implements RecipeCategory<NullWorkbe
     public static final class Display implements RecipeDisplay {
         private final List<List<EntryStack>> inputs = new ArrayList<List<EntryStack>>();
         private final List<List<EntryStack>> outputs;
+        private final NullWorkbenchRecipes.CraftRecipe recipe;
 
         Display(NullWorkbenchRecipes.CraftRecipe recipe) {
+            this.recipe = recipe;
             for (NullWorkbenchRecipes.IngredientCount ingredient : recipe.ingredients()) {
                 inputs.add(Collections.singletonList(EntryStack.create(ingredient.stack().copy())));
             }
             outputs = Collections.singletonList(Collections.singletonList(EntryStack.create(recipe.result().copy())));
+        }
+
+        public NullWorkbenchRecipes.CraftRecipe recipe() {
+            return recipe;
         }
 
         @Override
