@@ -1120,6 +1120,41 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void number_key_swap_on_a_docked_null_keeps_the_keep_amount(GameTestHelper helper) {
+        BlockPos relativePos = new BlockPos(1, 1, 1);
+        helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(relativePos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        DeepNullInventory dockInventory = dock.createInventory();
+        dockInventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        dockInventory.setExtractionMode(0, ItemExtractionMode.KEEP_16);
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        DeepNullMenu dockMenu = DeepNullMenu.forDock(1, player.getInventory(), dock);
+
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 5));
+        dockMenu.clicked(0, 0, ClickType.SWAP, player);
+        helper.assertValueEqual(player.getInventory().getItem(0).getCount(), 24, "Key 1 gives the cobblestone past Keep 16");
+        helper.assertTrue(player.getInventory().getItem(0).is(Items.COBBLESTONE), "The hotbar now holds the cobblestone");
+        DeepNullInventory after = dock.createInventory();
+        helper.assertValueEqual(after.getStackInSlot(0).getCount(), 16, "The slot keeps 16");
+        helper.assertTrue(after.containsMatchingStack(new ItemStack(Items.DIRT)), "The dirt went into the Null");
+
+        dockMenu.clicked(0, 1, ClickType.SWAP, player);
+        helper.assertTrue(player.getInventory().getItem(1).isEmpty(), "Nothing past the keep amount is left to take");
+
+        // DeepPC case: Keep 1, a full stack, number key 3 over an empty hotbar slot.
+        DeepNullInventory keepOne = dock.createInventory();
+        keepOne.setStackInSlot(8, new ItemStack(Items.COBBLESTONE, 64));
+        keepOne.setExtractionMode(8, ItemExtractionMode.KEEP_1);
+        DeepNullMenu keepOneMenu = DeepNullMenu.forDock(2, player.getInventory(), dock);
+        keepOneMenu.clicked(8, 2, ClickType.SWAP, player);
+        helper.assertValueEqual(player.getInventory().getItem(2).getCount(), 63, "Key 3 takes all but the kept one");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(8).getCount(), 1, "The slot keeps 1");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void offhand_upgrade_installs_into_the_held_null(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().clearContent();
@@ -1135,8 +1170,10 @@ public final class DeepNullRegressionGameTests {
         helper.assertValueEqual(player.getOffhandItem().getCount(), 1, "A slot that already has one takes no second upgrade");
 
         player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.SPONGE_UPGRADE.get()));
-        player.gameMode.useItem(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+        helper.assertTrue(player.gameMode.useItem(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND).consumesAction(),
+                "An invalid upgrade uses up the click, so the Null screen doesn't open");
         helper.assertValueEqual(player.getOffhandItem().getCount(), 1, "An upgrade the Upgrades screen would refuse is not installed");
+        helper.assertTrue(player.containerMenu == player.inventoryMenu, "No screen opens");
         helper.succeed();
     }
 
