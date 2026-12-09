@@ -77,6 +77,22 @@ public final class DockEnergyGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void machines_draw_energy_from_a_dock_with_auto_export_off(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        var dock = energyDock(helper, pos, 0);
+        int rate = dock.createInventory().getEnergyTransferRate();
+        dock.createInventory().receiveEnergy(rate, false);
+        helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export is off");
+        IEnergyStorage energy = helper.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK, helper.absolutePos(pos), null);
+        helper.assertTrue(energy != null, "The dock exposes energy");
+        int before = dock.createInventory().getEnergyStored();
+        helper.assertTrue(energy.canExtract(), "Machines may draw energy");
+        helper.assertTrue(energy.extractEnergy(rate, false) > 0, "A machine draws energy");
+        helper.assertTrue(dock.createInventory().getEnergyStored() < before, "The energy left the Null");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void docked_energy_push_moves_energy_once_and_respects_the_rate(GameTestHelper helper) {
         var dock = energyDock(helper, new BlockPos(1, 1, 1), 0);
         int rate = dock.createInventory().getEnergyTransferRate();

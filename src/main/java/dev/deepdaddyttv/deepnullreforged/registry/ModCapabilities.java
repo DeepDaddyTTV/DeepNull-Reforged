@@ -168,7 +168,9 @@ public final class ModCapabilities {
         if (inventory == null || !inventory.supportsFluidStorage()) {
             return null;
         }
-        return new DeepNullFluidHandler(dock::createInventory, dock::getStoredDeepNull, dock::isAutoExportEnabled);
+        // Pipes, tanks and storage buses may always drain a docked DampNull. Auto-Export only decides
+        // whether the dock pushes out on its own.
+        return new DeepNullFluidHandler(dock::createInventory, dock::getStoredDeepNull, () -> true);
     }
 
     private static @Nullable IEnergyStorage createDockEntityEnergyStorage(DeepNullDockBlockEntity dock, @Nullable Direction side) {
@@ -176,7 +178,8 @@ public final class ModCapabilities {
         if (inventory == null || !inventory.hasEnergyUpgrade()) {
             return null;
         }
-        return new DeepNullEnergyStorage(dock::createInventory, dock::isAutoExportEnabled);
+        // Machines may always draw energy from a docked Null; Auto-Export only turns on the dock's own push.
+        return new DeepNullEnergyStorage(dock::createInventory, () -> true);
     }
 
     private static @Nullable IItemHandler createDockHandler(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity, @Nullable Direction side) {
