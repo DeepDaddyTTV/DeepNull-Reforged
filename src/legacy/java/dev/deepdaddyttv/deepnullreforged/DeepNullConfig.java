@@ -64,6 +64,7 @@ public final class DeepNullConfig {
     private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_PICKUP_ENABLED;
     private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_FEEDING_ENABLED;
     private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_SMELTING_ENABLED;
+    private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_TRANSFER_LOCKED;
 
     private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_AUTO_PICKUP;
     private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_AUTO_FEEDING;
@@ -97,6 +98,7 @@ public final class DeepNullConfig {
     private static volatile boolean defaultAutoPickupEnabled = true;
     private static volatile boolean defaultAutoFeedingEnabled = true;
     private static volatile boolean defaultAutoSmeltingEnabled = true;
+    private static volatile boolean defaultTransferLocked;
 
     private static volatile boolean serverEnableAutoPickup = true;
     private static volatile boolean serverEnableAutoFeeding = true;
@@ -151,6 +153,8 @@ public final class DeepNullConfig {
                 .define("defaultAutoFeedingEnabled", true);
         COMMON_DEFAULT_AUTO_SMELTING_ENABLED = common.comment("Default auto-smelting state when the upgrade is installed.")
                 .define("defaultAutoSmeltingEnabled", true);
+        COMMON_DEFAULT_TRANSFER_LOCKED = common.comment("Default transfer lock state for newly created nulls.")
+                .define("defaultTransferLocked", false);
         common.pop();
         COMMON_SPEC = common.build();
 
@@ -243,6 +247,7 @@ public final class DeepNullConfig {
     public static boolean defaultAutoPickupEnabled() { return defaultAutoPickupEnabled; }
     public static boolean defaultAutoFeedingEnabled() { return defaultAutoFeedingEnabled; }
     public static boolean defaultAutoSmeltingEnabled() { return defaultAutoSmeltingEnabled; }
+    public static boolean defaultTransferLocked() { return defaultTransferLocked; }
 
     public static boolean isAutoPickupEnabled() { return serverEnableAutoPickup; }
     public static boolean isAutoFeedingEnabled() { return serverEnableAutoFeeding; }
@@ -286,6 +291,7 @@ public final class DeepNullConfig {
         defaultAutoPickupEnabled = COMMON_DEFAULT_AUTO_PICKUP_ENABLED.get();
         defaultAutoFeedingEnabled = COMMON_DEFAULT_AUTO_FEEDING_ENABLED.get();
         defaultAutoSmeltingEnabled = COMMON_DEFAULT_AUTO_SMELTING_ENABLED.get();
+        defaultTransferLocked = COMMON_DEFAULT_TRANSFER_LOCKED.get();
     }
 
     private static void bakeServer() {

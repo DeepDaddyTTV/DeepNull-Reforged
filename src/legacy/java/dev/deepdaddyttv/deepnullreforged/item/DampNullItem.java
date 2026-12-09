@@ -74,6 +74,8 @@ public class DampNullItem extends Item {
     public ActionResultType useOn(ItemUseContext context) {
         PlayerEntity player = context.getPlayer();
         if (player == null) return ActionResultType.PASS;
+        // Shift+right-click moves fluids between the DampNull and the block's tanks, following the transfer modes (main line).
+        if (player.isShiftKeyDown()) return dev.deepdaddyttv.deepnullreforged.inventory.NullTransfers.tryShiftTransfer(context);
         IFluidHandler external = FluidUtil.getFluidHandler(context.getLevel(), context.getClickedPos(),
                 context.getClickedFace()).orElse(null);
         if (external == null) return ActionResultType.PASS;

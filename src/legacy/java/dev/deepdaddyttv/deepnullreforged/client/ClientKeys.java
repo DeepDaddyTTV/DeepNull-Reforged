@@ -18,6 +18,8 @@ public final class ClientKeys {
     public static final KeyBinding TOGGLE_GLOBAL_AUTO_PICKUP = unbound("key.toggle_global_auto_pickup.desc");
     public static final KeyBinding TOGGLE_AUTO_FEEDING = unbound("key.toggle_auto_feeding.desc");
     public static final KeyBinding TOGGLE_AUTO_SMELTING = unbound("key.toggle_auto_smelting.desc");
+    public static final KeyBinding TOGGLE_TRANSFER_LOCK = unbound("key.toggle_transfer_lock.desc");
+    public static final KeyBinding TOGGLE_TRANSFER_DIRECTION = unbound("key.toggle_transfer_direction.desc");
 
     // Storage-screen shortcuts, bound by default as on the main line.
     public static final KeyBinding NULL_SHORTCUT_SWAP = bound("key.null_shortcut_swap.desc", GLFW.GLFW_KEY_TAB);
@@ -31,7 +33,7 @@ public final class ClientKeys {
 
     public static void register() {
         for (KeyBinding key : new KeyBinding[]{NEXT_ITEM, PREVIOUS_ITEM, OPEN_DEEP_NULL, TOGGLE_HUD, TOGGLE_AUTO_PICKUP,
-                TOGGLE_GLOBAL_AUTO_PICKUP, TOGGLE_AUTO_FEEDING, TOGGLE_AUTO_SMELTING,
+                TOGGLE_GLOBAL_AUTO_PICKUP, TOGGLE_AUTO_FEEDING, TOGGLE_AUTO_SMELTING, TOGGLE_TRANSFER_LOCK, TOGGLE_TRANSFER_DIRECTION,
                 NULL_SHORTCUT_SWAP, NULL_SHORTCUT_MERGE, NULL_SHORTCUT_CLEAR, NULL_SHORTCUT_SELECT, NULL_SHORTCUT_CYCLE}) {
             ClientRegistry.registerKeyBinding(key);
         }
