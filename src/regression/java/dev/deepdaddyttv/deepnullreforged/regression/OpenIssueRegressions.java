@@ -130,6 +130,8 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "transfer/DampNull Shift+right-click moves fluids out and pulls only matching fluids back", this::shiftTransferFluids);
         check(failures, "dampnull screen/tank swap, merge, clear and select, and buckets pour into the clicked tank", this::dampNullScreenTanks);
         check(failures, "filter/whitelist, blacklist and presets decide what enters; the auto-smelt filter decides what smelts", this::filterUpgrade);
+        check(failures, "stoneworks/cobble becomes each monitored output up to the target; clay takes water, glass Auto-Smelting", this::stoneworksCycle);
+        check(failures, "stoneworks/a docked Null makes clay from a DampNull docked in a touching dock", this::stoneworksDockedClay);
         check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
         check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
         check(failures, "ender/crouch-click a dock with an Ender Upgrade links it instead of installing", this::enderDockCrouchLinks);
@@ -1479,6 +1481,83 @@ public final class OpenIssueRegressions implements ModInitializer {
         dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.setMode(bag, true, dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.WHITELIST);
         require(!dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.passesAutoSmelt(bag, new ItemStack(Items.IRON_ORE)),
                 "an empty auto-smelt whitelist still smelted");
+    }
+
+    private void stoneworksCycle() {
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        DeepNullItemHandler storage = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        storage.insertItem(0, new ItemStack(Items.COBBLESTONE, 40), false);
+        require(!dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.runCycle(storage, null,
+                dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.Water.NONE), "Stoneworks ran without the upgrade");
+        DeepNullData.addUpgrade(bag, "stoneworks_upgrade");
+        dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.setTargetAmount(bag, 4);
+        require(dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.runCycle(storage, null,
+                dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.Water.NONE), "Stoneworks made nothing");
+        require(storedCount(storage, Items.DIRT) == 4 && storedCount(storage, Items.GRAVEL) == 4 && storedCount(storage, Items.SAND) == 4,
+                "Stoneworks did not stop each output at the target");
+        require(storedCount(storage, Items.CLAY) == 0 && storedCount(storage, Items.GLASS) == 0,
+                "clay without water or glass without Auto-Smelting was made");
+        require(storedCount(storage, Items.COBBLESTONE) == 28, "each block did not use exactly one cobblestone");
+        require(!dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.runCycle(storage, null,
+                dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.Water.NONE), "Stoneworks kept going past the target");
+
+        int[] water = {1000};
+        dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.Water tank = new dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.Water() {
+            @Override public boolean has(int amount) { return water[0] >= amount; }
+            @Override public void use(int amount) { water[0] -= amount; }
+        };
+        DeepNullData.addUpgrade(bag, "auto_smelting_upgrade");
+        require(dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.runCycle(storage, null, tank), "clay and glass were not made");
+        require(storedCount(storage, Items.CLAY) == 4 && water[0] == 0 && storedCount(storage, Items.GLASS) == 4,
+                "clay did not take 250 mB each or glass was not made");
+
+        dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.toggleMonitoring(bag, dev.deepdaddyttv.deepnullreforged.inventory.StoneworksMaterial.DIRT);
+        dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.runCycle(storage, null, tank);
+        require(storedCount(storage, Items.COBBLESTONE) == 1 && storedCount(storage, Items.DIRT) == 4 + 19,
+                "an unmonitored output did not use all cobblestone down to the Keep 1");
+    }
+
+    private void stoneworksDockedClay() {
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        DeepNullData.addUpgrade(bag, "stoneworks_upgrade");
+        for (dev.deepdaddyttv.deepnullreforged.inventory.StoneworksMaterial material : dev.deepdaddyttv.deepnullreforged.inventory.StoneworksMaterial.values()) {
+            if (material != dev.deepdaddyttv.deepnullreforged.inventory.StoneworksMaterial.CLAY) {
+                dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.setMonitoring(bag, material, true);
+            }
+        }
+        dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.setTargetAmount(bag, 0);
+        dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.setMonitoring(bag, dev.deepdaddyttv.deepnullreforged.inventory.StoneworksMaterial.CLAY, false);
+        DeepNullItemHandler storage = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        storage.insertItem(0, new ItemStack(Items.COBBLESTONE, 5), false);
+
+        ItemStack damp = new ItemStack(ModContent.DAMP_NULLS[0].get());
+        ((dev.deepdaddyttv.deepnullreforged.item.DampNullItem) damp.getItem()).createHandler(damp)
+                .fill(new FluidStack(Fluids.WATER, 600), IFluidHandler.FluidAction.EXECUTE);
+        DeepNullDockBlockEntity waterDock = new DeepNullDockBlockEntity();
+        require(waterDock.insertNull(damp), "dock refused the DampNull");
+        BlockPos pos = new BlockPos(0, 64, 0);
+        Level world = mock(Level.class);
+        when(world.isLoaded(any(BlockPos.class))).thenReturn(true);
+        when(world.getBlockEntity(any(BlockPos.class))).thenAnswer(call ->
+                new BlockPos(1, 65, 1).equals(call.getArgument(0)) ? waterDock : null);
+        dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.Water nearby =
+                dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.nearbyDockWater(world, pos);
+        require(dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.runCycle(storage, null, nearby), "the docked Null made no clay");
+        require(storedCount(storage, Items.CLAY) == 2 && storedCount(storage, Items.COBBLESTONE) == 3, "clay did not stop when the water ran out");
+        ItemStack docked = waterDock.getNull();
+        require(((dev.deepdaddyttv.deepnullreforged.item.DampNullItem) docked.getItem()).createHandler(docked)
+                .getFluidInTank(0).getAmount() == 100, "the docked DampNull's water was not used");
+        when(world.getBlockEntity(any(BlockPos.class))).thenReturn(null);
+        require(!dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.runCycle(storage, null,
+                dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.nearbyDockWater(world, pos)), "clay was made with no DampNull nearby");
+    }
+
+    private static int storedCount(DeepNullItemHandler storage, net.minecraft.world.item.Item item) {
+        int total = 0;
+        for (int slot = 0; slot < storage.getSlots(); slot++) {
+            if (storage.getStackInSlot(slot).getItem() == item) total += storage.getStackInSlot(slot).getCount();
+        }
+        return total;
     }
 
     private static ItemStack enderCard() {
