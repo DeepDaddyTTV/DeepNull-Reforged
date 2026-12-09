@@ -155,6 +155,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private boolean extractionEditReady;
     private boolean extractionSliderDragging;
     private boolean suppressExtractionResponder;
+    private final ExtractionBoxEdits extractionBoxEdits = new ExtractionBoxEdits();
 
     public DeepNullScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -1505,6 +1506,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 || customExtractionSlot < 0 || customExtractionSlot >= menu.getStorageSlotCount()) {
             return;
         }
+        // A click in the field fires the responder with unchanged text; only real edits count.
+        if (!extractionBoxEdits.accept(value)) {
+            return;
+        }
         int parsed;
         try {
             parsed = Integer.parseInt(value);
@@ -1558,6 +1563,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return;
         }
         String value = Integer.toString(Math.max(0, amount));
+        extractionBoxEdits.shown(value);
         if (value.equals(customExtractionBox.getValue())) {
             return;
         }
@@ -1876,8 +1882,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 }
                 if (customExtractionBox != null) {
                     customExtractionBox.active = true;
+                    suppressExtractionResponder = true;
                     customExtractionBox.setCursorPosition(0);
                     customExtractionBox.setHighlightPos(customExtractionBox.getValue().length());
+                    suppressExtractionResponder = false;
                 }
             }
             case UNDO -> {
