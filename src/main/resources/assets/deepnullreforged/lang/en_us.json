@@ -175,7 +175,6 @@
   "dn.apply_all.tooltip": "Use this limit for every slot. Ctrl+Middle-click a slot to open the editor with this on.",
   "dn.shortcut_legend.swap.short": "Swap",
   "dn.shortcut_legend.merge.short": "Merge",
-  "message.deepnullreforged.upgrade_not_installed": "This Null can't take that upgrade, or already has one in its slot.",
   "dn.clear_confirm.title": "Clear this slot?",
   "dn.clear_confirm.items": "This destroys %s %s in this slot.",
   "dn.clear_confirm.tank_title": "Clear this tank?",

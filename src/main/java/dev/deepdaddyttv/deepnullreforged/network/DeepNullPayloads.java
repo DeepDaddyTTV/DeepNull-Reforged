@@ -53,6 +53,8 @@ public final class DeepNullPayloads {
                 context.enqueueWork(() -> handleClientFluidContents(payload)));
         registrar.playToClient(StorageActionResultPayload.TYPE, StorageActionResultPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> handleClientStorageActionResult(payload)));
+        registrar.playToClient(ExtractionSettingsPayload.TYPE, ExtractionSettingsPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> handleClientExtractionSettings(payload)));
         registrar.playToClient(ExtractionEditResultPayload.TYPE, ExtractionEditResultPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> handleClientExtractionEditResult(payload)));
         registrar.playToServer(OpenItemMenuPayload.TYPE, OpenItemMenuPayload.STREAM_CODEC, (payload, context) ->
@@ -436,6 +438,7 @@ public final class DeepNullPayloads {
             success = mode != null && menu.setExtractionEdit(payload.editId(), mode, payload.customAmount());
             if (success) {
                 menu.broadcastChanges();
+                sendExtractionSettings(player, menu);
             }
         }
         sendExtractionEditResult(player, payload.containerId(), payload.editId(), ExtractionEditOperation.SET, success);
@@ -447,6 +450,7 @@ public final class DeepNullPayloads {
             success = menu.undoExtractionEdit(payload.editId());
             if (success) {
                 menu.broadcastChanges();
+                sendExtractionSettings(player, menu);
             }
         }
         sendExtractionEditResult(player, payload.containerId(), payload.editId(), ExtractionEditOperation.UNDO, success);
@@ -467,6 +471,26 @@ public final class DeepNullPayloads {
             boolean success
     ) {
         PacketDistributor.sendToPlayer(player, new ExtractionEditResultPayload(containerId, editId, operation.id(), success, -1, 0));
+    }
+
+    private static void sendExtractionSettings(ServerPlayer player, DeepNullMenu menu) {
+        var inventory = menu.getDankInventory();
+        List<Integer> slots = menu.extractionEditSlots();
+        List<Integer> modes = new java.util.ArrayList<>(slots.size());
+        List<Integer> amounts = new java.util.ArrayList<>(slots.size());
+        for (int slot : slots) {
+            modes.add(inventory.getExtractionMode(slot).protocolId());
+            amounts.add(inventory.getCustomExtractionAmount(slot));
+        }
+        PacketDistributor.sendToPlayer(player, new ExtractionSettingsPayload(menu.containerId, slots, modes, amounts));
+    }
+
+    private static void handleClientExtractionSettings(ExtractionSettingsPayload payload) {
+        try {
+            Class<?> handler = Class.forName("dev.deepdaddyttv.deepnullreforged.client.DeepNullClientPayloadHandler");
+            handler.getMethod("handleExtractionSettings", ExtractionSettingsPayload.class).invoke(null, payload);
+        } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException | InvocationTargetException ignored) {
+        }
     }
 
     private static void handleClientExtractionEditResult(ExtractionEditResultPayload payload) {
@@ -973,6 +997,24 @@ public final class DeepNullPayloads {
                         ByteBufCodecs.VAR_INT, ExtractionEditInvalidatePayload::containerId,
                         ByteBufCodecs.VAR_LONG, ExtractionEditInvalidatePayload::editId,
                         ExtractionEditInvalidatePayload::new
+                );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** The server's extraction settings for the slots an edit changed, so the client's copy stays current. */
+    public record ExtractionSettingsPayload(int containerId, List<Integer> slots, List<Integer> modeIds, List<Integer> amounts) implements CustomPacketPayload {
+        public static final Type<ExtractionSettingsPayload> TYPE = payloadType("extraction_settings");
+        public static final StreamCodec<RegistryFriendlyByteBuf, ExtractionSettingsPayload> STREAM_CODEC =
+                StreamCodec.composite(
+                        ByteBufCodecs.VAR_INT, ExtractionSettingsPayload::containerId,
+                        ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), ExtractionSettingsPayload::slots,
+                        ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), ExtractionSettingsPayload::modeIds,
+                        ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), ExtractionSettingsPayload::amounts,
+                        ExtractionSettingsPayload::new
                 );
 
         @Override
