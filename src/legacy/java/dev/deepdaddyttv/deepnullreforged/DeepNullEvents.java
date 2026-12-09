@@ -121,8 +121,18 @@ public class DeepNullEvents {
     public void onSneakUseDock(PlayerInteractEvent.RightClickBlock event) {
         if (!event.getPlayer().isShiftKeyDown() || event.getItemStack().isEmpty()) return;
         net.minecraft.tileentity.TileEntity tile = event.getWorld().getBlockEntity(event.getPos());
-        if (tile instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity
-                && !((dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity) tile).getNull().isEmpty()) {
+        if (!(tile instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity)
+                || ((dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity) tile).getNull().isEmpty()) return;
+        // A sneaking player holding an item skips Block.use on 1.16, so run the dock's crouch-click here:
+        // an upgrade installs into the docked Null, any other item takes the Null out (main line).
+        net.minecraft.block.BlockState state = event.getWorld().getBlockState(event.getPos());
+        net.minecraft.util.ActionResultType result = state.getBlock() instanceof dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock
+                ? state.use(event.getWorld(), event.getPlayer(), event.getHand(), event.getHitVec())
+                : net.minecraft.util.ActionResultType.PASS;
+        if (result.consumesAction()) {
+            event.setCanceled(true);
+            event.setCancellationResult(result);
+        } else {
             event.setUseBlock(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
         }
     }
