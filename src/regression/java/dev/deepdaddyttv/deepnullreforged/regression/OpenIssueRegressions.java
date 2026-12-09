@@ -116,6 +116,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "upgrades/off-hand install uses the Upgrades screen rules", this::offhandUpgradeInstall);
         check(failures, "dock/crouch right-click with an upgrade installs it", this::dockCrouchInstallsUpgrade);
         check(failures, "dock/outline follows the model and the docked Null", this::dockOutlineFitsModel);
+        check(failures, "dock/goes on walls and ceilings and its outline and Null turn with it", this::dockFacing);
         check(failures, "15/upgraded MK IV reinsertion and pickup", this::upgradedPickup);
         check(failures, "19/item capability and GUI coherence", this::itemCoherence);
         check(failures, "19/replaced item and fluid tags", this::replacedTags);
@@ -1293,7 +1294,42 @@ public final class OpenIssueRegressions implements ModInitializer {
         require(filled.max(net.minecraft.core.Direction.Axis.Y) == 12.0D / 16.0D, "the upright docked Null does not top out at 12 px");
         require(containsPixel(filled, 8, 8, 8), "the docked Null is outside the outline");
         require(!containsPixel(filled, 1, 10, 1), "the outline overhangs past the Null");
+        require(!containsPixel(filled, 2, 8, 2) && !containsPixel(filled, 13, 8, 13), "the corners around the spinning Null are not open for clicks");
+        require(containsPixel(filled, 2, 8, 8), "the Null's reach mid-spin is not covered");
         require(!state.getCollisionShape(level, BlockPos.ZERO).isEmpty(), "the dock lost its collision");
+    }
+    private void dockFacing() {
+        net.minecraft.core.Direction N = net.minecraft.core.Direction.NORTH, D = net.minecraft.core.Direction.DOWN;
+        Level level = mock(Level.class);
+        DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+        when(level.getBlockEntity(BlockPos.ZERO)).thenReturn(dock);
+        dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock block = ModContent.DEEP_NULL_DOCK.get();
+        net.minecraft.world.item.context.BlockPlaceContext wallClick = mock(net.minecraft.world.item.context.BlockPlaceContext.class);
+        when(wallClick.getClickedFace()).thenReturn(N);
+        net.minecraft.world.level.block.state.BlockState wall = block.getStateForPlacement(wallClick);
+        require(wall.getValue(dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock.FACING) == N, "a wall dock does not point out of the wall");
+        net.minecraft.world.phys.shapes.VoxelShape wallEmpty = wall.getShape(level, BlockPos.ZERO);
+        require(containsPixel(wallEmpty, 8, 8, 15), "the base plate is not against the wall");
+        require(!containsPixel(wallEmpty, 8, 8, 8), "an empty wall dock is more than 3 px deep");
+        dock.insertNull(new ItemStack(ModContent.DEEP_NULLS[2].get()));
+        net.minecraft.world.phys.shapes.VoxelShape wallFilled = wall.getShape(level, BlockPos.ZERO);
+        require(containsPixel(wallFilled, 8, 8, 5), "the docked Null does not stick out of the wall");
+        require(!containsPixel(wallFilled, 8, 8, 3), "the outline goes past the Null");
+        require(!containsPixel(wallFilled, 2, 2, 8), "the corners are not open on a wall");
+        net.minecraft.world.level.block.state.BlockState roof = wall.setValue(dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock.FACING, D);
+        net.minecraft.world.phys.shapes.VoxelShape roofFilled = roof.getShape(level, BlockPos.ZERO);
+        require(roofFilled.max(net.minecraft.core.Direction.Axis.Y) == 1.0D && roofFilled.min(net.minecraft.core.Direction.Axis.Y) == 4.0D / 16.0D,
+                "a ceiling dock does not hang 12 px down");
+        // The renderer's turn must match the model and outline for every facing.
+        for (net.minecraft.core.Direction facing : net.minecraft.core.Direction.values()) {
+            for (float[] p : new float[][]{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}) {
+                double[] v = dev.deepdaddyttv.deepnullreforged.block.DockFacing.rotate(
+                        dev.deepdaddyttv.deepnullreforged.block.DockFacing.rotation(facing), p[0], p[1], p[2]);
+                double[] want = dev.deepdaddyttv.deepnullreforged.block.DockFacing.turnPoint(p[0] + 0.5D, p[1] + 0.5D, p[2] + 0.5D, facing);
+                require(Math.abs(v[0] - (want[0] - 0.5D)) < 1.0E-4 && Math.abs(v[1] - (want[1] - 0.5D)) < 1.0E-4 && Math.abs(v[2] - (want[2] - 0.5D)) < 1.0E-4,
+                        "the docked Null's turn does not match the model for " + facing);
+            }
+        }
     }
     private static boolean containsPixel(net.minecraft.world.phys.shapes.VoxelShape shape, int x, int y, int z) {
         double px = (x + 0.5D) / 16.0D, py = (y + 0.5D) / 16.0D, pz = (z + 0.5D) / 16.0D;
