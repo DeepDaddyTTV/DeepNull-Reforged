@@ -1028,7 +1028,16 @@ public final class OpenIssueRegressions implements IDataProvider {
         dev.deepdaddyttv.deepnullreforged.network.ExtractionEditResultPacket begin = edit(menu,
                 dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.begin(id, 1, 0, false));
         require(begin.success && begin.modeId == ItemExtractionMode.KEEP_1.protocolId() && begin.minimum == 1, "begin did not report the slot's limit");
-        require(edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.set(id, 1, ItemExtractionMode.CUSTOM, 37)).success, "set failed");
+        dev.deepdaddyttv.deepnullreforged.network.ExtractionEditResultPacket set = edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.set(id, 1, ItemExtractionMode.CUSTOM, 37));
+        require(set.success, "set failed");
+        require(set.slots.length == 1 && set.slots[0] == 0 && set.slotModeIds[0] == ItemExtractionMode.CUSTOM.protocolId() && set.slotAmounts[0] == 37,
+                "set did not send the applied setting back");
+        ItemStack clientCopy = new ItemStack(ModContent.DEEP_NULLS[0].get());
+        DeepNullItemHandler clientHandler = ((DeepNullItem) clientCopy.getItem()).createHandler(clientCopy);
+        clientHandler.insertItem(0, new ItemStack(Items.COBBLESTONE, 100), false);
+        DeepNullMenu clientMenu = new DeepNullMenu(id, player().inventory, clientHandler, Hand.MAIN_HAND, DeepNullTier.REDSTONE);
+        clientMenu.acceptExtractionSettings(set.slots, set.slotModeIds, set.slotAmounts);
+        require(clientHandler.getExtractionMode(0) == ItemExtractionMode.CUSTOM && clientHandler.getExtractionMinimum(0) == 37, "the client copy kept the old setting");
         require(handler.getExtractionMode(0) == ItemExtractionMode.CUSTOM && handler.getExtractionMinimum(0) == 37, "custom amount not applied");
         require(handler.getExtractionMode(1) == ItemExtractionMode.KEEP_ALL, "single-slot edit changed another slot");
         require(edit(menu, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.simple(id, 1, dev.deepdaddyttv.deepnullreforged.network.ExtractionEditPacket.UNDO)).success, "undo failed");
