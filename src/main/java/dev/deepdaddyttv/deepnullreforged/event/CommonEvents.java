@@ -139,7 +139,9 @@ public final class CommonEvents {
             itemEntity.discard();
             event.setCanceled(true);
         } else {
-            itemEntity.setItem(remaining);
+            // Vanilla's playerTouch already holds this stack and adds it to the inventory after the event,
+            // so shrink it in place. Replacing it with setItem would leave vanilla adding the full stack (dupe).
+            stack.setCount(remaining.getCount());
         }
     }
 
