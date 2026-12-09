@@ -5,6 +5,9 @@ import com.refinedmods.refinedstorage.api.network.node.INetworkNode;
 import com.refinedmods.refinedstorage.api.network.node.INetworkNodeProxy;
 import com.refinedmods.refinedstorage.api.util.Action;
 import com.refinedmods.refinedstorage.api.util.IComparer;
+import com.refinedmods.refinedstorage.apiimpl.network.node.FluidInterfaceNetworkNode;
+import com.refinedmods.refinedstorage.apiimpl.network.node.GridNetworkNode;
+import com.refinedmods.refinedstorage.apiimpl.network.node.InterfaceNetworkNode;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.util.StackCompat;
 import net.minecraft.world.InteractionResult;
@@ -15,8 +18,8 @@ import net.minecraftforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Refined Storage counterpart of the AE2 shift-click transfer. Shift-right-click any Refined Storage block on a
- * network (cable, controller, disk drive, interface and so on) with a Null: it pushes its contents into the
+ * Refined Storage counterpart of the AE2 shift-click transfer. Shift-right-click a Grid, Crafting Grid, Pattern
+ * Grid, Fluid Grid, Interface or Fluid Interface on a network with a Null: it pushes its contents into the
  * network's storage, or, when nothing goes in, refills the stacks and fluids it already holds from the network.
  * It runs only on that click, never on a tick.
  */
@@ -69,7 +72,12 @@ public final class RefinedStorageTransferCompat {
             return null;
         }
         INetworkNode node = proxy.getNode();
-        return node == null ? null : node.getNetwork();
+        // Like AE2's terminals and Interface: only Grids (Grid, Crafting Grid, Pattern Grid, Fluid Grid) and the
+        // Interfaces talk to the network for the player. Cables, the Controller, disk drives and the rest do nothing.
+        if (!(node instanceof GridNetworkNode) && !(node instanceof InterfaceNetworkNode) && !(node instanceof FluidInterfaceNetworkNode)) {
+            return null;
+        }
+        return node.getNetwork();
     }
 
     public static boolean moveItemsToStorage(DeepNullInventory inventory, INetwork storage) {
