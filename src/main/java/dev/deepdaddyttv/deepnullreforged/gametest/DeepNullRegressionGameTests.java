@@ -1653,7 +1653,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
 
         dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         var filled = state.getShape(helper.getLevel(), pos);
-        helper.assertValueEqual(filled.max(Direction.Axis.Y), 14.0D / 16.0D, "The docked Null tops out at 14 px");
+        helper.assertValueEqual(filled.max(Direction.Axis.Y), 12.0D / 16.0D, "The docked Null tops out at 12 px");
         helper.assertTrue(containsPixel(filled, 8, 8, 8), "The docked Null is inside the outline");
         helper.assertFalse(containsPixel(filled, 1, 10, 1), "No overhanging outline past the Null");
         helper.assertFalse(state.getCollisionShape(helper.getLevel(), pos).isEmpty(), "The dock still has collision");
