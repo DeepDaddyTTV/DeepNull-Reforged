@@ -32,3 +32,12 @@ ${mod_description}
     versionRange="${mekanism_version_range}"
     ordering="AFTER"
     side="BOTH"
+
+# JEI is optional. The plugin is built against the oldest JEI 9.5 API (the first with RecipeType), so any
+# later 9.x or 10.x build works; older JEI is turned away here instead of failing at load.
+[[dependencies.${mod_id}]]
+    modId="jei"
+    mandatory=false
+    versionRange="[9.5,)"
+    ordering="NONE"
+    side="CLIENT"

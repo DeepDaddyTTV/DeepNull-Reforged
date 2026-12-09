@@ -73,16 +73,20 @@ configurations {
     runtimeClasspath.extendsFrom localRuntime
 }
 
+// The default build compiles against the oldest supported JEI, so a newer-only API call fails the build.
+// A JEI runtime lane compiles against the runtime build, since Gradle can't hold two versions of one module.
+def jeiCompileVersion = includeJeiRuntime.get() ? jei_runtime_version : jei_version
+
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
-    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}:${jei_version}:api")
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}:${jeiCompileVersion}:api")
     compileOnly fg.deobf("appeng:appliedenergistics2-forge:${ae2_version}:api")
     compileOnly fg.deobf("mekanism:Mekanism:${mekanism_version}")
     compileOnly 'org.jetbrains:annotations:24.1.0'
 
     if (includeJeiRuntime.get()) {
-        localRuntime fg.deobf("mezz.jei:jei-${minecraft_version}:${jei_version}")
+        localRuntime fg.deobf("mezz.jei:jei-${minecraft_version}:${jei_runtime_version}")
     }
     if (includeAe2Runtime.get()) {
         localRuntime fg.deobf("appeng:appliedenergistics2-forge:${ae2_version}")
@@ -95,7 +99,7 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation 'org.mockito:mockito-core:5.11.0'
-    testImplementation fg.deobf("mezz.jei:jei-${minecraft_version}:${jei_version}:api")
+    testImplementation fg.deobf("mezz.jei:jei-${minecraft_version}:${jeiCompileVersion}:api")
 }
 
 tasks.named('processResources', ProcessResources).configure {
