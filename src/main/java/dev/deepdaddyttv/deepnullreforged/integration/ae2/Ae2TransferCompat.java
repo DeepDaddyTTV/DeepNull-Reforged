@@ -5,6 +5,11 @@ import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.IInWorldGridNodeHost;
 import appeng.api.config.Actionable;
+import appeng.api.parts.IPart;
+import appeng.api.parts.IPartHost;
+import appeng.api.parts.SelectedPart;
+import appeng.api.storage.ITerminalHost;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
@@ -66,16 +71,57 @@ public final class Ae2TransferCompat {
         return moved ? InteractionResult.sidedSuccess(false) : InteractionResult.FAIL;
     }
 
+    /**
+     * Only blocks that are a way into the network take part: terminals (ME Terminal, Crafting Terminal and the like,
+     * which are parts on a cable bus), the ME Chest and the ME Interface. Cables, drives and energy cells stay inert.
+     * An unpowered or channel-less terminal or interface refuses, like AE2 itself.
+     */
     public static @Nullable MEStorage getStorage(UseOnContext context) {
-        // AE2 15 exposes no storage capability in its API, so reach the clicked block's grid storage instead.
-        IInWorldGridNodeHost host = GridHelper.getNodeHost(context.getLevel(), context.getClickedPos());
-        if (host == null) {
+        BlockEntity blockEntity = context.getLevel().getBlockEntity(context.getClickedPos());
+        if (blockEntity instanceof IPartHost host) {
+            SelectedPart selected = host.selectPartWorld(context.getClickLocation());
+            IPart part = selected == null ? null : selected.part;
+            if (part == null) {
+                part = host.getPart(context.getClickedFace());
+            }
+            if (part instanceof ITerminalHost terminal) {
+                IGridNode node = part.getGridNode();
+                return node == null || !node.isActive() ? null : terminal.getInventory();
+            }
+            if (isInterface(part)) {
+                return gridStorage(part.getGridNode());
+            }
             return null;
         }
-        IGridNode node = host.getGridNode(context.getClickedFace());
-        if (node == null) {
-            node = host.getGridNode(null);
+        if (blockEntity instanceof ITerminalHost chest) {
+            // The ME Chest.
+            return chest.getInventory();
         }
+        if (isInterface(blockEntity)) {
+            // AE2 15 exposes no storage capability in its API, so reach the interface's grid storage instead.
+            IInWorldGridNodeHost host = GridHelper.getNodeHost(context.getLevel(), context.getClickedPos());
+            if (host == null) {
+                return null;
+            }
+            IGridNode node = host.getGridNode(context.getClickedFace());
+            return gridStorage(node != null ? node : host.getGridNode(null));
+        }
+        return null;
+    }
+
+    /** The ME Interface (block or part). Its host type isn't in AE2 15's API jar, so match it by name. */
+    private static boolean isInterface(Object host) {
+        for (Class<?> type = host.getClass(); type != null; type = type.getSuperclass()) {
+            for (Class<?> implemented : type.getInterfaces()) {
+                if (implemented.getName().equals("appeng.helpers.InterfaceLogicHost")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static @Nullable MEStorage gridStorage(@Nullable IGridNode node) {
         if (node == null || !node.isActive()) {
             return null;
         }
