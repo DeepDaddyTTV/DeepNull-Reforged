@@ -603,7 +603,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
             // Storage grids (AE2, Refined Storage) and hoppers see only what they could take out: the stored
             // amount minus what the slot's extraction setting keeps. 64 cobblestone on Keep 1 shows as 63.
+            // The networkedStorageCompatibility server option turns this off to show the full stored amount.
             ItemStack stored = inventory.getStackInSlot(slot);
+            if (!DeepNullConfig.networkedStorageCompatibility()) {
+                return stored.copy();
+            }
             int extractable = stored.isEmpty() ? 0 : inventory.getExtractableAmount(slot);
             return extractable <= 0 ? ItemStack.EMPTY : stored.copyWithCount(extractable);
         }
