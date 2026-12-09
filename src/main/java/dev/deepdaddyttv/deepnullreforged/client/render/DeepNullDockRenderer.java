@@ -22,12 +22,11 @@ public final class DeepNullDockRenderer extends BlockEntityRenderer<DeepNullDock
     public void render(DeepNullDockBlockEntity dock, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         ItemStack stored = dock.getNull();
         if (stored.isEmpty()) return;
-        float rotation = DeepNullConfig.animateDockedNulls() ? -((System.currentTimeMillis() % 24_000L) * 0.015F) : -35.0F;
+        // Turns upright around its vertical axis like a globe, one turn every 24 seconds; still, it faces 30 degrees round.
+        float rotation = DeepNullConfig.animateDockedNulls() ? (System.currentTimeMillis() % 24_000L) * 0.015F : 30.0F;
         pose.pushPose();
         pose.translate(0.5D, 0.48D, 0.5D);
-        Vector3f axis = new Vector3f(1.0F, 1.0F, 1.0F);
-        axis.normalize();
-        pose.mulPose(axis.rotationDegrees(rotation));
+        pose.mulPose(Vector3f.YP.rotationDegrees(rotation));
         pose.scale(0.5F, 0.5F, 0.5F);
         Minecraft.getInstance().getItemRenderer().renderStatic(stored, ItemTransforms.TransformType.NONE, light, OverlayTexture.NO_OVERLAY, pose, buffers);
         pose.popPose();

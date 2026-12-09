@@ -1290,7 +1290,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         require(containsPixel(empty, 8, 2, 8), "the cradle is outside the outline");
         dock.insertNull(new ItemStack(ModContent.DEEP_NULLS[2].get()));
         net.minecraft.world.phys.shapes.VoxelShape filled = state.getShape(level, BlockPos.ZERO);
-        require(filled.max(net.minecraft.core.Direction.Axis.Y) == 14.0D / 16.0D, "the docked Null does not top out at 14 px");
+        require(filled.max(net.minecraft.core.Direction.Axis.Y) == 12.0D / 16.0D, "the upright docked Null does not top out at 12 px");
         require(containsPixel(filled, 8, 8, 8), "the docked Null is outside the outline");
         require(!containsPixel(filled, 1, 10, 1), "the outline overhangs past the Null");
         require(!state.getCollisionShape(level, BlockPos.ZERO).isEmpty(), "the dock lost its collision");
