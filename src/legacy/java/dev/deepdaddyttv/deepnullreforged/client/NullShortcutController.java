@@ -210,6 +210,24 @@ final class NullShortcutController {
         return null;
     }
 
+    /** The area the rail last drew in (chips and anchor button), for JEI to keep clear; null before the first frame. */
+    @Nullable
+    int[] drawnRailArea(List<Action> actions) {
+        int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE;
+        List<Bounds> all = new java.util.ArrayList<Bounds>();
+        for (Action action : actions) if (bounds.get(action) != null) all.add(bounds.get(action));
+        Bounds anchorBound = anchorBounds(actions);
+        if (anchorBound != null) all.add(anchorBound);
+        if (all.isEmpty()) return null;
+        for (Bounds bound : all) {
+            minX = Math.min(minX, bound.x);
+            minY = Math.min(minY, bound.y);
+            maxX = Math.max(maxX, bound.x + bound.width);
+            maxY = Math.max(maxY, bound.y + bound.height);
+        }
+        return new int[]{minX, minY, maxX - minX, maxY - minY};
+    }
+
     boolean isOverRail(double mouseX, double mouseY, List<Action> actions) {
         for (Action action : actions) {
             Bounds bound = bounds.get(action);
