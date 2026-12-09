@@ -1,5 +1,11 @@
 package dev.deepdaddyttv.deepnullreforged.regression;
 
+import dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels;
+import dev.deepdaddyttv.deepnullreforged.inventory.EnderLink;
+import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.phys.BlockHitResult;
+import java.util.UUID;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
@@ -117,6 +123,9 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "dock/crouch right-click with an upgrade installs it", this::dockCrouchInstallsUpgrade);
         check(failures, "dock/outline follows the model and the docked Null", this::dockOutlineFitsModel);
         check(failures, "dock/goes on walls and ceilings and its outline and Null turn with it", this::dockFacing);
+        check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
+        check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
+        check(failures, "ender/crouch-click a dock with an Ender Upgrade links it instead of installing", this::enderDockCrouchLinks);
         check(failures, "15/upgraded MK IV reinsertion and pickup", this::upgradedPickup);
         check(failures, "19/item capability and GUI coherence", this::itemCoherence);
         check(failures, "19/replaced item and fluid tags", this::replacedTags);
@@ -1340,6 +1349,146 @@ public final class OpenIssueRegressions implements ModInitializer {
             }
         }
     }
+    private static ItemStack enderCard() {
+        return new ItemStack(ModContent.UPGRADES.get("ender_upgrade").get());
+    }
+
+    private static UseOnContext dockClick(Player player, Level level, ItemStack held) {
+        when(player.getItemInHand(InteractionHand.MAIN_HAND)).thenReturn(held);
+        return new UseOnContext(player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(net.minecraft.world.phys.Vec3.ZERO, Direction.UP, BlockPos.ZERO, false));
+    }
+
+    private void enderChannels() {
+        EnderChannels.useForTests(new EnderChannels());
+        try {
+            Player player = player();
+            Level level = mock(Level.class);
+            player.level = level;
+            when(player.isShiftKeyDown()).thenReturn(true);
+            DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+            when(level.getBlockEntity(BlockPos.ZERO)).thenReturn(dock);
+            ItemStack origin = new ItemStack(ModContent.DEEP_NULLS[2].get());
+            ((DeepNullItem) origin.getItem()).createHandler(origin).insertItem(0, new ItemStack(Items.COBBLESTONE, 10), false);
+            require(dock.insertNull(origin), "dock refused the Null");
+
+            // Crouch-click the dock with a blank card: the docked Null starts a channel and its items move into it.
+            ItemStack card = enderCard();
+            require(card.getItem().useOn(dockClick(player, level, card)).consumesAction(), "the card did not link");
+            UUID channel = EnderUpgradeItem.getChannel(card);
+            require(channel != null && card.getItem().isFoil(card), "a linked card has no channel or does not glow");
+            EnderChannels.Channel stored = EnderChannels.get().channel(channel);
+            require(stored != null && EnderLink.readItems(stored.storage().getList("Items", 10), 27).get(0).getCount() == 10, "the channel does not hold the docked items");
+            require(dock.getNull().getTag().getCompound(DeepNullItemHandler.INVENTORY_TAG).getList("Items", 10).isEmpty(), "the docked Null kept its own copy");
+            require(dock.createNullHandler().getStackInSlot(0).getCount() == 10, "the docked Null does not show the channel");
+
+            // A second Null takes the card: its own items merge into the channel and it sees the same storage.
+            ItemStack second = new ItemStack(ModContent.DEEP_NULLS[2].get());
+            ((DeepNullItem) second.getItem()).createHandler(second).insertItem(0, new ItemStack(Items.DIRT, 5), false);
+            require(DeepNullUpgrades.installStack(second, card), "the linked card did not install");
+            DeepNullItemHandler secondView = ((DeepNullItem) second.getItem()).createHandler(second);
+            require(secondView.getStackInSlot(0).getItem() == Items.COBBLESTONE && secondView.getStackInSlot(1).getItem() == Items.DIRT,
+                    "the second Null does not see the channel with its dirt merged in");
+            secondView.insertItem(2, new ItemStack(Items.STONE, 3), false);
+            require(dock.createNullHandler().getStackInSlot(2).getCount() == 3, "the docked Null did not see stone added through the card");
+            require(EnderLink.mirror(second) != null, "the client copy of the channel was not written");
+
+            // Taking the card out shows the Null's own (now empty) storage, and the card keeps its channel.
+            ItemStack removed = DeepNullUpgrades.uninstall(second, DeepNullUpgradeType.ENDER);
+            require(channel.equals(EnderUpgradeItem.getChannel(removed)), "the removed card lost its channel");
+            require(((DeepNullItem) second.getItem()).createHandler(second).getStackInSlot(0).isEmpty(), "the Null kept showing the channel after the card came out");
+
+            // A card for another tier does nothing in this Null.
+            ItemStack gold = new ItemStack(ModContent.DEEP_NULLS[3].get());
+            require(DeepNullUpgrades.installStack(gold, removed.copy()), "the card did not install in a Gold Null");
+            require(((DeepNullItem) gold.getItem()).createHandler(gold).getStackInSlot(0).isEmpty(), "a Gold Null showed an Iron channel");
+
+            // The Workbench copies a linked card onto a blank one and keeps the original.
+            NullWorkbenchBlockEntity bench = workbench();
+            IItemHandler grid = bench.getItemHandler();
+            grid.insertItem(0, removed, false);
+            grid.insertItem(1, enderCard(), false);
+            tick(bench, 80);
+            ItemStack copy = grid.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT);
+            require(channel.equals(EnderUpgradeItem.getChannel(copy)), "the Workbench did not copy the card");
+            require(grid.getStackInSlot(1).isEmpty() && channel.equals(EnderUpgradeItem.getChannel(grid.getStackInSlot(0))),
+                    "the copy did not use up the blank card or lost the original");
+
+            // Unlink from the second Null: the channel ends and its contents move into that Null.
+            require(DeepNullUpgrades.installStack(second, copy), "the copied card did not install");
+            require(EnderLink.unlink(second, player) == EnderLink.UnlinkResult.UNLINKED_HERE, "unlink did not move the contents here");
+            require(EnderChannels.get().channel(channel) == null, "the channel was not deleted");
+            DeepNullItemHandler after = ((DeepNullItem) second.getItem()).createHandler(second);
+            require(after.getStackInSlot(0).getCount() == 10 && after.getStackInSlot(1).getCount() == 5 && after.getStackInSlot(2).getCount() == 3,
+                    "the unlinked contents did not land in the Null");
+            require(!EnderUpgradeItem.isLinked(DeepNullUpgrades.itemFor(second, DeepNullUpgradeType.ENDER)), "the card stayed linked after Unlink");
+            require(dock.createNullHandler().getStackInSlot(0).isEmpty() && !EnderLink.isOnChannel(dock.getNull()),
+                    "the original Null still showed the deleted channel");
+
+            // Relinking a card whose old channel is empty deletes that channel.
+            ItemStack relink = enderCard();
+            relink.getItem().useOn(dockClick(player, level, relink));
+            UUID first = EnderUpgradeItem.getChannel(relink);
+            DeepNullDockBlockEntity other = new DeepNullDockBlockEntity();
+            other.insertNull(new ItemStack(ModContent.DEEP_NULLS[2].get()));
+            EnderLink.linkDockedNull(other, relink);
+            require(EnderChannels.get().channel(first) == null && EnderChannels.get().size() == 1, "the empty old channel was kept");
+        } finally {
+            EnderChannels.useForTests(null);
+        }
+    }
+
+    private void enderDampChannels() {
+        EnderChannels.useForTests(new EnderChannels());
+        try {
+            DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+            ItemStack origin = new ItemStack(ModContent.DAMP_NULLS[2].get());
+            ((DampNullItem) origin.getItem()).createHandler(origin).fill(new FluidStack(Fluids.WATER, 4000), EXECUTE);
+            require(dock.insertNull(origin), "dock refused the DampNull");
+            ItemStack card = enderCard();
+            UUID channel = EnderLink.linkDockedNull(dock, card);
+            require(channel != null && EnderUpgradeItem.linkedFluidOnly(card), "the DampNull card did not link");
+            ItemStack second = new ItemStack(ModContent.DAMP_NULLS[2].get());
+            require(DeepNullUpgrades.installStack(second, card), "the card did not install in a DampNull");
+            require(((DampNullItem) second.getItem()).createHandler(second).getFluidInTank(0).getAmount() == 4000, "the DampNull does not see the shared water");
+            ((DampNullItem) second.getItem()).createHandler(second).fill(new FluidStack(Fluids.WATER, 1000), EXECUTE);
+            require(((DampNullItem) dock.getNull().getItem()).createHandler(dock.getNull()).getFluidInTank(0).getAmount() == 5000, "the docked DampNull missed the fill");
+            // The second DampNull's own first tank is full, so the channel's water has nowhere to go.
+            DeepNullUpgrades.uninstall(second, DeepNullUpgradeType.ENDER);
+            ((DampNullItem) second.getItem()).createHandler(second).fill(new FluidStack(Fluids.LAVA, 1000), EXECUTE);
+            DeepNullUpgrades.installStack(second, card);
+            require(EnderLink.unlink(second, null) == EnderLink.UnlinkResult.TANKS_IN_THE_WAY, "unlink ignored a full tank");
+            require(EnderLink.unlink(dock.getNull(), null) == EnderLink.UnlinkResult.UNLINKED_HERE, "the original DampNull could not unlink");
+            require(((DampNullItem) dock.getNull().getItem()).createHandler(dock.getNull()).getFluidInTank(0).getAmount() == 5000, "the water did not return");
+            require(((DampNullItem) second.getItem()).createHandler(second).getFluidInTank(0).getFluid() == Fluids.LAVA, "the second DampNull lost its own lava");
+        } finally {
+            EnderChannels.useForTests(null);
+        }
+    }
+
+    private void enderDockCrouchLinks() {
+        EnderChannels.useForTests(new EnderChannels());
+        try {
+            Player player = player();
+            Level level = mock(Level.class);
+            player.level = level;
+            DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+            when(level.getBlockEntity(BlockPos.ZERO)).thenReturn(dock);
+            dock.insertNull(new ItemStack(ModContent.DEEP_NULLS[2].get()));
+            when(player.isShiftKeyDown()).thenReturn(true);
+            when(player.isSecondaryUseActive()).thenReturn(true);
+            ItemStack card = enderCard();
+            when(player.getItemInHand(InteractionHand.MAIN_HAND)).thenReturn(card);
+            BlockHitResult hit = new BlockHitResult(net.minecraft.world.phys.Vec3.ZERO, Direction.UP, BlockPos.ZERO, false);
+            require(dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock.sneakRetrieve(player, level, InteractionHand.MAIN_HAND, hit) == net.minecraft.world.InteractionResult.PASS,
+                    "the dock took the Ender Upgrade's crouch-click");
+            require(!dock.getNull().isEmpty() && !DeepNullUpgrades.has(dock.getNull(), DeepNullUpgradeType.ENDER), "the crouch-click installed the card");
+            require(card.getItem().useOn(dockClick(player, level, card)).consumesAction() && EnderUpgradeItem.isLinked(card), "the card did not link");
+        } finally {
+            EnderChannels.useForTests(null);
+        }
+    }
+
     private static boolean containsPixel(net.minecraft.world.phys.shapes.VoxelShape shape, int x, int y, int z) {
         double px = (x + 0.5D) / 16.0D, py = (y + 0.5D) / 16.0D, pz = (z + 0.5D) / 16.0D;
         for (net.minecraft.world.phys.AABB box : shape.toAabbs()) if (box.contains(px, py, pz)) return true;

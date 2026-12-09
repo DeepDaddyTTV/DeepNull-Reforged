@@ -21,7 +21,7 @@ Place the Docking Station on a floor, a wall or a ceiling, the same way as a but
 - Shift-right-click with any other item in hand to retrieve the docked DeepNull or DampNull
 - The dock's screen leaves each slot's extraction limit behind, the same as a Null in your hand
 - Docked generator DampNulls use the dock buffer for generated item output
-- Ender Upgrades can link to docked Nulls across dimensions
+- Shift-right-click a docked Null with an Ender Upgrade to put it on an Ender channel (see [Ender Upgrade](Ender-Upgrade))
 
 ## Crafting
 

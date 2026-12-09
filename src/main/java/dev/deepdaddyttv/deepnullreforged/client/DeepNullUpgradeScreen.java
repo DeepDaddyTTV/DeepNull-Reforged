@@ -63,13 +63,51 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullUpgra
         return new TranslatableComponent(menu.isFluidOnly() ? "dn.dampnull_upgrades_screen.desc" : "dn.upgrades_screen.desc");
     }
 
+    // The Unlink option opened by right-clicking the Ender Upgrade slot; null when closed (main line).
+    private Slot unlinkSlot;
+    private static final int UNLINK_WIDTH = 44;
+    private static final int UNLINK_HEIGHT = 14;
+
     @Override
     public void render(PoseStack matrix, int mouseX, int mouseY, float partialTicks) {
         renderBackground(matrix);
         super.render(matrix, mouseX, mouseY, partialTicks);
+        if (unlinkSlot != null) {
+            renderUnlinkOption(matrix, mouseX, mouseY);
+            return;
+        }
         if (!renderUpgradeTooltip(matrix, mouseX, mouseY) && !renderEnergyTooltip(matrix, mouseX, mouseY)) {
             renderTooltip(matrix, mouseX, mouseY);
         }
+    }
+
+    private int unlinkX() {
+        return leftPos + unlinkSlot.x + 18;
+    }
+
+    private int unlinkY() {
+        return topPos + unlinkSlot.y + 1;
+    }
+
+    private boolean onUnlinkOption(double mouseX, double mouseY) {
+        return mouseX >= unlinkX() && mouseX < unlinkX() + UNLINK_WIDTH && mouseY >= unlinkY() && mouseY < unlinkY() + UNLINK_HEIGHT;
+    }
+
+    private void renderUnlinkOption(PoseStack matrix, int mouseX, int mouseY) {
+        int x = unlinkX();
+        int y = unlinkY();
+        boolean hovered = onUnlinkOption(mouseX, mouseY);
+        matrix.pushPose();
+        matrix.translate(0.0D, 0.0D, 400.0D);
+        fill(matrix, x, y, x + UNLINK_WIDTH, y + UNLINK_HEIGHT, hovered ? 0xF0503040 : 0xF0201820);
+        fill(matrix, x, y, x + UNLINK_WIDTH, y + 1, 0xFFB070FF);
+        fill(matrix, x, y + UNLINK_HEIGHT - 1, x + UNLINK_WIDTH, y + UNLINK_HEIGHT, 0xFFB070FF);
+        fill(matrix, x, y, x + 1, y + UNLINK_HEIGHT, 0xFFB070FF);
+        fill(matrix, x + UNLINK_WIDTH - 1, y, x + UNLINK_WIDTH, y + UNLINK_HEIGHT, 0xFFB070FF);
+        Component label = new TranslatableComponent("upgrade.ender_upgrade.unlink");
+        font.draw(matrix, label, x + (UNLINK_WIDTH - font.width(label)) / 2.0F, y + 3, 0xFFFFFF);
+        matrix.popPose();
+        if (hovered) renderTooltip(matrix, new TranslatableComponent("upgrade.ender_upgrade.unlink.tooltip"), mouseX, mouseY);
     }
 
     @Override
@@ -187,6 +225,20 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullUpgra
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (unlinkSlot != null) {
+            boolean onOption = onUnlinkOption(mouseX, mouseY);
+            unlinkSlot = null;
+            if (onOption && button == 0) DeepNullNetwork.CHANNEL.sendToServer(new dev.deepdaddyttv.deepnullreforged.network.EnderUnlinkPacket());
+            return true;
+        }
+        // Right-clicking the Ender Upgrade slot of a Null on a channel opens the Unlink option.
+        if (button == 1 && hoveredSlot instanceof DeepNullUpgradeMenu.UpgradeSlot
+                && ((DeepNullUpgradeMenu.UpgradeSlot) hoveredSlot).getUpgradeType() == DeepNullUpgradeType.ENDER
+                && minecraft.player.inventory.getCarried().isEmpty()
+                && menu.isOnEnderChannel()) {
+            unlinkSlot = hoveredSlot;
+            return true;
+        }
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
         return button == 2 && mouseX >= leftPos && mouseX < leftPos + imageWidth && mouseY >= topPos && mouseY < topPos + imageHeight;
     }

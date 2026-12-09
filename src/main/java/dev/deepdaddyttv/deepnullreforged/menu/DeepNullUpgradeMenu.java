@@ -50,6 +50,8 @@ public class DeepNullUpgradeMenu extends AbstractContainerMenu {
     private final DeepNullUpgradeHandler upgrades;
     private final List<DeepNullUpgradeType> visibleTypes;
     private final boolean energyLayout;
+    // 1 while the Null is on an Ender channel, synced so the client can offer Unlink for a docked Null too.
+    private final net.minecraft.world.inventory.DataSlot onEnderChannel = net.minecraft.world.inventory.DataSlot.standalone();
 
     public static DeepNullUpgradeMenu fromNetwork(int id, Inventory inventory, FriendlyByteBuf buffer) {
         int source = buffer.readUnsignedByte();
@@ -135,6 +137,33 @@ public class DeepNullUpgradeMenu extends AbstractContainerMenu {
             addSlot(new UpgradeSlot(upgrades, visibleTypes.get(index), left + index * SLOT_SPACING, TOP_PADDING));
         }
         addPlayerSlots(inventory, left);
+        addDataSlot(new net.minecraft.world.inventory.DataSlot() {
+            @Override
+            public int get() {
+                return menuPlayer.level.isClientSide ? onEnderChannel.get()
+                        : dev.deepdaddyttv.deepnullreforged.inventory.EnderLink.isOnChannel(nullStack.get()) ? 1 : 0;
+            }
+
+            @Override
+            public void set(int value) {
+                onEnderChannel.set(value);
+            }
+        });
+    }
+
+    /** True when the open Null is on an Ender channel, so its Ender slot offers Unlink. */
+    public boolean isOnEnderChannel() {
+        return menuPlayer.level.isClientSide ? onEnderChannel.get() == 1
+                : dev.deepdaddyttv.deepnullreforged.inventory.EnderLink.isOnChannel(nullStack.get());
+    }
+
+    /** Unlinks the open Null's Ender channel and tells the player where the contents went. */
+    public boolean unlinkEnderChannel(Player player) {
+        dev.deepdaddyttv.deepnullreforged.inventory.EnderLink.UnlinkResult result =
+                dev.deepdaddyttv.deepnullreforged.inventory.EnderLink.unlink(nullStack.get(), player);
+        player.displayClientMessage(new TranslatableComponent(result.messageKey()), false);
+        if (result.unlinked()) markNullChanged();
+        return result.unlinked();
     }
 
     private void addPlayerSlots(final Inventory inventory, int left) {
