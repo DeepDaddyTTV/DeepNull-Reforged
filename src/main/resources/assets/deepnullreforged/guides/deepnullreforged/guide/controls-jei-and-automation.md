@@ -40,7 +40,7 @@ When transfer is unlocked:
 
 - `Shift + Right Click` on a compatible inventory or tank tries to push contents into it
 - if nothing can be pushed, it tries to pull matching contents back in
-- any block on a Refined Storage network (cable, controller, disk drive, interface) counts as a target: the Null pushes into the network's storage, or refills the stacks and fluids it already holds from it
+- a Refined Storage Grid, Crafting Grid, Pattern Grid or Interface counts as a target while its network is powered (cables, controllers, drives and other network blocks do nothing): the Null pushes into the network's storage, or refills the stacks and fluids it already holds from it
 - if you are aiming at a normal block instead of a transfer target, normal placement still works
 - if you are not aiming at a reachable block, `Shift + Right Click` opens the GUI
 
