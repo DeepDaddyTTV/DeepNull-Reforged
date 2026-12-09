@@ -4,6 +4,7 @@ import dev.deepdaddyttv.deepnullreforged.capability.DeepNullEnergyStorage;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullData;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenuProvider;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.util.ITooltipFlag;
@@ -73,12 +74,17 @@ public class DeepNullItem extends Item {
     @Override
     public ActionResult<ItemStack> use(World world, PlayerEntity player, Hand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        if (!player.isSecondaryUseActive()) {
+            ActionResult<ItemStack> bucket = tryUseStoredBucket(world, player, hand, stack);
+            if (bucket != null) return bucket;
+        }
         if (player.isSecondaryUseActive()) {
             DeepNullItemHandler handler = createHandler(stack);
             int selected = Math.max(0, Math.min(handler.getSlots() - 1,
                     stack.getOrCreateTag().getInt(SELECTED_SLOT_TAG)));
             ItemStack stored = handler.getStackInSlot(selected);
-            if (!stored.isEmpty()) {
+            // Stored buckets are only used through the Bucket Upgrade (main line).
+            if (!stored.isEmpty() && !isStoredBucket(stored)) {
                 ItemStack usable = stored.copy();
                 usable.setCount(Math.min(stored.getCount(), stored.getMaxStackSize()));
                 int before = usable.getCount();
@@ -101,6 +107,54 @@ public class DeepNullItem extends Item {
         }
         if (!world.isClientSide && player instanceof ServerPlayerEntity) openMenu((ServerPlayerEntity) player, hand);
         return ActionResult.sidedSuccess(stack, world.isClientSide);
+    }
+
+    /**
+     * Bucket Upgrade (main line): right-clicking with a bucket selected uses that bucket as if it were in the hand,
+     * filling it from or emptying it into the world. The filled or emptied bucket goes back into the Null.
+     * Null when the Null has no Bucket Upgrade or no bucket is selected.
+     */
+    @Nullable
+    private ActionResult<ItemStack> tryUseStoredBucket(World world, PlayerEntity player, Hand hand, ItemStack stack) {
+        if (!DeepNullData.hasUpgrade(stack, DeepNullUpgradeType.FLUID.itemId())) return null;
+        DeepNullItemHandler handler = createHandler(stack);
+        int selected = Math.max(0, Math.min(handler.getSlots() - 1, stack.getOrCreateTag().getInt(SELECTED_SLOT_TAG)));
+        ItemStack stored = handler.getStackInSlot(selected);
+        if (stored.isEmpty() || !isStoredBucket(stored)) return null;
+
+        ItemStack proxy = stored.copy();
+        proxy.setCount(1);
+        ActionResult<ItemStack> delegated;
+        player.setItemInHand(hand, proxy);
+        try {
+            delegated = proxy.getItem().use(world, player, hand);
+        } finally {
+            player.setItemInHand(hand, stack);
+        }
+        if (!delegated.getResult().consumesAction()) return new ActionResult<ItemStack>(delegated.getResult(), stack);
+        if (!world.isClientSide) {
+            ItemStack result = delegated.getObject();
+            boolean unchanged = ItemStack.isSame(proxy, result) && ItemStack.tagMatches(proxy, result) && result.getCount() == 1;
+            if (!unchanged) {
+                if (stored.getCount() <= 1) {
+                    handler.setStackInSlot(selected, result.copy());
+                } else {
+                    handler.extractItemIgnoreExtractionMode(selected, 1, false);
+                    ItemStack remainder = result.isEmpty() ? ItemStack.EMPTY : handler.insertMatching(result.copy(), true);
+                    if (!remainder.isEmpty() && !player.addItem(remainder)) player.drop(remainder, false);
+                }
+            }
+        }
+        return new ActionResult<ItemStack>(delegated.getResult(), stack);
+    }
+
+    /** A vanilla or modded bucket, or another fluid container that is used by right-clicking (not drunk). */
+    public static boolean isStoredBucket(ItemStack stored) {
+        if (stored.getItem() instanceof net.minecraft.item.BucketItem) return true;
+        if (stored.getUseAnimation() != net.minecraft.item.UseAction.NONE) return false;
+        ItemStack single = stored.copy();
+        single.setCount(1);
+        return single.getCapability(net.minecraftforge.fluids.capability.CapabilityFluidHandler.FLUID_HANDLER_ITEM_CAPABILITY).isPresent();
     }
 
     /** Opens the storage menu for the Null held in {@code hand}. */
