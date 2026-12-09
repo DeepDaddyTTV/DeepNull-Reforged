@@ -2,6 +2,12 @@ package dev.deepdaddyttv.deepnullreforged.integration.ae2;
 
 import appeng.api.storage.IStorageMonitorableAccessor;
 import appeng.api.config.Actionable;
+import appeng.api.parts.IPart;
+import appeng.api.parts.IPartHost;
+import appeng.api.parts.SelectedPart;
+import appeng.api.storage.ITerminalHost;
+import appeng.api.networking.IGridNode;
+import net.minecraft.core.Direction;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
@@ -70,12 +76,60 @@ public final class Ae2TransferCompat {
         return moved ? InteractionResult.sidedSuccess(false) : InteractionResult.FAIL;
     }
 
+    /**
+     * Only blocks that are a way into the network take part: terminals (ME Terminal, Crafting Terminal and the like,
+     * which are parts on a cable bus), the ME Chest and the ME Interface. Cables, drives and energy cells stay inert.
+     * An unpowered or channel-less terminal or interface refuses, like AE2 itself.
+     */
+    /**
+     * Only blocks that are a way into the network take part: terminals (ME Terminal, Crafting Terminal and the like,
+     * which are parts on a cable bus), the ME Chest and the ME Interface. Cables, drives and energy cells stay inert.
+     * An unpowered or channel-less terminal refuses, like AE2 itself.
+     */
     public static @Nullable MEStorage getStorage(UseOnContext context) {
         BlockEntity blockEntity = context.getLevel().getBlockEntity(context.getClickedPos());
-        if (blockEntity == null) {
+        if (blockEntity instanceof IPartHost host) {
+            SelectedPart selected = host.selectPartWorld(context.getClickLocation());
+            IPart part = selected == null ? null : selected.part;
+            Direction side = selected == null || selected.side == null ? context.getClickedFace() : selected.side;
+            if (part == null) {
+                part = host.getPart(context.getClickedFace());
+                side = context.getClickedFace();
+            }
+            if (part instanceof ITerminalHost terminal) {
+                IGridNode node = part.getGridNode();
+                return node == null || !node.isActive() ? null : terminal.getInventory();
+            }
+            if (part != null && isInterface(part)) {
+                return accessorStorage(context, blockEntity, side);
+            }
             return null;
         }
-        IStorageMonitorableAccessor accessor = blockEntity.getCapability(STORAGE_ACCESSOR, context.getClickedFace()).resolve()
+        if (blockEntity instanceof ITerminalHost chest) {
+            // The ME Chest.
+            return chest.getInventory();
+        }
+        if (blockEntity != null && isInterface(blockEntity)) {
+            return accessorStorage(context, blockEntity, context.getClickedFace());
+        }
+        return null;
+    }
+
+    /** The ME Interface (block or part). Its host type isn't in AE2's API jar, so match it by name. */
+    private static boolean isInterface(Object host) {
+        for (Class<?> type = host.getClass(); type != null; type = type.getSuperclass()) {
+            for (Class<?> implemented : type.getInterfaces()) {
+                if (implemented.getName().equals("appeng.helpers.InterfaceLogicHost")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** AE2 12 hands out an interface's network storage through its storage accessor capability. */
+    private static @Nullable MEStorage accessorStorage(UseOnContext context, BlockEntity blockEntity, @Nullable Direction side) {
+        IStorageMonitorableAccessor accessor = blockEntity.getCapability(STORAGE_ACCESSOR, side).resolve()
                 .or(() -> blockEntity.getCapability(STORAGE_ACCESSOR, null).resolve())
                 .orElse(null);
         if (accessor == null) {
