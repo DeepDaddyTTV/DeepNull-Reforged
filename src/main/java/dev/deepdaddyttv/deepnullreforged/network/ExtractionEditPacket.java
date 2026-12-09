@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.network;
 
+import java.util.List;
+
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullItemHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
@@ -102,6 +104,18 @@ public class ExtractionEditPacket {
                 break;
             default:
                 break;
+        }
+        if (success && (message.operation == SET || message.operation == UNDO)) {
+            // Send the applied settings back so the client's copy (and the Info tab) shows them (main line).
+            List<Integer> edited = menu.extractionEditSlots();
+            DeepNullItemHandler handler = menu.getHandler();
+            int[] slots = new int[edited.size()], modes = new int[edited.size()], amounts = new int[edited.size()];
+            for (int i = 0; i < slots.length; i++) {
+                slots[i] = edited.get(i);
+                modes[i] = handler.getExtractionMode(slots[i]).protocolId();
+                amounts[i] = handler.getExtractionMinimum(slots[i]);
+            }
+            return new ExtractionEditResultPacket(message.containerId, message.editId, message.operation, true, modeId, minimum, slots, modes, amounts);
         }
         return new ExtractionEditResultPacket(message.containerId, message.editId, message.operation, success, modeId, minimum);
     }
