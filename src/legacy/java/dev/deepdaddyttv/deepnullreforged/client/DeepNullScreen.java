@@ -1,5 +1,11 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks;
+import dev.deepdaddyttv.deepnullreforged.inventory.StoneworksMaterial;
+import dev.deepdaddyttv.deepnullreforged.network.StoneworksPacket;
+import net.minecraft.util.text.StringTextComponent;
+import java.util.ArrayList;
+import javax.annotation.Nullable;
 import com.mojang.blaze3d.matrix.MatrixStack;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
@@ -69,6 +75,33 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
     private static final int LOCK_BUTTON_V = 37;
     private static final int LOCK_BUTTON_Y = 59;
     private static final int INFO_BUTTON_Y = 38;
+    private static final ResourceLocation STONEWORKS_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_stoneworks_button.png");
+    private static final int STONEWORKS_BUTTON_V = 37;
+    private static final int STONEWORKS_BUTTON_Y = 101;
+    private static final int STONEWORKS_GRID_COLUMNS = 3;
+    private static final int STONEWORKS_GRID_SPACING = 22;
+    private static final int STONEWORKS_GRID_START_Y = 86;
+    private static final ResourceLocation DIALOGUE_ACTIVE_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_dialogue_active.png");
+    private static final ResourceLocation DIALOGUE_INACTIVE_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_dialogue_inactive.png");
+    private static final ResourceLocation PLUS_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_plus_button.png");
+    private static final ResourceLocation MINUS_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_minus_button.png");
+    private static final int DIALOGUE_TEXTURE_SIZE = 128;
+    private static final int DIALOGUE_ACTIVE_U = 39;
+    private static final int DIALOGUE_ACTIVE_V = 53;
+    private static final int DIALOGUE_INACTIVE_U = 40;
+    private static final int DIALOGUE_INACTIVE_V = 53;
+    private static final int DIALOGUE_WIDTH = 49;
+    private static final int DIALOGUE_HEIGHT = 19;
+    private static final int DIALOGUE_TEXT_PADDING_X = 6;
+    private static final int DIALOGUE_TEXT_PADDING_Y = 3;
+    private static final int DIALOGUE_TEXTBOX_HEIGHT = 14;
+    private static final int DIALOGUE_BUTTON_GAP = 2;
+    private static final int STEP_BUTTON_TEXTURE_SIZE = 128;
+    private static final int STEP_BUTTON_SIZE = 19;
+    private static final int PLUS_BUTTON_U = 55;
+    private static final int PLUS_BUTTON_V = 47;
+    private static final int MINUS_BUTTON_U = 54;
+    private static final int MINUS_BUTTON_V = 55;
     private static final int INFO_TAB_U = 105;
     private static final int INFO_TAB_V = 6;
     private static final int INFO_TAB_WIDTH = 146;
@@ -84,6 +117,10 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
     private final Map<Long, PendingStorageAction> pendingStorageActions = new HashMap<>();
     private final NullShortcutActionAnimations shortcutAnimations = new NullShortcutActionAnimations();
     private boolean infoPanelOpen;
+    // Stoneworks panel (main line): target amount and which outputs are monitored.
+    private boolean stoneworksPanelOpen;
+    private TextFieldWidget stoneworksAmountBox;
+    private String lastStoneworksBoxValue = "";
     private double infoScrollOffset;
     private int infoScrollMaximum;
     private int infoScrollContext = Integer.MIN_VALUE;
@@ -141,6 +178,16 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
         customExtractionBox.setResponder(this::onCustomExtractionAmountChanged);
         customExtractionBox.setVisible(false);
         customExtractionBox.active = false;
+
+        stoneworksAmountBox = new TextFieldWidget(font, 0, 0, DIALOGUE_WIDTH - DIALOGUE_TEXT_PADDING_X * 2, DIALOGUE_TEXTBOX_HEIGHT,
+                new TranslationTextComponent("dn.stoneworks_amount.desc"));
+        stoneworksAmountBox.setMaxLength(10);
+        stoneworksAmountBox.setBordered(false);
+        stoneworksAmountBox.setTextColor(0xFFFFFF);
+        stoneworksAmountBox.setTextColorUneditable(0xFFFFFF);
+        stoneworksAmountBox.setFilter(value -> value.chars().allMatch(Character::isDigit));
+        stoneworksAmountBox.setResponder(this::onStoneworksAmountChanged);
+        updateStoneworksAmountBox();
     }
 
     private DeepNullItemHandler handler() {
@@ -156,10 +203,12 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
     @Override
     public void render(MatrixStack matrix, int mouseX, int mouseY, float partialTicks) {
         renderBackground(matrix);
-        shortcutController.setAvoid(infoPanelOpen ? infoPanelBounds() : null);
+        if (stoneworksPanelOpen && !stoneworksInstalled()) closeStoneworksPanel();
+        shortcutController.setAvoid(sidePanelOpen() ? infoPanelBounds() : null);
         super.render(matrix, mouseX, mouseY, partialTicks);
         renderAnimations(matrix);
         if (infoPanelOpen) renderInfoPanel(matrix);
+        else if (stoneworksPanelOpen) renderStoneworksPanel(matrix, mouseX, mouseY, partialTicks);
         shortcutController.render(matrix, font, mouseX, mouseY, leftPos, topPos, imageWidth, imageHeight, SHORTCUT_ACTIONS, this::hasPendingAction);
         renderPendingMarkers(matrix);
         renderCustomExtractionEditor(matrix, mouseX, mouseY, partialTicks);
@@ -176,11 +225,15 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
                     new TranslationTextComponent("dn.apply_all.tooltip"))), mouseX, mouseY);
         } else if (minecraft.player.inventory.getCarried().isEmpty() && isOverInfoButton(mouseX, mouseY)) {
             renderTooltip(matrix, new TranslationTextComponent("dn.info.desc"), mouseX, mouseY);
+        } else if (minecraft.player.inventory.getCarried().isEmpty() && isOverStoneworksButton(mouseX, mouseY)) {
+            renderTooltip(matrix, new TranslationTextComponent("upgrade.stoneworks_upgrade.installed"), mouseX, mouseY);
+        } else if (stoneworksMaterialAt(mouseX, mouseY) != null) {
+            renderStoneworksTooltip(matrix, stoneworksMaterialAt(mouseX, mouseY), mouseX, mouseY);
         } else if (minecraft.player.inventory.getCarried().isEmpty() && isOverLockButton(mouseX, mouseY)) {
             renderTooltip(matrix, ClientTransferModes.outputMessage(handler().getOwner(),
                     dev.deepdaddyttv.deepnullreforged.inventory.NullTransfers.outputMode(handler().getOwner())), mouseX, mouseY);
         } else if (!(editorVisible() && isWithin(customExtractionPopupBounds(), mouseX, mouseY))
-                && !(infoPanelOpen && isWithin(infoPanelBounds(), mouseX, mouseY))) {
+                && !(sidePanelOpen() && isWithin(infoPanelBounds(), mouseX, mouseY))) {
             renderTooltip(matrix, mouseX, mouseY);
         }
     }
@@ -200,6 +253,10 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
         minecraft.getTextureManager().bind(dev.deepdaddyttv.deepnullreforged.inventory.NullTransfers.outputMode(handler().getOwner()).isLocked()
                 ? LOCK_BUTTON_ON_TEXTURE : LOCK_BUTTON_OFF_TEXTURE);
         blit(matrix, upgradeButtonX(), topPos + LOCK_BUTTON_Y, TAB_BUTTON_U, LOCK_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
+        if (stoneworksInstalled()) {
+            minecraft.getTextureManager().bind(STONEWORKS_BUTTON_TEXTURE);
+            blit(matrix, upgradeButtonX(), topPos + STONEWORKS_BUTTON_Y, TAB_BUTTON_U, STONEWORKS_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
+        }
         highlightSelectedSlot(matrix);
     }
 
@@ -351,7 +408,8 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
                 && !isOverUpgradeButton(mouseX, mouseY)
                 && !isOverInfoButton(mouseX, mouseY)
                 && !isOverLockButton(mouseX, mouseY)
-                && !(infoPanelOpen && isWithin(infoPanelBounds(), mouseX, mouseY))
+                && !isOverStoneworksButton(mouseX, mouseY)
+                && !(sidePanelOpen() && isWithin(infoPanelBounds(), mouseX, mouseY))
                 && !shortcutController.isOverRail(mouseX, mouseY, SHORTCUT_ACTIONS);
     }
 
@@ -382,9 +440,25 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
         if (button == 0 && isOverInfoButton(mouseX, mouseY)) {
             infoPanelOpen = !infoPanelOpen;
             resetInfoScroll();
+            if (infoPanelOpen) closeStoneworksPanel();
+            return true;
+        }
+        if (button == 0 && isOverStoneworksButton(mouseX, mouseY)) {
+            if (stoneworksPanelOpen) {
+                closeStoneworksPanel();
+            } else {
+                stoneworksPanelOpen = true;
+                infoPanelOpen = false;
+                syncStoneworksAmountBox();
+                updateStoneworksAmountBox();
+            }
             return true;
         }
         if (infoPanelOpen && isWithin(infoPanelBounds(), mouseX, mouseY)) return true;
+        if (stoneworksPanelOpen) {
+            if (handleStoneworksPanelClick(mouseX, mouseY, button)) return true;
+            stoneworksAmountBox.setFocus(false);
+        }
         if (button == 0 && isOverLockButton(mouseX, mouseY)) {
             ClientTransferModes.cycleOutput(handler().getOwner(), HeldNullActionPacket.OPEN_MENU_SLOT);
             return true;
@@ -453,6 +527,16 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
             else if (keyCode == GLFW.GLFW_KEY_ESCAPE) clearPendingClear();
             return true;
         }
+        if (stoneworksPanelOpen && stoneworksAmountBox.isFocused()) {
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER || keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                stoneworksAmountBox.setFocus(false);
+                syncStoneworksAmountBox();
+                return true;
+            }
+            // The box keeps every other key, so typing never closes the screen or swaps hotbar items.
+            stoneworksAmountBox.keyPressed(keyCode, scanCode, modifiers);
+            return true;
+        }
         if (editorVisible() && customExtractionBox.isFocused()) {
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 closeCustomExtractionEditor();
@@ -508,6 +592,7 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
+        if (stoneworksPanelOpen && stoneworksAmountBox.isFocused()) return stoneworksAmountBox.charTyped(codePoint, modifiers);
         if (editorVisible() && customExtractionBox.isFocused()) return customExtractionBox.charTyped(codePoint, modifiers);
         return super.charTyped(codePoint, modifiers);
     }
@@ -522,6 +607,7 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
             clearPendingClear();
         }
         if (!shortcutController.isActive(NullShortcutController.Action.SWAP)) latchedReorderSlot = -1;
+        if (stoneworksAmountBox != null) stoneworksAmountBox.tick();
         if (customExtractionBox != null) {
             customExtractionBox.tick();
             if (editorVisible() && (!validStorageSlot(customExtractionSlot) || handler().getStackInSlot(customExtractionSlot).isEmpty())) {
@@ -807,6 +893,204 @@ public class DeepNullScreen extends ContainerScreen<DeepNullMenu> {
             this.source = source;
             this.target = target;
         }
+    }
+
+    // ---- Stoneworks panel ----
+
+    private boolean stoneworksInstalled() {
+        return Stoneworks.isInstalled(handler().getOwner());
+    }
+
+    private boolean sidePanelOpen() {
+        return infoPanelOpen || stoneworksPanelOpen;
+    }
+
+    private boolean isOverStoneworksButton(double mouseX, double mouseY) {
+        return stoneworksInstalled()
+                && isWithin(mouseX, mouseY, upgradeButtonX(), topPos + STONEWORKS_BUTTON_Y, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
+    }
+
+    private void closeStoneworksPanel() {
+        stoneworksPanelOpen = false;
+        if (stoneworksAmountBox != null) stoneworksAmountBox.setFocus(false);
+        updateStoneworksAmountBox();
+    }
+
+    private void renderStoneworksPanel(MatrixStack matrix, int mouseX, int mouseY, float partialTicks) {
+        int[] area = infoPanelBounds();
+        int panelX = area[0];
+        int panelY = area[1];
+        int panelWidth = area[2];
+        int textX = panelX + 14;
+        matrix.pushPose();
+        matrix.translate(0.0D, 0.0D, 350.0D);
+        RenderSystem.color4f(1.0F, 1.0F, 1.0F, 1.0F);
+        minecraft.getTextureManager().bind(INFO_TAB_TEXTURE);
+        blit(matrix, panelX, panelY, panelWidth, INFO_TAB_HEIGHT, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
+        drawFitted(matrix, new TranslationTextComponent("upgrade.stoneworks_upgrade.installed"), textX, panelY + 12, panelWidth - 24, 0xFFFFFF);
+        drawFitted(matrix, new TranslationTextComponent("dn.stoneworks_amount.desc"), textX, panelY + 30, panelWidth - 24, 0xC9D0DB);
+
+        int[] dialog = stoneworksDialogBounds();
+        RenderSystem.color4f(1.0F, 1.0F, 1.0F, 1.0F);
+        boolean active = stoneworksAmountBox.isFocused();
+        minecraft.getTextureManager().bind(active ? DIALOGUE_ACTIVE_TEXTURE : DIALOGUE_INACTIVE_TEXTURE);
+        blit(matrix, dialog[0], dialog[1], active ? DIALOGUE_ACTIVE_U : DIALOGUE_INACTIVE_U, active ? DIALOGUE_ACTIVE_V : DIALOGUE_INACTIVE_V,
+                DIALOGUE_WIDTH, DIALOGUE_HEIGHT, DIALOGUE_TEXTURE_SIZE, DIALOGUE_TEXTURE_SIZE);
+        int[] minus = stoneworksMinusButtonBounds();
+        minecraft.getTextureManager().bind(MINUS_BUTTON_TEXTURE);
+        blit(matrix, minus[0], minus[1], MINUS_BUTTON_U, MINUS_BUTTON_V, STEP_BUTTON_SIZE, STEP_BUTTON_SIZE, STEP_BUTTON_TEXTURE_SIZE, STEP_BUTTON_TEXTURE_SIZE);
+        int[] plus = stoneworksPlusButtonBounds();
+        minecraft.getTextureManager().bind(PLUS_BUTTON_TEXTURE);
+        blit(matrix, plus[0], plus[1], PLUS_BUTTON_U, PLUS_BUTTON_V, STEP_BUTTON_SIZE, STEP_BUTTON_SIZE, STEP_BUTTON_TEXTURE_SIZE, STEP_BUTTON_TEXTURE_SIZE);
+        updateStoneworksAmountBox();
+        stoneworksAmountBox.render(matrix, mouseX, mouseY, partialTicks);
+
+        drawFitted(matrix, new TranslationTextComponent("dn.stoneworks_outputs.desc"), textX, panelY + 64, panelWidth - 24, 0xC9D0DB);
+        List<StoneworksMaterial> materials = Stoneworks.visibleMaterials(handler());
+        for (int index = 0; index < materials.size(); index++) {
+            StoneworksMaterial material = materials.get(index);
+            int[] cell = stoneworksCell(index);
+            ItemStack display = Stoneworks.displayStack(handler(), material, minecraft.level);
+            if (!display.isEmpty()) renderGuiItem(display, cell[0], cell[1], 360.0F);
+            matrix.pushPose();
+            matrix.translate(0.0D, 0.0D, 100.0D);
+            if (Stoneworks.isMonitoring(handler().getOwner(), material)) {
+                int x = cell[0] - 1;
+                int y = cell[1] - 1;
+                fill(matrix, x, y, x + 18, y + 1, 0xFFE7F2FF);
+                fill(matrix, x, y + 17, x + 18, y + 18, 0xFFE7F2FF);
+                fill(matrix, x, y + 1, x + 1, y + 17, 0xFFE7F2FF);
+                fill(matrix, x + 17, y + 1, x + 18, y + 17, 0xFFE7F2FF);
+            } else {
+                fill(matrix, cell[0], cell[1], cell[0] + 16, cell[1] + 16, 0xAA000000);
+            }
+            matrix.popPose();
+        }
+        matrix.popPose();
+    }
+
+    private void renderStoneworksTooltip(MatrixStack matrix, StoneworksMaterial material, int mouseX, int mouseY) {
+        ItemStack display = Stoneworks.displayStack(handler(), material, minecraft.level);
+        List<ITextComponent> lines = new ArrayList<>();
+        lines.add(display.isEmpty() ? new StringTextComponent(material.name()) : display.getHoverName());
+        lines.add(new TranslationTextComponent(Stoneworks.isMonitoring(handler().getOwner(), material)
+                ? "dn.monitoring_on.desc" : "dn.monitoring_off.desc"));
+        renderComponentTooltip(matrix, lines, mouseX, mouseY);
+    }
+
+    private int[] stoneworksCell(int index) {
+        int[] area = infoPanelBounds();
+        int x = area[0] + 14 + (index % STONEWORKS_GRID_COLUMNS) * STONEWORKS_GRID_SPACING;
+        int y = area[1] + STONEWORKS_GRID_START_Y + (index / STONEWORKS_GRID_COLUMNS) * STONEWORKS_GRID_SPACING;
+        return new int[]{x, y, 16, 16};
+    }
+
+    @Nullable
+    private StoneworksMaterial stoneworksMaterialAt(double mouseX, double mouseY) {
+        if (!stoneworksPanelOpen) return null;
+        List<StoneworksMaterial> materials = Stoneworks.visibleMaterials(handler());
+        for (int index = 0; index < materials.size(); index++) {
+            if (isWithin(stoneworksCell(index), mouseX, mouseY)) return materials.get(index);
+        }
+        return null;
+    }
+
+    private boolean handleStoneworksPanelClick(double mouseX, double mouseY, int button) {
+        if (!isWithin(infoPanelBounds(), mouseX, mouseY)) return false;
+        if (button != 0) return true;
+        if (isWithin(stoneworksMinusButtonBounds(), mouseX, mouseY)) {
+            adjustStoneworksAmount(-stoneworksStep());
+            stoneworksAmountBox.setFocus(true);
+            return true;
+        }
+        if (isWithin(stoneworksPlusButtonBounds(), mouseX, mouseY)) {
+            adjustStoneworksAmount(stoneworksStep());
+            stoneworksAmountBox.setFocus(true);
+            return true;
+        }
+        if (isWithin(stoneworksDialogBounds(), mouseX, mouseY)) {
+            stoneworksAmountBox.setFocus(true);
+            stoneworksAmountBox.mouseClicked(mouseX, mouseY, button);
+            return true;
+        }
+        stoneworksAmountBox.setFocus(false);
+        StoneworksMaterial material = stoneworksMaterialAt(mouseX, mouseY);
+        if (material != null) {
+            Stoneworks.toggleMonitoring(handler().getOwner(), material);
+            DeepNullNetwork.CHANNEL.sendToServer(new StoneworksPacket(menu.containerId, StoneworksPacket.TOGGLE_MONITORING, material.ordinal()));
+        }
+        return true;
+    }
+
+    private int stoneworksStep() {
+        return hasShiftDown() ? 10 : 1;
+    }
+
+    private void adjustStoneworksAmount(int delta) {
+        int current = parseStoneworksBox();
+        int next = (int) Math.max(0L, Math.min((long) Integer.MAX_VALUE, (long) current + delta));
+        if (next != current) stoneworksAmountBox.setValue(Integer.toString(next));
+    }
+
+    private int parseStoneworksBox() {
+        try {
+            return stoneworksAmountBox.getValue().isEmpty() ? Stoneworks.targetAmount(handler().getOwner())
+                    : Integer.parseInt(stoneworksAmountBox.getValue());
+        } catch (NumberFormatException ignored) {
+            return Stoneworks.targetAmount(handler().getOwner());
+        }
+    }
+
+    private void updateStoneworksAmountBox() {
+        if (stoneworksAmountBox == null) return;
+        boolean visible = stoneworksPanelOpen && stoneworksInstalled();
+        stoneworksAmountBox.setVisible(visible);
+        stoneworksAmountBox.active = visible;
+        int[] dialog = stoneworksDialogBounds();
+        stoneworksAmountBox.x = dialog[0] + DIALOGUE_TEXT_PADDING_X;
+        stoneworksAmountBox.y = dialog[1] + DIALOGUE_TEXT_PADDING_Y + 3;
+        if (!visible) {
+            stoneworksAmountBox.setFocus(false);
+            return;
+        }
+        if (!stoneworksAmountBox.isFocused() && stoneworksAmountBox.getValue().isEmpty()) syncStoneworksAmountBox();
+    }
+
+    private void syncStoneworksAmountBox() {
+        if (stoneworksAmountBox == null) return;
+        String value = Integer.toString(Stoneworks.targetAmount(handler().getOwner()));
+        lastStoneworksBoxValue = value;
+        if (!value.equals(stoneworksAmountBox.getValue())) stoneworksAmountBox.setValue(value);
+    }
+
+    private void onStoneworksAmountChanged(String value) {
+        // 1.16's text field also calls this for cursor moves: only a changed value counts.
+        if (!stoneworksPanelOpen || value.isEmpty() || value.equals(lastStoneworksBoxValue)) return;
+        lastStoneworksBoxValue = value;
+        int parsed;
+        try {
+            parsed = Integer.parseInt(value);
+        } catch (NumberFormatException ignored) {
+            return;
+        }
+        if (parsed == Stoneworks.targetAmount(handler().getOwner())) return;
+        Stoneworks.setTargetAmount(handler().getOwner(), parsed);
+        DeepNullNetwork.CHANNEL.sendToServer(new StoneworksPacket(menu.containerId, StoneworksPacket.SET_AMOUNT, parsed));
+    }
+
+    private int[] stoneworksDialogBounds() {
+        int[] area = infoPanelBounds();
+        return new int[]{area[0] + 14 + STEP_BUTTON_SIZE + DIALOGUE_BUTTON_GAP, area[1] + 39, DIALOGUE_WIDTH, DIALOGUE_HEIGHT};
+    }
+
+    private int[] stoneworksMinusButtonBounds() {
+        int[] dialog = stoneworksDialogBounds();
+        return new int[]{dialog[0] - DIALOGUE_BUTTON_GAP - STEP_BUTTON_SIZE, dialog[1], STEP_BUTTON_SIZE, STEP_BUTTON_SIZE};
+    }
+
+    private int[] stoneworksPlusButtonBounds() {
+        int[] dialog = stoneworksDialogBounds();
+        return new int[]{dialog[0] + dialog[2] + DIALOGUE_BUTTON_GAP, dialog[1], STEP_BUTTON_SIZE, STEP_BUTTON_SIZE};
     }
 
     // ---- Info panel ----
