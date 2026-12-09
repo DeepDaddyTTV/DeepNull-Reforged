@@ -70,7 +70,8 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
                 context.getPlayer().sendMessage(
                         new TranslatableComponent("upgrade.ender_upgrade.relink_warning").withStyle(ChatFormatting.GOLD), net.minecraft.Util.NIL_UUID);
             }
-            context.getPlayer().displayClientMessage(
+            // In chat, like main: the action bar message was easy to miss.
+            context.getPlayer().sendMessage(
                     new TranslatableComponent(
                             "upgrade.ender_upgrade.linked_message",
                             linkedTargetName(storedNullItem instanceof DampNullItem, storedNullItem.tier()),
@@ -78,7 +79,7 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
                             dock.getBlockPos().getY(),
                             dock.getBlockPos().getZ()
                     ).withStyle(ChatFormatting.AQUA),
-                    true
+                    net.minecraft.Util.NIL_UUID
             );
         }
         return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
