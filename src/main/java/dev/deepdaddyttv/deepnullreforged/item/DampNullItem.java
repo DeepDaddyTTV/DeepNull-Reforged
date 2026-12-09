@@ -92,9 +92,15 @@ public class DampNullItem extends Item {
         if (world.isClientSide) return sponge || !selected.isEmpty() ? InteractionResult.SUCCESS : InteractionResult.PASS;
         if (sponge && absorbSources(world, context.getClickedPos(), handler) > 0) return InteractionResult.CONSUME;
         if (selected.isEmpty()) return InteractionResult.PASS;
+        // Place like a vanilla bucket: into the clicked block only when it can hold the fluid (a waterloggable block),
+        // otherwise on the clicked face. Trying the clicked block first replaced any replaceable block (tall grass,
+        // snow, modded fluid blocks) instead of placing next to it.
         BlockPos clicked = context.getClickedPos();
-        if (FluidUtil.tryPlaceFluid(player, world, context.getHand(), clicked, handler, selected)
-                || FluidUtil.tryPlaceFluid(player, world, context.getHand(), clicked.relative(context.getClickedFace()), handler, selected)) {
+        net.minecraft.world.level.block.state.BlockState clickedState = world.getBlockState(clicked);
+        boolean fillsClicked = clickedState.getBlock() instanceof net.minecraft.world.level.block.LiquidBlockContainer
+                && ((net.minecraft.world.level.block.LiquidBlockContainer) clickedState.getBlock()).canPlaceLiquid(world, clicked, clickedState, selected.getFluid());
+        BlockPos target = fillsClicked ? clicked : clicked.relative(context.getClickedFace());
+        if (FluidUtil.tryPlaceFluid(player, world, context.getHand(), target, handler, selected)) {
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;
