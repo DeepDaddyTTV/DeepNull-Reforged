@@ -779,7 +779,7 @@ public final class DeepNullRegressionGameTests {
 
     // The hopper needs about 8 ticks per item, and the check waits 120 ticks, past the 100-tick default.
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
-    public static void hopper_under_an_auto_export_dock_respects_extraction_settings(GameTestHelper helper) {
+    public static void hopper_pulls_from_a_dock_with_auto_export_off_and_respects_extraction_settings(GameTestHelper helper) {
         BlockPos dockPos = new BlockPos(1, 2, 1);
         BlockPos hopperPos = new BlockPos(1, 1, 1);
         helper.setBlock(hopperPos, Blocks.HOPPER);
@@ -791,7 +791,8 @@ public final class DeepNullRegressionGameTests {
         docked.setStackInSlot(1, new ItemStack(Items.DIRT, 3));
         docked.setStackInSlot(2, new ItemStack(Items.SAND, 2));
         docked.setExtractionMode(2, ItemExtractionMode.KEEP_ALL);
-        dock.setAutoExportEnabled(true);
+        // Auto-Export stays off: a hopper pulling from the dock doesn't need it.
+        GameTestAsserts.assertFalse(helper, dock.isAutoExportEnabled(), "Auto-Export is off");
 
         helper.runAfterDelay(120, () -> {
             DeepNullInventory after = dock.createInventory();
@@ -860,10 +861,9 @@ public final class DeepNullRegressionGameTests {
         IFluidHandler handler = Capabilities.block(helper.getLevel(), Capabilities.FluidHandler.BLOCK, absoluteDockPos, Direction.NORTH);
         GameTestAsserts.assertTrue(helper, handler != null, "Dock should expose a fluid capability for the stored DampNull");
         GameTestAsserts.assertFalse(helper, dock.isAutoExportEnabled(), "Auto-Export must start off");
-        GameTestAsserts.assertTrue(helper, handler.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE).isEmpty(), "Dock must not export fluid while Auto-Export is off");
-        GameTestAsserts.assertValueEqual(helper, handler.fill(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), IFluidHandler.FluidAction.SIMULATE), FluidType.BUCKET_VOLUME, "Dock should still accept fluid while Auto-Export is off");
-        dock.setAutoExportEnabled(true);
-        GameTestAsserts.assertValueEqual(helper, handler.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE).getAmount(), FluidType.BUCKET_VOLUME, "Dock should export fluid once Auto-Export is on");
+        GameTestAsserts.assertValueEqual(helper, handler.fill(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), IFluidHandler.FluidAction.SIMULATE), FluidType.BUCKET_VOLUME, "Dock should accept fluid while Auto-Export is off");
+        // Pipes may drain a docked DampNull whatever Auto-Export says.
+        GameTestAsserts.assertValueEqual(helper, handler.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE).getAmount(), FluidType.BUCKET_VOLUME, "Dock gives fluid to pipes with Auto-Export off");
         helper.succeed();
     }
 
@@ -1506,9 +1506,8 @@ public final class DeepNullRegressionGameTests {
         defaultInventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 20));
 
         IItemHandler dockHandler = dock.getAutomationHandler(null);
-        GameTestAsserts.assertTrue(helper, dockHandler.extractItem(0, 64, false).isEmpty(), "Dock automation should not export while Auto-Export is off by default");
-        GameTestAsserts.assertValueEqual(helper, dock.createInventory().getStackInSlot(0).getCount(), 20, "Disabled Auto-Export should leave stored items untouched");
-        dock.setAutoExportEnabled(true);
+        GameTestAsserts.assertFalse(helper, dock.isAutoExportEnabled(), "Auto-Export is off by default");
+        // Auto-Export is the dock pushing out on its own; pulling works either way.
         ItemStack keepOneExtracted = dockHandler.extractItem(0, 64, false);
         GameTestAsserts.assertValueEqual(helper, keepOneExtracted.getCount(), 19, "Dock automation respects a default Keep 1 slot");
         GameTestAsserts.assertValueEqual(helper, dock.createInventory().getStackInSlot(0).getCount(), 1, "Keep 1 leaves one item behind");
