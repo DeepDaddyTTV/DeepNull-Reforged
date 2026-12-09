@@ -134,19 +134,37 @@ public class DeepNullEvents {
 
     @SubscribeEvent
     public void onInstallUpgrade(PlayerInteractEvent.RightClickItem event) {
-        if (event.getHand() != Hand.MAIN_HAND || event.getWorld().isClientSide) return;
-        PlayerEntity player = event.getPlayer();
+        if (event.getHand() == Hand.MAIN_HAND && installOffhandUpgrade(event.getPlayer())) {
+            event.setCanceled(true);
+            event.setCancellationResult(net.minecraft.util.ActionResultType.SUCCESS);
+        }
+    }
+
+    @SubscribeEvent
+    public void onInstallUpgradeOnBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getHand() == Hand.MAIN_HAND && installOffhandUpgrade(event.getPlayer())) {
+            event.setCanceled(true);
+            event.setCancellationResult(net.minecraft.util.ActionResultType.SUCCESS);
+        }
+    }
+
+    /**
+     * Right-clicking with a Null in the main hand and an upgrade in the off-hand installs the upgrade, if the
+     * Upgrades screen would take it (tier rules, free slot). Otherwise the click does what it normally does.
+     */
+    public static boolean installOffhandUpgrade(PlayerEntity player) {
         ItemStack nullStack = player.getMainHandItem();
         ItemStack upgradeStack = player.getOffhandItem();
-        if (!(nullStack.getItem() instanceof DeepNullItem || nullStack.getItem() instanceof DampNullItem)) return;
-        // The tier must accept the upgrade and its slot must be free (main line).
+        if (!(nullStack.getItem() instanceof DeepNullItem || nullStack.getItem() instanceof DampNullItem)) return false;
         dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType type = dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.typeOf(upgradeStack);
-        if (type == null || !dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.install(nullStack, type)) return;
-        // Named from the upgrade id: the offhand stack may be empty once it is consumed.
-        if (!player.abilities.instabuild) upgradeStack.shrink(1);
-        player.displayClientMessage(new net.minecraft.util.text.TranslationTextComponent("upgrade." + type.itemId() + ".installed")
-                .withStyle(TextFormatting.GREEN), false);
-        event.setCanceled(true);
+        if (type == null || !dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.canInstall(nullStack, type)) return false;
+        if (!player.level.isClientSide && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.install(nullStack, type)) {
+            // Named from the upgrade id: the offhand stack may be empty once it is consumed.
+            if (!player.abilities.instabuild) upgradeStack.shrink(1);
+            player.displayClientMessage(new net.minecraft.util.text.TranslationTextComponent("upgrade." + type.itemId() + ".installed")
+                    .withStyle(TextFormatting.GREEN), false);
+        }
+        return true;
     }
 
     @SubscribeEvent

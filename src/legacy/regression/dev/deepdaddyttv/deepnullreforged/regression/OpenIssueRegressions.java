@@ -112,6 +112,9 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "workbench/DampNull craft refuses held items and keeps upgrades", this::workbenchDampNullKeepsContents);
         check(failures, "workbench/shift-clicking an input out cancels the craft", this::workbenchShiftClickCancels);
         check(failures, "dock/hoppers fill the matching slot before an empty one", this::dockInsertPrefersMatchingSlot);
+        check(failures, "dock screen/shift-click, Ctrl+Q, pickup and hotbar swap leave the keep amount", this::dockScreenKeepAmounts);
+        check(failures, "upgrades/off-hand install uses the Upgrades screen rules", this::offhandUpgradeInstall);
+        check(failures, "dock/crouch right-click with an upgrade installs it", this::dockCrouchInstallsUpgrade);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
         java.nio.file.Files.createDirectories(report.getParent());
@@ -1126,6 +1129,67 @@ public final class OpenIssueRegressions implements IDataProvider {
         require(items.getStackInSlot(3).getCount() == 15, "cobblestone did not join its slot");
         require(items.getStackInSlot(0).getItem() == Items.DIRT, "slot 0 does not hold the dirt");
         require(items.getStackInSlot(1).isEmpty(), "another slot was used");
+    }
+
+    private void dockScreenKeepAmounts() {
+        PlayerEntity player = player();
+        World level = mock(World.class);
+        player.level = level;
+        DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+        when(level.getBlockEntity(BlockPos.ZERO)).thenReturn(dock);
+        dock.insertNull(new ItemStack(ModContent.DEEP_NULLS[2].get()));
+        DeepNullItemHandler handler = dock.createNullHandler();
+        handler.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        handler.setExtractionMode(0, dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_16);
+        DeepNullMenu menu = DeepNullMenu.forDock(1, player.inventory, handler, DeepNullTier.IRON, BlockPos.ZERO);
+        menu.clicked(0, 1, net.minecraft.inventory.container.ClickType.THROW, player);
+        require(dock.createNullHandler().getStackInSlot(0).getCount() == 16, "Ctrl+Q from the dock screen took the kept items");
+        handler.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        menu.quickMoveStack(player, 0);
+        require(dock.createNullHandler().getStackInSlot(0).getCount() == 16, "shift-click from the dock screen took the kept items");
+        require(player.inventory.countItem(Items.COBBLESTONE) == 24, "the player did not get only the extra 24");
+        player.inventory.setItem(0, new ItemStack(Items.DIRT, 5));
+        menu.clicked(0, 0, net.minecraft.inventory.container.ClickType.SWAP, player);
+        require(dock.createNullHandler().getStackInSlot(0).getCount() == 16, "a hotbar swap took the kept items");
+        require(player.inventory.getItem(0).getCount() == 5 && player.inventory.getItem(0).getItem() == Items.DIRT, "the hotbar item moved");
+        menu.clicked(0, 0, net.minecraft.inventory.container.ClickType.PICKUP, player);
+        require(player.inventory.getCarried().isEmpty(), "picking up from a slot at its keep amount took items");
+    }
+
+    private void offhandUpgradeInstall() {
+        PlayerEntity player = player();
+        player.level = mock(World.class);
+        ItemStack held = new ItemStack(ModContent.DEEP_NULLS[3].get());
+        ItemStack filters = new ItemStack(ModContent.UPGRADES.get("filter_upgrade").get(), 2);
+        when(player.getMainHandItem()).thenReturn(held);
+        when(player.getOffhandItem()).thenReturn(filters);
+        require(dev.deepdaddyttv.deepnullreforged.DeepNullEvents.installOffhandUpgrade(player), "the off-hand Filter Upgrade was not installed");
+        require(DeepNullUpgrades.has(held, DeepNullUpgradeType.FILTER) && filters.getCount() == 1, "the install did not use one upgrade");
+        require(!dev.deepdaddyttv.deepnullreforged.DeepNullEvents.installOffhandUpgrade(player) && filters.getCount() == 1, "a filled slot took a second upgrade");
+        ItemStack sponge = new ItemStack(ModContent.UPGRADES.get("sponge_upgrade").get());
+        when(player.getOffhandItem()).thenReturn(sponge);
+        require(!dev.deepdaddyttv.deepnullreforged.DeepNullEvents.installOffhandUpgrade(player) && sponge.getCount() == 1, "a DeepNull took a Sponge Upgrade");
+    }
+
+    private void dockCrouchInstallsUpgrade() {
+        PlayerEntity player = player();
+        World level = mock(World.class);
+        player.level = level;
+        DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+        when(level.getBlockEntity(BlockPos.ZERO)).thenReturn(dock);
+        dock.insertNull(new ItemStack(ModContent.DEEP_NULLS[3].get()));
+        when(player.isShiftKeyDown()).thenReturn(true);
+        ItemStack upgrade = new ItemStack(ModContent.UPGRADES.get("filter_upgrade").get());
+        when(player.getItemInHand(Hand.MAIN_HAND)).thenReturn(upgrade);
+        net.minecraft.util.math.BlockRayTraceResult hit = new net.minecraft.util.math.BlockRayTraceResult(
+                net.minecraft.util.math.vector.Vector3d.ZERO, net.minecraft.util.Direction.UP, BlockPos.ZERO, false);
+        ModContent.DEEP_NULL_DOCK.get().use(ModContent.DEEP_NULL_DOCK.get().defaultBlockState(), level, BlockPos.ZERO, player, Hand.MAIN_HAND, hit);
+        require(!dock.getNull().isEmpty(), "an upgrade took the Null out of the dock");
+        require(DeepNullUpgrades.has(dock.getNull(), DeepNullUpgradeType.FILTER), "the docked Null did not get the upgrade");
+        require(upgrade.isEmpty(), "the upgrade was not used");
+        when(player.getItemInHand(Hand.MAIN_HAND)).thenReturn(new ItemStack(Items.CREEPER_HEAD));
+        ModContent.DEEP_NULL_DOCK.get().use(ModContent.DEEP_NULL_DOCK.get().defaultBlockState(), level, BlockPos.ZERO, player, Hand.MAIN_HAND, hit);
+        require(dock.getNull().isEmpty(), "another item no longer takes the Null out");
     }
 
 }
