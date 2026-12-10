@@ -1,57 +1,79 @@
 # Versions and Loaders
 
-DeepNull Reforged is made for several Minecraft versions and mod loaders. They share the same items, blocks and recipes, but a few features depend on the loader, the Minecraft version or which other mods exist for that version. This page lists those differences. Pages across the wiki point here with a **Version note** wherever something works differently.
-
-The wiki describes **4.3.0**, which is in testing and not released yet. Download pages show which versions are out now.
+DeepNull Reforged is made for twelve combinations of Minecraft version and mod loader. They all have the same 4.3.0 items, blocks, recipes, screens and controls. What changes from one to another is which other mods exist for that version, and so which integrations are there. This page lists those differences. Pages across the wiki show a **Version note** wherever something works differently, and the switch at the top of each page picks the version you play.
 
 ## Game Versions
 
-| Minecraft | Loader | Latest release | 4.3.0 |
-| --- | --- | --- | --- |
-| 26.1 | NeoForge | 4.2.1-beta | In testing |
-| 26.1 | Fabric | 4.2.0-beta | In testing |
-| 1.21.1 | NeoForge | 4.2.1 | In testing |
-| 1.21.1 | Fabric | 4.2.0-beta | In testing |
-| 1.20.1 | Forge | None yet | In development |
-| 1.19.2 | Forge | None yet | In development |
-| 1.18.2 | Forge | None yet | In development |
-| 1.16.5 | Forge | 4.2.1 | Bug fixes only |
-| 1.16.5 | Fabric | None yet | In development |
+| Minecraft | Loader | Java | 4.3.0 | Future updates |
+| --- | --- | --- | --- | --- |
+| 26.1 and 26.1.2 | NeoForge | 25 | Released | 4.4.0 and later |
+| 26.1.x | Fabric | 25 | In testing | 4.4.0 and later |
+| 1.21.1 | NeoForge | 21 | In testing | 4.4.0 |
+| 1.21.1 | Fabric | 21 | In testing | 4.4.0 |
+| 1.20.1 | Forge | 17 | In testing | Bug fixes only |
+| 1.20.1 | Fabric | 17 | In testing | Bug fixes only |
+| 1.19.2 | Forge | 17 | In testing | Bug fixes only |
+| 1.19.2 | Fabric | 17 | In testing | Bug fixes only |
+| 1.18.2 | Forge | 17 | In testing | Bug fixes only |
+| 1.18.2 | Fabric | 17 | In testing | Bug fixes only |
+| 1.16.5 | Forge | 8 | In testing | Bug fixes only |
+| 1.16.5 | Fabric | 8 | In testing | Bug fixes only |
 
-## Feature Differences
+4.3.0 is the last major release for Minecraft 1.16.5, 1.18.2, 1.19.2 and 1.20.1. Bug fixes and optimizations may still follow, starting with a 4.3.1 hotfix. New features go to 1.21.1 and the 26.x versions. Support for Minecraft 26.2 is planned for 4.4.0.
 
-| Feature | NeoForge 26.1 and 1.21.1 | Forge 1.20.1 | Forge 1.19.2 and 1.18.2 | Fabric 26.1 | Fabric 1.21.1 | Forge and Fabric 1.16.5 |
+Download pages show which versions are out now.
+
+## What Every Version Has
+
+- DeepNulls and DampNulls in every tier, with the same default capacities
+- The shortcut rail (Swap, Merge, Clear with its confirm prompt, Select and Cycle), DeepNull Sorting and the extraction editor
+- The DampNull tank screen
+- The Null Workbench with its Craft, Sync and Style tabs
+- Every upgrade, including Filter, Stoneworks, Bucket and Ender channels
+- Docking Stations on floors, walls and ceilings, with Auto-Export and automation that respects each slot's keep amount
+- Installing upgrades from your off-hand or onto a docked Null
+- `Shift + Right Click` transfers with a Transfer Lock
+
+## Mod Integrations
+
+| Version | Mekanism | AE2 transfer | Refined Storage transfer | Recipe viewers | In-game guide | Worn Nulls |
 | --- | --- | --- | --- | --- | --- | --- |
-| Storage controls (Swap, Merge, Clear, Select, Cycle, Sorting) | Yes | Yes | Yes | Yes | Yes | No |
-| Extraction editor (presets, Apply All, Undo) | Yes | Yes | Yes | Yes | Yes | No |
-| DampNull screen | Yes | Yes | Yes | Yes | Yes | No |
-| Null Workbench tabs (Craft, Style, Sync) | Yes | Yes | Yes | Yes | Yes | No |
-| Ender Upgrade channels | Yes | Yes | Yes | Yes | Yes | No |
-| Docking Station Auto-Export | Yes | Yes | Yes | Yes | Yes | No |
-| Mekanism | All chemicals | Gases only | Gases only | No Mekanism | No Mekanism | Forge: planned, gases only. Fabric: no Mekanism |
-| Applied Energistics 2 transfer | Yes | Yes | Yes | No AE2 | No AE2 | No |
-| Refined Storage transfer | Yes | Yes | Basic only | Yes | Yes | No |
-| Recipe viewer crafting transfer | JEI | JEI | JEI | REI | EMI and REI | No |
-| GuideME in-game guide | Yes | Yes | No | No | No | No |
-| `uiTheme` setting | Yes | Yes | 1.19.2 only | Yes | Yes | No |
-| Trinkets slots | No | No | No | No | Yes | No |
-| Energy | Forge Energy (FE) | FE | FE | Team Reborn Energy | Team Reborn Energy | Forge: FE. Fabric: Team Reborn Energy |
+| NeoForge 26.1 | All chemicals | Yes | Yes (Refined Storage 3) | JEI | GuideME | No |
+| NeoForge 1.21.1 | All chemicals | Yes | Yes (Refined Storage 2) | JEI | GuideME | No |
+| Forge 1.20.1 | Gases only | Yes | Yes | JEI | GuideME | No |
+| Forge 1.19.2 | Gases only | Yes | Basic | JEI | No | No |
+| Forge 1.18.2 | Gases only | Yes | Basic | JEI | No | No |
+| Forge 1.16.5 | Gases only | No | No | JEI | No | No |
+| Fabric 26.1 | No | No | Yes | JEI, REI | No | No |
+| Fabric 1.21.1 | No | No | Yes (Refined Storage 2) | JEI, EMI, REI | No | Trinkets |
+| Fabric 1.20.1 | No | Yes | No | JEI, EMI, REI | No | Trinkets |
+| Fabric 1.19.2 | No | Yes | No | JEI, EMI, REI | No | Trinkets |
+| Fabric 1.18.2 | No | Yes | No | JEI, EMI, REI | No | Trinkets |
+| Fabric 1.16.5 | No | No | No | REI | No | No |
+
+A "No" usually means that mod has no release for that loader and Minecraft version.
 
 ## Notes On The Differences
 
 ### Mekanism Chemicals And Gases
 
-On NeoForge 26.1 and 1.21.1, Mekanism treats every chemical the same way, so a DampNull with the Chemical Upgrade can hold any of them. Mekanism for Minecraft 1.20.1 and earlier keeps gases, infuse types, pigments and slurries apart. On those versions, the Chemical Upgrade works with **gases only**. Infuse types, pigments and slurries can't be stored.
+On NeoForge 26.1 and 1.21.1, Mekanism treats every chemical the same way, so a DampNull with the Chemical Upgrade can hold any of them. Mekanism for Minecraft 1.20.1 and earlier keeps gases, infuse types, pigments and slurries apart. On those versions the Chemical Upgrade works with **gases only**. Infuse types, pigments and slurries can't be stored.
 
 Mekanism has no Fabric release, so the Chemical Upgrade does nothing on Fabric.
 
-### Refined Storage On Forge 1.19.2 And 1.18.2
+### AE2 And Refined Storage
 
-Shift-right-click transfer treats a Refined Storage block like any other inventory or tank. It can push into the block and pull from it. It does not refill matching stacks from the whole network the way it does on the newer versions.
+Where transfer is supported, `Shift + Right Click` on a powered terminal or grid, an ME Chest, or an AE2 or Refined Storage interface moves items to and from the whole network. Cables, controllers and drives aren't targets, so the Null places its block there as normal.
+
+"Basic" on Forge 1.19.2 and 1.18.2 means a Refined Storage block is treated like any other inventory or tank: the Null can push into it and pull from it, but it doesn't refill stacks from the whole network.
+
+On 1.16.5, an ME Chest or interface takes items like any other inventory.
+
+A docked Null works with AE2 and Refined Storage automation on every version where those mods exist. Storage buses and importers see each slot's stored amount minus what it keeps.
 
 ### Recipe Viewers
 
-The crafting transfer button fills a crafting grid from your inventory and carried DeepNulls. It works through JEI on NeoForge and Forge, through REI on Fabric 26.1, and through EMI or REI on Fabric 1.21.1. The `enableJeiCraftingTransfer` setting turns it off on every version.
+The crafting transfer button fills a crafting grid from your inventory and carried DeepNulls, through whichever recipe viewers that version supports. The `enableJeiCraftingTransfer` setting turns it off.
 
 ### Energy On Fabric
 
@@ -59,7 +81,17 @@ Fabric uses Team Reborn Energy instead of Forge Energy. One unit of Team Reborn 
 
 ### Minecraft 1.16.5
 
-The 1.16.5 versions get bug fixes and a smaller feature set. Upgrades go in by right-clicking with the Null in your off hand, and the Null Workbench works like a crafting table. Storage controls, the DampNull screen, Filter, Stoneworks and Ender channels aren't on 1.16.5. Some pages on this wiki describe features 1.16.5 doesn't have.
+Both 1.16.5 versions have the full 4.3.0 feature set. The `uiTheme` setting isn't on 1.16.5, and Fabric 1.16.5 has a few fewer settings than the others; see [Config and Settings](Config-and-Settings).
+
+## Known Issues In 4.3.0
+
+These are planned for 4.4.0 on 26.1 and 1.21.1, and for the 4.3.1 hotfix on 1.20.1 and older.
+
+- Auto-Export pushes energy and generator output only. It doesn't push stored items into touching inventories yet. Put a hopper, pipe or storage bus on the dock instead.
+- The shortcut rail's position resets each time a Null screen is opened.
+- Placing a block such as an AE2 or Refined Storage cable from a Null doesn't show that mod's ghost placement preview. Placement itself works.
+- With Crafting Station, JEI's + button can't use items inside a carried Null. Dock the Null next to the station instead. This affects NeoForge, and Forge 1.18.2 and newer.
+- Transfer Lock has no default key. Bind "Cycle DeepNull output mode" in Key Binds, or use the lock tab on the Null screen.
 
 ## Related Pages
 

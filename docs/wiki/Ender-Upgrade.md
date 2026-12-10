@@ -2,9 +2,6 @@
 
 Puts a DeepNull or DampNull on an Ender channel. A channel is shared storage kept by the world, not by any one Null. Every Null holding a card on the same channel sees and changes the same items, fluids and chemicals, across dimensions.
 
-> [!edition 1.16.5]
-> Ender channels aren't on Minecraft 1.16.5 yet.
-
 ## Availability
 
 - DeepNull or DampNull

@@ -27,7 +27,7 @@ Use the switch at the top of each page to pick your loader and Minecraft version
 - Direct use of stored contents
 - Docking station automation
 - Null Workbench crafting, styling, and synchronization
-- GuideME item links with `G`
+- GuideME item links with `G`, on versions that have GuideME
 - Client, common, and server config support
 
 ## Quick Start

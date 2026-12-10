@@ -2,9 +2,6 @@
 
 The Bucket Upgrade lets DeepNulls use stored buckets and compatible fluid containers directly from item slots.
 
-> [!edition 1.16.5]
-> This upgrade can be crafted on 1.16.5, but it doesn't do anything there yet.
-
 ## Availability
 
 - DeepNull only
