@@ -177,7 +177,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         latchedReorderSlot = -1;
         clearShiftQuickMoveState();
 
-        stoneworksAmountBox = addRenderableWidget(new EditBox(
+        stoneworksAmountBox = addWidget(new EditBox(
                 font,
                 0,
                 0,
@@ -272,6 +272,13 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             renderInfoPanel(graphics);
         } else if (stoneworksPanelOpen) {
             renderStoneworksPanel(graphics);
+            // Drawn by hand after the panel; as a normal widget the panel was drawn over its text.
+            if (stoneworksAmountBox != null && stoneworksAmountBox.visible) {
+                graphics.pose().pushPose();
+                graphics.pose().translate(0.0F, 0.0F, 50.0F);
+                stoneworksAmountBox.render(graphics.pose(), mouseX, mouseY, partialTick);
+                graphics.pose().popPose();
+            }
         }
         shortcutAnimations.render(graphics, font);
         shortcutController.render(

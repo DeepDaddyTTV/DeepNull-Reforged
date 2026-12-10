@@ -1442,6 +1442,9 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
                 DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER)
         );
 
+        helper.assertValueEqual(inventory.getFilterMode(), DeepNullFilterMode.BLACKLIST, "A new filter starts as an empty blacklist");
+        helper.assertTrue(inventory.isItemValid(0, new ItemStack(Items.COBBLESTONE)), "A new filter lets items in");
+        inventory.setFilterMode(DeepNullFilterMode.WHITELIST);
         helper.assertFalse(inventory.isItemValid(0, new ItemStack(Items.COBBLESTONE)), "An empty whitelist should reject incoming items");
         inventory.setFilterMode(DeepNullFilterMode.BLACKLIST);
         helper.assertTrue(inventory.isItemValid(0, new ItemStack(Items.COBBLESTONE)), "An empty blacklist should allow incoming items");
