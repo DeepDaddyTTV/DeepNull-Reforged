@@ -78,6 +78,13 @@ public final class ModCapabilities {
                 (dock, side) -> dock.getTransferStorages().fluids(), ModBlockEntities.DEEP_NULL_DOCK.get());
         EnergyStorage.SIDED.registerForBlockEntity(
                 (dock, side) -> dock.getTransferStorages().energy(), ModBlockEntities.DEEP_NULL_DOCK.get());
+        // Both halves of the Null Workbench reach its craft inputs and output, as on NeoForge.
+        ItemStorage.SIDED.registerForBlocks((level, pos, state, blockEntity, side) -> {
+            BlockPos mainPos = resolveNullWorkbenchMainPos(pos, state);
+            return mainPos != null && level.getBlockEntity(mainPos) instanceof NullWorkbenchBlockEntity workbench
+                    ? workbench.getTransferStorage()
+                    : null;
+        }, ModBlocks.NULL_WORKBENCH.get());
     }
 
     private static final class NullItemEnergyStorage implements EnergyStorage {
@@ -474,7 +481,7 @@ public final class ModCapabilities {
 
         return state.getValue(NullWorkbenchBlock.PART) == NullWorkbenchPart.MAIN
                 ? pos
-                : pos.relative(state.getValue(NullWorkbenchBlock.FACING).getClockWise().getOpposite());
+                : pos.relative(state.getValue(NullWorkbenchBlock.FACING).getClockWise()); // the second half sits counter-clockwise of the main half
     }
 
     public static @Nullable HolderLookup.Provider currentRegistries() {

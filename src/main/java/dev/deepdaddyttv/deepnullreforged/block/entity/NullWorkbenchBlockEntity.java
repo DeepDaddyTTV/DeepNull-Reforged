@@ -111,6 +111,35 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         }
     }
 
+    /** Everything a Fabric transfer can change, so an aborted transaction restores it exactly. */
+    public record AutomationState(java.util.List<ItemStack> stacks, int craftProgress, int syncProgress, SyncAction syncAction) {
+    }
+
+    public AutomationState snapshotAutomationState() {
+        java.util.List<ItemStack> stacks = new java.util.ArrayList<>(items.getSlots());
+        for (int slot = 0; slot < items.getSlots(); slot++) {
+            stacks.add(items.getStackInSlot(slot).copy());
+        }
+        return new AutomationState(stacks, craftProgress, syncProgress, syncAction);
+    }
+
+    public void restoreAutomationState(AutomationState state) {
+        for (int slot = 0; slot < state.stacks().size() && slot < items.getSlots(); slot++) {
+            items.setStackInSlot(slot, state.stacks().get(slot).copy());
+        }
+        // setStackInSlot resets the progress; put it back as it was.
+        craftProgress = state.craftProgress();
+        syncProgress = state.syncProgress();
+        syncAction = state.syncAction();
+    }
+
+    private final dev.deepdaddyttv.deepnullreforged.capability.WorkbenchTransferStorage transferStorage =
+            new dev.deepdaddyttv.deepnullreforged.capability.WorkbenchTransferStorage(this);
+
+    public dev.deepdaddyttv.deepnullreforged.capability.WorkbenchTransferStorage getTransferStorage() {
+        return transferStorage;
+    }
+
     public ItemStackHandler getItemHandler() {
         return items;
     }
