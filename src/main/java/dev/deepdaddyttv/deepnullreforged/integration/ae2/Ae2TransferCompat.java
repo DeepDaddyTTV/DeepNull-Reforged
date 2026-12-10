@@ -31,7 +31,7 @@ public final class Ae2TransferCompat {
     public static @Nullable InteractionResult tryShiftItemTransfer(UseOnContext context, DeepNullInventory inventory) {
         if (context.getLevel().isClientSide) {
             // The client has no grid to open, so it only checks that an ME block answers here.
-            return findAccessor(context) != null || terminalPart(context) != null ? InteractionResult.sidedSuccess(true) : null;
+            return findAccessor(context) != null || terminalBlock(context) != null || terminalPart(context) != null ? InteractionResult.sidedSuccess(true) : null;
         }
         MEStorage storage = getStorage(context);
         if (storage == null) {
@@ -52,7 +52,7 @@ public final class Ae2TransferCompat {
     public static @Nullable InteractionResult tryShiftFluidTransfer(UseOnContext context, DeepNullInventory inventory) {
         if (context.getLevel().isClientSide) {
             // The client has no grid to open, so it only checks that an ME block answers here.
-            return findAccessor(context) != null || terminalPart(context) != null ? InteractionResult.sidedSuccess(true) : null;
+            return findAccessor(context) != null || terminalBlock(context) != null || terminalPart(context) != null ? InteractionResult.sidedSuccess(true) : null;
         }
         MEStorage storage = getStorage(context);
         if (storage == null) {
@@ -93,6 +93,11 @@ public final class Ae2TransferCompat {
      * An unpowered or channel-less terminal refuses, like AE2 itself.
      */
     private static @Nullable MEStorage getNetworkStorage(UseOnContext context) {
+        // The ME Chest is a terminal block, not a part, and its storage lookup can be empty for the clicked side.
+        ITerminalHost terminalBlock = terminalBlock(context);
+        if (terminalBlock != null) {
+            return terminalBlock.getInventory();
+        }
         IPart part = terminalPart(context);
         if (part == null) {
             return null;
@@ -102,6 +107,11 @@ public final class Ae2TransferCompat {
             return null;
         }
         return ((ITerminalHost) part).getInventory();
+    }
+
+    private static @Nullable ITerminalHost terminalBlock(UseOnContext context) {
+        var blockEntity = context.getLevel().getBlockEntity(context.getClickedPos());
+        return blockEntity instanceof ITerminalHost terminalBlock && !(blockEntity instanceof IPartHost) ? terminalBlock : null;
     }
 
     private static @Nullable IPart terminalPart(UseOnContext context) {
