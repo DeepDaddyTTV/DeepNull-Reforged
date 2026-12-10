@@ -361,7 +361,7 @@ public final class ModCapabilities {
         }
         return state.getValue(NullWorkbenchBlock.PART) == NullWorkbenchPart.MAIN
                 ? pos
-                : pos.relative(state.getValue(NullWorkbenchBlock.FACING).getClockWise().getOpposite());
+                : pos.relative(state.getValue(NullWorkbenchBlock.FACING).getClockWise()); // the second half sits counter-clockwise of the main half
     }
 
     private static @Nullable HolderLookup.Provider currentRegistries() {

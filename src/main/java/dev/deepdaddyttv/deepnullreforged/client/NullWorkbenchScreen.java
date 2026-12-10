@@ -251,6 +251,11 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
             if (activeTab == WorkbenchTab.SYNC && clickLargeSlot(event, leftPos + PREVIEW_RIGHT_X, topPos + PREVIEW_RIGHT_Y, NullWorkbenchBlockEntity.SYNC_SYNCHRONIZER_OUTPUT_SLOT)) {
                 return true;
             }
+            // The output preview is the same Null, so clicking it takes the Null out too.
+            if (activeTab == WorkbenchTab.STYLE && hasStyledNull()
+                    && clickLargeSlot(event, leftPos + STYLE_OUTPUT_PREVIEW_X, topPos + STYLE_OUTPUT_PREVIEW_Y, NullWorkbenchBlockEntity.NULL_SLOT)) {
+                return true;
+            }
             if (activeTab == WorkbenchTab.STYLE && clickLargeSlot(event, leftPos + STYLE_MODIFIER_SLOT_X, topPos + STYLE_MODIFIER_SLOT_Y, NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT)) {
                 return true;
             }
