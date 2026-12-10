@@ -91,7 +91,12 @@ public final class Ae2TransferCompat {
      * channel-less terminal refuses, like AE2 itself.
      */
     private static @Nullable MEStorage getNetworkStorage(UseOnContext context) {
-        if (!(context.getLevel().getBlockEntity(context.getClickedPos()) instanceof IPartHost host)) {
+        var blockEntity = context.getLevel().getBlockEntity(context.getClickedPos());
+        // The ME Chest is a terminal block, not a part, and its storage accessor can be empty for the clicked side.
+        if (blockEntity instanceof ITerminalHost terminalBlock && !(blockEntity instanceof IPartHost)) {
+            return terminalBlock.getInventory();
+        }
+        if (!(blockEntity instanceof IPartHost host)) {
             return null;
         }
         IPart part = host.selectPartWorld(context.getClickLocation()).part;

@@ -131,6 +131,33 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         return automationHandler;
     }
 
+    private final dev.deepdaddyttv.deepnullreforged.capability.WorkbenchTransferStorage transferStorage =
+            new dev.deepdaddyttv.deepnullreforged.capability.WorkbenchTransferStorage(this);
+
+    /** The automation slots for Fabric Transfer API hoppers and pipes, on either half of the Workbench. */
+    public dev.deepdaddyttv.deepnullreforged.capability.WorkbenchTransferStorage getTransferStorage() {
+        return transferStorage;
+    }
+
+    /** What a transfer can change: the automation slots and the crafting progress that edits to them reset. */
+    public record AutomationSnapshot(java.util.List<ItemStack> stacks, int craftProgress) {
+    }
+
+    public AutomationSnapshot snapshotAutomation() {
+        java.util.List<ItemStack> stacks = new java.util.ArrayList<>();
+        for (int slot = 0; slot <= OUTPUT_SLOT; slot++) {
+            stacks.add(items.getStackInSlot(slot).copy());
+        }
+        return new AutomationSnapshot(stacks, craftProgress);
+    }
+
+    public void restoreAutomation(AutomationSnapshot snapshot) {
+        for (int slot = 0; slot < snapshot.stacks().size(); slot++) {
+            items.setStackInSlot(slot, snapshot.stacks().get(slot).copy());
+        }
+        craftProgress = snapshot.craftProgress();
+    }
+
     public int getCraftProgress() {
         return craftProgress;
     }

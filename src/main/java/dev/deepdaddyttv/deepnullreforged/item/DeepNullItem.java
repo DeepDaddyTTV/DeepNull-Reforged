@@ -752,6 +752,12 @@ public class DeepNullItem extends Item {
         }
 
 
+        // AE2 blocks only take part through their terminals, ME Chest and interfaces (handled above). Any other
+        // block of theirs (cables, drives, controllers) is treated like a plain block, so the Null places as usual.
+        if (isStorageNetworkBlock(context)) {
+            return InteractionResult.PASS;
+        }
+
         IItemHandler target = getBlockItemHandler(context);
         if (target == null) {
             return InteractionResult.PASS;
@@ -790,6 +796,12 @@ public class DeepNullItem extends Item {
         }
 
 
+        // AE2 blocks only take part through their terminals, ME Chest and interfaces (handled above). Any other
+        // block of theirs (cables, drives, controllers) is treated like a plain block, so the Null places as usual.
+        if (isStorageNetworkBlock(context)) {
+            return InteractionResult.PASS;
+        }
+
         IFluidHandler target = getBlockFluidHandler(context);
         if (target == null) {
             return InteractionResult.PASS;
@@ -807,6 +819,13 @@ public class DeepNullItem extends Item {
             moved = inventory.transferFluidsFromTargetMatching(target);
         }
         return moved ? InteractionResult.sidedSuccess(false) : InteractionResult.FAIL;
+    }
+
+    private static boolean isStorageNetworkBlock(UseOnContext context) {
+        String namespace = net.minecraft.core.Registry.BLOCK
+                .getKey(context.getLevel().getBlockState(context.getClickedPos()).getBlock())
+                .getNamespace();
+        return namespace.equals("ae2") || namespace.equals("refinedstorage");
     }
 
     private static IItemHandler getBlockItemHandler(UseOnContext context) {
