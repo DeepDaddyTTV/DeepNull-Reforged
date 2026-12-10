@@ -1053,15 +1053,27 @@ public class DeepNullItem extends Item {
         }
 
         if (DeepNullConfig.voidFullFluidsOnSponge()) {
-            FluidStack existing = inventory.getFluidInSlot(targetSlot);
-            if (!existing.isEmpty()
-                    && FluidStack.isSameFluidSameComponents(existing, transferStack)
-                    && existing.getAmount() >= inventory.getFluidCapacity()) {
-                return new SourceAbsorbPlan(targetSlot, transferStack, true);
+            // A tank already holding this fluid claims it, so the pickup tops it up and voids the rest
+            // instead of refusing it or starting a second tank of the same fluid.
+            int voidSlot = findMatchingFluidSlot(inventory, transferStack, targetSlot);
+            if (voidSlot >= 0) {
+                return new SourceAbsorbPlan(voidSlot, transferStack, true);
             }
         }
 
         return null;
+    }
+
+    private static int findMatchingFluidSlot(DeepNullInventory inventory, FluidStack fluid, int preferredSlot) {
+        if (preferredSlot >= 0 && FluidStack.isSameFluidSameComponents(inventory.getFluidInSlot(preferredSlot), fluid)) {
+            return preferredSlot;
+        }
+        int selected = inventory.getSelectedSlot();
+        if (selected >= 0 && selected < inventory.getFluidSlotCount()
+                && FluidStack.isSameFluidSameComponents(inventory.getFluidInSlot(selected), fluid)) {
+            return selected;
+        }
+        return inventory.findMatchingFluidSlot(fluid);
     }
 
     private static boolean reserveSourceAbsorption(DeepNullInventory inventory, SourceAbsorbPlan plan) {
@@ -1160,6 +1172,7 @@ public class DeepNullItem extends Item {
             if (!planned) {
                 return false;
             }
+            new DeepNullFluidHandler(inventory, deepNullStack, plan.targetSlot()).fill(pickedUp, IFluidHandler.FluidAction.EXECUTE);
             inventory.setSelectedSlot(plan.targetSlot());
             return true;
         }
