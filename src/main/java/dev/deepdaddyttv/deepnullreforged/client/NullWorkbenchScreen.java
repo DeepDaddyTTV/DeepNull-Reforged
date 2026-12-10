@@ -239,6 +239,16 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
                 }
             } else {
                 if (clickLargeSlot(mouseX, mouseY, button, leftPos + STYLE_MODIFIER_SLOT_X, topPos + STYLE_MODIFIER_SLOT_Y, NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT)) return true;
+                // Taking the Null from the output preview applies the chosen style first, the same as pressing Apply
+                // (main line). Taking it from the input slot returns it as it is.
+                if (hasStyledNull() && inventory.getCarried().isEmpty()
+                        && insideAbsolute(mouseX, mouseY, leftPos + STYLE_OUTPUT_PREVIEW_X + LARGE_SLOT_HITBOX_X_OFFSET, topPos + STYLE_OUTPUT_PREVIEW_Y, SLOT_SIZE, SLOT_SIZE)) {
+                    ItemStack preview = previewStack();
+                    ItemStack current = menu.getNullStack();
+                    if (!ItemStack.isSame(preview, current) || !ItemStack.tagMatches(preview, current)) applyStyle(false);
+                    clickLargeSlot(mouseX, mouseY, button, leftPos + STYLE_OUTPUT_PREVIEW_X, topPos + STYLE_OUTPUT_PREVIEW_Y, NullWorkbenchBlockEntity.NULL_SLOT);
+                    return true;
+                }
                 if (handleStylePickerClick(mouseX, mouseY, button)) return true;
                 if (hasStyledNull() && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
                     if (insideAbsolute(mouseX, mouseY, leftPos + STYLE_APPLY_BUTTON_X - STYLE_CLICK_PADDING, topPos + STYLE_APPLY_BUTTON_Y - STYLE_CLICK_PADDING,

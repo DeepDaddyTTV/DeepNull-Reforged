@@ -137,6 +137,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "dampnull pickup/aiming at a source the tanks refuse places nothing", this::dampNullRefusedSourcePlacesNothing);
         check(failures, "dampnull place/clicking a block fills the aimed flowing water, not along a source-only ray", this::dampNullPlacesIntoAimedFlowingWater);
         check(failures, "dampnull place/like a bucket: replaceable blocks stay, waterloggable blocks fill", this::dampNullPlacesLikeBucket);
+        check(failures, "workbench/both halves lead automation to the main half", this::workbenchHalvesResolveMain);
         check(failures, "client lookup/DampNull and Shift-transfer storage lookups on a client world count as no storage", this::clientSidedLookup);
         check(failures, "pickup dupe/nearly full Null without voiding gives only the rest, via the real playerTouch", this::pickupNearlyFullNoVoid);
         check(failures, "rei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
@@ -1351,6 +1352,20 @@ public final class OpenIssueRegressions implements ModInitializer {
                 && block.taken == before, "full tanks still took the source");
     }
 
+    private void workbenchHalvesResolveMain() {
+        BlockPos main = new BlockPos(10, 64, 10);
+        for (net.minecraft.core.Direction facing : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            net.minecraft.world.level.block.state.BlockState state = ModContent.NULL_WORKBENCH.get().defaultBlockState()
+                    .setValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.FACING, facing);
+            BlockPos extension = main.relative(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.extensionDirection(facing));
+            require(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.resolveMainPos(state, main).equals(main)
+                    && dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.resolveMainPos(state.setValue(
+                            dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.PART,
+                            dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.EXTENSION), extension).equals(main),
+                    "the second Workbench half does not lead hoppers to the main half facing " + facing);
+        }
+    }
+
     private void dampNullPlacesLikeBucket() {
         BlockPos grass = new BlockPos(0, 64, 4);
         BlockPos slab = new BlockPos(2, 64, 4);
@@ -1705,6 +1720,9 @@ public final class OpenIssueRegressions implements ModInitializer {
         DeepNullItemHandler storage = ((DeepNullItem) bag.getItem()).createHandler(bag);
         require(storage.insertItem(0, new ItemStack(Items.DIRT, 4), true).isEmpty(), "a Null without a Filter refused dirt");
         DeepNullData.addUpgrade(bag, "filter_upgrade");
+        require(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.mode(bag, false) == dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.BLACKLIST
+                && storage.insertItem(0, new ItemStack(Items.DIRT, 4), true).isEmpty(), "a new filter did not start as an empty blacklist that lets items in");
+        dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.setMode(bag, false, dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.WHITELIST);
         require(!storage.insertItem(0, new ItemStack(Items.DIRT, 4), true).isEmpty(), "an empty whitelist let dirt in");
         Player player = player();
         Level level = mock(Level.class);
