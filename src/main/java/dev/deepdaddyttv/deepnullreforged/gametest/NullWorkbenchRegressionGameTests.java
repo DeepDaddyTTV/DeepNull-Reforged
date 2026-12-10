@@ -185,6 +185,31 @@ public final class NullWorkbenchRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void both_workbench_halves_expose_its_automation(GameTestHelper helper) {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        BlockPos floorRel = new BlockPos(3, 1, 3);
+        helper.setBlock(floorRel, net.minecraft.world.level.block.Blocks.STONE);
+        BlockPos floor = helper.absolutePos(floorRel);
+        ItemStack bench = new ItemStack(ModBlocks.NULL_WORKBENCH.get());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, bench);
+        player.setYRot(0.0F);
+        player.gameMode.useItemOn(player, helper.getLevel(), bench, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(floor).add(0.0D, 0.5D, 0.0D),
+                        net.minecraft.core.Direction.UP, floor, false));
+        BlockPos main = floor.above();
+        var facing = helper.getLevel().getBlockState(main).getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.FACING);
+        BlockPos extension = main.relative(facing.getCounterClockWise());
+        for (BlockPos half : new BlockPos[]{main, extension}) {
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                helper.assertTrue(helper.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, half, side) != null,
+                        "The " + (half.equals(main) ? "main" : "second") + " half exposes the Workbench to automation from " + side);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void workbench_shift_click_fills_the_open_tab(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         var player = DeepNullGameTestSupport.fakePlayer(helper);
