@@ -29,7 +29,7 @@ item_ids:
 
 ![DampNull GUI](images/dampnull.png)
 
-DampNulls are the fluid-storage half of the mod. They store fluids by tank, can place and pick up source fluids in the world, and can interact with tanks and automation through the docking station or shift-right-click transfers.
+DampNulls are the fluid-storage half of the mod. They store fluids by tank, can place and pick up source fluids in the world, and can interact with tanks and automation through the Docking Station or shift-right-click transfers.
 
 ## Core Capabilities
 
@@ -38,6 +38,20 @@ DampNulls are the fluid-storage half of the mod. They store fluids by tank, can 
 - Docking station fluid and chemical automation
 - Shift-right-click transfer with compatible tanks
 - Optional Mekanism chemical support through the Chemical Upgrade
+
+Mekanism support differs by version: gases only on Forge 1.20.1 and earlier, and none on Fabric. See [Chemical Upgrade](chemical-upgrade.md).
+
+## Placing And Picking Up Fluids
+
+- Right-click a fluid source to pick it up into a tank that already holds that fluid, or an empty tank. Modded fluids are stored the same way as water. A source the DampNull can't store stays in the world.
+- Right-click a block to place the selected tank's fluid. Like a bucket, the fluid goes on the face you clicked, so grass, snow and other blocks there are left alone. A waterloggable block, such as a slab or fence, fills in place.
+
+## Tank Screen
+
+- Shift-right-click the air, or right-click a docked DampNull, to open the tank screen.
+- Left-click a tank to select it. The selected tank is the one the DampNull places from.
+- Click a tank while holding a bucket or other filled container to pour it into that tank. You get the empty containers back.
+- The shortcut rail has Swap, Merge, Clear and Select. Clearing a tank asks you to confirm first. See [Controls, JEI, and Automation](controls-jei-and-automation.md).
 
 ## Tier Breakdown
 
@@ -76,4 +90,3 @@ DampNulls can be crafted directly, upgraded from the previous DampNull tier, or 
 - [DeepNulls](deepnulls.md)
 - [Upgrades](upgrades.md)
 - [Controls, JEI, and Automation](controls-jei-and-automation.md)
-
