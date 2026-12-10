@@ -124,7 +124,7 @@ public class DampNullItem extends Item {
                 int absorbed = absorbSources(world, hit.getBlockPos(), createHandler(stack));
                 if (absorbed > 0) return InteractionResultHolder.success(stack);
             }
-            FluidActionResult pickedUp = FluidUtil.tryPickUpFluid(stack, player, world, hit.getBlockPos(), hit.getDirection(), createHandler(stack));
+            FluidActionResult pickedUp = FluidUtil.tryPickUpFluid(stack, player, world, hit.getBlockPos(), hit.getDirection(), pickupHandler(createHandler(stack)));
             if (pickedUp.isSuccess()) {
                 player.setItemInHand(hand, pickedUp.getResult());
                 return InteractionResultHolder.success(pickedUp.getResult());
@@ -139,6 +139,19 @@ public class DampNullItem extends Item {
         return InteractionResultHolder.sidedSuccess(stack, world.isClientSide);
     }
 
+    /** The DampNull's tanks as world pickups see them: a held fluid tops up its own tank or is voided when full. */
+    public static dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler pickupHandler(final DampNullFluidHandler tanks) {
+        return new dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler() {
+            @Override public int getTanks() { return tanks.getTanks(); }
+            @Override public FluidStack getFluidInTank(int tank) { return tanks.getFluidInTank(tank); }
+            @Override public int getTankCapacity(int tank) { return tanks.getTankCapacity(tank); }
+            @Override public boolean isFluidValid(int tank, FluidStack stack) { return tanks.isFluidValid(tank, stack); }
+            @Override public int fill(FluidStack resource, FluidAction action) { return tanks.fillPickup(resource, action); }
+            @Override public FluidStack drain(FluidStack resource, FluidAction action) { return tanks.drain(resource, action); }
+            @Override public FluidStack drain(int maxDrain, FluidAction action) { return tanks.drain(maxDrain, action); }
+        };
+    }
+
     private int absorbSources(Level world, net.minecraft.core.BlockPos origin, DampNullFluidHandler handler) {
         Queue<net.minecraft.core.BlockPos> queue = new ArrayDeque<net.minecraft.core.BlockPos>();
         Set<Long> visited = new HashSet<Long>();
@@ -150,10 +163,9 @@ public class DampNullItem extends Item {
             FluidState state = world.getFluidState(pos);
             if (!state.isEmpty() && state.isSource()) {
                 FluidStack fluid = new FluidStack(state.getType(), 1000);
-                boolean fits = handler.fill(fluid, dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler.FluidAction.SIMULATE) == 1000;
-                // A full matching tank still clears the source when voiding is enabled.
-                boolean voidable = !fits && DeepNullConfig.voidFullFluidsOnSponge() && handler.containsFluid(fluid);
-                if (fits || voidable) {
+                // A full matching tank still clears the source when voiding is enabled; it never starts a second tank.
+                boolean fits = handler.fillPickup(fluid, dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler.FluidAction.SIMULATE) == 1000;
+                if (fits) {
                     net.minecraft.world.level.block.state.BlockState blockState = world.getBlockState(pos);
                     boolean removed = true;
                     if (blockState.getBlock() instanceof net.minecraft.world.level.block.BucketPickup) {
@@ -164,7 +176,7 @@ public class DampNullItem extends Item {
                         world.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
                     }
                     if (removed) {
-                        if (fits) handler.fill(fluid, dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler.FluidAction.EXECUTE);
+                        handler.fillPickup(fluid, dev.deepdaddyttv.deepnullreforged.platform.fluids.IFluidHandler.FluidAction.EXECUTE);
                         absorbed++;
                     }
                 }
