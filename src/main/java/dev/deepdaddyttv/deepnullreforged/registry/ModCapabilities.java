@@ -222,7 +222,7 @@ public final class ModCapabilities {
                 : null;
     }
 
-    private static @Nullable BlockPos resolveNullWorkbenchMainPos(BlockPos pos, BlockState state) {
+    public static @Nullable BlockPos resolveNullWorkbenchMainPos(BlockPos pos, BlockState state) {
         if (!state.is(ModBlocks.NULL_WORKBENCH.get())) {
             return null;
         }
