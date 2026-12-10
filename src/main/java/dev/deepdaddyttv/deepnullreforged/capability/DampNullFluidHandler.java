@@ -62,6 +62,17 @@ public class DampNullFluidHandler implements IFluidHandlerItem {
         return fill(resource, action, true);
     }
 
+    /**
+     * Picking up fluid from the world (Ryan 2026-12-10): a fluid the DampNull already holds only tops up its own tank
+     * and never starts a second one. Once that tank is full the rest is voided ({@code voidFullFluidsOnSponge}), or
+     * refused when voiding is off. A new fluid takes an empty tank as usual.
+     */
+    public int fillPickup(FluidStack resource, FluidAction action) {
+        if (!containsFluid(resource)) return fill(resource, action, false);
+        int accepted = fill(resource, action, true);
+        return dev.deepdaddyttv.deepnullreforged.DeepNullConfig.voidFullFluidsOnSponge() ? resource.getAmount() : accepted;
+    }
+
     private int fill(FluidStack resource, FluidAction action, boolean existingOnly) {
         refresh();
         if (resource.isEmpty()) return 0;

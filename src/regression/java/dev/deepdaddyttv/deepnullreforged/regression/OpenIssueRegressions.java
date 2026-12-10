@@ -138,6 +138,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "dampnull place/clicking a block fills the aimed flowing water, not along a source-only ray", this::dampNullPlacesIntoAimedFlowingWater);
         check(failures, "dampnull place/like a bucket: replaceable blocks stay, waterloggable blocks fill", this::dampNullPlacesLikeBucket);
         check(failures, "workbench/both halves lead automation to the main half", this::workbenchHalvesResolveMain);
+        check(failures, "dampnull pickup/a full tank voids its fluid, never starts a second tank", this::dampNullPickupVoidsFullTank);
         check(failures, "client lookup/DampNull and Shift-transfer storage lookups on a client world count as no storage", this::clientSidedLookup);
         check(failures, "pickup dupe/nearly full Null without voiding gives only the rest, via the real playerTouch", this::pickupNearlyFullNoVoid);
         check(failures, "rei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
@@ -1324,17 +1325,23 @@ public final class OpenIssueRegressions implements ModInitializer {
 
         ItemStack bag = new ItemStack(ModContent.DAMP_NULLS[0].get());
         DampNullFluidHandler handler = ((DampNullItem) bag.getItem()).createHandler(bag);
-        // Every tank but the first is full of water, so lava has nowhere to go later.
-        for (int tank = 1; tank < handler.getTanks(); tank++) handler.fillTank(tank, new FluidStack(Fluids.WATER, Integer.MAX_VALUE), EXECUTE);
+        // Every tank but the first is full of lava, so lava has nowhere to go later.
+        for (int tank = 1; tank < handler.getTanks(); tank++) handler.fillTank(tank, new FluidStack(Fluids.LAVA, Integer.MAX_VALUE), EXECUTE);
         require(dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidUtil.tryPickUpFluid(bag, player, world, pos, net.minecraft.core.Direction.UP, handler).isSuccess(),
                 "a flowing pickup was not stored");
         require(handler.getFluidInTank(0).getFluid() == Fluids.WATER && handler.getFluidInTank(0).getAmount() == 1000,
                 "stored the flowing variant instead of the water source");
 
-        // The pickup hands back a fluid the tanks refuse: the block goes back.
+        // The pickup hands back a fluid the tanks refuse (full lava tanks, voiding off): the block goes back.
         block.gives = Fluids.LAVA;
-        require(!dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidUtil.tryPickUpFluid(bag, player, world, pos, net.minecraft.core.Direction.UP, handler).isSuccess(),
-                "a refused pickup counted as stored");
+        Object voiding = staticField("serverVoidFullFluidsOnSponge");
+        try {
+            setConfig("serverVoidFullFluidsOnSponge", false);
+            require(!dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidUtil.tryPickUpFluid(bag, player, world, pos, net.minecraft.core.Direction.UP,
+                    DampNullItem.pickupHandler(handler)).isSuccess(), "a refused pickup counted as stored");
+        } finally {
+            setConfig("serverVoidFullFluidsOnSponge", voiding);
+        }
         verify(world).setBlock(pos, state, 11);
         require(handler.getFluidInTank(0).getAmount() == 1000, "the refused pickup changed the tanks");
 
@@ -1452,6 +1459,48 @@ public final class OpenIssueRegressions implements ModInitializer {
         verify(world, times(1)).setBlock(any(), any(), anyInt());
     }
 
+    private void dampNullPickupVoidsFullTank() {
+        PickupBlock block = new PickupBlock();
+        block.gives = Fluids.WATER;
+        net.minecraft.world.level.block.state.BlockState state = block.defaultBlockState();
+        BlockPos pos = new BlockPos(3, 64, 3);
+        Level world = mock(Level.class);
+        Player player = player();
+        when(world.getBlockState(pos)).thenReturn(state);
+        when(world.getFluidState(pos)).thenReturn(Fluids.WATER.getSource(false));
+        when(world.mayInteract(any(), any())).thenReturn(true);
+
+        // A full water tank with free tanks beside it: the water is voided, no second water tank starts.
+        ItemStack bag = new ItemStack(ModContent.DAMP_NULLS[0].get());
+        DampNullFluidHandler handler = ((DampNullItem) bag.getItem()).createHandler(bag);
+        int capacity = handler.getTankCapacity(0);
+        handler.fillTank(0, new FluidStack(Fluids.WATER, capacity), EXECUTE);
+        int taken = block.taken;
+        require(dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidUtil.tryPickUpFluid(bag, player, world, pos, net.minecraft.core.Direction.UP,
+                DampNullItem.pickupHandler(handler)).isSuccess() && block.taken == taken + 1, "a full water tank did not void the picked-up water");
+        for (int tank = 1; tank < handler.getTanks(); tank++) {
+            require(handler.getFluidInTank(tank).isEmpty(), "picking up water into a full water tank started tank " + tank);
+        }
+        require(handler.getFluidInTank(0).getAmount() == capacity, "the full water tank changed");
+
+        // Every tank full, one of them water: picking up water voids it.
+        for (int tank = 1; tank < handler.getTanks(); tank++) handler.fillTank(tank, new FluidStack(Fluids.LAVA, Integer.MAX_VALUE), EXECUTE);
+        require(dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidUtil.tryPickUpFluid(bag, player, world, pos, net.minecraft.core.Direction.UP,
+                DampNullItem.pickupHandler(handler)).isSuccess() && block.taken == taken + 2, "all tanks full did not void the held fluid");
+        require(handler.getFluidInTank(0).getAmount() == capacity && handler.getFluidInTank(1).getFluid() == Fluids.LAVA, "voiding changed the tanks");
+
+        // A partly filled water tank tops up instead of starting another.
+        ItemStack partial = new ItemStack(ModContent.DAMP_NULLS[0].get());
+        DampNullFluidHandler partialTanks = ((DampNullItem) partial.getItem()).createHandler(partial);
+        partialTanks.fillTank(0, new FluidStack(Fluids.WATER, capacity - 400), EXECUTE);
+        require(partialTanks.fillPickup(new FluidStack(Fluids.WATER, 1000), EXECUTE) == 1000
+                && partialTanks.getFluidInTank(0).getAmount() == capacity && partialTanks.getFluidInTank(1).isEmpty(),
+                "a nearly full water tank spilled into a second tank");
+        // Pipes and tanks (plain fill) still overflow into a free tank.
+        require(partialTanks.fill(new FluidStack(Fluids.WATER, 1000), EXECUTE) == 1000 && partialTanks.getFluidInTank(1).getAmount() == 1000,
+                "plain fills no longer use free tanks");
+    }
+
     private void dampNullRefusedSourcePlacesNothing() {
         BlockPos pos = new BlockPos(2, 64, 2);
         Level world = mock(Level.class);
@@ -1468,7 +1517,8 @@ public final class OpenIssueRegressions implements ModInitializer {
         ItemStack bag = new ItemStack(ModContent.DAMP_NULLS[0].get());
         DampNullFluidHandler handler = ((DampNullItem) bag.getItem()).createHandler(bag);
         handler.fillTank(0, new FluidStack(Fluids.WATER, 2000), EXECUTE);
-        for (int tank = 1; tank < handler.getTanks(); tank++) handler.fillTank(tank, new FluidStack(Fluids.LAVA, Integer.MAX_VALUE), EXECUTE);
+        // No tank holds lava and none is free, so the aimed lava source is refused.
+        for (int tank = 1; tank < handler.getTanks(); tank++) handler.fillTank(tank, new FluidStack(Fluids.WATER, Integer.MAX_VALUE), EXECUTE);
         bag.getOrCreateTag().putInt(DeepNullItem.SELECTED_SLOT_TAG, 0);
         when(player.getItemInHand(InteractionHand.MAIN_HAND)).thenReturn(bag);
         when(player.getMainHandItem()).thenReturn(bag);
