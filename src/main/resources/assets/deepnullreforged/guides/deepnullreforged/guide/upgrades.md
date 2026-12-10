@@ -11,6 +11,14 @@ navigation:
 
 Upgrades add the specialized behavior that turns DeepNulls and DampNulls from storage tools into automation and gameplay tools.
 
+## Installing Upgrades
+
+- Put the upgrade in its slot on the Null's Upgrades screen.
+- Or hold the Null in your main hand and the upgrade in your off-hand, and right-click.
+- Or shift-right-click a docked Null with the upgrade.
+
+The last two follow the Upgrades screen's rules. An upgrade the Null can't take, or one whose slot is already filled, does nothing and stays in your inventory.
+
 ## DeepNull Upgrades
 
 - [Filter Upgrade](filter-upgrade.md)
@@ -29,6 +37,7 @@ Upgrades add the specialized behavior that turns DeepNulls and DampNulls from st
 - [Stone Generator](stone-generator.md)
 - [Obsidian Generator](obsidian-generator.md)
 - [Sponge Upgrade](sponge-upgrade.md)
+- Chemical Upgrade
 - [Ender Upgrade](ender-upgrade.md)
 
 ## Shared Notes
