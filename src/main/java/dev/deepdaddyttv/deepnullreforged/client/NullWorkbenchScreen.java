@@ -173,6 +173,27 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     }
 
     @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // While a colour box has focus, keys type into it: "e" no longer closes the screen, digits no longer
+        // swap the hovered slot with the hotbar, and Q no longer drops it. Escape still closes.
+        EditBox focused = focusedColorBox();
+        if (focused != null && keyCode != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+            focused.keyPressed(keyCode, scanCode, modifiers);
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    private EditBox focusedColorBox() {
+        for (EditBox box : new EditBox[]{frameColorBox, glassColorBox}) {
+            if (box != null && box.isVisible() && box.isFocused()) {
+                return box;
+            }
+        }
+        return null;
+    }
+
+    @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (ClientModEvents.isPrimaryGuiButton(button) && clickTab(mouseX, mouseY, tabX(0), tabY(), WorkbenchTab.CRAFT)) {
             return true;
