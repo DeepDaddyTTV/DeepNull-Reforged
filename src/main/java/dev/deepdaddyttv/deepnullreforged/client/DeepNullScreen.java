@@ -496,11 +496,11 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
     }
 
     /**
-     * While an amount box has focus, only the inventory key (close) reaches the screen. Digits used to also
-     * fire the hotbar swap on the hovered slot, and Q dropped it.
+     * While an amount box has focus, only Escape and the inventory key (both close) reach the screen. Digits used
+     * to also fire the hotbar swap on the hovered slot, and Q dropped it.
      */
     private boolean passTypingKeyToScreen(int keyCode, int scanCode, int modifiers) {
-        if (minecraft != null && minecraft.options.keyInventory.matches(keyCode, scanCode)) {
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE || (minecraft != null && minecraft.options.keyInventory.matches(keyCode, scanCode))) {
             return super.keyPressed(keyCode, scanCode, modifiers);
         }
         return true;
