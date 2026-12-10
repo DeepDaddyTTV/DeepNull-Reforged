@@ -33,9 +33,9 @@ Stoneworks keeps processed stone materials stocked by converting stored cobblest
 ## Notes
 
 - Uses the `Stoneworks Amount` monitor value
+- Monitored outputs stop processing once they hit the configured target amount
 - Middle-click can set custom extraction minimums for stored items
 
 ## Crafting
 
 <RecipeFor id="deepnullreforged:stoneworks_upgrade" fallbackText="See JEI for the current recipe." />
-
