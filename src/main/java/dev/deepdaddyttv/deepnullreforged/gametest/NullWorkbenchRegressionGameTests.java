@@ -74,6 +74,40 @@ public final class NullWorkbenchRegressionGameTests {
         helper.succeed();
     }
 
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public void breaking_either_workbench_half_drops_one_workbench(GameTestHelper helper) {
+        for (boolean breakExtension : new boolean[]{false, true}) {
+            int z = breakExtension ? 5 : 1;
+            var player = DeepNullGameTestSupport.fakePlayer(helper);
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            BlockPos base = new BlockPos(2, 1, z);
+            helper.setBlock(base, net.minecraft.world.level.block.Blocks.STONE);
+            player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 6.0D, z + 0.5D)));
+            ItemStack stack = new ItemStack(ModItems.NULL_WORKBENCH.get());
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+            BlockPos absoluteBase = helper.absolutePos(base);
+            stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                    new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atBottomCenterOf(absoluteBase.above()),
+                            net.minecraft.core.Direction.UP, absoluteBase, false)));
+            BlockPos mainPos = base.above();
+            var facing = helper.getBlockState(mainPos).getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.FACING);
+            BlockPos extensionPos = mainPos.relative(facing.getCounterClockWise());
+            helper.assertTrue(helper.getBlockState(extensionPos).is(ModBlocks.NULL_WORKBENCH.get()), "Both halves are placed");
+
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE));
+            player.gameMode.destroyBlock(helper.absolutePos(breakExtension ? extensionPos : mainPos));
+
+            helper.assertTrue(helper.getBlockState(mainPos).isAir() && helper.getBlockState(extensionPos).isAir(), "Both halves are gone");
+            var drops = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(helper.absolutePos(mainPos)).inflate(2.0D),
+                    entity -> entity.getItem().is(ModItems.NULL_WORKBENCH.get()));
+            int dropped = drops.stream().mapToInt(entity -> entity.getItem().getCount()).sum();
+            helper.assertValueEqual(dropped, 1, (breakExtension ? "Breaking the second half" : "Breaking the main half") + " drops one Workbench");
+            drops.forEach(net.minecraft.world.entity.Entity::discard);
+        }
+        helper.succeed();
+    }
+
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 100)
     public void hopper_on_the_second_workbench_half_feeds_the_workbench(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
