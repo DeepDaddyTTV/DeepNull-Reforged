@@ -14,7 +14,7 @@ item_ids:
   <ItemImage id="deepnullreforged:fluid_upgrade" />
 </Column>
 
-The Bucket Upgrade lets a DeepNull use stored buckets and compatible fluid containers directly from item slots.
+The Bucket Upgrade lets DeepNulls use stored buckets and compatible fluid containers directly from item slots.
 
 ## Availability
 
@@ -23,10 +23,9 @@ The Bucket Upgrade lets a DeepNull use stored buckets and compatible fluid conta
 
 ## Notes
 
-- Separate from DampNull, which is dedicated tank storage
-- Used by the Null Workbench to convert DeepNulls into DampNulls
+- Needed for Null Workbench DeepNull-to-DampNull conversions
+- Enables direct use of stored buckets instead of only storing them
 
 ## Crafting
 
 <RecipeFor id="deepnullreforged:fluid_upgrade" fallbackText="See JEI for the current recipe." />
-
