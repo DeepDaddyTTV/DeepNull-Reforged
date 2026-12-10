@@ -74,6 +74,13 @@ public final class ModCapabilities {
         // Expose docks to other mods' pipes, hoppers and storage networks through the Fabric Transfer API.
         ItemStorage.SIDED.registerForBlockEntity(
                 (dock, side) -> dock.getTransferStorages().items(), ModBlockEntities.DEEP_NULL_DOCK.get());
+        // Both Workbench halves reach the Workbench's automation slots (grid in, output out).
+        ItemStorage.SIDED.registerForBlocks((level, pos, state, blockEntity, side) -> {
+            BlockPos mainPos = resolveNullWorkbenchMainPos(pos, state);
+            return mainPos != null && level.getBlockEntity(mainPos) instanceof NullWorkbenchBlockEntity workbench
+                    ? workbench.getTransferStorage()
+                    : null;
+        }, ModBlocks.NULL_WORKBENCH.get());
         FluidStorage.SIDED.registerForBlockEntity(
                 (dock, side) -> dock.getTransferStorages().fluids(), ModBlockEntities.DEEP_NULL_DOCK.get());
         EnergyStorage.SIDED.registerForBlockEntity(
@@ -480,7 +487,7 @@ public final class ModCapabilities {
 
         return state.getValue(NullWorkbenchBlock.PART) == NullWorkbenchPart.MAIN
                 ? pos
-                : pos.relative(state.getValue(NullWorkbenchBlock.FACING).getClockWise().getOpposite());
+                : pos.relative(state.getValue(NullWorkbenchBlock.FACING).getClockWise()); // the second half sits counter-clockwise of the main half
     }
 
     private static @Nullable HolderLookup.Provider currentRegistries() {
