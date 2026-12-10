@@ -2,9 +2,6 @@
 
 This page covers the keys and clicks for DeepNulls and DampNulls, transfers into other storage, recipe viewers and Docking Station automation.
 
-> [!edition 1.16.5]
-> Minecraft 1.16.5 doesn't have the shortcut rail, the extraction editor, DeepNull Sorting or the DampNull screen. See [Versions and Loaders](Versions-and-Loaders).
-
 ## Key Bindings
 
 Every key below can be changed in **Options > Controls > Key Binds**, under **DeepNull Reforged**. The names in quotes are the names you'll see there.
@@ -19,7 +16,7 @@ Every key below can be changed in **Options > Controls > Key Binds**, under **De
 | Sorting and the extraction editor | "DeepNull UI tertiary button" | `Middle Click` |
 | Open or close the DeepNull in your hotbar | "Open/close DeepNull in hotbar" | Not set |
 | Next or previous stored item | "Cycle to next item in DeepNull", "Cycle to previous item in DeepNull" | Not set |
-| Item output mode | "Cycle DeepNull output mode" | Not set |
+| Transfer mode and Transfer Lock | "Cycle DeepNull output mode" | Not set |
 | Transfer direction | "Cycle DeepNull transfer direction" | Not set |
 | HUD, auto-pickup, auto-feeding, auto-smelting, sponge, stone type | "Toggle DeepNull HUD" and similar | Not set |
 
@@ -137,6 +134,8 @@ When you drop an item that one of your Nulls would pick straight back up, it can
 
 ## Transfer Lock
 
+The lock tab on the Null screen cycles Transfer All, Transfer Matching and Transfer Locked. The "Cycle DeepNull output mode" key does the same from your hand, but it has no default key, so bind it in Key Binds first.
+
 When transfer is unlocked:
 
 - `Shift + Right Click` on a compatible inventory or tank tries to push contents into it.
@@ -145,11 +144,20 @@ When transfer is unlocked:
 - If you're aiming at a normal block instead of a transfer target, normal placement still works.
 - If you're not aiming at a reachable block, `Shift + Right Click` opens the GUI.
 
-> [!edition fabric]
-> Applied Energistics 2 has no Fabric release for these Minecraft versions, so only Refined Storage and normal inventories are transfer targets.
+> [!edition fabric-26.1 fabric-1.21.1]
+> Applied Energistics 2 has no Fabric release for this Minecraft version, so only Refined Storage blocks and normal inventories are transfer targets.
+
+> [!edition fabric-1.20.1 fabric-1.19.2 fabric-1.18.2]
+> Refined Storage has no Fabric release for this Minecraft version, so only AE2 blocks and normal inventories are transfer targets.
 
 > [!edition forge-1.19.2 forge-1.18.2]
 > Refined Storage blocks count as normal inventories here. The Null can push into them and pull from them, but it doesn't refill stacks from the whole network.
+
+> [!edition forge-1.16.5]
+> AE2 and Refined Storage network transfers aren't on 1.16.5. An ME Chest or interface takes items like any other inventory.
+
+> [!edition fabric-1.16.5]
+> AE2 and Refined Storage have no Fabric release for 1.16.5, so only normal inventories and tanks are transfer targets.
 
 ## Recipe Viewers
 
@@ -166,10 +174,18 @@ If this causes trouble with a modded crafting table, set `enableJeiCraftingTrans
 > Crafting transfer works through JEI.
 
 > [!edition fabric-26.1]
-> Crafting transfer works through REI.
+> Crafting transfer works through JEI or REI.
 
-> [!edition fabric-1.21.1]
-> Crafting transfer works through EMI or REI.
+> [!edition fabric-1.21.1 fabric-1.20.1 fabric-1.19.2 fabric-1.18.2]
+> Crafting transfer works through JEI, EMI or REI.
+
+> [!edition fabric-1.16.5]
+> Crafting transfer works through REI. JEI has no Fabric release for 1.16.5.
+
+## Worn Nulls (Trinkets)
+
+<!-- edition: fabric-1.21.1 fabric-1.20.1 fabric-1.19.2 fabric-1.18.2 -->
+On Fabric 1.18.2 to 1.21.1 with Trinkets installed, DeepNulls and DampNulls fit the belt and back trinket slots. A worn Null picks up items with auto-pickup, runs its generators and charging, shows on the HUD, answers the toggle and cycle hotkeys when you aren't holding a Null, and opens with the open hotkey when there's no Null in your hotbar. Shift-scroll selection, pick-block and placing still need the Null in your hand.
 
 ## Docking Station
 
@@ -178,9 +194,9 @@ The Docking Station exposes the docked Null to pipes, storage buses and other au
 - item storage
 - fluid storage
 - energy storage
-- chemical storage when the Chemical Upgrade is installed
+- chemical storage when the Chemical Upgrade is installed and Mekanism is available
 
-Automation can always put things in and take things out, but only takes what each slot's extraction setting allows. AE2 and Refined Storage show the stored amount minus what is kept. **Auto-Export** is separate: it makes the dock push energy and generator output into touching blocks on its own. It is off by default. Shift-right-click the dock with an empty hand to toggle it. See [Docking Station](Docking-Station).
+Automation can always put things in and take things out, but only takes what each slot's extraction setting allows. AE2, Refined Storage and other automation see the stored amount minus what is kept. **Auto-Export** is separate: it makes the dock push energy and generator output into touching blocks on its own. It doesn't push stored items yet. It is off by default. Shift-right-click the dock with an empty hand to toggle it. See [Docking Station](Docking-Station).
 
 ## Related Pages
 

@@ -4,9 +4,6 @@ The Filter Upgrade adds ghost-item filtering to DeepNulls. It controls what can 
 
 Preset modes now include a `Connections` option for common cables, pipes, ducts, conduits, connectors, buses, tunnels, and similar transport or routing parts.
 
-> [!edition 1.16.5]
-> This upgrade can be crafted on 1.16.5, but it doesn't do anything there yet.
-
 ## Availability
 
 - DeepNull only

@@ -8,6 +8,9 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 - **Common**: default values written into newly created Nulls
 - **Server**: gameplay toggles, upgrade enable flags, and tier balance values
 
+> [!edition fabric-1.16.5]
+> Fabric 1.16.5 doesn't have these settings: `invertDampNullInteraction`, `showGuideMeHint`, `uiTheme`, `enableCraftingTweaksReturnIntegration`, `enableJeiCraftingTransfer`, `disableTagMatching`, `tagBlacklist`, `tagWhitelist`, `enableChemicalStorage`, `dockGeneratorBufferSize`, `spongeRangeWidthByTier` and `spongeRangeHeightByTier`.
+
 ## Client Settings
 
 | Setting | What It Does |
@@ -24,11 +27,8 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `showFullDeepNullCounts` | Shows full stored numbers in the DeepNull GUI instead of compact `1.9K` / `2M` style values. |
 | `uiTheme` | Look of the DeepNull screens: `LEGACY`, `VANILLA` or `VANILLA_DARK`. 4.3.0 draws `LEGACY` only and keeps your choice for the themes coming later. New installs start on `VANILLA`; installs updated from an earlier version start on `LEGACY`. |
 
-> [!edition forge-1.18.2 1.16.5]
-> The `uiTheme` setting isn't on this version.
-
-> [!edition forge-1.19.2]
-> `uiTheme` is saved, but 1.19.2 always draws the `LEGACY` look.
+> [!edition 1.16.5]
+> The `uiTheme` setting isn't on 1.16.5.
 
 ## Common Defaults
 

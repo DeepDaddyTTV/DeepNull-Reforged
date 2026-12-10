@@ -11,9 +11,9 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 
 ## Config Scope
 
-- Client: visual options, HUD behavior, control preferences, and local integration hints
-- Common: default values written into newly created Nulls
-- Server: gameplay toggles, upgrade enable flags, and tier balance values
+- **Client**: visual options, HUD behavior, control preferences, and local integration hints
+- **Common**: default values written into newly created Nulls
+- **Server**: gameplay toggles, upgrade enable flags, and tier balance values
 
 ## Client Settings
 
@@ -83,9 +83,3 @@ These server settings are read in tier order:
 | `spongeAbsorbLimitByTier` | Legacy setting kept for compatibility. Sponge now absorbs all visible source blocks in range. |
 | `spongeRangeWidthByTier` | Horizontal Sponge Upgrade box size by tier. |
 | `spongeRangeHeightByTier` | Vertical Sponge Upgrade box size by tier. |
-
-## Related Pages
-
-- [Controls, JEI, and Automation](controls-jei-and-automation.md)
-- [DeepNulls](deepnulls.md)
-- [DampNulls](dampnulls.md)
