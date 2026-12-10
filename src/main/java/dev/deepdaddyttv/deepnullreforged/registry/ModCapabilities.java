@@ -224,13 +224,13 @@ public final class ModCapabilities {
                 : null;
     }
 
-    private static @Nullable BlockPos resolveNullWorkbenchMainPos(BlockPos pos, BlockState state) {
+    public static @Nullable BlockPos resolveNullWorkbenchMainPos(BlockPos pos, BlockState state) {
         if (!state.is(ModBlocks.NULL_WORKBENCH.get())) {
             return null;
         }
         return state.getValue(NullWorkbenchBlock.PART) == NullWorkbenchPart.MAIN
                 ? pos
-                : pos.relative(state.getValue(NullWorkbenchBlock.FACING).getClockWise().getOpposite());
+                : pos.relative(state.getValue(NullWorkbenchBlock.FACING).getClockWise()); // the second half sits counter-clockwise of the main half
     }
 
     private static @Nullable RegistryAccess currentRegistries() {
