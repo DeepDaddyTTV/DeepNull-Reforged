@@ -228,6 +228,27 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     }
 
     @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        // While a colour box has focus, keys type into it: "e" no longer closes the screen, digits no longer
+        // swap the hovered slot with the hotbar, and Q no longer drops it. Escape still closes.
+        EditBox focused = focusedColorBox();
+        if (focused != null && !event.isEscape()) {
+            focused.keyPressed(event);
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    private EditBox focusedColorBox() {
+        for (EditBox box : new EditBox[]{frameColorBox, glassColorBox}) {
+            if (box != null && box.isVisible() && box.isFocused()) {
+                return box;
+            }
+        }
+        return null;
+    }
+
+    @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (ClientModEvents.isPrimaryGuiButton(event.button())
                 && (clickTab(event.x(), event.y(), tabX(0), tabY(), WorkbenchTab.CRAFT)
