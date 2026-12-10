@@ -459,6 +459,17 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         return keyPressed(new KeyEvent(keyCode, scanCode, modifiers));
     }
 
+    /**
+     * While an amount box has focus, only the inventory key (close) reaches the screen. Digits used to also
+     * fire the hotbar swap on the hovered slot, and Q dropped it.
+     */
+    private boolean passTypingKeyToScreen(KeyEvent event) {
+        if (minecraft != null && minecraft.options.keyInventory.matches(event.key(), event.scancode())) {
+            return super.keyPressed(event.key(), event.scancode(), event.modifiers());
+        }
+        return true;
+    }
+
     public boolean keyPressed(KeyEvent event) {
         if (clearConfirm.isOpen()) {
             if (event.isConfirmation()) {
@@ -478,13 +489,13 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 cancelAllPendingActions();
                 return true;
             }
-            return customExtractionBox.keyPressed(event.key(), event.scancode(), event.modifiers()) || super.keyPressed(event.key(), event.scancode(), event.modifiers());
+            return customExtractionBox.keyPressed(event.key(), event.scancode(), event.modifiers()) || passTypingKeyToScreen(event);
         }
         if (stoneworksAmountBox != null && stoneworksAmountBox.isFocused()) {
             if (stoneworksAmountBox.keyPressed(event.key(), event.scancode(), event.modifiers())) {
                 return true;
             }
-            return super.keyPressed(event.key(), event.scancode(), event.modifiers());
+            return passTypingKeyToScreen(event);
         }
         if (shortcutController.handleEscape(event.key())) {
             cancelAllPendingActions();
