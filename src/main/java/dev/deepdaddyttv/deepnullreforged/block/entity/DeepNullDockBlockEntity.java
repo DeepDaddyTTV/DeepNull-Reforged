@@ -176,8 +176,40 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return new DockState(storedDeepNull.copy(), generatorBuffer.copy(), autoExportEnabled);
     }
 
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static void restoreComponentsInPlace(ItemStack target, ItemStack snapshot) {
+        net.minecraft.core.component.DataComponentPatch wanted = snapshot.getComponentsPatch();
+        java.util.Set<net.minecraft.core.component.DataComponentType<?>> wantedTypes = new java.util.HashSet<>();
+        for (var entry : wanted.entrySet()) {
+            wantedTypes.add(entry.getKey());
+        }
+        net.minecraft.core.component.DataComponentMap prototype = target.getPrototype();
+        for (var entry : target.getComponentsPatch().entrySet()) {
+            net.minecraft.core.component.DataComponentType type = entry.getKey();
+            if (wantedTypes.contains(type)) {
+                continue;
+            }
+            Object prototypeValue = prototype.get(type);
+            if (prototypeValue != null) {
+                target.set(type, prototypeValue);
+            } else {
+                target.remove(type);
+            }
+        }
+        target.applyComponents(wanted);
+        target.setCount(snapshot.getCount());
+    }
+
     public void restoreState(DockState state) {
-        this.storedDeepNull = state.storedDeepNull().copy();
+        ItemStack snapshot = state.storedDeepNull();
+        if (!storedDeepNull.isEmpty() && !snapshot.isEmpty() && storedDeepNull.getItem() == snapshot.getItem()) {
+            // Restore the same stack object: an open Null screen and its extraction editor are bound to it.
+            // Hoppers simulate through transactions that roll back here every tick, and replacing the stack
+            // left the open screen frozen and refused middle-click edits while a hopper was attached.
+            restoreComponentsInPlace(storedDeepNull, snapshot);
+        } else {
+            this.storedDeepNull = snapshot.copy();
+        }
         this.generatorBuffer = state.generatorBuffer().copy();
         this.autoExportEnabled = state.autoExportEnabled();
         setChangedAndSync(false);

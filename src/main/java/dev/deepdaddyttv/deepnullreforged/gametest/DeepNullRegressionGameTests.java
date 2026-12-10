@@ -145,6 +145,37 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public void hopper_rollbacks_keep_the_docked_null_an_open_screen_uses(GameTestHelper helper) {
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.getLevel().setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get().defaultBlockState(), 3);
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(pos);
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.EMERALD);
+        inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        dock.setStoredDeepNull(inventory.backingStack());
+        ItemStack bound = dock.getStoredDeepNull();
+        var storage = net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(helper.getLevel(), pos, Direction.UP);
+        helper.assertTrue(storage != null, "The dock exposes item storage");
+        var cobblestone = net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(Items.COBBLESTONE);
+
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            storage.insert(cobblestone, 10, transaction);
+            storage.extract(cobblestone, 5, transaction);
+        }
+        helper.assertTrue(dock.getStoredDeepNull() == bound, "A rolled-back hopper transfer keeps the same docked Null stack");
+        helper.assertValueEqual(new DeepNullInventory(DeepNullTier.EMERALD, bound, helper.getLevel().registryAccess(), null)
+                .getStackInSlot(0).getCount(), 64, "The rollback restores the contents");
+
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            storage.insert(cobblestone, 10, transaction);
+            transaction.commit();
+        }
+        helper.assertTrue(dock.getStoredDeepNull() == bound, "A committed transfer keeps the same docked Null stack");
+        helper.assertValueEqual(new DeepNullInventory(DeepNullTier.EMERALD, bound, helper.getLevel().registryAccess(), null)
+                .getStackInSlot(0).getCount(), 74, "The committed insert is stored");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public void destroyed_dock_preserves_attached_null(GameTestHelper helper) {
         BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
         helper.getLevel().setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get().defaultBlockState(), 3);
