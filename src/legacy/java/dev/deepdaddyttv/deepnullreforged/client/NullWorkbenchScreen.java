@@ -238,6 +238,14 @@ public class NullWorkbenchScreen extends ContainerScreen<NullWorkbenchMenu> {
                     return true;
                 }
             } else {
+                // Taking the Null from the output preview applies the chosen style first, the same as pressing Apply.
+                // Taking it from the input slot returns it as it is.
+                if (hasStyledNull() && minecraft.player.inventory.getCarried().isEmpty()
+                        && insideAbsolute(mouseX, mouseY, leftPos + STYLE_OUTPUT_PREVIEW_X + LARGE_SLOT_HITBOX_X_OFFSET, topPos + STYLE_OUTPUT_PREVIEW_Y, SLOT_SIZE, SLOT_SIZE)) {
+                    if (!ItemStack.matches(previewStack(), menu.getNullStack())) applyStyle(false);
+                    clickLargeSlot(mouseX, mouseY, button, leftPos + STYLE_OUTPUT_PREVIEW_X, topPos + STYLE_OUTPUT_PREVIEW_Y, NullWorkbenchBlockEntity.NULL_SLOT);
+                    return true;
+                }
                 if (clickLargeSlot(mouseX, mouseY, button, leftPos + STYLE_MODIFIER_SLOT_X, topPos + STYLE_MODIFIER_SLOT_Y, NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT)) return true;
                 if (handleStylePickerClick(mouseX, mouseY, button)) return true;
                 if (hasStyledNull() && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {

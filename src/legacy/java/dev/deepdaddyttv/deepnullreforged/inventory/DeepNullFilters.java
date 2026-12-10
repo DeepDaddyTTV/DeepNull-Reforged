@@ -61,14 +61,15 @@ public final class DeepNullFilters {
     public static DeepNullFilterMode mode(ItemStack owner, boolean autoSmelt) {
         CompoundNBT tag = owner.getTag();
         String key = autoSmelt ? AUTO_SMELT_MODE_TAG : FILTER_MODE_TAG;
-        // A new Filter Upgrade starts as a whitelist; auto-smelting starts on a blacklist so everything smelts.
-        if (tag == null || !tag.contains(key, Constants.NBT.TAG_ANY_NUMERIC)) return autoSmelt ? DeepNullFilterMode.BLACKLIST : DeepNullFilterMode.WHITELIST;
+        // A new Filter Upgrade starts as an empty blacklist, so it lets everything in until items or another mode are
+        // picked (an empty whitelist blocked everything). Auto-smelting also starts on a blacklist so everything smelts.
+        if (tag == null || !tag.contains(key, Constants.NBT.TAG_ANY_NUMERIC)) return DeepNullFilterMode.BLACKLIST;
         DeepNullFilterMode mode = DeepNullFilterMode.byId(tag.getInt(key));
         return autoSmelt && !mode.usesGhostSlots() ? DeepNullFilterMode.BLACKLIST : mode;
     }
 
     public static void setMode(ItemStack owner, boolean autoSmelt, DeepNullFilterMode mode) {
-        DeepNullFilterMode next = mode == null ? DeepNullFilterMode.WHITELIST : mode;
+        DeepNullFilterMode next = mode == null ? DeepNullFilterMode.BLACKLIST : mode;
         if (autoSmelt && !next.usesGhostSlots()) next = DeepNullFilterMode.BLACKLIST;
         owner.getOrCreateTag().putInt(autoSmelt ? AUTO_SMELT_MODE_TAG : FILTER_MODE_TAG, next.ordinal());
     }

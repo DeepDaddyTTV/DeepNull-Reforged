@@ -10,6 +10,7 @@ import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ActionResultType;
 import net.minecraft.util.Direction;
+import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.CapabilityFluidHandler;
@@ -71,6 +72,11 @@ public final class NullTransfers {
         if (!isNull(stack) || outputMode(stack).isLocked()) return ActionResultType.PASS;
         TileEntity tile = context.getLevel().getBlockEntity(context.getClickedPos());
         if (tile == null) return ActionResultType.PASS;
+        // AE2 and Refined Storage blocks only take part through their ME Chest, interfaces and the parts on a cable
+        // bus. Their other blocks (drives, controllers, cells) are treated like plain blocks, so the Null places as usual.
+        if (isStorageNetworkNonTarget(context.getLevel().getBlockState(context.getClickedPos()).getBlock().getRegistryName())) {
+            return ActionResultType.PASS;
+        }
         TransferDirectionMode direction = directionMode(stack);
         if (stack.getItem() instanceof DampNullItem) {
             IFluidHandler target = capability(tile, CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, context.getClickedFace());
@@ -98,6 +104,20 @@ public final class NullTransfers {
         boolean moved = direction.allowsInsert() && itemsToTarget(storage, target, outputMode(stack));
         if (!moved && direction.allowsExtract()) moved = itemsFromTargetMatching(storage, target);
         return moved ? ActionResultType.CONSUME : ActionResultType.FAIL;
+    }
+
+    /** True for an AE2 or Refined Storage block that Shift+right-click must not use as a transfer target. */
+    public static boolean isStorageNetworkNonTarget(@Nullable ResourceLocation block) {
+        if (block == null) return false;
+        String path = block.getPath();
+        switch (block.getNamespace()) {
+            case "appliedenergistics2":
+                return !(path.equals("chest") || path.equals("interface") || path.equals("fluid_interface") || path.equals("cable_bus"));
+            case "refinedstorage":
+                return !(path.equals("interface") || path.equals("fluid_interface"));
+            default:
+                return false;
+        }
     }
 
     @Nullable

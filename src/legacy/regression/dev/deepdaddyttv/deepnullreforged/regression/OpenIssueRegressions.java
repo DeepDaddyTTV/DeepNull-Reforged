@@ -39,7 +39,10 @@ import net.minecraft.item.ItemUseContext;
 import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.Direction;
+import net.minecraft.util.ActionResultType;
 import net.minecraft.util.Hand;
+import net.minecraft.util.math.BlockRayTraceResult;
+import net.minecraft.util.math.vector.Vector3d;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.World;
@@ -138,6 +141,8 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "dampnull pickup/aiming at a source the tanks refuse places nothing", this::dampNullRefusedSourcePlacesNothing);
         check(failures, "dampnull place/clicking a block fills the aimed flowing water, not along a source-only ray", this::dampNullPlacesIntoAimedFlowingWater);
         check(failures, "dampnull place/like a bucket: grass and snow stay and the fluid goes on the clicked face; a slab is waterlogged", this::dampNullPlacesLikeABucket);
+        check(failures, "transfer/AE2 and RS blocks other than the ME Chest, interfaces and cable bus parts are not Shift+right-click targets", this::storageNetworkNonTargets);
+        check(failures, "workbench/hoppers on either half reach the Workbench storage", this::workbenchBothHalvesExposeStorage);
         check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
         check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
         check(failures, "ender/crouch-click a dock with an Ender Upgrade links it instead of installing", this::enderDockCrouchLinks);
@@ -1393,6 +1398,72 @@ public final class OpenIssueRegressions implements IDataProvider {
                 "the direction mode was not saved");
     }
 
+    private void storageNetworkNonTargets() {
+        for (String path : new String[]{"drive", "controller", "energy_cell", "io_port"}) {
+            require(NullTransfers.isStorageNetworkNonTarget(new net.minecraft.util.ResourceLocation("appliedenergistics2", path)),
+                    "AE2 " + path + " still counts as a transfer target");
+        }
+        for (String path : new String[]{"chest", "interface", "fluid_interface", "cable_bus"}) {
+            require(!NullTransfers.isStorageNetworkNonTarget(new net.minecraft.util.ResourceLocation("appliedenergistics2", path)),
+                    "AE2 " + path + " is no longer a transfer target");
+        }
+        require(NullTransfers.isStorageNetworkNonTarget(new net.minecraft.util.ResourceLocation("refinedstorage", "disk_drive"))
+                && !NullTransfers.isStorageNetworkNonTarget(new net.minecraft.util.ResourceLocation("refinedstorage", "interface"))
+                && !NullTransfers.isStorageNetworkNonTarget(new net.minecraft.util.ResourceLocation("minecraft", "chest")),
+                "the Refined Storage or vanilla target rules are wrong");
+        // The real click path: an AE2 drive exposes an item handler, but the click must fall through so the Null places.
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        ((DeepNullItem) bag.getItem()).createHandler(bag).insertItem(0, new ItemStack(Items.COBBLESTONE, 16), false);
+        net.minecraft.block.Block drive = new net.minecraft.block.Block(net.minecraft.block.AbstractBlock.Properties.of(net.minecraft.block.material.Material.STONE));
+        drive.setRegistryName("appliedenergistics2", "drive");
+        net.minecraft.block.Block chestBlock = new net.minecraft.block.Block(net.minecraft.block.AbstractBlock.Properties.of(net.minecraft.block.material.Material.STONE));
+        chestBlock.setRegistryName("appliedenergistics2", "chest");
+        net.minecraftforge.items.ItemStackHandler cells = new net.minecraftforge.items.ItemStackHandler(4);
+        TileEntity tile = mock(TileEntity.class);
+        doReturn(net.minecraftforge.common.util.LazyOptional.of(() -> cells)).when(tile).getCapability(any(), any());
+        PlayerEntity player = player();
+        World level = mock(World.class);
+        player.level = level;
+        when(player.getItemInHand(Hand.MAIN_HAND)).thenReturn(bag);
+        BlockPos pos = new BlockPos(0, 64, 0);
+        when(level.getBlockEntity(pos)).thenReturn(tile);
+        when(level.getBlockState(pos)).thenReturn(drive.defaultBlockState());
+        ItemUseContext click = new ItemUseContext(player, Hand.MAIN_HAND,
+                new BlockRayTraceResult(new Vector3d(0.5D, 65.0D, 0.5D), Direction.UP, pos, false));
+        require(NullTransfers.tryShiftTransfer(click) == ActionResultType.PASS && cells.getStackInSlot(0).isEmpty(),
+                "Shift+right-click on an AE2 drive moved items instead of placing");
+        when(level.getBlockState(pos)).thenReturn(chestBlock.defaultBlockState());
+        require(NullTransfers.tryShiftTransfer(click) == ActionResultType.CONSUME && !cells.getStackInSlot(0).isEmpty(),
+                "Shift+right-click on an ME Chest did not transfer");
+    }
+
+    private void workbenchBothHalvesExposeStorage() {
+        BlockPos mainPos = new BlockPos(10, 64, 10);
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            BlockState mainState = ModContent.NULL_WORKBENCH.get().defaultBlockState()
+                    .setValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.FACING, facing);
+            BlockState extensionState = mainState.setValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.PART,
+                    dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.EXTENSION);
+            BlockPos extensionPos = mainPos.relative(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.extensionDirection(facing));
+            require(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.resolveMainPos(extensionState, extensionPos).equals(mainPos),
+                    "the second half facing " + facing + " looks for the main half in the wrong place");
+            World level = mock(World.class);
+            when(level.getBlockState(mainPos)).thenReturn(mainState);
+            when(level.getBlockState(extensionPos)).thenReturn(extensionState);
+            dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity main = new dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity();
+            dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity extension = new dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity();
+            main.setLevelAndPosition(level, mainPos);
+            extension.setLevelAndPosition(level, extensionPos);
+            when(level.getBlockEntity(mainPos)).thenReturn(main);
+            when(level.getBlockEntity(extensionPos)).thenReturn(extension);
+            for (Direction side : Direction.values()) {
+                require(extension.getCapability(net.minecraftforge.items.CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, side).isPresent()
+                        && main.getCapability(net.minecraftforge.items.CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, side).isPresent(),
+                        "a hopper on the " + side + " of a Workbench facing " + facing + " found no storage");
+            }
+        }
+    }
+
     private void shiftTransferFluids() {
         ItemStack damp = new ItemStack(ModContent.DAMP_NULLS[2].get());
         DampNullFluidHandler tanks = ((DampNullItem) damp.getItem()).createHandler(damp);
@@ -1453,6 +1524,10 @@ public final class OpenIssueRegressions implements IDataProvider {
         DeepNullItemHandler storage = ((DeepNullItem) bag.getItem()).createHandler(bag);
         require(storage.insertItem(0, new ItemStack(Items.DIRT, 4), true).isEmpty(), "a Null without a Filter refused dirt");
         DeepNullData.addUpgrade(bag, "filter_upgrade");
+        require(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.mode(bag, false) == dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.BLACKLIST,
+                "a new filter did not start as a blacklist");
+        require(storage.insertItem(0, new ItemStack(Items.DIRT, 4), true).isEmpty(), "a new (empty blacklist) filter refused dirt");
+        dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.setMode(bag, false, dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.WHITELIST);
         require(!storage.insertItem(0, new ItemStack(Items.DIRT, 4), true).isEmpty(), "an empty whitelist let dirt in");
         PlayerEntity player = player();
         World level = mock(World.class);
