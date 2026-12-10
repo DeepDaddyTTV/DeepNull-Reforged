@@ -869,6 +869,33 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public void full_tank_voids_its_fluid_instead_of_starting_a_second_tank(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
+        DeepNullInventory tanks = new DeepNullInventory(DeepNullTier.REDSTONE, dampNull, helper.getLevel().registryAccess(), null);
+        int capacity = tanks.getFluidCapacity();
+        tanks.fillFluid(0, new FluidStack(Fluids.WATER, capacity), false);
+        tanks.setSelectedSlot(1);
+        player.setItemInHand(InteractionHand.MAIN_HAND, dampNull);
+        BlockPos sourcePos = new BlockPos(1, 2, 1);
+        helper.setBlock(sourcePos.below(), Blocks.STONE);
+        helper.setBlock(sourcePos, Blocks.WATER);
+        player.setPos(helper.absoluteVec(new Vec3(1.5D, 3.2D, 1.5D)));
+        player.setXRot(90.0F);
+        player.setYRot(0.0F);
+
+        dampNull.getItem().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+
+        helper.assertFalse(helper.getLevel().getFluidState(helper.absolutePos(sourcePos)).isSource(), "The source is taken and voided");
+        var after = new DeepNullInventory(DeepNullTier.REDSTONE, player.getItemInHand(InteractionHand.MAIN_HAND), helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(after.getFluidInSlot(0).getAmount(), capacity, "The water tank stays full");
+        for (int slot = 1; slot < after.getFluidSlotCount(); slot++) {
+            helper.assertTrue(after.getFluidInSlot(slot).isEmpty(), "No second tank of water is started (tank " + slot + ")");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public void nearly_full_dampnull_tops_up_and_voids_the_rest(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
