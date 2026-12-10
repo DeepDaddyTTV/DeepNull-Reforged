@@ -162,25 +162,37 @@ public final class ClientGameEvents {
         return true;
     }
 
-    private static ItemStack onPickBlockApply(Player player, HitResult hitResult, ItemStack pickedStack) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (player == null || minecraft.level == null || hitResult == null || pickedStack.isEmpty()) {
-            return pickedStack;
+    /**
+     * Middle-click with a held Null selects the Null slot holding the looked-at block.
+     * Returns true when the vanilla pick should be skipped.
+     */
+    public static boolean tryPickBlockFromHeldNull(Minecraft minecraft) {
+        Player player = minecraft.player;
+        if (player == null || minecraft.level == null || minecraft.hitResult == null
+                || minecraft.hitResult.getType() != HitResult.Type.BLOCK) {
+            return false;
         }
 
         ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldDeepNull(player);
         if (held == null || held.inventory().isFluidMode()) {
-            return pickedStack;
+            return false;
         }
 
-        int slot = ClientInteractionLogic.pickBlockSlot(held.inventory(), pickedStack);
+        net.minecraft.core.BlockPos pos = ((net.minecraft.world.phys.BlockHitResult) minecraft.hitResult).getBlockPos();
+        net.minecraft.world.level.block.state.BlockState state = minecraft.level.getBlockState(pos);
+        ItemStack targetStack = state.getCloneItemStack(minecraft.level, pos, true);
+        if (targetStack.isEmpty()) {
+            return false;
+        }
+
+        int slot = ClientInteractionLogic.pickBlockSlot(held.inventory(), targetStack);
         if (slot < 0) {
-            return pickedStack;
+            return false;
         }
 
         held.inventory().setSelectedSlot(slot);
         PacketDistributor.sendToServer(new DeepNullPayloads.SetSelectedSlotPayload(held.inventorySlot(), slot));
-        return ItemStack.EMPTY;
+        return true;
     }
 
     private static void onScreenClosing(net.minecraft.client.gui.screens.Screen screen) {
