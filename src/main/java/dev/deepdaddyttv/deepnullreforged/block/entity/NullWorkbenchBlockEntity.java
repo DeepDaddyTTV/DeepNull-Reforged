@@ -129,6 +129,17 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         return automationHandler;
     }
 
+    private dev.deepdaddyttv.deepnullreforged.capability.ItemHandlerSlottedStorage transferStorage;
+
+    /** The automation handler as a Fabric Transfer API storage, for hoppers and pipes on either half. */
+    public dev.deepdaddyttv.deepnullreforged.capability.ItemHandlerSlottedStorage getTransferStorage() {
+        if (transferStorage == null) {
+            transferStorage = new dev.deepdaddyttv.deepnullreforged.capability.ItemHandlerSlottedStorage(
+                    (net.neoforged.neoforge.items.IItemHandlerModifiable) automationHandler, this::setChanged);
+        }
+        return transferStorage;
+    }
+
     public int getCraftProgress() {
         return craftProgress;
     }
