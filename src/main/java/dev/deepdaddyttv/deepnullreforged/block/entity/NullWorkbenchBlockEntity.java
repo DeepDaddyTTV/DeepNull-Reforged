@@ -129,6 +129,14 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         return automationHandler;
     }
 
+    private final dev.deepdaddyttv.deepnullreforged.capability.WorkbenchTransferStorage transferStorage =
+            new dev.deepdaddyttv.deepnullreforged.capability.WorkbenchTransferStorage(this);
+
+    /** The automation slots for hoppers and pipes through the Fabric Transfer API, on either half of the Workbench. */
+    public dev.deepdaddyttv.deepnullreforged.capability.WorkbenchTransferStorage getTransferStorage() {
+        return transferStorage;
+    }
+
     public int getCraftProgress() {
         return craftProgress;
     }
