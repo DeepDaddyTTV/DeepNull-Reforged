@@ -202,6 +202,20 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
             if (activeTab == WorkbenchTab.STYLE && handleLargeSlotClick(mouseX, mouseY, button, leftPos + STYLE_MODIFIER_SLOT_X, topPos + STYLE_MODIFIER_SLOT_Y, NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT)) {
                 return true;
             }
+            // Taking the Null from the output preview applies the chosen style first, the same as pressing Apply
+            // (Ryan). Taking it from the input slot returns it as it is. On this version Apply moves the styled Null
+            // into the output slot, so the click then takes it from there.
+            if (activeTab == WorkbenchTab.STYLE && hasStyledNull() && menu.getOutputStack().isEmpty() && menu.getCarried().isEmpty()
+                    && insideAbsolute(mouseX, mouseY, leftPos + STYLE_OUTPUT_PREVIEW_X + LARGE_SLOT_HITBOX_X_OFFSET,
+                    topPos + STYLE_OUTPUT_PREVIEW_Y + LARGE_SLOT_HITBOX_Y_OFFSET, SLOT_SIZE, SLOT_SIZE)) {
+                if (!ItemStack.isSameItemSameTags(previewStack(), menu.getNullStack())) {
+                    applyStyle(false);
+                    handleLargeSlotClick(mouseX, mouseY, button, leftPos + STYLE_OUTPUT_PREVIEW_X, topPos + STYLE_OUTPUT_PREVIEW_Y, NullWorkbenchBlockEntity.OUTPUT_SLOT);
+                } else {
+                    handleLargeSlotClick(mouseX, mouseY, button, leftPos + STYLE_OUTPUT_PREVIEW_X, topPos + STYLE_OUTPUT_PREVIEW_Y, NullWorkbenchBlockEntity.NULL_SLOT);
+                }
+                return true;
+            }
             if (activeTab == WorkbenchTab.STYLE && handleLargeSlotClick(mouseX, mouseY, button, leftPos + STYLE_OUTPUT_PREVIEW_X, topPos + STYLE_OUTPUT_PREVIEW_Y, NullWorkbenchBlockEntity.OUTPUT_SLOT)) {
                 return true;
             }
