@@ -1225,6 +1225,48 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void extraction_edit_syncs_the_applied_setting_to_the_client_copy(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        ItemStack heldNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        player.getInventory().setItem(0, heldNull);
+        new DeepNullInventory(DeepNullTier.EMERALD, heldNull, helper.getLevel().registryAccess(), null)
+                .setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        DeepNullMenu serverMenu = DeepNullMenu.forItem(1, player.getInventory(), 0, DeepNullTier.EMERALD);
+        // Stands in for the client's copy, loaded when the screen opened.
+        DeepNullMenu clientMenu = DeepNullMenu.forItem(1, player.getInventory(), 0, DeepNullTier.EMERALD);
+
+        helper.assertTrue(serverMenu.beginExtractionEdit(1L, 0, false), "Begin the edit");
+        helper.assertTrue(serverMenu.setExtractionEdit(1L, ItemExtractionMode.KEEP_16, 0), "Apply Keep 16");
+        helper.assertValueEqual(clientMenu.getDankInventory().getExtractionMode(0), ItemExtractionMode.KEEP_1, "Before the sync the client copy is stale");
+
+        List<Integer> slots = serverMenu.extractionEditSlots();
+        List<Integer> modes = slots.stream().map(slot -> serverMenu.getDankInventory().getExtractionMode(slot).protocolId()).toList();
+        List<Integer> amounts = slots.stream().map(slot -> serverMenu.getDankInventory().getCustomExtractionAmount(slot)).toList();
+        clientMenu.acceptExtractionSettings(slots, modes, amounts);
+        helper.assertValueEqual(clientMenu.getDankInventory().getExtractionMode(0), ItemExtractionMode.KEEP_16, "The Info tab reads the applied setting");
+
+        helper.assertTrue(serverMenu.undoExtractionEdit(1L), "Undo");
+        modes = slots.stream().map(slot -> serverMenu.getDankInventory().getExtractionMode(slot).protocolId()).toList();
+        amounts = slots.stream().map(slot -> serverMenu.getDankInventory().getCustomExtractionAmount(slot)).toList();
+        clientMenu.acceptExtractionSettings(slots, modes, amounts);
+        helper.assertValueEqual(clientMenu.getDankInventory().getExtractionMode(0), ItemExtractionMode.KEEP_1, "Undo is synced too");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void docked_null_contents_hold_still_when_dock_animation_is_off(GameTestHelper helper) {
+        long millis = 5_000L;
+        helper.assertValueEqual(dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.containedDegrees(
+                net.minecraft.world.item.ItemDisplayContext.NONE, millis, false), 0.0F, "Docked contents don't spin with animation off");
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.containedDegrees(
+                net.minecraft.world.item.ItemDisplayContext.NONE, millis, true) > 0.0F, "Docked contents spin with animation on");
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.containedDegrees(
+                net.minecraft.world.item.ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, millis, false) > 0.0F, "A held Null keeps spinning");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void dock_screen_shift_click_and_hotbar_swap_leave_the_keep_amount(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 1, 1);
         helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
