@@ -781,6 +781,13 @@ public class DeepNullInventory extends ItemStackHandler {
             }
         }
 
+        // A full tank of this fluid still claims it, so the pickup voids the overflow (when voiding is on)
+        // instead of starting a second tank of the same fluid.
+        int fullMatch = findMatchingFluidSlot(stack);
+        if (fullMatch >= 0) {
+            return fullMatch;
+        }
+
         if (selectedSlot >= 0 && selectedSlot < fluidStacks.size() && isTankEmpty(selectedSlot)) {
             return selectedSlot;
         }
