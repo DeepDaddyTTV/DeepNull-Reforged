@@ -608,6 +608,46 @@ public final class DeepNullRegressionGameTests {
         helper.succeed();
     }
 
+    public static void a_full_dampnull_voids_a_source_of_a_fluid_it_already_holds(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
+        DeepNullInventory tanks = new DeepNullInventory(DeepNullTier.REDSTONE, dampNull, helper.getLevel().registryAccess(), null);
+        tanks.fillFluid(0, new FluidStack(Fluids.WATER, tanks.getFluidCapacity()), false);
+        for (int tank = 1; tank < tanks.getFluidSlotCount(); tank++) {
+            tanks.fillFluid(tank, new FluidStack(Fluids.LAVA, tanks.getFluidCapacity()), false);
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, dampNull);
+        BlockPos sourcePos = new BlockPos(1, 2, 1);
+        helper.setBlock(sourcePos.below(), Blocks.STONE);
+        helper.setBlock(sourcePos, Blocks.WATER);
+        player.setPos(helper.absoluteVec(new Vec3(1.5D, 3.2D, 1.5D)));
+        player.setXRot(90.0F);
+        player.setYRot(0.0F);
+
+        dampNull.getItem().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+
+        // voidFullFluidsOnSponge (on by default): a full tank of the same fluid takes the source and voids it.
+        helper.assertFalse(helper.getLevel().getFluidState(helper.absolutePos(sourcePos)).isSource(), "The water source is taken and voided");
+        var after = new DeepNullInventory(DeepNullTier.REDSTONE, player.getItemInHand(InteractionHand.MAIN_HAND), helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(after.getFluidInSlot(0).getAmount(), after.getFluidCapacity(), "The water tank stays full");
+
+        // Only the water tank is full and the other tanks are empty: the source is still voided into the full
+        // water tank, and no second water tank is started.
+        ItemStack secondNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
+        DeepNullInventory secondTanks = new DeepNullInventory(DeepNullTier.REDSTONE, secondNull, helper.getLevel().registryAccess(), null);
+        secondTanks.fillFluid(0, new FluidStack(Fluids.WATER, secondTanks.getFluidCapacity()), false);
+        player.setItemInHand(InteractionHand.MAIN_HAND, secondNull);
+        helper.setBlock(sourcePos, Blocks.WATER);
+        secondNull.getItem().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        helper.assertFalse(helper.getLevel().getFluidState(helper.absolutePos(sourcePos)).isSource(), "With room elsewhere the water source is still taken and voided");
+        var secondAfter = new DeepNullInventory(DeepNullTier.REDSTONE, player.getItemInHand(InteractionHand.MAIN_HAND), helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(secondAfter.getFluidInSlot(0).getAmount(), secondAfter.getFluidCapacity(), "The water tank stays full");
+        for (int tank = 1; tank < secondAfter.getFluidSlotCount(); tank++) {
+            helper.assertTrue(secondAfter.getFluidInSlot(tank).isEmpty(), "Tank " + tank + " stays empty");
+        }
+        helper.succeed();
+    }
+
     public static void a_source_the_dampnull_cannot_store_is_put_back(GameTestHelper helper) {
         ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
         DeepNullInventory tanks = new DeepNullInventory(DeepNullTier.REDSTONE, dampNull, helper.getLevel().registryAccess(), null);
@@ -1250,6 +1290,41 @@ public final class DeepNullRegressionGameTests {
 
         dockMenu.clicked(0, 0, ContainerInput.PICKUP, player);
         helper.assertTrue(dockMenu.getCarried().isEmpty(), "Picking up from a slot at its keep amount takes nothing");
+        helper.succeed();
+    }
+
+    public static void dock_screen_follows_a_hopper_and_still_opens_the_slot_editor(GameTestHelper helper) {
+        BlockPos relativePos = new BlockPos(1, 2, 1);
+        helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(relativePos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        DeepNullInventory dockInventory = dock.createInventory();
+        dockInventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        DeepNullMenu dockMenu = DeepNullMenu.forDock(1, player.getInventory(), dock);
+        player.containerMenu = dockMenu;
+        dockMenu.broadcastChanges();
+        helper.assertValueEqual(dockMenu.getSlot(0).getItem().getCount(), 40, "The open dock screen shows 40");
+
+        // A hopper below pulls through the dock's automation handler while the screen is open.
+        var handler = dock.getAutomationHandler(Direction.DOWN);
+        helper.assertValueEqual(handler.extractItem(0, 8, false).getCount(), 8, "The hopper pulls 8");
+        dockMenu.broadcastChanges();
+        helper.assertValueEqual(dockMenu.getSlot(0).getItem().getCount(), 32, "The open screen follows the hopper");
+
+        // A hopper above pushes in.
+        handler.insertItem(0, new ItemStack(Items.COBBLESTONE, 5), false);
+        dockMenu.broadcastChanges();
+        helper.assertValueEqual(dockMenu.getSlot(0).getItem().getCount(), 37, "The open screen follows a push in");
+
+        helper.assertTrue(dockMenu.hasCurrentSourceIdentity(), "The screen still points at the docked Null");
+        helper.assertTrue(dockMenu.beginExtractionEdit(1L, 0, false), "Middle-click can open the slot editor after the hopper ran");
+        helper.assertTrue(dockMenu.setExtractionEdit(1L, ItemExtractionMode.KEEP_16, 0), "The new minimum is accepted");
+        handler.extractItem(0, 64, false);
+        dockMenu.broadcastChanges();
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 16, "The hopper respects the new Keep 16");
+        helper.assertValueEqual(dockMenu.getSlot(0).getItem().getCount(), 16, "The screen shows 16");
+        helper.assertTrue(dockMenu.beginExtractionEdit(2L, 0, false), "The editor opens again with the hopper still attached");
         helper.succeed();
     }
 
