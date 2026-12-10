@@ -65,6 +65,30 @@ public final class NullWorkbenchRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void both_workbench_halves_expose_its_automation(GameTestHelper helper) {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        BlockPos base = new BlockPos(2, 1, 2);
+        helper.setBlock(base, net.minecraft.world.level.block.Blocks.STONE);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 6.0D, 2.5D)));
+        ItemStack stack = new ItemStack(ModItems.NULL_WORKBENCH.get());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+        BlockPos absoluteBase = helper.absolutePos(base);
+        stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atBottomCenterOf(absoluteBase.above()),
+                        net.minecraft.core.Direction.UP, absoluteBase, false)));
+        BlockPos mainPos = base.above();
+        var facing = helper.getBlockState(mainPos).getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.FACING);
+        BlockPos extensionPos = mainPos.relative(facing.getCounterClockWise());
+        for (BlockPos half : new BlockPos[]{mainPos, extensionPos}) {
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                helper.assertTrue(dev.deepdaddyttv.deepnullreforged.capability.Capabilities.block(helper.getLevel(), dev.deepdaddyttv.deepnullreforged.capability.Capabilities.ItemHandler.BLOCK, helper.absolutePos(half), side) != null,
+                        "The " + (half.equals(mainPos) ? "main" : "second") + " half exposes the Workbench to automation from " + side);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void workbench_style_apply_and_reset_output_behave(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.deepNullStack(DeepNullTier.DIAMOND));

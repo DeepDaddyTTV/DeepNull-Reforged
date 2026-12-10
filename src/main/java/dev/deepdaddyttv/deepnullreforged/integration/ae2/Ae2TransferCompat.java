@@ -110,7 +110,10 @@ public final class Ae2TransferCompat {
     }
 
     /** The ME Interface (block or part). Its host type isn't in AE2 15's API jar, so match it by name. */
-    private static boolean isInterface(Object host) {
+    private static boolean isInterface(@Nullable Object host) {
+        if (host == null) {
+            return false;
+        }
         for (Class<?> type = host.getClass(); type != null; type = type.getSuperclass()) {
             for (Class<?> implemented : type.getInterfaces()) {
                 if (implemented.getName().equals("appeng.helpers.InterfaceLogicHost")) {

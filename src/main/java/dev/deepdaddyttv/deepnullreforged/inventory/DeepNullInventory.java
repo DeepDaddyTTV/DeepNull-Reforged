@@ -134,7 +134,7 @@ public class DeepNullInventory extends ItemStackHandler {
 
     private int selectedSlot = -1;
     private boolean locked;
-    private DeepNullFilterMode filterMode = DeepNullFilterMode.WHITELIST;
+    private DeepNullFilterMode filterMode = DeepNullFilterMode.BLACKLIST;
     private DeepNullFilterMode autoSmeltFilterMode = DeepNullFilterMode.BLACKLIST;
     private DeepNullContentMode contentMode = DeepNullContentMode.ITEMS;
     private StoneGeneratorVariant stoneGeneratorVariant = StoneGeneratorVariant.COBBLESTONE;
@@ -1392,7 +1392,8 @@ public class DeepNullInventory extends ItemStackHandler {
         readEnumModes(configuration.getIntArray(PLACEMENT_TAG), placementModes, ItemPlacementMode.values(), ItemPlacementMode.KEEP_1);
         readBooleanModes(configuration.getByteArray(TAG_MATCHING_TAG), tagMatchingModes);
         locked = supportsLocking() && configuration.getBoolean(LOCKED_TAG);
-        filterMode = DeepNullFilterMode.byId(configuration.getInt(FILTER_MODE_TAG));
+        // A new filter starts as an empty Blacklist (lets everything in); a saved mode is kept.
+        filterMode = configuration.contains(FILTER_MODE_TAG) ? DeepNullFilterMode.byId(configuration.getInt(FILTER_MODE_TAG)) : DeepNullFilterMode.BLACKLIST;
         autoSmeltFilterMode = normalizeAutoSmeltFilterMode(DeepNullFilterMode.byId(configuration.getInt(AUTO_SMELT_FILTER_MODE_TAG)));
         contentMode = fluidOnly
                 ? DeepNullContentMode.FLUIDS
@@ -2831,7 +2832,7 @@ public class DeepNullInventory extends ItemStackHandler {
         readEnumModes(root.getIntArray(PLACEMENT_TAG), placementModes, ItemPlacementMode.values(), ItemPlacementMode.KEEP_1);
         readBooleanModes(root.getByteArray(TAG_MATCHING_TAG), tagMatchingModes);
         locked = supportsLocking() && root.getBoolean(LOCKED_TAG);
-        filterMode = DeepNullFilterMode.byId(root.getInt(FILTER_MODE_TAG));
+        filterMode = root.contains(FILTER_MODE_TAG) ? DeepNullFilterMode.byId(root.getInt(FILTER_MODE_TAG)) : DeepNullFilterMode.BLACKLIST;
         autoSmeltFilterMode = normalizeAutoSmeltFilterMode(DeepNullFilterMode.byId(root.getInt(AUTO_SMELT_FILTER_MODE_TAG)));
         contentMode = fluidOnly
                 ? DeepNullContentMode.FLUIDS
@@ -3576,7 +3577,7 @@ public class DeepNullInventory extends ItemStackHandler {
         }
         if (!supportsFiltering()) {
             clearFilterStacks();
-            filterMode = DeepNullFilterMode.WHITELIST;
+            filterMode = DeepNullFilterMode.BLACKLIST;
         }
         if (!supportsAutoSmeltFiltering()) {
             clearAutoSmeltFilterStacks();

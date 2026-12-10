@@ -30,6 +30,88 @@ public final class Ae2RegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void shift_right_click_on_an_ae2_cable_places_the_nulls_block(GameTestHelper helper) {
+        var cableId = new net.minecraft.resources.ResourceLocation("ae2:fluix_glass_cable");
+        if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(cableId)) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5D, 4.0D, 4.5D)));
+        var base = new net.minecraft.core.BlockPos(1, 1, 1);
+        helper.setBlock(base, net.minecraft.world.level.block.Blocks.STONE);
+        // The test area is 1x1x1, so clear the spots the cables and blocks go into.
+        helper.setBlock(base.above(), net.minecraft.world.level.block.Blocks.AIR);
+        helper.setBlock(base.above().south(), net.minecraft.world.level.block.Blocks.AIR);
+        var absoluteBase = helper.absolutePos(base);
+        ItemStack cable = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(cableId));
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, cable);
+        cable.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(absoluteBase).add(0, 0.5D, 0),
+                        net.minecraft.core.Direction.UP, absoluteBase, false)));
+        var cablePos = base.above();
+        var absoluteCable = helper.absolutePos(cablePos);
+        helper.assertTrue(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(absoluteCable).getBlock()).getNamespace().equals("ae2"),
+                "The AE2 cable is placed");
+
+        ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.IRON, nullStack, level.registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(COBBLESTONE, 64));
+        inventory.setSelectedSlot(0);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, nullStack);
+        player.setShiftKeyDown(true);
+        // Click the side of the cable's core, as a player aiming at the cable does.
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(absoluteCable).add(0, 0, 0.19D),
+                net.minecraft.core.Direction.SOUTH, absoluteCable, false);
+        // Through the server's real click handling: events, the sneaking rule and onItemUseFirst all run.
+        var result = player.gameMode.useItemOn(player, level, nullStack, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+        player.setShiftKeyDown(false);
+        helper.assertTrue(level.getBlockState(absoluteCable.south()).is(net.minecraft.world.level.block.Blocks.COBBLESTONE),
+                "Shift-right-click on the cable places cobblestone next to it (result " + result + ")");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void ae2_cables_placed_from_a_null_extend_an_existing_cable(GameTestHelper helper) {
+        var cableId = new net.minecraft.resources.ResourceLocation("ae2:fluix_glass_cable");
+        if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(cableId)) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5D, 4.0D, 4.5D)));
+        var cableItem = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(cableId);
+        ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.IRON, nullStack, level.registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(cableItem, 64));
+        inventory.setSelectedSlot(0);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, nullStack);
+
+        var base = new net.minecraft.core.BlockPos(1, 1, 1);
+        helper.setBlock(base, net.minecraft.world.level.block.Blocks.STONE);
+        // The test area is 1x1x1, so clear the spots the cables and blocks go into.
+        helper.setBlock(base.above(), net.minecraft.world.level.block.Blocks.AIR);
+        helper.setBlock(base.above().south(), net.minecraft.world.level.block.Blocks.AIR);
+        var absoluteBase = helper.absolutePos(base);
+        player.gameMode.useItemOn(player, level, nullStack, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(absoluteBase).add(0, 0.5D, 0),
+                        net.minecraft.core.Direction.UP, absoluteBase, false));
+        var first = absoluteBase.above();
+        helper.assertTrue(level.getBlockEntity(first) instanceof appeng.api.parts.IPartHost, "The first cable is placed from the Null");
+
+        // Click the side of the placed cable's core: AE2 puts the next cable beside it.
+        player.gameMode.useItemOn(player, level, nullStack, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(first).add(0, 0, 0.19D),
+                        net.minecraft.core.Direction.SOUTH, first, false));
+        helper.assertTrue(level.getBlockEntity(first.south()) instanceof appeng.api.parts.IPartHost, "The second cable goes next to the first");
+        var after = new DeepNullInventory(DeepNullTier.IRON, nullStack, level.registryAccess(), null);
+        DeepNullGameTestSupport.assertValueEqual(helper, after.getStackInSlot(0).getCount(), 62, "Two cables came out of the Null");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void ae2_item_transfer_pushes_and_refills_only_matching_types(GameTestHelper helper) throws ReflectiveOperationException {
         if (!classPresent("appeng.api.storage.MEStorage")) {
             helper.succeed();
