@@ -22,14 +22,7 @@ public final class ClientFluidRendering {
     }
 
     public static int getTint(FluidStack fluidStack) {
-        FluidModel model = getModel(fluidStack);
-        FluidState fluidState = fluidStack.getFluid().defaultFluidState();
-        BlockState blockState = fluidState.createLegacyBlock();
-        int tint = model == null ? -1 : model.tintSource().color(blockState);
-        if ((tint >>> 24) == 0) {
-            tint |= 0xFF000000;
-        }
-        return tint;
+        return dev.deepdaddyttv.deepnullreforged.client.render.StoredFluidVisual.of(fluidStack).tint();
     }
 
     private static @Nullable FluidModel getModel(FluidStack fluidStack) {
