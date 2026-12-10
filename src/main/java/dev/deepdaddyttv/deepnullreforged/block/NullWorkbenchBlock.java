@@ -171,6 +171,20 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
     }
 
     @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        // Only the main half has loot. Breaking the extension takes the main half down the same way,
+        // so the Workbench drops once and nothing drops in creative.
+        if (!level.isClientSide() && state.getValue(PART) == NullWorkbenchPart.EXTENSION) {
+            BlockPos mainPos = resolveMainPos(state, pos);
+            BlockState mainState = level.getBlockState(mainPos);
+            if (mainState.is(this) && mainState.getValue(PART) == NullWorkbenchPart.MAIN) {
+                level.destroyBlock(mainPos, !player.preventsBlockDrops() && player.hasCorrectToolForDrops(mainState), player);
+            }
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
     public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return state.getValue(PART) == NullWorkbenchPart.MAIN ? new NullWorkbenchBlockEntity(pos, state) : null;
     }

@@ -6,7 +6,16 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "deepnullreforged:null_workbench"
+          "name": "deepnullreforged:null_workbench",
+          "conditions": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "deepnullreforged:null_workbench",
+              "properties": {
+                "part": "main"
+              }
+            }
+          ]
         }
       ],
       "conditions": [
