@@ -193,7 +193,10 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
 
     @Override
     public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return state.getValue(PART) == NullWorkbenchPart.MAIN ? new NullWorkbenchBlockEntity(pos, state) : null;
+        // The second half gets a small block entity that hands out the main half's capabilities to hoppers and pipes.
+        return state.getValue(PART) == NullWorkbenchPart.MAIN
+                ? new NullWorkbenchBlockEntity(pos, state)
+                : new dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchExtensionBlockEntity(pos, state);
     }
 
     @Override

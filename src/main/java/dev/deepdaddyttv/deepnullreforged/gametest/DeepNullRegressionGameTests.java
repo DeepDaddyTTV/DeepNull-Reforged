@@ -647,6 +647,9 @@ public final class DeepNullRegressionGameTests {
                 DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER)
         );
 
+        GameTestAsserts.assertValueEqual(helper, inventory.getFilterMode(), DeepNullFilterMode.BLACKLIST, "A new filter starts as an empty blacklist");
+        GameTestAsserts.assertTrue(helper, inventory.isItemValid(0, new ItemStack(Items.COBBLESTONE)), "A new filter lets items in");
+        inventory.setFilterMode(DeepNullFilterMode.WHITELIST);
         GameTestAsserts.assertFalse(helper, inventory.isItemValid(0, new ItemStack(Items.COBBLESTONE)), "An empty whitelist should reject incoming items");
         inventory.setFilterMode(DeepNullFilterMode.BLACKLIST);
         GameTestAsserts.assertTrue(helper, inventory.isItemValid(0, new ItemStack(Items.COBBLESTONE)), "An empty blacklist should allow incoming items");

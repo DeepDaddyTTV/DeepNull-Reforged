@@ -7,6 +7,7 @@ import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
@@ -37,6 +38,40 @@ public final class NullWorkbenchRegressionGameTests {
     private static final BlockPos WORKBENCH_POS = new BlockPos(1, 1, 1);
 
     private NullWorkbenchRegressionGameTests() {
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void both_workbench_halves_expose_its_automation(GameTestHelper helper) {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        BlockPos base = new BlockPos(2, 1, 2);
+        helper.setBlock(base, net.minecraft.world.level.block.Blocks.STONE);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 6.0D, 2.5D)));
+        ItemStack stack = new ItemStack(ModItems.NULL_WORKBENCH.get());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+        BlockPos absoluteBase = helper.absolutePos(base);
+        stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atBottomCenterOf(absoluteBase.above()),
+                        net.minecraft.core.Direction.UP, absoluteBase, false)));
+        BlockPos mainPos = base.above();
+        var facing = helper.getBlockState(mainPos).getValue(NullWorkbenchBlock.FACING);
+        BlockPos extensionPos = mainPos.relative(facing.getCounterClockWise());
+        for (BlockPos half : new BlockPos[]{mainPos, extensionPos}) {
+            // Forge hoppers and pipes look capabilities up on the block entity, so the second half needs one too.
+            var blockEntity = helper.getLevel().getBlockEntity(helper.absolutePos(half));
+            GameTestAsserts.assertTrue(helper, blockEntity != null, "The " + (half.equals(mainPos) ? "main" : "second") + " half has a block entity");
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                GameTestAsserts.assertTrue(helper, blockEntity.getCapability(net.minecraftforge.items.CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, side).isPresent(),
+                        "The " + (half.equals(mainPos) ? "main" : "second") + " half exposes the Workbench to automation from " + side);
+            }
+        }
+
+        // A hopper under the second half pulls from the Workbench's output.
+        NullWorkbenchBlockEntity workbench = (NullWorkbenchBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(mainPos));
+        var extensionHandler = helper.getLevel().getBlockEntity(helper.absolutePos(extensionPos))
+                .getCapability(net.minecraftforge.items.CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, net.minecraft.core.Direction.DOWN).orElse(null);
+        var mainHandler = workbench.getCapability(net.minecraftforge.items.CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, net.minecraft.core.Direction.DOWN).orElse(null);
+        GameTestAsserts.assertTrue(helper, extensionHandler == mainHandler, "The second half hands out the main half's handler");
+        helper.succeed();
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
