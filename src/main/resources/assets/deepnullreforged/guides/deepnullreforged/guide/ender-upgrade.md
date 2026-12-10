@@ -14,20 +14,52 @@ item_ids:
   <ItemImage id="deepnullreforged:ender_upgrade" />
 </Column>
 
-Links a DeepNull or DampNull to a docked Null of the same type and tier, then mirrors that docked storage across dimensions.
+Puts a DeepNull or DampNull on an Ender channel. A channel is shared storage kept by the world, not by any one Null. Every Null holding a card on the same channel sees and changes the same items, fluids and chemicals, across dimensions.
 
 ## Availability
 
 - DeepNull or DampNull
 - Every tier
 
-## How To Use
+## Linking A Card
 
-1. Shift-right-click a docked Null with the Ender Upgrade to link it.
-2. Install the linked upgrade into another Null of the same type and tier.
-3. The installed Null mirrors the docked source until the source Null is removed or the dock is broken.
+1. Dock a Null in a Docking Station.
+2. Shift-right-click the Docking Station with an Ender Upgrade.
+
+The docked Null becomes the channel's **original Null**. Its items, fluids and chemicals move onto the channel, and it stays on the channel even after it leaves the Docking Station. If the docked Null is already on a channel, the card joins that channel instead of starting a new one.
+
+A linked card glows like an enchanted item. A card only works in a Null of the same type and tier as the original Null. The tooltip shows the type and tier. With Advanced Tooltips on (F3+H), it also shows the card's channel code, such as `3F2A-91C4`, so you can tell two cards apart.
+
+## Using A Linked Card
+
+- Install the card in another Null's Ender slot. That Null now shows the channel.
+- Items already in that Null are added to the channel. Anything that does not fit stays in the Null and comes back when the card is removed.
+- While the card is installed, the Null shows only the channel.
+- Removing the card leaves the channel's items on the channel, not in the Null. Put the card in any matching Null to reach them again.
+
+## Copying A Card
+
+Put a linked card and a blank Ender Upgrade, and nothing else, in the Craft grid of a Null Workbench. When the craft finishes, the output is a copy on the same channel. The blank card is used up and the original stays in the grid, so several Nulls can share one channel. Add more blank cards to make more copies.
+
+## Unlinking
+
+Open the upgrade screen of a Null on the channel, right-click the Ender Upgrade slot, and choose **Unlink**. This works from the original Null too, where the slot may be empty.
+
+- The channel's contents go back to the original Null if it is still docked where the channel started. Otherwise they go into the Null you unlinked from.
+- Items that do not fit go to your inventory, or drop at your feet.
+- If a fluid or chemical needs a tank that is already in use, Unlink is refused and nothing changes. Empty that tank and try again.
+- The channel is deleted. Every card on it, including copies, becomes blank and can be linked again.
+
+## Warning: One Channel Per Card
+
+A card holds one channel at a time. Shift-right-clicking a different docked Null with a linked card moves the card to that Null's channel. If the old channel is empty, it is deleted and its other cards become blank. Otherwise it is only reachable through other cards still on it, or through its original Null.
+
+**If no other card and no original Null still holds the old channel, its contents are lost.** Unlink a channel before reusing its last card.
+
+## Older Worlds
+
+Cards linked before channels existed still point at a Docking Station. The first time one is used, the Null docked there becomes the original Null of a new channel, and every old card for that station joins it.
 
 ## Crafting
 
 <RecipeFor id="deepnullreforged:ender_upgrade" fallbackText="See JEI for the current recipe." />
-

@@ -25,8 +25,9 @@ Preset modes now include a `Connections` option for common cables, pipes, ducts,
 
 ## Notes
 
-- Uses the separate Filter item in its recipe
+- Uses the separate [Filter Item](filter-item.md) in its recipe
 - Lets matching items be accepted more predictably during automation and pickup
+- A new filter starts in Blacklist mode with no entries, so it lets everything in until you add items or pick another mode. An empty Whitelist lets nothing in.
 
 ## Crafting
 
