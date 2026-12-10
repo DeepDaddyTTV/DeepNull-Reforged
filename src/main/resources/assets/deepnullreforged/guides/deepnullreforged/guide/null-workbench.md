@@ -18,18 +18,19 @@ The Null Workbench is the dedicated block for special Null crafting, Synchronize
 
 ## Tabs
 
-- Craft: reduced-cost workbench recipes
-- Sync: copy or restore a Null configuration through a Synchronizer
-- Style: customize frame and glass colors
+- **Craft**: reduced-cost workbench recipes, and copying a linked Ender Upgrade onto a blank one (see [Ender Upgrade](ender-upgrade.md))
+- **Sync**: copy or restore a Null configuration through a Synchronizer
+- **Style**: customize frame and glass colors
 
 ## Notes
 
-- Automation defaults to the crafting side only
-- Style output appears in the right output slot
+- Automation defaults to the crafting side only. Hoppers and pipes reach the Workbench from either half
+- Style output appears in the right output slot. Taking the Null from the output preview applies the style; taking it back from the input slot returns it unstyled
+- Shift-click fills the tab you have open
 - Sync uses the two large slots on the left for input and the two large slots on the right for output
 - Copy and restore both take 3 seconds and return the Null plus Synchronizer on the right side
 - Workbench DeepNull recipes use the tier item, coal blocks, glass, and matching dye
-- Workbench DampNull recipes use a same-tier DeepNull and a Bucket Upgrade
+- Workbench DampNull recipes use a same-tier DeepNull and a Bucket Upgrade. The DeepNull must be empty: a Null that holds anything is refused, so nothing is lost. Its custom name carries over. Installed upgrades carry over too, but if one of them can't go on a DampNull (a Filter Upgrade, for example), the craft is refused until you take it out
 
 ## Crafting
 

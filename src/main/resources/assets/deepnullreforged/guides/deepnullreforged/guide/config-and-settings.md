@@ -11,9 +11,11 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 
 ## Config Scope
 
-- Client: visual options, HUD behavior, control preferences, and local integration hints
-- Common: default values written into newly created Nulls
-- Server: gameplay toggles, upgrade enable flags, and tier balance values
+- **Client**: visual options, HUD behavior, control preferences, and local integration hints
+- **Common**: default values written into newly created Nulls
+- **Server**: gameplay toggles, upgrade enable flags, and tier balance values
+
+Fabric 1.16.5 doesn't have these settings: `invertDampNullInteraction`, `showGuideMeHint`, `uiTheme`, `enableCraftingTweaksReturnIntegration`, `enableJeiCraftingTransfer`, `disableTagMatching`, `tagBlacklist`, `tagWhitelist`, `enableChemicalStorage`, `dockGeneratorBufferSize`, `spongeRangeWidthByTier` and `spongeRangeHeightByTier`.
 
 ## Client Settings
 
@@ -29,6 +31,9 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `showGuideMeHint` | Shows the GuideME tooltip hint when GuideME is installed. |
 | `animateDockedNulls` | Enables the dock hover and spin render animation. |
 | `showFullDeepNullCounts` | Shows full stored numbers in the DeepNull GUI instead of compact `1.9K` / `2M` style values. |
+| `uiTheme` | Look of the DeepNull screens: `LEGACY`, `VANILLA` or `VANILLA_DARK`. 4.3.0 draws `LEGACY` only and keeps your choice for the themes coming later. New installs start on `VANILLA`; installs updated from an earlier version start on `LEGACY`. |
+
+The `uiTheme` setting isn't on 1.16.5.
 
 ## Common Defaults
 
@@ -39,6 +44,8 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `defaultAutoFeedingEnabled` | Sets the starting Auto-Feeding state when that upgrade is installed. |
 | `defaultAutoSmeltingEnabled` | Sets the starting Auto-Smelting state when that upgrade is installed. |
 | `defaultStoneworksAmount` | Sets the initial Stoneworks monitor value for new DeepNulls. |
+| `enableCraftingTweaksReturnIntegration` | When Crafting Tweaks clears a grid that JEI filled from a DeepNull, the ingredients go back into the DeepNull. |
+| `enableJeiCraftingTransfer` | Lets JEI's transfer button pull ingredients out of carried DeepNulls into crafting grids. Set to `false` to leave crafting grids to JEI's own transfer. Takes effect the next time you join a world. |
 
 ## Server Feature Toggles
 
@@ -59,6 +66,7 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `voidFullFluidsOnSponge` | If enabled, the Sponge Upgrade will still absorb and void matching fluids when the matching tank is already full. |
 | `enableChemicalStorage` | Enables or disables Mekanism chemical storage and transfer support. |
 | `dockGeneratorBufferSize` | Sets the hidden dock output buffer size used by generator DampNulls. |
+| `networkedStorageCompatibility` | Networked storage compatibility. On by default: AE2, Refined Storage, hoppers and other automation see each docked slot as its stored amount minus what the slot's extraction setting keeps, so 64 Cobblestone on Keep 1 shows as 63 and kept items are never listed. Turn it off to show the full stored amount. Automation still only takes what the extraction setting allows. |
 
 ## Tier Value Arrays
 
@@ -79,9 +87,3 @@ These server settings are read in tier order:
 | `spongeAbsorbLimitByTier` | Legacy setting kept for compatibility. Sponge now absorbs all visible source blocks in range. |
 | `spongeRangeWidthByTier` | Horizontal Sponge Upgrade box size by tier. |
 | `spongeRangeHeightByTier` | Vertical Sponge Upgrade box size by tier. |
-
-## Related Pages
-
-- [Controls, JEI, and Automation](controls-jei-and-automation.md)
-- [DeepNulls](deepnulls.md)
-- [DampNulls](dampnulls.md)
