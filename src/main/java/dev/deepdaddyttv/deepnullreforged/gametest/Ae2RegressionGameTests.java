@@ -23,6 +23,80 @@ public final class Ae2RegressionGameTests {
     private Ae2RegressionGameTests() {
     }
 
+    public static void shift_right_click_on_an_ae2_cable_places_the_nulls_block(GameTestHelper helper) {
+        var cableId = net.minecraft.resources.Identifier.parse("ae2:fluix_glass_cable");
+        if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(cableId)) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5D, 4.0D, 4.5D)));
+        var base = new net.minecraft.core.BlockPos(1, 1, 1);
+        helper.setBlock(base, net.minecraft.world.level.block.Blocks.STONE);
+        var absoluteBase = helper.absolutePos(base);
+        ItemStack cable = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(cableId));
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, cable);
+        cable.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(absoluteBase).add(0, 0.5D, 0),
+                        net.minecraft.core.Direction.UP, absoluteBase, false)));
+        var cablePos = base.above();
+        var absoluteCable = helper.absolutePos(cablePos);
+        helper.assertTrue(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(absoluteCable).getBlock()).getNamespace().equals("ae2"),
+                "The AE2 cable is placed");
+
+        ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.IRON, nullStack, level.registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(COBBLESTONE, 64));
+        inventory.setSelectedSlot(0);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, nullStack);
+        player.setShiftKeyDown(true);
+        // Click the side of the cable's core, as a player aiming at the cable does.
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(absoluteCable).add(0, 0, 0.19D),
+                net.minecraft.core.Direction.SOUTH, absoluteCable, false);
+        // Through the server's real click handling: events, the sneaking rule and onItemUseFirst all run.
+        var result = player.gameMode.useItemOn(player, level, nullStack, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+        player.setShiftKeyDown(false);
+        helper.assertTrue(level.getBlockState(absoluteCable.south()).is(net.minecraft.world.level.block.Blocks.COBBLESTONE),
+                "Shift-right-click on the cable places cobblestone next to it (result " + result + ")");
+        helper.succeed();
+    }
+
+    public static void ae2_cables_placed_from_a_null_extend_an_existing_cable(GameTestHelper helper) {
+        var cableId = net.minecraft.resources.Identifier.parse("ae2:fluix_glass_cable");
+        if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(cableId)) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5D, 4.0D, 4.5D)));
+        var cableItem = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(cableId);
+        ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.IRON, nullStack, level.registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(cableItem, 64));
+        inventory.setSelectedSlot(0);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, nullStack);
+
+        var base = new net.minecraft.core.BlockPos(1, 1, 1);
+        helper.setBlock(base, net.minecraft.world.level.block.Blocks.STONE);
+        var absoluteBase = helper.absolutePos(base);
+        player.gameMode.useItemOn(player, level, nullStack, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(absoluteBase).add(0, 0.5D, 0),
+                        net.minecraft.core.Direction.UP, absoluteBase, false));
+        var first = absoluteBase.above();
+        helper.assertTrue(level.getBlockEntity(first) instanceof appeng.api.parts.IPartHost, "The first cable is placed from the Null");
+
+        // Click the side of the placed cable's core: AE2 puts the next cable beside it.
+        player.gameMode.useItemOn(player, level, nullStack, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(first).add(0, 0, 0.19D),
+                        net.minecraft.core.Direction.SOUTH, first, false));
+        helper.assertTrue(level.getBlockEntity(first.south()) instanceof appeng.api.parts.IPartHost, "The second cable goes next to the first");
+        var after = new DeepNullInventory(DeepNullTier.IRON, nullStack, level.registryAccess(), null);
+        helper.assertValueEqual(after.getStackInSlot(0).getCount(), 62, "Two cables came out of the Null");
+        helper.succeed();
+    }
+
     public static void storage_bus_facade_reports_extractable_dock_items_without_changing_them(GameTestHelper helper) throws ReflectiveOperationException {
         if (!classPresent("appeng.me.storage.ExternalStorageFacade")) {
             helper.succeed();
@@ -45,8 +119,8 @@ public final class Ae2RegressionGameTests {
         var list = Class.forName("appeng.api.storage.MEStorage").getMethod("getAvailableStacks", counterClass);
         var counter = counterClass.getConstructor().newInstance();
         list.invoke(facade, counter);
-        helper.assertTrue((boolean) counterClass.getMethod("isEmpty").invoke(counter), "Export off: AE2 must not advertise stock");
-        dock.setAutoExportEnabled(true);
+        // Storage buses can pull with Auto-Export off (Ryan 2026-12-09), so the stock is listed either way.
+        helper.assertValueEqual((int) counterClass.getMethod("size").invoke(counter), 8, "Auto-Export off: AE2 still sees the stock");
         long[] times = new long[32];
         for (int i = -8; i < times.length; i++) {
             counter = counterClass.getConstructor().newInstance();
@@ -69,7 +143,7 @@ public final class Ae2RegressionGameTests {
         var insert = storage.getMethod("insert", keyType, long.class, actionType, sourceType);
         for (int i = 0; i < 100; i++) {
             helper.assertValueEqual(extract.invoke(facade, iron, 16L, modulate, source), 16L, "AE2 took 16 iron");
-            helper.assertValueEqual(dock.getTransferItemHandler(null).getAmountAsLong(0), 1008L, "Dock debited exactly 16");
+            helper.assertValueEqual(dock.getTransferItemHandler(null).getAmountAsLong(0), 1007L, "Dock debited exactly 16 (1008 stored, 1 kept, so 1007 shown)");
             helper.assertValueEqual(insert.invoke(facade, iron, 16L, modulate, source), 16L, "AE2 returned all 16 iron");
         }
         var reread = dock.createInventory();
