@@ -26,12 +26,12 @@ Shift-right-click into the air with a DampNull, use the open hotkey, or right-cl
 
 | Tier | Tanks | Capacity Per Tank |
 | --- | ---: | ---: |
-| Redstone | 9 | 8,000 mB |
-| Lapis | 9 | 16,000 mB |
-| Iron | 9 | 32,000 mB |
-| Gold | 18 | 64,000 mB |
-| Diamond | 18 | 128,000 mB |
-| Emerald | 18 | 256,000 mB |
+| Redstone | 9 | 16,000 mB |
+| Lapis | 9 | 32,000 mB |
+| Iron | 9 | 64,000 mB |
+| Gold | 18 | 128,000 mB |
+| Diamond | 18 | 256,000 mB |
+| Emerald | 18 | 512,000 mB |
 | Creative | 18 | Infinite-style behavior |
 
 ## Upgrade Access By Tier
