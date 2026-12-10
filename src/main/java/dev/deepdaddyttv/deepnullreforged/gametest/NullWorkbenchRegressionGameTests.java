@@ -74,6 +74,61 @@ public final class NullWorkbenchRegressionGameTests {
         helper.succeed();
     }
 
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 100)
+    public void hopper_on_the_second_workbench_half_feeds_the_workbench(GameTestHelper helper) {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        BlockPos base = new BlockPos(2, 1, 2);
+        helper.setBlock(base, net.minecraft.world.level.block.Blocks.STONE);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 6.0D, 2.5D)));
+        ItemStack stack = new ItemStack(ModItems.NULL_WORKBENCH.get());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+        BlockPos absoluteBase = helper.absolutePos(base);
+        stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atBottomCenterOf(absoluteBase.above()),
+                        net.minecraft.core.Direction.UP, absoluteBase, false)));
+        BlockPos mainPos = base.above();
+        var facing = helper.getBlockState(mainPos).getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.FACING);
+        BlockPos extensionPos = mainPos.relative(facing.getCounterClockWise());
+        BlockPos hopperPos = extensionPos.above();
+        helper.setBlock(hopperPos, net.minecraft.world.level.block.Blocks.HOPPER.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.HopperBlock.FACING, net.minecraft.core.Direction.DOWN));
+        var hopper = (net.minecraft.world.level.block.entity.HopperBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(hopperPos));
+        hopper.setItem(0, new ItemStack(net.minecraft.world.item.Items.REDSTONE, 3));
+        var workbench = (NullWorkbenchBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(mainPos));
+        helper.succeedWhen(() -> {
+            int inside = 0;
+            for (int slot = NullWorkbenchBlockEntity.INPUT_SLOT_START; slot < NullWorkbenchBlockEntity.INPUT_SLOT_START + NullWorkbenchBlockEntity.INPUT_SLOT_COUNT; slot++) {
+                ItemStack held = workbench.getItemHandler().getStackInSlot(slot);
+                if (held.is(net.minecraft.world.item.Items.REDSTONE)) inside += held.getCount();
+            }
+            helper.assertValueEqual(inside, 3, "A hopper on the second half fills the Workbench's inputs");
+        });
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public void both_workbench_halves_expose_its_automation(GameTestHelper helper) {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        BlockPos base = new BlockPos(2, 1, 2);
+        helper.setBlock(base, net.minecraft.world.level.block.Blocks.STONE);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 6.0D, 2.5D)));
+        ItemStack stack = new ItemStack(ModItems.NULL_WORKBENCH.get());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+        BlockPos absoluteBase = helper.absolutePos(base);
+        stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atBottomCenterOf(absoluteBase.above()),
+                        net.minecraft.core.Direction.UP, absoluteBase, false)));
+        BlockPos mainPos = base.above();
+        var facing = helper.getBlockState(mainPos).getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.FACING);
+        BlockPos extensionPos = mainPos.relative(facing.getCounterClockWise());
+        for (BlockPos half : new BlockPos[]{mainPos, extensionPos}) {
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                helper.assertTrue(net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(helper.getLevel(), helper.absolutePos(half), side) != null,
+                        "The " + (half.equals(mainPos) ? "main" : "second") + " half exposes the Workbench to automation from " + side);
+            }
+        }
+        helper.succeed();
+    }
+
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public void workbench_style_apply_and_reset_output_behave(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
