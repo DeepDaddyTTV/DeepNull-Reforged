@@ -143,15 +143,6 @@ class NullControlsTest {
     }
 
     @Test
-    void fullscreenRecoveryRequiresTheActualOldWindowSize() {
-        assertTrue(FullscreenTransition.stale(1024, 768, 2560, 1440, 1024, 768, 1024, 768));
-        assertTrue(FullscreenTransition.stale(1024, 768, 2560, 1440, 2560, 1440, 1024, 768));
-        assertFalse(FullscreenTransition.stale(1024, 768, 2560, 1440, 2560, 1440, 2560, 1440));
-        assertFalse(FullscreenTransition.stale(1024, 768, 2560, 1440, 2560, 1440, 1280, 720));
-        assertFalse(FullscreenTransition.stale(1024, 768, 0, 0, 1024, 768, 1024, 768));
-    }
-
-    @Test
     void jeiExclusionIncludesTheAnchorButtonForBothNullFamilies() {
         for (int count : new int[]{4, 5}) {
             for (var anchor : NullShortcutController.Anchor.values()) {

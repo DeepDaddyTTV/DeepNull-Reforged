@@ -160,7 +160,7 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
             return true;
         }
         // Right-clicking the Ender Upgrade slot of a Null on a channel opens the Unlink option.
-        if (event.button() == 1 && hoveredSlot instanceof DeepNullMenu.UpgradeSlot upgradeSlot
+        if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT && hoveredSlot instanceof DeepNullMenu.UpgradeSlot upgradeSlot
                 && upgradeSlot.getUpgradeType() == DeepNullUpgradeType.ENDER
                 && menu.getCarried().isEmpty()
                 && menu.getDankInventory().isOnEnderChannel()) {
@@ -170,7 +170,7 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         if (super.mouseClicked(event, doubleClick)) {
             return true;
         }
-        return event.button() == 2 && isWithin(event.x(), event.y(), leftPos, topPos, imageWidth, imageHeight);
+        return event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_MIDDLE && isWithin(event.x(), event.y(), leftPos, topPos, imageWidth, imageHeight);
     }
 
     private void renderUpgradePreview(GuiGraphicsExtractor graphics, DeepNullUpgradeType type, Slot slot, int overlayColor) {

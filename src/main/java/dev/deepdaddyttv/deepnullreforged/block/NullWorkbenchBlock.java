@@ -1,6 +1,5 @@
 package dev.deepdaddyttv.deepnullreforged.block;
 
-import com.mojang.serialization.MapCodec;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
@@ -46,7 +45,6 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 
 public class NullWorkbenchBlock extends BaseEntityBlock {
-    public static final MapCodec<NullWorkbenchBlock> CODEC = simpleCodec(NullWorkbenchBlock::new);
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final EnumProperty<NullWorkbenchPart> PART = EnumProperty.create("part", NullWorkbenchPart.class);
     private static final VoxelShape MAIN_NORTH_SHAPE = Shapes.or(
@@ -77,11 +75,6 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
                 .requiresCorrectToolForDrops()
                 .strength(5.0F, 6.0F)
                 .noOcclusion();
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override

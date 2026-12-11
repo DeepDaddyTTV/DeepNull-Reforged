@@ -52,8 +52,8 @@ public final class DeepNullReforged {
         modEventBus.addListener(DeepNullReforged::registerInventorySorterCompat);
         DeepNullConfig.detectExistingClientConfig(FMLPaths.CONFIGDIR.get().resolve(MODID + "-client.toml"));
         modContainer.registerConfig(ModConfig.Type.CLIENT, DeepNullConfig.CLIENT_SPEC);
-        modContainer.registerConfig(ModConfig.Type.COMMON, DeepNullConfig.COMMON_SPEC);
-        modContainer.registerConfig(ModConfig.Type.SERVER, DeepNullConfig.SERVER_SPEC);
+        modContainer.registerConfig(ModConfig.Type.LOCAL, DeepNullConfig.COMMON_SPEC, MODID + "-common.toml");
+        modContainer.registerConfig(ModConfig.Type.SYNCED, DeepNullConfig.SERVER_SPEC, MODID + "-server.toml");
         registerClientEvents(modEventBus);
 
         NeoForge.EVENT_BUS.register(new CommonEvents());

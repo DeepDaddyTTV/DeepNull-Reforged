@@ -31,8 +31,7 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-import net.neoforged.neoforge.items.SlotItemHandler;
-import org.lwjgl.glfw.GLFW;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.SlotItemHandler;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -402,7 +401,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         if (shiftQuickMoveDragging && event.button() == shiftQuickMoveButton && isShiftDown() && menu.getCarried().isEmpty()) {
             Slot hovered = findSlotAt(event.x(), event.y());
             if (canShiftQuickMoveSlot(hovered) && shiftQuickMovedSlots.add(hovered.index)) {
-                slotClicked(hovered, hovered.index, event.button(), ContainerInput.QUICK_MOVE);
+                slotClicked(hovered, hovered.index, ClientModEvents.containerClickButton(event.button()), ContainerInput.QUICK_MOVE);
                 return true;
             }
         }
@@ -620,7 +619,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     private boolean canStartShiftQuickMoveDrag(Slot slot, int button) {
-        if ((button != 0 && button != 1) || !isShiftDown() || !menu.getCarried().isEmpty()) {
+        if ((button != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && button != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) || !isShiftDown() || !menu.getCarried().isEmpty()) {
             return false;
         }
         return canShiftQuickMoveSlot(slot);
@@ -949,7 +948,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     private boolean handleIconButtonClick(MouseButtonEvent event) {
-        if (event.button() != 0) {
+        if (event.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
         int x = leftPos + baseImageWidth - 1;
@@ -1836,10 +1835,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int row = sourceSlot / 9;
         int column = sourceSlot % 9;
         return switch (keyCode) {
-            case GLFW.GLFW_KEY_LEFT -> column > 0 ? sourceSlot - 1 : -1;
-            case GLFW.GLFW_KEY_RIGHT -> column < 8 ? sourceSlot + 1 : -1;
-            case GLFW.GLFW_KEY_UP -> row > 0 ? sourceSlot - 9 : -1;
-            case GLFW.GLFW_KEY_DOWN -> row < menu.getTier().rows() - 1 ? sourceSlot + 9 : -1;
+            case InputConstants.KEY_LEFT -> column > 0 ? sourceSlot - 1 : -1;
+            case InputConstants.KEY_RIGHT -> column < 8 ? sourceSlot + 1 : -1;
+            case InputConstants.KEY_UP -> row > 0 ? sourceSlot - 9 : -1;
+            case InputConstants.KEY_DOWN -> row < menu.getTier().rows() - 1 ? sourceSlot + 9 : -1;
             default -> -1;
         };
     }
@@ -1885,7 +1884,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 return false;
             }
 
-            if (hasModeKey(GLFW.GLFW_KEY_O)) {
+            if (hasModeKey(InputConstants.KEY_O)) {
                 if (!screen.menu.getDankInventory().supportsTagMatching(storageSlot)) {
                     return false;
                 }
@@ -1897,7 +1896,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 return true;
             }
 
-            if (hasModeKey(GLFW.GLFW_KEY_P)) {
+            if (hasModeKey(InputConstants.KEY_P)) {
                 screen.menu.getDankInventory().cyclePlacementMode(storageSlot, primary);
                 ClientPacketDistributor.sendToServer(new DeepNullPayloads.MenuSlotActionPayload(
                         storageSlot,
@@ -1929,7 +1928,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         }
 
         private static boolean hasModeKey(int keyCode) {
-            return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), keyCode);
+            return InputConstants.isKeyDown(keyCode);
         }
 
         private static boolean hasControlDown() {

@@ -47,13 +47,13 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
 import org.jetbrains.annotations.Nullable;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.FluidUtil;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.IFluidHandler;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.IItemHandler;
 import net.neoforged.fml.ModList;
 
 import java.util.List;
@@ -233,7 +233,7 @@ public class DeepNullItem extends Item {
         } else if (!ItemStack.isSameItemSameComponents(selectedStack, workingCopy)) {
             inventory.extractItem(selectedSlot, 1, false);
             if (!workingCopy.isEmpty()) {
-                player.getInventory().placeItemBackInInventory(workingCopy);
+                player.getInventory().placeItemBackInInventory(workingCopy, net.minecraft.util.Prediction.SERVER_ONLY);
             }
         }
         return result;
@@ -584,7 +584,7 @@ public class DeepNullItem extends Item {
         if (!resultStack.isEmpty()) {
             ItemStack remainder = inventory.insertIntoFirstAvailableSlot(resultStack, false);
             if (!remainder.isEmpty()) {
-                player.getInventory().placeItemBackInInventory(remainder);
+                player.getInventory().placeItemBackInInventory(remainder, net.minecraft.util.Prediction.SERVER_ONLY);
             }
         }
     }
@@ -1194,7 +1194,7 @@ public class DeepNullItem extends Item {
     private static IFluidHandler getSourceFluidHandler(Level level, Player player, BlockPos clickedPos, Direction side) {
         IFluidHandler targetHandler = FluidUtil.getFluidHandler(level, clickedPos, side).orElse(null);
         if (targetHandler == null && level.getBlockState(clickedPos).getBlock() instanceof net.minecraft.world.level.block.BucketPickup bucketPickup) {
-            targetHandler = new net.neoforged.neoforge.fluids.capability.wrappers.BucketPickupHandlerWrapper(player, bucketPickup, level, clickedPos);
+            targetHandler = new dev.deepdaddyttv.deepnullreforged.capability.legacy.BucketPickupFluidHandler(player, bucketPickup, level, clickedPos);
         }
         return targetHandler;
     }

@@ -2,7 +2,6 @@ package dev.deepdaddyttv.deepnullreforged.block;
 
 import net.minecraft.ChatFormatting;
 import dev.deepdaddyttv.deepnullreforged.inventory.UpgradeInstall;
-import com.mojang.serialization.MapCodec;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.capability.DeepNullFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
@@ -48,14 +47,13 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.common.ItemAbility;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.FluidUtil;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.IFluidHandlerItem;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.NoSuchElementException;
 
 public class DeepNullDockBlock extends BaseEntityBlock {
-    public static final MapCodec<DeepNullDockBlock> CODEC = simpleCodec(DeepNullDockBlock::new);
     /** Which way the dock's cradle points: UP on a floor, DOWN on a ceiling, or the wall's outward side. */
     public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
 
@@ -108,11 +106,6 @@ public class DeepNullDockBlock extends BaseEntityBlock {
                 .requiresCorrectToolForDrops()
                 .strength(5.0F, 6.0F)
                 .noOcclusion();
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override
@@ -199,7 +192,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             } else {
                 ItemStack stored = dock.removeStoredDeepNull();
                 if (!player.addItem(stored)) {
-                    player.drop(stored, false);
+                    player.drop(stored, false, net.minecraft.util.Prediction.SERVER_ONLY);
                 }
             }
             return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
@@ -211,7 +204,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
                 if (!level.isClientSide()) {
                     player.setItemInHand(hand, transfer.heldStack());
                     if (!transfer.returnedContainer().isEmpty() && !player.addItem(transfer.returnedContainer())) {
-                        player.drop(transfer.returnedContainer(), false);
+                        player.drop(transfer.returnedContainer(), false, net.minecraft.util.Prediction.SERVER_ONLY);
                     }
                 }
                 return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;

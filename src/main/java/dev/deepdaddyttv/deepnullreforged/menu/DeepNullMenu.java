@@ -34,9 +34,9 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.FluidUtil;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.IFluidHandlerItem;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.SlotItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
@@ -1028,7 +1028,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
             return;
         }
 
-        player.drop(thrown, true);
+        player.drop(thrown, true, net.minecraft.util.Prediction.SERVER_ONLY);
         player.handleCreativeModeItemDrop(thrown);
         slot.setChanged();
         broadcastChanges();
@@ -1171,7 +1171,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
     private record FluidDeposit(ItemStack remaining, ItemStack overflow) {
         void returnOverflow(Player player) {
             if (!overflow.isEmpty() && !player.getInventory().add(overflow) && !player.level().isClientSide()) {
-                player.drop(overflow, false);
+                player.drop(overflow, false, net.minecraft.util.Prediction.SERVER_ONLY);
             }
         }
     }

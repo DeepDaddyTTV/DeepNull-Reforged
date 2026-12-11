@@ -129,7 +129,7 @@ final class NullShortcutController {
     }
 
     boolean handleEscape(int keyCode) {
-        if (keyCode != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE || armedAction == null) {
+        if (keyCode != com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE || armedAction == null) {
             return false;
         }
         armedAction = null;
