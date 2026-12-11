@@ -50,6 +50,207 @@ public final class Ae2TransferGameTests {
         helper.succeed();
     }
 
+    private static boolean ae2Has(String path) {
+        return ModList.get().isLoaded("ae2")
+                && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(new net.minecraft.resources.ResourceLocation("ae2", path));
+    }
+
+    private static net.minecraft.world.item.Item ae2Item(String path) {
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.get(new net.minecraft.resources.ResourceLocation("ae2", path));
+    }
+
+    private static void useItemOn(net.minecraft.server.level.ServerPlayer player, GameTestHelper helper, ItemStack stack,
+                                  net.minecraft.core.BlockPos absolute, net.minecraft.core.Direction face, net.minecraft.world.phys.Vec3 hit) {
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+        player.gameMode.useItemOn(player, helper.getLevel(), stack, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(hit, face, absolute, false));
+    }
+
+    private static void placeOnFloor(net.minecraft.server.level.ServerPlayer player, GameTestHelper helper, String item, net.minecraft.core.BlockPos relative) {
+        var floor = helper.absolutePos(relative.below());
+        useItemOn(player, helper, new ItemStack(ae2Item(item)), floor, net.minecraft.core.Direction.UP,
+                net.minecraft.world.phys.Vec3.atCenterOf(floor).add(0, 0.5D, 0));
+    }
+
+    private static void clearSpots(GameTestHelper helper, net.minecraft.core.BlockPos... spots) {
+        for (var pos : spots) {
+            helper.setBlock(pos.below(), net.minecraft.world.level.block.Blocks.STONE);
+            helper.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR);
+            helper.setBlock(pos.above(), net.minecraft.world.level.block.Blocks.AIR);
+            helper.setBlock(pos.south(), net.minecraft.world.level.block.Blocks.AIR);
+        }
+    }
+
+    /** Crouch-right-clicks a Null holding 20 cobblestone on the target's south face; returns the Null. */
+    private static ItemStack crouchClickWithCobble(net.minecraft.server.level.ServerPlayer player, net.minecraft.server.level.ServerLevel level,
+                                                   net.minecraft.core.BlockPos target, net.minecraft.world.phys.Vec3 hit) {
+        ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.IRON, nullStack, level.registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 20));
+        inventory.setSelectedSlot(0);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, nullStack);
+        player.setShiftKeyDown(true);
+        player.gameMode.useItemOn(player, level, nullStack, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(hit, net.minecraft.core.Direction.SOUTH, target, false));
+        player.setShiftKeyDown(false);
+        return nullStack;
+    }
+
+    private static int cobbleLeft(ItemStack nullStack, net.minecraft.server.level.ServerLevel level) {
+        return new DeepNullInventory(DeepNullTier.IRON, nullStack, level.registryAccess(), null).getStackInSlot(0).getCount();
+    }
+
+    /** Crouch-right-click with a Null on a powered ME Terminal or ME Interface moves items; it never places a block. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void crouch_click_on_a_powered_terminal_or_interface_does_not_place_the_block(GameTestHelper helper) {
+        if (!ae2Has("terminal")) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 2.0D, 4.5D)));
+        var cellPos = new net.minecraft.core.BlockPos(2, 1, 2);
+        var interfacePos = cellPos.east();
+        var cablePos = cellPos.west();
+        clearSpots(helper, cellPos, interfacePos, cablePos);
+        var absCell = helper.absolutePos(cellPos);
+        placeOnFloor(player, helper, "creative_energy_cell", cellPos);
+        useItemOn(player, helper, new ItemStack(ae2Item("interface")), absCell, net.minecraft.core.Direction.EAST,
+                net.minecraft.world.phys.Vec3.atCenterOf(absCell).add(0.5D, 0, 0));
+        useItemOn(player, helper, new ItemStack(ae2Item("fluix_glass_cable")), absCell, net.minecraft.core.Direction.WEST,
+                net.minecraft.world.phys.Vec3.atCenterOf(absCell).add(-0.5D, 0, 0));
+        var absCable = helper.absolutePos(cablePos);
+        useItemOn(player, helper, new ItemStack(ae2Item("terminal")), absCable, net.minecraft.core.Direction.SOUTH,
+                net.minecraft.world.phys.Vec3.atCenterOf(absCable).add(0, 0, 0.19D));
+        var absInterface = helper.absolutePos(interfacePos);
+        helper.assertTrue(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(absInterface).getBlock()).getPath().equals("interface"),
+                "The ME Interface is placed, found " + level.getBlockState(absInterface));
+
+        helper.runAfterDelay(60, () -> {
+            for (boolean terminal : new boolean[]{true, false}) {
+                var target = terminal ? absCable : absInterface;
+                var hit = terminal
+                        ? net.minecraft.world.phys.Vec3.atCenterOf(absCable).add(0, 0, 0.45D)
+                        : net.minecraft.world.phys.Vec3.atCenterOf(absInterface).add(0, 0, 0.5D);
+                ItemStack nullStack = crouchClickWithCobble(player, level, target, hit);
+                String name = terminal ? "ME Terminal" : "ME Interface";
+                helper.assertFalse(level.getBlockState(target.south()).is(net.minecraft.world.level.block.Blocks.COBBLESTONE),
+                        "Crouch-click on the " + name + " must not place cobblestone");
+                helper.assertTrue(cobbleLeft(nullStack, level) != 19,
+                        "Crouch-click on the " + name + " must not use one cobblestone as a placement");
+            }
+            helper.succeed();
+        });
+    }
+
+    /** A terminal on a network with no power refuses: nothing is stored and no block is placed. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void crouch_click_on_an_unpowered_terminal_refuses(GameTestHelper helper) {
+        if (!ae2Has("terminal")) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 2.0D, 4.5D)));
+        var cablePos = new net.minecraft.core.BlockPos(2, 1, 2);
+        clearSpots(helper, cablePos);
+        placeOnFloor(player, helper, "fluix_glass_cable", cablePos);
+        var absCable = helper.absolutePos(cablePos);
+        useItemOn(player, helper, new ItemStack(ae2Item("terminal")), absCable, net.minecraft.core.Direction.SOUTH,
+                net.minecraft.world.phys.Vec3.atCenterOf(absCable).add(0, 0, 0.19D));
+
+        helper.runAfterDelay(40, () -> {
+            ItemStack nullStack = crouchClickWithCobble(player, level, absCable, net.minecraft.world.phys.Vec3.atCenterOf(absCable).add(0, 0, 0.45D));
+            helper.assertFalse(level.getBlockState(absCable.south()).is(net.minecraft.world.level.block.Blocks.COBBLESTONE),
+                    "An unpowered terminal must not place cobblestone");
+            helper.assertValueEqual(cobbleLeft(nullStack, level), 20, "An unpowered terminal takes nothing");
+            helper.succeed();
+        });
+    }
+
+    /** A full network: controller, drive with a 1k cell, cable and terminal. Crouch-click on the terminal stores 19 and keeps 1. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 300)
+    public static void crouch_click_on_a_controller_network_terminal_stores_the_items(GameTestHelper helper) {
+        if (!ae2Has("terminal")) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 2.0D, 4.5D)));
+        var cell = new net.minecraft.core.BlockPos(2, 1, 2);
+        var controller = cell.east();
+        var drive = controller.east();
+        var cable = cell.west();
+        clearSpots(helper, cell, controller, drive, cable);
+        String[] items = {"creative_energy_cell", "controller", "drive", "fluix_glass_cable"};
+        net.minecraft.core.BlockPos[] spots = {cell, controller, drive, cable};
+        for (int i = 0; i < items.length; i++) {
+            placeOnFloor(player, helper, items[i], spots[i]);
+        }
+        var absCable = helper.absolutePos(cable);
+        useItemOn(player, helper, new ItemStack(ae2Item("terminal")), absCable, net.minecraft.core.Direction.SOUTH,
+                net.minecraft.world.phys.Vec3.atCenterOf(absCable).add(0, 0, 0.19D));
+        var driveStorage = net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(level, helper.absolutePos(drive), net.minecraft.core.Direction.UP);
+        helper.assertTrue(driveStorage != null, "The drive takes cells");
+        try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            long inserted = driveStorage.insert(net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(ae2Item("item_storage_cell_1k")), 1, tx);
+            tx.commit();
+            helper.assertValueEqual(inserted, 1L, "The 1k cell goes into the drive");
+        }
+
+        helper.runAfterDelay(100, () -> {
+            ItemStack nullStack = crouchClickWithCobble(player, level, absCable, net.minecraft.world.phys.Vec3.atCenterOf(absCable).add(0, 0, 0.45D));
+            helper.assertFalse(level.getBlockState(absCable.south()).is(net.minecraft.world.level.block.Blocks.COBBLESTONE),
+                    "Crouch-click on the terminal must not place cobblestone");
+            helper.assertValueEqual(cobbleLeft(nullStack, level), 1, "19 cobblestone go into the network, 1 is kept");
+            helper.succeed();
+        });
+    }
+
+    /** An ME Chest with a cell takes a crouch-click only while powered; unpowered it refuses and places nothing. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void crouch_click_on_an_unpowered_me_chest_refuses(GameTestHelper helper) throws ReflectiveOperationException {
+        if (!ae2Has("chest")) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 2.0D, 4.5D)));
+        var chest = new net.minecraft.core.BlockPos(2, 1, 2);
+        var cell = chest.east();
+        clearSpots(helper, chest, cell);
+        placeOnFloor(player, helper, "chest", chest);
+        var absChest = helper.absolutePos(chest);
+        Object chestEntity = level.getBlockEntity(absChest);
+        helper.assertTrue(chestEntity != null, "The ME Chest is placed, found " + level.getBlockState(absChest));
+        Object internal = chestEntity.getClass().getMethod("getInternalInventory").invoke(chestEntity);
+        Object left = appeng.api.inventories.InternalInventory.class.getMethod("insertItem", int.class, ItemStack.class, boolean.class)
+                .invoke(internal, 1, new ItemStack(ae2Item("item_storage_cell_1k")), false);
+        helper.assertTrue(((ItemStack) left).isEmpty(), "The 1k cell goes into the ME Chest");
+        var hit = net.minecraft.world.phys.Vec3.atCenterOf(absChest).add(0, 0, 0.5D);
+
+        helper.runAfterDelay(20, () -> {
+            ItemStack nullStack = crouchClickWithCobble(player, level, absChest, hit);
+            helper.assertFalse(level.getBlockState(absChest.south()).is(net.minecraft.world.level.block.Blocks.COBBLESTONE), "No cobblestone is placed");
+            helper.assertValueEqual(cobbleLeft(nullStack, level), 20, "An unpowered ME Chest takes nothing");
+
+            placeOnFloor(player, helper, "creative_energy_cell", cell);
+            helper.runAfterDelay(40, () -> {
+                ItemStack powered = crouchClickWithCobble(player, level, absChest, hit);
+                helper.assertValueEqual(cobbleLeft(powered, level), 1, "A powered ME Chest takes 19 and the Null keeps 1");
+                helper.succeed();
+            });
+        });
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void shift_right_click_on_an_ae2_cable_places_the_nulls_block(GameTestHelper helper) {
         var cableId = new net.minecraft.resources.ResourceLocation("ae2", "fluix_glass_cable");
