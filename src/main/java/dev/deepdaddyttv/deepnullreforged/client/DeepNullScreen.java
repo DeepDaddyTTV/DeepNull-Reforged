@@ -133,8 +133,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private final Set<Integer> shiftQuickMovedSlots = new HashSet<>();
     private boolean infoPanelOpen;
     private boolean stoneworksPanelOpen;
-    private EditBox stoneworksAmountBox;
-    private EditBox customExtractionBox;
+    private FilteredEditBox stoneworksAmountBox;
+    private FilteredEditBox customExtractionBox;
     private boolean tertiaryClickCaptured;
     private int customExtractionSlot = -1;
     private int customExtractionAnchorX;
@@ -172,7 +172,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         latchedReorderSlot = -1;
         clearShiftQuickMoveState();
 
-        stoneworksAmountBox = addWidget(new EditBox(
+        stoneworksAmountBox = addWidget(new FilteredEditBox(
                 font,
                 0,
                 0,
@@ -187,7 +187,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         stoneworksAmountBox.setFilter(value -> value.chars().allMatch(Character::isDigit));
         stoneworksAmountBox.setResponder(this::onStoneworksAmountChanged);
 
-        customExtractionBox = addWidget(new EditBox(
+        customExtractionBox = addWidget(new FilteredEditBox(
                 font,
                 0,
                 0,
