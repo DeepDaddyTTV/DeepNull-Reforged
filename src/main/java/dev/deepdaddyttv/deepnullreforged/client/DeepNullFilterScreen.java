@@ -44,10 +44,10 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
     public DeepNullFilterScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, imageWidthFor(menu), menu.getLayout().height(FILTER_ROWS));
         this.playerInventory = playerInventory;
-        this.theme = ThemeSwitch.themeFor(menu.getLayout());
+        this.theme = ThemeSwitch.themeFor(menu.getLayout(), menu.getTier());
         this.integratedEnergyGui = menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade();
         this.backgroundTexture = integratedEnergyGui ? ENERGY_BACKGROUND_TEXTURE : BACKGROUND_TEXTURE;
-        if (theme.isLegacy()) {
+        if (menu.getLayout().isLegacy()) {
             this.inventoryLabelX = integratedEnergyGui ? ENERGY_LABEL_X : 7;
             this.inventoryLabelY = this.imageHeight - 103;
         } else {
@@ -92,6 +92,7 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
             renderEnergyFill(graphics);
         } else {
             theme.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
+            ThemedParts.circuitHeader(graphics, theme, leftPos, topPos, imageWidth, leftPos + titleLabelX + font.width(Component.translatable(isAutoSmeltView() ? "dn.auto_smelt_filter_screen.desc" : "dn.filter_screen.desc")));
             for (Slot slot : menu.slots) {
                 theme.slot(graphics, leftPos + slot.x, topPos + slot.y);
             }
@@ -238,6 +239,9 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
     private Rect2i energyWellBounds() {
         int top = topPos + menu.getLayout().storageY() - 1;
         int bottom = topPos + menu.getLayout().hotbarY(FILTER_ROWS) + 17;
+        if (menu.getLayout().isLegacy()) {
+            return new Rect2i(leftPos + 6, top, 48, bottom - top);
+        }
         return new Rect2i(leftPos + 8, top, 18, bottom - top);
     }
 

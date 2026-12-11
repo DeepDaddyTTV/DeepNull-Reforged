@@ -163,11 +163,12 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     public DeepNullScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, imageWidthFor(menu), imageHeightFor(menu));
-        this.theme = ThemeSwitch.themeFor(menu.getLayout());
+        this.theme = ThemeSwitch.themeFor(menu.getLayout(), menu.getTier());
+        this.shortcutController.setTheme(theme, menu.getTier());
         this.integratedEnergyGui = menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade();
         this.baseImageWidth = menu.getLayout().width(integratedEnergyGui);
         this.backgroundTexture = integratedEnergyGui ? integratedEnergyTexture(menu) : menu.getTier().guiTexture();
-        if (theme.isLegacy()) {
+        if (menu.getLayout().isLegacy()) {
             this.inventoryLabelX = integratedEnergyGui ? INTEGRATED_LAYOUT_LABEL_X : 7;
             this.inventoryLabelY = this.imageHeight - 103;
         } else {
@@ -241,6 +242,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         } else {
             renderIconButtons(graphics);
             theme.panel(graphics, leftPos, topPos, baseImageWidth, imageHeight);
+            ThemedParts.circuitHeader(graphics, theme, leftPos, topPos, baseImageWidth, leftPos + titleLabelX + drawnTitleWidth());
             for (Slot slot : menu.slots) {
                 theme.slot(graphics, leftPos + slot.x, topPos + slot.y);
             }
@@ -1035,6 +1037,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         var layout = menu.getLayout();
         int top = topPos + layout.storageY() - 1;
         int bottom = topPos + layout.hotbarY(menu.getTier().rows()) + 17;
+        if (layout.isLegacy()) {
+            // Legacy Reimagined keeps the legacy screen's wide energy column.
+            return new Rect2i(leftPos + 6, top, 48, bottom - top);
+        }
         return new Rect2i(leftPos + 8, top, 18, bottom - top);
     }
 

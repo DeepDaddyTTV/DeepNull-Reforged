@@ -5,8 +5,8 @@ import dev.deepdaddyttv.deepnullreforged.UiTheme;
 import java.util.function.Supplier;
 
 /**
- * Where a Null screen puts its slots. The legacy theme spaces slots 21 px apart; the vanilla themes use 18 px like a
- * chest. Slot positions only matter on the client, so a menu built on the server always uses {@link #LEGACY}.
+ * Where a Null screen puts its slots. Legacy and Legacy Reimagined space slots 21 px apart; the other themes use 18 px
+ * like a chest. Slot positions only matter on the client, so a menu built on the server always uses {@link #LEGACY}.
  *
  * @param pitch            distance between neighbouring slots
  * @param storageX         x of the first storage and inventory slot
@@ -35,7 +35,7 @@ public record NullLayout(
     private static volatile Supplier<UiTheme> clientTheme = () -> UiTheme.LEGACY;
 
     public static NullLayout of(UiTheme theme) {
-        return theme == UiTheme.LEGACY ? LEGACY : VANILLA;
+        return theme.usesLegacyLayout() ? LEGACY : VANILLA;
     }
 
     /** Set once by the client so menus decoded from the network are laid out for the chosen theme. */

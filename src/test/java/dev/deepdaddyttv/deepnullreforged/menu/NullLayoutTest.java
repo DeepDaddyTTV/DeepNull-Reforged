@@ -42,12 +42,22 @@ class NullLayoutTest {
         assertSame(NullLayout.LEGACY, NullLayout.of(UiTheme.LEGACY));
         assertSame(NullLayout.VANILLA, NullLayout.of(UiTheme.VANILLA));
         assertSame(NullLayout.VANILLA, NullLayout.of(UiTheme.VANILLA_DARK));
+        assertSame(NullLayout.VANILLA, NullLayout.of(UiTheme.MODERN));
+        assertSame(NullLayout.VANILLA, NullLayout.of(UiTheme.VANILLA_RAIL));
     }
 
     @Test
-    void themeButtonCyclesThroughAllThree() {
-        assertEquals(UiTheme.VANILLA, UiTheme.LEGACY.next());
+    void reimaginedKeepsTheLegacyLayout() {
+        assertSame(NullLayout.LEGACY, NullLayout.of(UiTheme.REIMAGINED));
+    }
+
+    @Test
+    void themeButtonCyclesThroughEveryTheme() {
+        assertEquals(UiTheme.LEGACY, UiTheme.REIMAGINED.next());
+        assertEquals(UiTheme.MODERN, UiTheme.LEGACY.next());
+        assertEquals(UiTheme.VANILLA, UiTheme.MODERN.next());
         assertEquals(UiTheme.VANILLA_DARK, UiTheme.VANILLA.next());
-        assertEquals(UiTheme.LEGACY, UiTheme.VANILLA_DARK.next());
+        assertEquals(UiTheme.VANILLA_RAIL, UiTheme.VANILLA_DARK.next());
+        assertEquals(UiTheme.REIMAGINED, UiTheme.VANILLA_RAIL.next());
     }
 }

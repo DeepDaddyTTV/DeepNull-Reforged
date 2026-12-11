@@ -31,6 +31,11 @@ public final class ThemeSwitch {
         return layout.isLegacy() ? NullTheme.LEGACY : NullTheme.VANILLA;
     }
 
+    /** {@link #themeFor(NullLayout)} in the tier's colours (Legacy Reimagined tints slots and lines per tier). */
+    public static NullTheme themeFor(NullLayout layout, dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier tier) {
+        return themeFor(layout).forTier(tier);
+    }
+
     public static void renderButton(GuiGraphicsExtractor graphics, NullTheme theme, int railX, int y) {
         if (theme.isLegacy()) {
             graphics.blit(RenderPipelines.GUI_TEXTURED, LEGACY_BUTTON, railX, y, 0.0F, 0.0F,

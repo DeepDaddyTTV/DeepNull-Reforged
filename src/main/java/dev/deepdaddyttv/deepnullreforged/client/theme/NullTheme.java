@@ -3,6 +3,7 @@ package dev.deepdaddyttv.deepnullreforged.client.theme;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.UiTheme;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.menu.NullLayout;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -10,8 +11,9 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Everything a DeepNull screen needs to know about the chosen look: the slot layout, the sprites and the text colours.
- * The legacy theme keeps drawing the original baked textures; the vanilla and vanilla dark themes draw nine-slice
- * sprites from {@code textures/gui/sprites/theme/<theme>/}, which resource packs can replace.
+ * The legacy theme keeps drawing the original baked textures; every other theme draws nine-slice sprites from
+ * {@code textures/gui/sprites/theme/<folder>/}, which resource packs can replace. Legacy Reimagined keeps the legacy
+ * layout and has one sprite folder per tier ({@code reimagined_<tier>}), so its slots and lines take the tier colour.
  */
 public final class NullTheme {
     public static final NullTheme LEGACY = new NullTheme(UiTheme.LEGACY, "legacy",
@@ -20,6 +22,19 @@ public final class NullTheme {
             0xFF404040, 0xFF404040, 0xFF404040, 0xFF555555, 0xFF707070);
     public static final NullTheme VANILLA_DARK = new NullTheme(UiTheme.VANILLA_DARK, "vanilla_dark",
             0xFFAAAAAA, 0xFFAAAAAA, 0xFFCCCCCC, 0xFFAAAAAA, 0xFF888888);
+    public static final NullTheme MODERN = new NullTheme(UiTheme.MODERN, "modern",
+            0xFFE6F7F9, 0xFFB8C7D0, 0xFFC9D0DB, 0xFF7F8C99, 0xFF5F6B77);
+    public static final NullTheme VANILLA_RAIL = new NullTheme(UiTheme.VANILLA_RAIL, "vanilla_rail",
+            0xFFF0F0F0, 0xFFE0E0E0, 0xFFD8D8D8, 0xFFA8A8A8, 0xFF888888);
+    private static final java.util.Map<DeepNullTier, NullTheme> REIMAGINED_BY_TIER = new java.util.EnumMap<>(DeepNullTier.class);
+    static {
+        for (DeepNullTier tier : DeepNullTier.values()) {
+            REIMAGINED_BY_TIER.put(tier, new NullTheme(UiTheme.REIMAGINED, "reimagined_" + tier.name().toLowerCase(java.util.Locale.ROOT),
+                    0xFFF2F4F7, 0xFFD0D6DE, 0xFFC9D0DB, 0xFF8E99A6, 0xFF6E7884));
+        }
+    }
+    /** Legacy Reimagined in the gold colours; screens switch to their own tier with {@link #forTier}. */
+    public static final NullTheme REIMAGINED = REIMAGINED_BY_TIER.get(DeepNullTier.GOLD);
 
     /** Rail tabs: legacy buttons are 13x19 and sit 1 px into the panel; themed tabs are 22x20 with 18 px showing. */
     public static final int LEGACY_RAIL_WIDTH = 13;
@@ -53,10 +68,35 @@ public final class NullTheme {
 
     public static NullTheme of(UiTheme theme) {
         return switch (theme) {
+            case REIMAGINED -> REIMAGINED;
             case LEGACY -> LEGACY;
+            case MODERN -> MODERN;
             case VANILLA -> VANILLA;
             case VANILLA_DARK -> VANILLA_DARK;
+            case VANILLA_RAIL -> VANILLA_RAIL;
         };
+    }
+
+    /** This theme in a tier's colours. Only Legacy Reimagined changes; every other theme returns itself. */
+    public NullTheme forTier(DeepNullTier tier) {
+        return theme == UiTheme.REIMAGINED && tier != null ? REIMAGINED_BY_TIER.get(tier) : this;
+    }
+
+    public boolean isReimagined() {
+        return theme == UiTheme.REIMAGINED;
+    }
+
+    /** The tier this theme's colours come from, for Legacy Reimagined; null for the other themes. */
+    public DeepNullTier tier() {
+        if (!isReimagined()) {
+            return null;
+        }
+        for (var entry : REIMAGINED_BY_TIER.entrySet()) {
+            if (entry.getValue() == this) {
+                return entry.getKey();
+            }
+        }
+        return DeepNullTier.GOLD;
     }
 
     public UiTheme theme() {
@@ -67,8 +107,9 @@ public final class NullTheme {
         return theme == UiTheme.LEGACY;
     }
 
+    /** Every theme except the light Vanilla one draws light text on a dark panel. */
     public boolean isDark() {
-        return theme == UiTheme.VANILLA_DARK;
+        return theme != UiTheme.VANILLA;
     }
 
     public NullLayout layout() {
@@ -105,7 +146,7 @@ public final class NullTheme {
      * The vanilla themes keep strongly coloured text and map the light greys of the legacy panels to readable greys.
      */
     public int text(int legacyColor) {
-        if (isLegacy()) {
+        if (isLegacy() || isReimagined()) {
             return legacyColor;
         }
         int r = (legacyColor >> 16) & 0xFF;
@@ -229,6 +270,42 @@ public final class NullTheme {
         public int height() {
             return height;
         }
+    }
+
+    /**
+     * Legacy Reimagined's line colour for a tier: the slot outline colour (the tier colour mixed 55% over the panel's
+     * dark grey), shared by the circuit header so it reads as one piece with the slots.
+     */
+    public int accentColor() {
+        DeepNullTier tier = tier();
+        int rgb = switch (tier == null ? DeepNullTier.GOLD : tier) {
+            case REDSTONE -> 0xA60808;
+            case LAPIS -> 0x0852A6;
+            case IRON -> 0x8C8B8B;
+            case GOLD -> 0xB4AA07;
+            case DIAMOND -> 0x0EEDF0;
+            case EMERALD -> 0x0EF088;
+            case CREATIVE -> 0xB50EF0;
+        };
+        int r = mix(30, (rgb >> 16) & 0xFF);
+        int g = mix(32, (rgb >> 8) & 0xFF);
+        int b = mix(36, rgb & 0xFF);
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
+    /** The flat fill colour inside this theme's panel sprite, for drawing over a panel edge. */
+    public int panelFillColor() {
+        return switch (theme) {
+            case VANILLA -> 0xFFC6C6C6;
+            case MODERN -> 0xFF1B2026;
+            case VANILLA_RAIL -> 0xFF484848;
+            case REIMAGINED -> 0xFF26282D;
+            default -> 0xFF4F4F4F;
+        };
+    }
+
+    private static int mix(int base, int color) {
+        return Math.round(base + (color - base) * 0.55F);
     }
 
     /** Energy fill tint per tier for the vanilla themes (the legacy textures carry their own colour). */

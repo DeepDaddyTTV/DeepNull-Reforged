@@ -50,7 +50,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
         super(menu, inventory, title, ControllerMenu.WIDTH, ControllerMenu.HEIGHT);
         NullTheme current = NullTheme.current();
         // The legacy theme has baked textures for the older screens only; this screen draws with the dark sprites.
-        this.theme = current.isLegacy() ? NullTheme.VANILLA_DARK : current;
+        this.theme = current.isLegacy() ? NullTheme.VANILLA_DARK : current.forTier(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.DIAMOND);
         this.titleLabelX = 8;
         this.titleLabelY = 6;
         this.inventoryLabelX = ControllerMenu.INVENTORY_X;
@@ -80,6 +80,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         scroll = Mth.clamp(scroll, 0, maxScroll());
         theme.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
+        dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts.circuitHeader(graphics, theme, leftPos, topPos, imageWidth, leftPos + titleLabelX + font.width(title));
         for (Slot slot : menu.slots) {
             theme.slot(graphics, leftPos + slot.x, topPos + slot.y);
         }
