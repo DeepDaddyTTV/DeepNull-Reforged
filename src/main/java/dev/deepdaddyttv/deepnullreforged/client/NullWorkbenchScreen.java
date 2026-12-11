@@ -155,18 +155,18 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         glassColorBox.setTextColor(theme.text(0xFFFFFFFF));
         glassColorBox.setTextColorUneditable(theme.text(0xFFFFFFFF));
 
-        backupButton = addRenderableWidget(Button.builder(Component.translatable("container.deepnullreforged.null_workbench.backup"), button -> {
+        backupButton = addRenderableWidget(new ThemedButton(leftPos + SYNC_BACKUP_BUTTON_X, topPos + SYNC_BACKUP_BUTTON_Y, SYNC_BACKUP_BUTTON_WIDTH, SYNC_BACKUP_BUTTON_HEIGHT, Component.translatable("container.deepnullreforged.null_workbench.backup"), button -> {
             if (minecraft != null && minecraft.gameMode != null) {
                 minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
                         menu.holdsCardToCopy() ? NullWorkbenchMenu.BUTTON_COPY_CARD : NullWorkbenchMenu.BUTTON_BACKUP);
             }
-        }).bounds(leftPos + SYNC_BACKUP_BUTTON_X, topPos + SYNC_BACKUP_BUTTON_Y, SYNC_BACKUP_BUTTON_WIDTH, SYNC_BACKUP_BUTTON_HEIGHT).build());
+        }, () -> theme));
 
-        restoreButton = addRenderableWidget(Button.builder(Component.translatable("container.deepnullreforged.null_workbench.restore"), button -> {
+        restoreButton = addRenderableWidget(new ThemedButton(leftPos + SYNC_RESTORE_BUTTON_X, topPos + SYNC_RESTORE_BUTTON_Y, SYNC_RESTORE_BUTTON_WIDTH, SYNC_RESTORE_BUTTON_HEIGHT, Component.translatable("container.deepnullreforged.null_workbench.restore"), button -> {
             if (minecraft != null && minecraft.gameMode != null) {
                 minecraft.gameMode.handleInventoryButtonClick(menu.containerId, NullWorkbenchMenu.BUTTON_RESTORE);
             }
-        }).bounds(leftPos + SYNC_RESTORE_BUTTON_X, topPos + SYNC_RESTORE_BUTTON_Y, SYNC_RESTORE_BUTTON_WIDTH, SYNC_RESTORE_BUTTON_HEIGHT).build());
+        }, () -> theme));
 
         refreshStyleFields();
         updateStyleControlPositions();
@@ -387,7 +387,10 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         }
         theme.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
         // The active tab is drawn over the panel's top edge so the two read as one piece.
-        theme.panel(graphics, tabX(activeTab.ordinal()), tabY(), TAB_WIDTH, TAB_HEIGHT + 4);
+        // Drawn taller and cut off inside the panel, so the tab has no bottom edge or shadow of its own.
+        graphics.enableScissor(tabX(activeTab.ordinal()), tabY(), tabX(activeTab.ordinal()) + TAB_WIDTH, topPos + 4);
+        theme.panel(graphics, tabX(activeTab.ordinal()), tabY(), TAB_WIDTH, TAB_HEIGHT + 24);
+        graphics.disableScissor();
         graphics.fill(tabX(activeTab.ordinal()) + 3, topPos, tabX(activeTab.ordinal()) + TAB_WIDTH - 3, topPos + 4, panelFillColor());
         ThemedParts.circuitHeader(graphics, theme, leftPos, topPos, imageWidth, leftPos + titleLabelX + font.width(title));
         for (Slot slot : menu.slots) {

@@ -347,6 +347,8 @@
   "upgrade.fuzzy_upgrade.tiers": "Available on %s",
   "upgrade.fuzzy_upgrade.installed": "Fuzzy settings",
   "dn.fuzzy.title": "Fuzzy",
+  "dn.stoneworks.title": "Stoneworks",
+  "dn.stone_generator.title": "Stone Generator",
   "dn.fuzzy.no_slot": "Click a slot that holds an item to set it up.",
   "dn.fuzzy.slot": "Slot %s",
   "dn.fuzzy.components": "Components: %s",

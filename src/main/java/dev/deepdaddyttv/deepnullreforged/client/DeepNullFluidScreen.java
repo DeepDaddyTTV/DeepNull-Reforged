@@ -131,6 +131,19 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     @Override
+    protected void init() {
+        super.init();
+        if (menu.getControllerPos() != null) {
+            // Opened through a Null Controller: a Back button under the panel returns to its list.
+            int backWidth = 60;
+            addRenderableWidget(new ThemedButton(leftPos + (imageWidth - backWidth) / 2, Math.min(height - 16, topPos + imageHeight + 2), backWidth, 14,
+                    Component.translatable("screen.deepnullreforged.controller.back"),
+                    button -> ClientPacketDistributor.sendToServer(new dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerBackPayload()),
+                    () -> theme));
+        }
+    }
+
+    @Override
     public void containerTick() {
         super.containerTick();
         if (pendingClearTank >= 0
@@ -193,7 +206,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             renderInfoPanel(graphics);
         } else if (stonePanelOpen) {
             graphics.nextStratum();
-            renderStoneGeneratorPanel(graphics);
+            renderStoneGeneratorPanel(graphics, mouseX, mouseY);
         }
         graphics.nextStratum();
         shortcutAnimations.render(graphics, font);
@@ -279,7 +292,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             ThemeSwitch.cycle(menu);
             return true;
         }
-        if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), topPos + 38, theme.railWidth(), theme.railHeight())) {
+        if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), railTop(), theme.railWidth(), theme.railHeight())) {
             cancelAllPendingActions();
             infoPanelOpen = !infoPanelOpen;
             infoScroll.reset();
@@ -288,19 +301,19 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             }
             return true;
         }
-        if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), topPos + 59, theme.railWidth(), theme.railHeight())) {
+        if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), railTop() + 21, theme.railWidth(), theme.railHeight())) {
             cancelAllPendingActions();
             toggleTransferOutputMode();
             return true;
         }
-        if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), topPos + 80, theme.railWidth(), theme.railHeight())) {
+        if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), railTop() + 42, theme.railWidth(), theme.railHeight())) {
             cancelAllPendingActions();
             ClientPacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.UPGRADES.ordinal()));
             return true;
         }
         if (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR)
                 && ClientModEvents.isPrimaryGuiButton(event.button())
-                && isWithin(event.x(), event.y(), infoButtonX(), topPos + 101, theme.railWidth(), theme.railHeight())) {
+                && isWithin(event.x(), event.y(), infoButtonX(), railTop() + 63, theme.railWidth(), theme.railHeight())) {
             cancelAllPendingActions();
             stonePanelOpen = !stonePanelOpen;
             if (stonePanelOpen) {
@@ -309,6 +322,11 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             return true;
         }
 
+        if (stonePanelOpen && ClientModEvents.isPrimaryGuiButton(event.button())
+                && isWithin(event.x(), event.y(), infoPanelX() + INFO_TAB_WIDTH - ThemedParts.CLOSE_SIZE - 8, topPos + 4 + 11, ThemedParts.CLOSE_SIZE, ThemedParts.CLOSE_SIZE)) {
+            stonePanelOpen = false;
+            return true;
+        }
         if (stonePanelOpen && ClientModEvents.isPrimaryGuiButton(event.button())) {
             StoneGeneratorVariant clickedVariant = stoneVariantAt(event.x(), event.y());
             if (clickedVariant != null) {
@@ -753,23 +771,23 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     private void renderSideButtons(GuiGraphicsExtractor graphics) {
         if (!theme.isLegacy()) {
             int x = infoButtonX();
-            theme.railTab(graphics, x, topPos + 38, NullTheme.RailGlyph.INFO);
-            theme.railTab(graphics, x, topPos + 59, menu.getDankInventory().getTransferOutputMode().isLocked()
+            theme.railTab(graphics, x, railTop(), NullTheme.RailGlyph.INFO);
+            theme.railTab(graphics, x, railTop() + 21, menu.getDankInventory().getTransferOutputMode().isLocked()
                     ? NullTheme.RailGlyph.LOCK_ON : NullTheme.RailGlyph.LOCK_OFF);
-            theme.railTab(graphics, x, topPos + 80, NullTheme.RailGlyph.UPGRADE);
+            theme.railTab(graphics, x, railTop() + 42, NullTheme.RailGlyph.UPGRADE);
             if (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR)) {
-                theme.railTab(graphics, x, topPos + 101, NullTheme.RailGlyph.STONE_GENERATOR);
+                theme.railTab(graphics, x, railTop() + 63, NullTheme.RailGlyph.STONE_GENERATOR);
             }
             ThemeSwitch.renderButton(graphics, theme, x, themeButtonY());
             return;
         }
         ThemeSwitch.renderButton(graphics, theme, infoButtonX(), themeButtonY());
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INFO_BUTTON_TEXTURE, infoButtonX(), topPos + 38, TAB_BUTTON_U, INFO_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, INFO_BUTTON_TEXTURE, infoButtonX(), railTop(), TAB_BUTTON_U, INFO_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
         graphics.blit(
                 RenderPipelines.GUI_TEXTURED,
                 menu.getDankInventory().getTransferOutputMode().isLocked() ? LOCK_BUTTON_ON_TEXTURE : LOCK_BUTTON_OFF_TEXTURE,
                 infoButtonX(),
-                topPos + 59,
+                railTop() + 21,
                 TAB_BUTTON_U,
                 LOCK_BUTTON_V,
                 TAB_BUTTON_WIDTH,
@@ -777,23 +795,23 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
                 256,
                 256
         );
-        graphics.blit(RenderPipelines.GUI_TEXTURED, UPGRADE_BUTTON_TEXTURE, infoButtonX(), topPos + 80, TAB_BUTTON_U, UPGRADE_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, UPGRADE_BUTTON_TEXTURE, infoButtonX(), railTop() + 42, TAB_BUTTON_U, UPGRADE_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
         if (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR)) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, STONE_BUTTON_TEXTURE, infoButtonX(), topPos + 101, TAB_BUTTON_U, STONE_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, STONE_BUTTON_TEXTURE, infoButtonX(), railTop() + 63, TAB_BUTTON_U, STONE_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
         }
     }
 
     private void renderSideButtonTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (isWithin(mouseX, mouseY, infoButtonX(), themeButtonY(), theme.railWidth(), theme.railHeight())) {
             graphics.setTooltipForNextFrame(font, ThemeSwitch.tooltip(theme), mouseX, mouseY);
-        } else if (isWithin(mouseX, mouseY, infoButtonX(), topPos + 38, theme.railWidth(), theme.railHeight())) {
+        } else if (isWithin(mouseX, mouseY, infoButtonX(), railTop(), theme.railWidth(), theme.railHeight())) {
             graphics.setTooltipForNextFrame(font, Component.translatable("dn.info.desc"), mouseX, mouseY);
-        } else if (isWithin(mouseX, mouseY, infoButtonX(), topPos + 59, theme.railWidth(), theme.railHeight())) {
+        } else if (isWithin(mouseX, mouseY, infoButtonX(), railTop() + 21, theme.railWidth(), theme.railHeight())) {
             graphics.setTooltipForNextFrame(font, transferLockLabel(), mouseX, mouseY);
-        } else if (isWithin(mouseX, mouseY, infoButtonX(), topPos + 80, theme.railWidth(), theme.railHeight())) {
+        } else if (isWithin(mouseX, mouseY, infoButtonX(), railTop() + 42, theme.railWidth(), theme.railHeight())) {
             graphics.setTooltipForNextFrame(font, Component.translatable("dn.upgrades_screen.desc"), mouseX, mouseY);
         } else if (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR)
-                && isWithin(mouseX, mouseY, infoButtonX(), topPos + 101, theme.railWidth(), theme.railHeight())) {
+                && isWithin(mouseX, mouseY, infoButtonX(), railTop() + 63, theme.railWidth(), theme.railHeight())) {
             graphics.setTooltipForNextFrame(font, Component.translatable("upgrade.stone_generator_upgrade.installed"), mouseX, mouseY);
         }
     }
@@ -852,14 +870,17 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         return drawWrapped(graphics, Component.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, theme.text(0xFF99A5B5));
     }
 
-    private void renderStoneGeneratorPanel(GuiGraphicsExtractor graphics) {
+    private void renderStoneGeneratorPanel(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         int panelX = infoPanelX();
         int panelY = topPos + 4;
         int textX = panelX + 14;
         int lineY = panelY + 12;
 
         ThemedParts.sidePanel(graphics, theme, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_WIDTH);
-        graphics.text(font, Component.translatable("upgrade.stone_generator_upgrade.installed"), textX, lineY, theme.titleColor(), false);
+        graphics.text(font, Component.translatable("dn.stone_generator.title"), textX, lineY, theme.titleColor(), false);
+        int closeX = panelX + INFO_TAB_WIDTH - ThemedParts.CLOSE_SIZE - 8;
+        ThemedParts.closeButton(graphics, theme, closeX, panelY + 11,
+                isWithin(mouseX, mouseY, closeX, panelY + 11, ThemedParts.CLOSE_SIZE, ThemedParts.CLOSE_SIZE));
         graphics.text(font, Component.translatable("dn.stone_generator_select.desc"), textX, panelY + STONE_PANEL_LABEL_Y, theme.text(0xFFC9D0DB), false);
 
         StoneGeneratorVariant selected = menu.getStoneGeneratorVariant();
@@ -917,8 +938,19 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         return theme.isLegacy() ? TAB_BUTTON_WIDTH : infoButtonX() + theme.railWidth() + 1 - leftPos - imageWidth;
     }
 
+    /**
+     * Top of the side tab column: 38 px down, or centred on the panel when the column would run past its bottom
+     * (short Nulls with many tabs).
+     */
+    private int railTop() {
+        int tabs = 3 + (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR) ? 1 : 0) + 1;
+        int column = (tabs - 1) * 21 + theme.railHeight();
+        int offset = 38 + column > imageHeight - 3 ? (imageHeight - column) / 2 : 38;
+        return topPos + offset;
+    }
+
     private int themeButtonY() {
-        return topPos + (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR) ? 122 : 101);
+        return railTop() + (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR) ? 84 : 63);
     }
 
     private int infoPanelX() {
@@ -931,7 +963,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
 
     /** The column of side tabs on the screen's right edge. */
     public Rect2i getSideTabArea() {
-        return new Rect2i(infoButtonX(), topPos + 38, theme.railWidth(), themeButtonY() + theme.railHeight() - (topPos + 38));
+        return new Rect2i(infoButtonX(), railTop(), theme.railWidth(), themeButtonY() + theme.railHeight() - (railTop()));
     }
 
     /**

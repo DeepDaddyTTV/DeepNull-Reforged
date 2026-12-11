@@ -80,4 +80,26 @@ public final class ThemedParts {
         graphics.fill(x - 1, y - 1, x + 2, y + 2, color);
         graphics.fill(x, y, x + 1, y + 1, 0xFF202226);
     }
+
+    /** A button in the theme's own style with its label centred, for buttons the screens draw themselves. */
+    public static void button(GuiGraphicsExtractor graphics, NullTheme theme, net.minecraft.client.gui.Font font,
+                              int x, int y, int width, int height, String label, boolean hovered, boolean active) {
+        theme.button(graphics, x, y, width, height, hovered, active);
+        String text = font.width(label) > width - 6 ? font.plainSubstrByWidth(label, width - 6) : label;
+        dev.deepdaddyttv.deepnullreforged.UiTheme t = theme.theme();
+        boolean shadow = t != dev.deepdaddyttv.deepnullreforged.UiTheme.MODERN && t != dev.deepdaddyttv.deepnullreforged.UiTheme.REIMAGINED;
+        graphics.text(font, text, x + (width - font.width(text) + 1) / 2, y + (height - 7) / 2, theme.buttonTextColor(active), shadow);
+    }
+
+    public static final int CLOSE_SIZE = 9;
+
+    /** A small close box with an X, for side popups. {@code x, y} is its top-left corner. */
+    public static void closeButton(GuiGraphicsExtractor graphics, NullTheme theme, int x, int y, boolean hovered) {
+        theme.button(graphics, x, y, CLOSE_SIZE, CLOSE_SIZE, hovered, true);
+        int color = hovered ? 0xFFFF6B6B : theme.buttonTextColor(true);
+        for (int i = 0; i < 5; i++) {
+            graphics.fill(x + 2 + i, y + 2 + i, x + 3 + i, y + 3 + i, color);
+            graphics.fill(x + 6 - i, y + 2 + i, x + 7 - i, y + 3 + i, color);
+        }
+    }
 }

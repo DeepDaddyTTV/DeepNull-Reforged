@@ -187,12 +187,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         if (menu.getControllerPos() != null) {
             // Opened through a Null Controller: a Back button under the panel returns to its list.
             int backWidth = 60;
-            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(
-                    Component.translatable("screen.deepnullreforged.controller.back"),
-                    button -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
-                            new dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerBackPayload()))
-                    .bounds(leftPos + (imageWidth - backWidth) / 2, Math.min(height - 16, topPos + imageHeight + 2), backWidth, 14)
-                    .build());
+            addRenderableWidget(new ThemedButton(leftPos + (imageWidth - backWidth) / 2, Math.min(height - 16, topPos + imageHeight + 2), backWidth, 14, Component.translatable("screen.deepnullreforged.controller.back"), button -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
+                            new dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerBackPayload()), () -> theme));
         }
 
         stoneworksAmountBox = addWidget(new EditBox(
@@ -272,7 +268,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             renderFuzzyPanel(graphics, mouseX, mouseY);
         } else if (stoneworksPanelOpen) {
             graphics.nextStratum();
-            renderStoneworksPanel(graphics);
+            renderStoneworksPanel(graphics, mouseX, mouseY);
             // Drawn by hand after the panel; as a normal widget the panel was drawn over its text.
             if (stoneworksAmountBox != null && stoneworksAmountBox.visible) {
                 graphics.nextStratum();
@@ -396,6 +392,18 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             clearPendingClear();
         }
         if (handleIconButtonClick(event)) {
+            return true;
+        }
+        if ((fuzzyPanelOpen || stoneworksPanelOpen) && ClientModEvents.isPrimaryGuiButton(event.button())
+                && isWithin(event.x(), event.y(), popupCloseX(), popupCloseY(), ThemedParts.CLOSE_SIZE, ThemedParts.CLOSE_SIZE)) {
+            fuzzyPanelOpen = false;
+            if (stoneworksPanelOpen) {
+                stoneworksPanelOpen = false;
+                if (stoneworksAmountBox != null) {
+                    stoneworksAmountBox.setFocused(false);
+                }
+                updateStoneworksAmountBox();
+            }
             return true;
         }
         if (fuzzyPanelOpen && handleFuzzyPanelClick(event)) {
@@ -962,17 +970,17 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private void renderIconButtons(GuiGraphicsExtractor graphics) {
         int x = railX();
         boolean locked = menu.getDankInventory().getTransferOutputMode().isLocked();
-        renderIconButton(graphics, INFO_BUTTON_TEXTURE, x, topPos + 38, INFO_BUTTON_V, NullTheme.RailGlyph.INFO);
-        renderIconButton(graphics, locked ? LOCK_BUTTON_ON_TEXTURE : LOCK_BUTTON_OFF_TEXTURE, x, topPos + 59, LOCK_BUTTON_V,
+        renderIconButton(graphics, INFO_BUTTON_TEXTURE, x, railTop(), INFO_BUTTON_V, NullTheme.RailGlyph.INFO);
+        renderIconButton(graphics, locked ? LOCK_BUTTON_ON_TEXTURE : LOCK_BUTTON_OFF_TEXTURE, x, railTop() + 21, LOCK_BUTTON_V,
                 locked ? NullTheme.RailGlyph.LOCK_ON : NullTheme.RailGlyph.LOCK_OFF);
-        renderIconButton(graphics, UPGRADE_BUTTON_TEXTURE, x, topPos + 80, UPGRADE_BUTTON_V, NullTheme.RailGlyph.UPGRADE);
+        renderIconButton(graphics, UPGRADE_BUTTON_TEXTURE, x, railTop() + 42, UPGRADE_BUTTON_V, NullTheme.RailGlyph.UPGRADE);
         if (menu.hasEnergyUpgrade()) {
             boolean charging = menu.isChargingEnabledDisplayed();
             renderIconButton(
                     graphics,
                     charging ? CHARGING_BUTTON_ON_TEXTURE : CHARGING_BUTTON_OFF_TEXTURE,
                     x,
-                    topPos + 101,
+                    railTop() + 63,
                     CHARGING_BUTTON_V,
                     charging ? NullTheme.RailGlyph.CHARGING_ON : NullTheme.RailGlyph.CHARGING_OFF
             );
@@ -1017,6 +1025,17 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     /** The change-theme button sits below the last rail tab. */
+    /**
+     * Top of the side tab column: 38 px down, or centred on the panel when the column would run past its bottom
+     * (short Nulls with many tabs).
+     */
+    private int railTop() {
+        int tabs = 3 + (menu.hasEnergyUpgrade() ? 1 : 0) + (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS) ? 1 : 0) + (menu.hasUpgrade(DeepNullUpgradeType.FUZZY) ? 1 : 0) + 1;
+        int column = (tabs - 1) * 21 + railH();
+        int offset = 38 + column > imageHeight - 3 ? (imageHeight - column) / 2 : 38;
+        return topPos + offset;
+    }
+
     private int themeButtonY() {
         if (menu.hasUpgrade(DeepNullUpgradeType.FUZZY)) {
             return fuzzyButtonY() + 21;
@@ -1029,7 +1048,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS)) {
             return stoneworksButtonY() + 21;
         }
-        return topPos + (menu.hasEnergyUpgrade() ? 122 : 101);
+        return railTop() + (menu.hasEnergyUpgrade() ? 84 : 63);
     }
 
     /** The energy well of the vanilla themes, beside the storage grid from its top row to the hotbar. */
@@ -1048,13 +1067,13 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int x = railX();
         if (isWithin(mouseX, mouseY, x, themeButtonY(), railW(), railH())) {
             graphics.setTooltipForNextFrame(font, ThemeSwitch.tooltip(theme), mouseX, mouseY);
-        } else if (isWithin(mouseX, mouseY, x, topPos + 38, railW(), railH())) {
+        } else if (isWithin(mouseX, mouseY, x, railTop(), railW(), railH())) {
             graphics.setTooltipForNextFrame(font, Component.translatable("dn.info.desc"), mouseX, mouseY);
-        } else if (isWithin(mouseX, mouseY, x, topPos + 59, railW(), railH())) {
+        } else if (isWithin(mouseX, mouseY, x, railTop() + 21, railW(), railH())) {
             graphics.setTooltipForNextFrame(font, transferLockLabel(), mouseX, mouseY);
-        } else if (isWithin(mouseX, mouseY, x, topPos + 80, railW(), railH())) {
+        } else if (isWithin(mouseX, mouseY, x, railTop() + 42, railW(), railH())) {
             graphics.setTooltipForNextFrame(font, Component.translatable("dn.upgrades_screen.desc"), mouseX, mouseY);
-        } else if (menu.hasEnergyUpgrade() && isWithin(mouseX, mouseY, x, topPos + 101, railW(), railH())) {
+        } else if (menu.hasEnergyUpgrade() && isWithin(mouseX, mouseY, x, railTop() + 63, railW(), railH())) {
             graphics.setTooltipForNextFrame(font, chargingLabel(), mouseX, mouseY);
         } else if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS) && isWithin(mouseX, mouseY, x, stoneworksButtonY(), railW(), railH())) {
             graphics.setTooltipForNextFrame(font, Component.translatable("upgrade.stoneworks_upgrade.installed"), mouseX, mouseY);
@@ -1072,7 +1091,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             ThemeSwitch.cycle(menu);
             return true;
         }
-        if (isWithin(event.x(), event.y(), x, topPos + 38, railW(), railH())) {
+        if (isWithin(event.x(), event.y(), x, railTop(), railW(), railH())) {
             infoPanelOpen = !infoPanelOpen;
             infoScroll.reset();
             if (infoPanelOpen) {
@@ -1081,15 +1100,15 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             }
             return true;
         }
-        if (isWithin(event.x(), event.y(), x, topPos + 59, railW(), railH())) {
+        if (isWithin(event.x(), event.y(), x, railTop() + 21, railW(), railH())) {
             toggleTransferOutputMode();
             return true;
         }
-        if (isWithin(event.x(), event.y(), x, topPos + 80, railW(), railH())) {
+        if (isWithin(event.x(), event.y(), x, railTop() + 42, railW(), railH())) {
             ClientPacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.UPGRADES.ordinal()));
             return true;
         }
-        if (menu.hasEnergyUpgrade() && isWithin(event.x(), event.y(), x, topPos + 101, railW(), railH())) {
+        if (menu.hasEnergyUpgrade() && isWithin(event.x(), event.y(), x, railTop() + 63, railW(), railH())) {
             boolean next = !menu.isChargingEnabledDisplayed();
             menu.getDankInventory().setChargingEnabled(next);
             ClientPacketDistributor.sendToServer(new DeepNullPayloads.MenuChargingPayload(next));
@@ -1136,13 +1155,13 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     private int stoneworksButtonY() {
-        return topPos + (menu.hasEnergyUpgrade() ? 122 : 101);
+        return railTop() + (menu.hasEnergyUpgrade() ? 84 : 63);
     }
 
     /** The column of side tabs (Info, Output mode, Upgrades, Charging, Stoneworks) on the screen's right edge. */
     public Rect2i getSideTabArea() {
         int bottom = themeButtonY() + railH();
-        return new Rect2i(railX(), topPos + 38, railW(), bottom - (topPos + 38));
+        return new Rect2i(railX(), railTop(), railW(), bottom - (railTop()));
     }
 
     public Rect2i getInfoPanelArea() {
@@ -1197,6 +1216,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int textX = panelX + 14;
         ThemedParts.sidePanel(graphics, theme, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_WIDTH);
         graphics.text(font, Component.translatable("dn.fuzzy.title"), textX, panelY + 12, theme.titleColor(), false);
+        renderPopupClose(graphics, mouseX, mouseY);
         if (!fuzzySlotValid()) {
             fuzzySlot = firstFuzzySlot();
         }
@@ -1234,9 +1254,21 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     private void fuzzyButton(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int width, String label) {
         boolean hovered = isWithin(mouseX, mouseY, x, y, width, FUZZY_BUTTON_HEIGHT);
-        NullTheme drawTheme = theme.isLegacy() ? NullTheme.VANILLA_DARK : theme;
-        drawTheme.button(graphics, x, y, width, FUZZY_BUTTON_HEIGHT, hovered, true);
-        graphics.text(font, label, x + (width - font.width(label)) / 2, y + 3, drawTheme.bodyColor(), false);
+        ThemedParts.button(graphics, theme, font, x, y, width, FUZZY_BUTTON_HEIGHT, label, hovered, true);
+    }
+
+    /** Close box in the top-right corner of the Fuzzy and Stoneworks popups. */
+    private int popupCloseX() {
+        return infoPanelX() + INFO_TAB_WIDTH - ThemedParts.CLOSE_SIZE - 8;
+    }
+
+    private int popupCloseY() {
+        return infoPanelY() + 11;
+    }
+
+    private void renderPopupClose(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        ThemedParts.closeButton(graphics, theme, popupCloseX(), popupCloseY(),
+                isWithin(mouseX, mouseY, popupCloseX(), popupCloseY(), ThemedParts.CLOSE_SIZE, ThemedParts.CLOSE_SIZE));
     }
 
     private void drawWrapped(GuiGraphicsExtractor graphics, Component text, int x, int y, int color) {
@@ -1293,13 +1325,14 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         ClientPacketDistributor.sendToServer(new DeepNullPayloads.MenuFuzzyPayload(fuzzySlot, ignoreComponents, tag));
     }
 
-    private void renderStoneworksPanel(GuiGraphicsExtractor graphics) {
+    private void renderStoneworksPanel(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         int panelX = infoPanelX();
         int panelY = infoPanelY();
         int textX = panelX + 14;
 
         ThemedParts.sidePanel(graphics, theme, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_WIDTH);
-        InfoPanelScroll.fittedText(graphics, font, Component.translatable("upgrade.stoneworks_upgrade.installed"), textX, panelY + 12, INFO_TAB_WIDTH - 24, theme.titleColor());
+        graphics.text(font, Component.translatable("dn.stoneworks.title"), textX, panelY + 12, theme.titleColor(), false);
+        renderPopupClose(graphics, mouseX, mouseY);
         graphics.text(font, Component.translatable("dn.stoneworks_amount.desc"), textX, panelY + 30, theme.text(0xFFC9D0DB), false);
         renderStoneworksAmountEditor(graphics);
         graphics.text(font, Component.translatable("dn.stoneworks_outputs.desc"), textX, panelY + 64, theme.text(0xFFC9D0DB), false);

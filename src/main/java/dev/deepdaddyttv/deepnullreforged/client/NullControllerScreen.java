@@ -24,9 +24,9 @@ import java.util.List;
 /** The Null Controller: linked docks and the docks it found, with priority, extract switch, link and unlink. */
 public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu> {
     private static final int LIST_X = 8;
-    private static final int LIST_Y = 18;
+    private static final int LIST_Y = 21;
     private static final int LIST_WIDTH = 196;
-    private static final int ROW_HEIGHT = 22;
+    private static final int ROW_HEIGHT = 21;
     private static final int VISIBLE_ROWS = 5;
     private static final int SCROLL_X = 206;
     private static final int BAR_Y = 132;
@@ -128,7 +128,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
     private void control(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int rowY, String label, boolean active) {
         int y = rowY + (ROW_HEIGHT - CONTROL_SIZE) / 2;
         theme.button(graphics, x, y, CONTROL_SIZE, CONTROL_SIZE, inside(mouseX, mouseY, x, y, CONTROL_SIZE, CONTROL_SIZE), active);
-        graphics.text(font, label, x + (CONTROL_SIZE - font.width(label) + 1) / 2, y + 2, active ? theme.bodyColor() : theme.faintColor(), false);
+        graphics.text(font, label, x + (CONTROL_SIZE - font.width(label) + 1) / 2, y + 2, theme.buttonTextColor(active), false);
     }
 
     private void renderScrollbar(GuiGraphicsExtractor graphics) {
@@ -162,8 +162,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
     }
 
     private void button(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int width, String label, boolean active) {
-        theme.button(graphics, x, y, width, BAR_HEIGHT, inside(mouseX, mouseY, x, y, width, BAR_HEIGHT), active);
-        graphics.text(font, label, x + (width - font.width(label)) / 2, y + 3, active ? theme.bodyColor() : theme.faintColor(), false);
+        dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts.button(graphics, theme, font, x, y, width, BAR_HEIGHT, label, inside(mouseX, mouseY, x, y, width, BAR_HEIGHT), active);
     }
 
     private String accessLabel() {

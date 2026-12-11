@@ -287,24 +287,27 @@ final class NullShortcutController {
         boolean header = anchor == Anchor.TOP && usesHeaderRail(top);
         int titleWidth = header ? headerTitleWidth(screenWidth) + HEADER_TITLE_GAP : 0;
         int available = screenWidth - titleWidth;
-        int chipWidth = anchor == Anchor.TOP && !wideChips ? Math.min(CHIP_WIDTH, (available - 18) / count - CHIP_GAP) : CHIP_WIDTH;
+        boolean wide = wideChips && !header;
+        int chipWidth = anchor == Anchor.TOP && !wide ? Math.min(CHIP_WIDTH, (available - 18) / count - CHIP_GAP) : CHIP_WIDTH;
         int totalWidth = count * (chipWidth + CHIP_GAP) + 18;
-        int totalHeight = count * chipHeight + (count - 1) * CHIP_GAP;
+        // With no room above the panel the rail shares the title bar, where the tall legacy chips would cover the slots.
+        int h = header ? CHIP_HEIGHT : chipHeight;
+        int totalHeight = count * h + (count - 1) * CHIP_GAP;
         int x = switch (anchor) {
             case LEFT -> left - CHIP_WIDTH - EDGE_GAP;
-            case TOP -> wideChips
-                    // Legacy chips sit centred over the panel itself; in a title-bar rail they still keep clear of the title.
-                    ? Math.max(0, header ? Math.max(left + titleWidth, left + (screenWidth - totalWidth) / 2) : left + (screenWidth - totalWidth) / 2)
+            case TOP -> wide
+                    // Legacy chips sit centred over the panel itself, even when the row is wider than the panel.
+                    ? Math.max(0, left + (screenWidth - totalWidth) / 2)
                     : Math.max(0, left + titleWidth + Math.max(0, (available - totalWidth) / 2));
             case RIGHT, GAP -> left + screenWidth + EDGE_GAP + rightTabClearance;
         };
         int y = switch (anchor) {
             case LEFT, RIGHT -> top + 19;
-            case TOP -> header ? Math.max(0, top + 1) : Math.max(4, top - chipHeight - EDGE_GAP);
+            case TOP -> header ? Math.max(0, top + 1) : Math.max(4, top - h - EDGE_GAP);
             case GAP -> Math.min(top + screenHeight - totalHeight - 8, top + Math.max(54, screenHeight / 2));
         };
         return new Bounds(anchor == Anchor.TOP ? x + index * (chipWidth + CHIP_GAP) : x,
-                anchor == Anchor.TOP ? y : y + index * (chipHeight + CHIP_GAP), chipWidth, chipHeight);
+                anchor == Anchor.TOP ? y : y + index * (h + CHIP_GAP), chipWidth, h);
     }
 
     /** True when the screen sits so high that a Top rail has to share the title bar. */
@@ -391,7 +394,7 @@ final class NullShortcutController {
 
     private static Bounds anchorButton(Anchor anchor, Bounds last) {
         return anchor == Anchor.TOP
-                ? new Bounds(last.x() + last.width() + CHIP_GAP, last.y(), 18, chipHeight)
+                ? new Bounds(last.x() + last.width() + CHIP_GAP, last.y(), 18, last.height())
                 : new Bounds(last.x(), last.y() + last.height() + CHIP_GAP, CHIP_WIDTH, 12);
     }
 
