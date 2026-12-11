@@ -74,6 +74,26 @@ public final class MekanismRegressionGameTests {
         DeepNullGameTestSupport.assertValueEqual(helper, refillTarget.getChemicalInTank(0).getAmount(), 800L, "Non-matching gas should remain in the source handler");
         DeepNullGameTestSupport.assertValueEqual(helper, refillTarget.getChemicalInTank(1).getAmount(), 0L, "Matching gas should be drained from the source handler");
         helper.assertTrue(refillInventory.findMatchingChemicalSlot(storedSecond) < 0, "Non-matching gases should not create new stored slots during refill");
+        // A DampNull with its empty gas tank selected fills that tank from a Mekanism tank.
+        DeepNullInventory emptyInventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
+        emptyInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.GAS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.GAS));
+        emptyInventory = new DeepNullInventory(DeepNullTier.REDSTONE, emptyInventory.backingStack(), helper.getLevel().registryAccess(), null);
+        emptyInventory.setSelectedSlot(0);
+        IGasHandler fullTank = FakeGasHandler.create(1, 10_000L);
+        fullTank.setChemicalInTank(0, firstGas.copy());
+        helper.assertTrue(MekanismTransferCompat.moveChemicalsFromTarget(emptyInventory, fullTank), "The selected empty tank fills from the Mekanism tank");
+        DeepNullGameTestSupport.assertValueEqual(helper, emptyInventory.getChemicalInSlot(0).amount(), 1_000L, "All 1000 of the gas went into the selected tank");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, templateNamespace = DeepNullReforged.MODID)
+    public static void chemical_upgrade_installs_into_every_dampnull_tier(GameTestHelper helper) {
+        for (DeepNullTier tier : DeepNullTier.values()) {
+            net.minecraft.world.item.ItemStack dampNull = DeepNullGameTestSupport.dampNullInventory(helper, tier).backingStack();
+            helper.assertTrue(dev.deepdaddyttv.deepnullreforged.inventory.UpgradeInstall.tryInstall(dampNull,
+                            DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.GAS), helper.getLevel().registryAccess(), false),
+                    "The Gas Upgrade installs into the " + tier + " DampNull");
+        }
         helper.succeed();
     }
 
