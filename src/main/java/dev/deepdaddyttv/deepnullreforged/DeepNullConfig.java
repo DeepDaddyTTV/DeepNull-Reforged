@@ -263,7 +263,7 @@ public final class DeepNullConfig {
                 .define("voidFullItemsOnPickup", true);
         SERVER_VOID_FULL_FLUIDS_ON_SPONGE = SERVER_BUILDER.comment("When the Sponge Upgrade hits a matching tank that is already full, still absorb and void those matching source blocks.")
                 .define("voidFullFluidsOnSponge", true);
-        SERVER_ENABLE_CHEMICAL_STORAGE = SERVER_BUILDER.comment("Reserved for chemical storage. Has no effect on Fabric 26.3.")
+        SERVER_ENABLE_CHEMICAL_STORAGE = SERVER_BUILDER.comment("Reserved for chemical storage. Has no effect on Fabric 26.4.")
                 .define("enableChemicalStorage", true);
         SERVER_DOCK_GENERATOR_BUFFER_SIZE = SERVER_BUILDER.comment("Hidden dock generator buffer size used by DampNull generators.")
                 .defineInRange("dockGeneratorBufferSize", 64, 1, 64);

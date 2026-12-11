@@ -608,7 +608,8 @@ public final class CraftingTransferRegressionGameTests implements CustomTestMeth
 
     private static final class RecordingTransferRegistration implements IRecipeTransferRegistration {
         private final IJeiHelpers jeiHelpers = proxy(IJeiHelpers.class);
-        private final IRecipeTransferHandlerHelper transferHelper = proxy(IRecipeTransferHandlerHelper.class);
+        // A reflective proxy would resolve JEI 32's AbstractContainerScreen parameters, which the server test run cannot load.
+        private final IRecipeTransferHandlerHelper transferHelper = new NoopTransferHelper();
         private final List<SpecificRegistration> specificHandlers = new ArrayList<>();
 
         @Override
@@ -640,6 +641,63 @@ public final class CraftingTransferRegressionGameTests implements CustomTestMeth
 
         @Override
         public void addRecipeTransferListener(mezz.jei.api.recipe.transfer.IRecipeTransferListener listener) {
+        }
+
+        private static final class NoopTransferHelper implements IRecipeTransferHandlerHelper {
+            @Override
+            public mezz.jei.api.recipe.transfer.IRecipeTransferError createInternalError() {
+                return null;
+            }
+
+            @Override
+            public mezz.jei.api.recipe.transfer.IRecipeTransferError createUserErrorWithTooltip(net.minecraft.network.chat.Component tooltipMessage) {
+                return null;
+            }
+
+            @Override
+            public mezz.jei.api.recipe.transfer.IRecipeTransferError createUserErrorForMissingSlots(net.minecraft.network.chat.Component tooltipMessage, java.util.Collection<mezz.jei.api.gui.ingredient.IRecipeSlotView> missingItemSlots) {
+                return null;
+            }
+
+            @Override
+            public <C extends AbstractContainerMenu, R> IRecipeTransferInfo<C, R> createBasicRecipeTransferInfo(Class<? extends C> containerClass, MenuType<C> menuType, IRecipeType<R> recipeType, int recipeSlotStart, int recipeSlotCount, int inventorySlotStart, int inventorySlotCount) {
+                return null;
+            }
+
+            @Override
+            public <C extends AbstractContainerMenu, R> IRecipeTransferHandler<C, R> createUnregisteredRecipeTransferHandler(IRecipeTransferInfo<C, R> recipeTransferInfo) {
+                return null;
+            }
+
+            @Override
+            public <C extends AbstractContainerMenu, R> mezz.jei.api.recipe.transfer.IRecipeTransferContext<R, C> createRecipeTransferContext(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<C> screen, R recipe, IRecipeType<R> recipeType, mezz.jei.api.gui.ingredient.IRecipeSlotsView recipeSlots, net.minecraft.world.entity.player.Player player, boolean maxTransfer, java.util.function.Consumer<mezz.jei.api.recipe.transfer.RecipeTransferResult> onComplete) {
+                return null;
+            }
+
+            @Override
+            public <C extends AbstractContainerMenu, R> mezz.jei.api.recipe.transfer.IRecipeTransferError transferRecipeWithInputAlternatives(IRecipeTransferHandler<C, R> handler, mezz.jei.api.recipe.transfer.IRecipeTransferContext<R, C> context, List<mezz.jei.api.gui.ingredient.IRecipeSlotsView> inputAlternatives, boolean doTransfer) {
+                return null;
+            }
+
+            @Override
+            public mezz.jei.api.gui.ingredient.IRecipeSlotsView createRecipeSlotsView(List<mezz.jei.api.gui.ingredient.IRecipeSlotView> slotViews) {
+                return null;
+            }
+
+            @Override
+            public mezz.jei.api.gui.ingredient.IRecipeSlotView copyWithIngredients(mezz.jei.api.gui.ingredient.IRecipeSlotView slotView, List<ItemStack> ingredients) {
+                return null;
+            }
+
+            @Override
+            public boolean recipeTransferHasServerSupport() {
+                return false;
+            }
+
+            @Override
+            public java.util.Map<Integer, net.minecraft.world.item.crafting.display.SlotDisplay> getGuiSlotIndexToIngredientMap(RecipeHolder<CraftingRecipe> recipe) {
+                return java.util.Map.of();
+            }
         }
 
         @SuppressWarnings("unchecked")

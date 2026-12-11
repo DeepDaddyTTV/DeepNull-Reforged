@@ -6,21 +6,16 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import net.minecraft.client.color.item.ItemTintSource;
-import net.minecraft.client.color.item.ItemTintSources;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.item.ItemModel;
-import net.minecraft.client.renderer.item.ItemModels;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.ExtraCodecs;
+import net.minecraft.core.Registry;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
-import java.lang.reflect.Field;
-
 public final class DeepNullItemRendering {
-    private static final Field ITEM_MODEL_ID_MAPPER_FIELD = field(ItemModels.class, "ID_MAPPER");
-    private static final Field ITEM_TINT_ID_MAPPER_FIELD = field(ItemTintSources.class, "ID_MAPPER");
     private static boolean initialized;
 
     private DeepNullItemRendering() {
@@ -38,36 +33,13 @@ public final class DeepNullItemRendering {
         registerItemTint(DeepNullReforged.id("deep_null_glass"), GlassTintSource.MAP_CODEC);
     }
 
-    @SuppressWarnings("unchecked")
+    // Minecraft 26.4 keeps item model and tint source types in client registries; Fabric delays freezing them.
     private static void registerItemModel(Identifier id, MapCodec<? extends ItemModel.Unbaked> codec) {
-        try {
-            ExtraCodecs.LateBoundIdMapper<Identifier, MapCodec<? extends ItemModel.Unbaked>> mapper =
-                    (ExtraCodecs.LateBoundIdMapper<Identifier, MapCodec<? extends ItemModel.Unbaked>>) ITEM_MODEL_ID_MAPPER_FIELD.get(null);
-            mapper.put(id, codec);
-        } catch (IllegalAccessException exception) {
-            throw new IllegalStateException("Unable to register item model codec " + id, exception);
-        }
+        Registry.register(BuiltInClientRegistries.ITEM_MODEL_TYPE, id, codec);
     }
 
-    @SuppressWarnings("unchecked")
     private static void registerItemTint(Identifier id, MapCodec<? extends ItemTintSource> codec) {
-        try {
-            ExtraCodecs.LateBoundIdMapper<Identifier, MapCodec<? extends ItemTintSource>> mapper =
-                    (ExtraCodecs.LateBoundIdMapper<Identifier, MapCodec<? extends ItemTintSource>>) ITEM_TINT_ID_MAPPER_FIELD.get(null);
-            mapper.put(id, codec);
-        } catch (IllegalAccessException exception) {
-            throw new IllegalStateException("Unable to register item tint codec " + id, exception);
-        }
-    }
-
-    private static Field field(Class<?> owner, String name) {
-        try {
-            Field field = owner.getDeclaredField(name);
-            field.setAccessible(true);
-            return field;
-        } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException("Unable to access field " + owner.getName() + "#" + name, exception);
-        }
+        Registry.register(BuiltInClientRegistries.ITEM_TINT_SOURCE_TYPE, id, codec);
     }
 
     private static int resolveTint(ItemStack stack, boolean frame) {

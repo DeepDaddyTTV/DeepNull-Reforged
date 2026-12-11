@@ -34,7 +34,8 @@ public final class ClientGameEvents {
         initialized = true;
 
         ClientTickEvents.END_CLIENT_TICK.register(ClientGameEvents::onClientTick);
-        HudElementRegistry.addLast(DeepNullReforged.id("deepnull_hud"), DeepNullHudRenderer::render);
+        HudElementRegistry.addLast(DeepNullReforged.id("deepnull_hud"),
+                graphics -> DeepNullHudRenderer.render(graphics, Minecraft.getInstance().getDeltaTracker()));
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) ->
                 ScreenEvents.remove(screen).register(ClientGameEvents::onScreenClosing));
     }

@@ -282,12 +282,12 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
         int inventoryY = 154;
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
-                addSlot(new Slot(playerInventory, column + row * 9 + 9, inventoryX + column * 21, inventoryY + row * 21));
+                addSlot(new Slot(playerInventory, column + row * 9 + 9, inventoryX + column * 21, inventoryY + row * 21, Slot.Section.INVENTORY));
             }
         }
         int hotbarY = 221;
         for (int column = 0; column < 9; column++) {
-            addSlot(new Slot(playerInventory, column, inventoryX + column * 21, hotbarY));
+            addSlot(new Slot(playerInventory, column, inventoryX + column * 21, hotbarY, Slot.Section.HOTBAR));
         }
     }
 

@@ -83,7 +83,7 @@ public final class FluidUtil {
             return false;
         }
 
-        Item bucketItem = fluid.getBucket();
+        Item bucketItem = bucketItemOf(fluid);
         if (bucketItem instanceof BucketItem bucket) {
             ItemStack bucketStack = new ItemStack(bucketItem);
             if (bucket.emptyContents(player, level, pos, null)) {
@@ -101,13 +101,13 @@ public final class FluidUtil {
         BlockState state = level.getBlockState(pos);
         boolean mayReplace = state.canBeReplaced(fluid);
         boolean canPlaceLiquid = state.getBlock() instanceof LiquidBlockContainer container
-                && container.canPlaceLiquid(player, level, pos, state, fluid);
+                && container.canPlaceLiquid(player, level, pos, state, fluid.defaultFluidState());
         if (!state.isAir() && !mayReplace && !canPlaceLiquid) {
             return false;
         }
 
         if (canPlaceLiquid) {
-            ((LiquidBlockContainer) state.getBlock()).placeLiquid(level, pos, state, flowingFluid.getSource(false));
+            ((LiquidBlockContainer) state.getBlock()).placeLiquid(level, pos, state, flowingFluid.getSource());
             sourceHandler.drain(drained.copyWithAmount(FluidType.BUCKET_VOLUME), IFluidHandler.FluidAction.EXECUTE);
             return true;
         }
@@ -216,10 +216,7 @@ public final class FluidUtil {
                 return FluidStack.EMPTY;
             }
             for (Fluid fluid : BuiltInRegistries.FLUID) {
-                if (fluid != Fluids.EMPTY && fluid.getBucket() == bucketItem) {
-                    if (fluid instanceof FlowingFluid flowing) {
-                        fluid = flowing.getSource(false).getType();
-                    }
+                if (fluid != Fluids.EMPTY && bucketItemOf(fluid) == bucketItem) {
                     return new FluidStack(fluid, FluidType.BUCKET_VOLUME);
                 }
             }
@@ -227,8 +224,13 @@ public final class FluidUtil {
         }
 
         private static Item bucketItemFor(Fluid fluid) {
-            Item bucket = fluid.getBucket();
-            return bucket == null ? Items.AIR : bucket;
+            return bucketItemOf(fluid);
         }
+    }
+
+    /** Minecraft 26.4 names a fluid's bucket by item key. */
+    static Item bucketItemOf(Fluid fluid) {
+        net.minecraft.resources.ResourceKey<Item> key = fluid.getBucket();
+        return key == null ? Items.AIR : BuiltInRegistries.ITEM.getValue(key);
     }
 }

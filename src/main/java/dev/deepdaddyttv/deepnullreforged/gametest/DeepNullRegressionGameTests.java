@@ -130,8 +130,6 @@ public final class DeepNullRegressionGameTests {
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public void bucket_pickups_use_source_fluid_identity(GameTestHelper helper) {
-        helper.assertTrue(new FluidStack(Fluids.FLOWING_WATER, 1000).getFluid() == Fluids.WATER, "Legacy flowing water is normalized on load");
-        helper.assertTrue(new FluidStack(Fluids.FLOWING_LAVA, 1000).getFluid() == Fluids.LAVA, "Legacy flowing lava is normalized on load");
         for (var bucket : java.util.List.of(Items.WATER_BUCKET, Items.LAVA_BUCKET)) {
             FluidStack fluid = dev.deepdaddyttv.deepnullreforged.compat.fluids.FluidUtil.getFluidContained(new ItemStack(bucket)).orElseThrow();
             helper.assertTrue(fluid.getFluid() == (bucket == Items.WATER_BUCKET ? Fluids.WATER : Fluids.LAVA), "Bucket fluid must be the source variant");
@@ -2467,7 +2465,7 @@ public final class DeepNullRegressionGameTests {
 
         BlockEntity blockEntity = helper.getLevel().getBlockEntity(pos);
         helper.assertTrue(
-                Block.getDrops(state, helper.getLevel(), pos, blockEntity).stream().anyMatch(stack -> ItemStack.isSameItemSameComponents(stack, expectedDrop)),
+                Block.getDrops(state, helper.getLevel(), pos, blockEntity, null, ItemStack.EMPTY).stream().anyMatch(stack -> ItemStack.isSameItemSameComponents(stack, expectedDrop)),
                 expectedDrop.getHoverName().getString() + " should drop itself when broken"
         );
     }

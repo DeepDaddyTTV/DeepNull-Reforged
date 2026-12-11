@@ -3821,7 +3821,7 @@ public class DeepNullInventory extends ItemStackHandler {
         }
         long stored = 0L;
         for (FluidStack fluidStack : fluidStacks) {
-            if (!fluidStack.isEmpty() && fluidStack.getFluid().isSame(fluid)) {
+            if (!fluidStack.isEmpty() && fluidStack.getFluid() == fluid) {
                 stored += fluidStack.getAmount();
                 if (stored >= amount) {
                     return true;
