@@ -742,6 +742,19 @@ public class DeepNullInventory extends ItemStackHandler {
         return -1;
     }
 
+    /**
+     * Where a shift-click refill puts a chemical: the tank that already holds it, or else the selected tank when
+     * it is empty, so a chemical tank the player picked can be filled from a Mekanism tank. Other chemicals don't
+     * start new tanks, like items.
+     */
+    public int findChemicalRefillSlot(StoredChemical stack) {
+        int matchingSlot = findMatchingChemicalSlot(stack);
+        if (matchingSlot >= 0 || !supportsChemicalStorage() || stack.isEmpty()) {
+            return matchingSlot;
+        }
+        return selectedSlot >= 0 && selectedSlot < chemicalStacks.size() && isTankEmpty(selectedSlot) ? selectedSlot : -1;
+    }
+
     public int findFirstEmptyChemicalSlot() {
         return findFirstEmptyFluidSlot();
     }

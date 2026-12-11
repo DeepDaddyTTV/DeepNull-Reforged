@@ -345,6 +345,15 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         if (customExtractionBox != null && customExtractionBox.visible && extractionEditReady) {
             renderCustomExtractionEditor(guiGraphics, mouseX, mouseY, partialTick);
         }
+        if (clearConfirm.isOpen()) {
+            // The prompt is modal: no slot, tank or button tooltips are drawn over it.
+            guiGraphics.pose().pushPose();
+            guiGraphics.pose().translate(0.0F, 0.0F, 500.0F);
+            clearConfirm.layout(font, leftPos, topPos, baseImageWidth, imageHeight);
+            clearConfirm.render(guiGraphics, font, mouseX, mouseY);
+            guiGraphics.pose().popPose();
+            return;
+        }
         if (customExtractionBox == null || !customExtractionBox.visible || !isWithin(customExtractionPopupBounds(), mouseX, mouseY)) {
             renderTooltip(guiGraphics, mouseX, mouseY);
         }
@@ -357,13 +366,6 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             renderStoneworksTooltip(guiGraphics, mouseX, mouseY);
         }
         shortcutController.renderTooltip(guiGraphics, font, mouseX, mouseY, SHORTCUT_ACTIONS);
-        if (clearConfirm.isOpen()) {
-            guiGraphics.pose().pushPose();
-            guiGraphics.pose().translate(0.0F, 0.0F, 500.0F);
-            clearConfirm.layout(font, leftPos, topPos, baseImageWidth, imageHeight);
-            clearConfirm.render(guiGraphics, font, mouseX, mouseY);
-            guiGraphics.pose().popPose();
-        }
     }
 
     private void confirmPendingClear() {
