@@ -236,4 +236,51 @@ public final class AutomationTransferGameTests {
         helper.assertValueEqual(water(after), BUCKET * 2, "No second water tank was started");
         helper.succeed();
     }
+
+    private static int count(net.minecraft.world.Container container, net.minecraft.world.item.Item item) {
+        int total = 0;
+        for (int slot = 0; slot < container.getContainerSize(); slot++) {
+            if (container.getItem(slot).is(item)) {
+                total += container.getItem(slot).getCount();
+            }
+        }
+        return total;
+    }
+
+    public static void auto_export_pushes_stored_items_into_neighbours_within_keep_rules(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        DeepNullInventory docked = dock.createInventory();
+        docked.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 100));
+        docked.setStackInSlot(1, new ItemStack(Items.DIRT, 40));
+        docked.setExtractionMode(1, ItemExtractionMode.KEEP_16);
+        docked.setStackInSlot(2, new ItemStack(Items.SAND, 30));
+        docked.setExtractionMode(2, ItemExtractionMode.KEEP_ALL);
+        BlockPos chestPos = DOCK.east();
+        helper.setBlock(chestPos, net.minecraft.world.level.block.Blocks.CHEST);
+        var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(chestPos));
+        BlockPos otherDock = DOCK.west();
+        helper.setBlock(otherDock, ModBlocks.DEEP_NULL_DOCK.get());
+        var neighbour = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(otherDock));
+        neighbour.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+
+        // Auto-Export off: neighbours can pull, but the dock pushes nothing itself.
+        helper.runAfterDelay(DeepNullDockBlockEntity.ITEM_PUSH_INTERVAL * 2 + 1, () -> {
+            helper.assertTrue(chest.isEmpty(), "With Auto-Export off the dock pushes no items");
+            dock.setAutoExportEnabled(true);
+        });
+        helper.runAfterDelay(DeepNullDockBlockEntity.ITEM_PUSH_INTERVAL * 6, () -> {
+            helper.assertValueEqual(count(chest, Items.COBBLESTONE), 99, "Cobblestone is pushed down to Keep 1");
+            helper.assertValueEqual(count(chest, Items.DIRT), 24, "Dirt is pushed down to Keep 16");
+            helper.assertValueEqual(count(chest, Items.SAND), 0, "Keep All pushes nothing");
+            DeepNullInventory after = dock.createInventory();
+            helper.assertValueEqual(after.getStackInSlot(0).getCount(), 1, "One cobblestone stays in the Null");
+            helper.assertValueEqual(after.getStackInSlot(1).getCount(), 16, "Sixteen dirt stay in the Null");
+            helper.assertValueEqual(after.getStackInSlot(2).getCount(), 30, "All the sand stays in the Null");
+            DeepNullInventory other = neighbour.createInventory();
+            for (int slot = 0; slot < other.getSlots(); slot++) {
+                helper.assertTrue(other.getStackInSlot(slot).isEmpty(), "Nothing is pushed into a neighbouring dock");
+            }
+            helper.succeed();
+        });
+    }
 }
