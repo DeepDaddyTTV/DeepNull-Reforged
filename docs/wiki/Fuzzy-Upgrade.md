@@ -7,7 +7,7 @@ Lets a DeepNull slot claim more than its exact item. Use it to void unwanted var
 ## Availability
 
 - Every DeepNull tier. Not for DampNulls
-- Crafted from a Filter, an Upgrade Core and any wool (see JEI)
+- Crafted with a Filter at the top centre, an Upgrade Core in the middle and wool in the other seven spaces (see JEI)
 
 ## Setting It Up
 

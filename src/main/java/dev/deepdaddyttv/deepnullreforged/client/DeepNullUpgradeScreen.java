@@ -325,21 +325,31 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         // Above and including the first row.
         blitSlice(graphics, texture, 0, 0, split, fromY, toY);
         // Repeated rows.
+        // Left of the slots (the energy column's frame) repeats a plain stretch from below the first row, so the
+        // column's top edge isn't copied into the middle of it.
+        int slotsLeft = menu.getLayout().storageX(integratedEnergyGui) - 2;
         for (int row = 1; row < menu.getUpgradeRows(); row++) {
-            blitSlice(graphics, texture, split + (row - 1) * pitch, rowTop, pitch, fromY, toY);
+            int destY = split + (row - 1) * pitch;
+            blitSlice(graphics, texture, slotsLeft, imageWidth - slotsLeft, destY, rowTop, pitch, fromY, toY);
+            blitSlice(graphics, texture, 0, slotsLeft, destY, split + 2, pitch, fromY, toY);
         }
         // The rest, moved down.
         blitSlice(graphics, texture, split + extra, split, imageHeight - extra - split, fromY, toY);
     }
 
     private void blitSlice(GuiGraphicsExtractor graphics, Identifier texture, int destY, int sourceY, int height, int fromY, int toY) {
+        blitSlice(graphics, texture, 0, imageWidth, destY, sourceY, height, fromY, toY);
+    }
+
+    private void blitSlice(GuiGraphicsExtractor graphics, Identifier texture, int x, int width, int destY, int sourceY, int height,
+            int fromY, int toY) {
         int top = Math.max(topPos + destY, fromY);
         int bottom = Math.min(topPos + destY + height, toY);
-        if (bottom <= top) {
+        if (bottom <= top || width <= 0) {
             return;
         }
         int offset = top - (topPos + destY);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, leftPos, top, 0.0F, sourceY + offset, imageWidth, bottom - top, 256, 256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, leftPos + x, top, (float) x, sourceY + offset, width, bottom - top, 256, 256);
     }
 
     private void renderEnergyTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
