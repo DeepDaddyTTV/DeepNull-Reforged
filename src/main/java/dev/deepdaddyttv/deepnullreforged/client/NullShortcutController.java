@@ -359,8 +359,9 @@ final class NullShortcutController {
      */
     static Anchor visibleAnchor(Anchor anchor, int left, int top, int width, int height, int count, int rightTabClearance,
                                 @Nullable Rect2i panel) {
+        // Legacy keeps its rail on the left even under an open side popup, which draws over it (Ryan's call).
         if (anchor == Anchor.TOP && usesHeaderRail(top) && left >= CHIP_WIDTH + EDGE_GAP
-                && !overlaps(railArea(Anchor.LEFT, left, top, width, height, count, rightTabClearance), panel)) {
+                && (wideChips || !overlaps(railArea(Anchor.LEFT, left, top, width, height, count, rightTabClearance), panel))) {
             return Anchor.LEFT;
         }
         if (overlaps(railArea(anchor, left, top, width, height, count, rightTabClearance), panel)) {

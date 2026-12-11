@@ -88,7 +88,7 @@ public final class ThemedParts {
         String text = font.width(label) > width - 6 ? font.plainSubstrByWidth(label, width - 6) : label;
         dev.deepdaddyttv.deepnullreforged.UiTheme t = theme.theme();
         boolean shadow = t != dev.deepdaddyttv.deepnullreforged.UiTheme.MODERN && t != dev.deepdaddyttv.deepnullreforged.UiTheme.REIMAGINED;
-        graphics.text(font, text, x + (width - font.width(text) + 1) / 2, y + (height - 7) / 2, theme.buttonTextColor(active), shadow);
+        graphics.text(font, text, x + (width - font.width(text) + 1) / 2, y + (height - (theme.isLegacy() ? 8 : 7)) / 2, theme.buttonTextColor(active), shadow);
     }
 
     public static final int CLOSE_SIZE = 9;

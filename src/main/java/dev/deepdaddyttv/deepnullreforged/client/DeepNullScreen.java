@@ -260,21 +260,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
         super.extractContents(graphics, mouseX, mouseY, partialTick);
 
-        if (infoPanelOpen) {
-            graphics.nextStratum();
-            renderInfoPanel(graphics);
-        } else if (fuzzyPanelOpen && menu.hasUpgrade(DeepNullUpgradeType.FUZZY)) {
-            graphics.nextStratum();
-            renderFuzzyPanel(graphics, mouseX, mouseY);
-        } else if (stoneworksPanelOpen) {
-            graphics.nextStratum();
-            renderStoneworksPanel(graphics, mouseX, mouseY);
-            // Drawn by hand after the panel; as a normal widget the panel was drawn over its text.
-            if (stoneworksAmountBox != null && stoneworksAmountBox.visible) {
-                graphics.nextStratum();
-                stoneworksAmountBox.extractRenderState(graphics, mouseX, mouseY, partialTick);
-            }
-        }
+        // The rail goes under the side popups: a Legacy rail on the left can sit beneath an open popup.
         graphics.nextStratum();
         shortcutAnimations.render(graphics, font);
         shortcutController.render(
@@ -290,6 +276,21 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 getInfoPanelArea(),
                 this::hasPendingAction
         );
+        if (infoPanelOpen) {
+            graphics.nextStratum();
+            renderInfoPanel(graphics);
+        } else if (fuzzyPanelOpen && menu.hasUpgrade(DeepNullUpgradeType.FUZZY)) {
+            graphics.nextStratum();
+            renderFuzzyPanel(graphics, mouseX, mouseY);
+        } else if (stoneworksPanelOpen) {
+            graphics.nextStratum();
+            renderStoneworksPanel(graphics, mouseX, mouseY);
+            // Drawn by hand after the panel; as a normal widget the panel was drawn over its text.
+            if (stoneworksAmountBox != null && stoneworksAmountBox.visible) {
+                graphics.nextStratum();
+                stoneworksAmountBox.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            }
+        }
         if (customExtractionBox != null && customExtractionBox.visible && extractionEditReady) {
             graphics.nextStratum();
             renderCustomExtractionEditor(graphics);
@@ -363,7 +364,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             }
             return true;
         }
-        NullShortcutController.Action chip = shortcutController.handleClick(event.x(), event.y(), event.button(), SHORTCUT_ACTIONS);
+        Rect2i popup = getInfoPanelArea();
+        NullShortcutController.Action chip = popup != null && isWithin(popup, event.x(), event.y())
+                ? null : shortcutController.handleClick(event.x(), event.y(), event.button(), SHORTCUT_ACTIONS);
         if (chip != null) {
             if (shortcutController.isArmed(chip)) {
                 cancelPendingExcept(chip);
