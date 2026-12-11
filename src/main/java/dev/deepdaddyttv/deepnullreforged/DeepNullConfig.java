@@ -204,7 +204,7 @@ public final class DeepNullConfig {
         CLIENT_SHORTCUT_RAIL_POSITION = CLIENT_BUILDER.comment(
                         "Where the shortcut key rail sits around DeepNull screens: top, left, right or gap.",
                         "The arrow button at the end of the rail moves it, and the choice is saved here.")
-                .defineInList("shortcutRailPosition", "top", java.util.List.of("top", "left", "right", "gap"));
+                .defineInList("shortcutRailPosition", "top", java.util.Arrays.asList("top", "left", "right", "gap"));
         CLIENT_BUILDER.pop();
         CLIENT_SPEC = CLIENT_BUILDER.build();
 
