@@ -43,6 +43,11 @@ public record NullLayout(
         clientTheme = source;
     }
 
+    /** The theme chosen on this client (Legacy on a server, where no client has set it). */
+    public static UiTheme clientTheme() {
+        return clientTheme.get();
+    }
+
     /** The layout for a menu built on the client. */
     public static NullLayout client() {
         return of(clientTheme.get());

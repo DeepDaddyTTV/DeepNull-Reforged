@@ -7,6 +7,8 @@ import dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads;
 import dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.Action;
 import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
@@ -29,11 +31,11 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
     private static final int ROW_HEIGHT = 21;
     private static final int VISIBLE_ROWS = 5;
     private static final int SCROLL_X = 206;
-    private static final int BAR_Y = 132;
-    private static final int BAR_HEIGHT = 14;
-    private static final int RESCAN_WIDTH = 46;
-    private static final int ACCESS_X = 58;
-    private static final int ACCESS_WIDTH = 84;
+    private static final int BAR_Y = 129;
+    private static final int BAR_HEIGHT = 15;
+    private static final int RESCAN_WIDTH = 50;
+    private static final int ACCESS_X = 61;
+    private static final int ACCESS_WIDTH = 94;
     // Row controls, relative to the row's left edge.
     private static final int MINUS_X = 120;
     private static final int PLUS_X = 152;
@@ -47,14 +49,14 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
     private @Nullable BlockPos renaming;
 
     public NullControllerScreen(ControllerMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, ControllerMenu.WIDTH, ControllerMenu.HEIGHT);
+        super(menu, inventory, title, ControllerMenu.WIDTH, menu.height());
         NullTheme current = NullTheme.current();
-        // The legacy theme has baked textures for the older screens only; this screen draws with the dark sprites.
-        this.theme = current.isLegacy() ? NullTheme.VANILLA_DARK : current.forTier(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.DIAMOND);
-        this.titleLabelX = 8;
+        this.theme = menu.isLegacyLook() ? NullTheme.LEGACY
+                : current.isLegacy() ? NullTheme.VANILLA_DARK : current.forTier(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.DIAMOND);
+        this.titleLabelX = menu.isLegacyLook() ? 7 : 8;
         this.titleLabelY = 6;
-        this.inventoryLabelX = ControllerMenu.INVENTORY_X;
-        this.inventoryLabelY = ControllerMenu.INVENTORY_Y - 11;
+        this.inventoryLabelX = menu.isLegacyLook() ? 8 : menu.inventoryX();
+        this.inventoryLabelY = menu.inventoryY() - 11;
     }
 
     @Override
@@ -79,10 +81,18 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         scroll = Mth.clamp(scroll, 0, maxScroll());
-        theme.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
-        dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts.circuitHeader(graphics, theme, leftPos, topPos, imageWidth, leftPos + titleLabelX + font.width(title));
-        for (Slot slot : menu.slots) {
-            theme.slot(graphics, leftPos + slot.x, topPos + slot.y);
+        if (menu.isLegacyLook()) {
+            renderLegacyPanel(graphics);
+            for (Slot slot : menu.slots) {
+                // One legacy slot cell with its corner ticks, cut from the filter screen's art.
+                graphics.blit(RenderPipelines.GUI_TEXTURED, LEGACY_TEXTURE, leftPos + slot.x - 2, topPos + slot.y - 2, 7, 17, 21, 21, 256, 256);
+            }
+        } else {
+            theme.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
+            dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts.circuitHeader(graphics, theme, leftPos, topPos, imageWidth, leftPos + titleLabelX + font.width(title));
+            for (Slot slot : menu.slots) {
+                theme.slot(graphics, leftPos + slot.x, topPos + slot.y);
+            }
         }
         renderRows(graphics, mouseX, mouseY);
         renderScrollbar(graphics);
@@ -93,7 +103,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
     private void renderRows(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         List<ControllerMemberView> rows = rows();
         int x = leftPos + LIST_X;
-        theme.well(graphics, x - 1, topPos + LIST_Y - 1, LIST_WIDTH + 2, VISIBLE_ROWS * ROW_HEIGHT + 2);
+        well(graphics, x - 1, topPos + LIST_Y - 1, LIST_WIDTH + 2, VISIBLE_ROWS * ROW_HEIGHT + 2);
         if (rows.isEmpty()) {
             String text = Component.translatable("screen.deepnullreforged.controller.empty").getString();
             graphics.text(font, text, x + (LIST_WIDTH - font.width(text)) / 2, topPos + LIST_Y + 48, theme.mutedColor(), false);
@@ -128,14 +138,85 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
     private void control(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int rowY, String label, boolean active) {
         int y = rowY + (ROW_HEIGHT - CONTROL_SIZE) / 2;
         theme.button(graphics, x, y, CONTROL_SIZE, CONTROL_SIZE, inside(mouseX, mouseY, x, y, CONTROL_SIZE, CONTROL_SIZE), active);
+        if (menu.isLegacyLook()) {
+            legacyGlyph(graphics, x, y, label, theme.buttonTextColor(active));
+            return;
+        }
         graphics.text(font, label, x + (CONTROL_SIZE - font.width(label) + 1) / 2, y + 2, theme.buttonTextColor(active), false);
+    }
+
+    private static final Identifier LEGACY_TEXTURE = dev.deepdaddyttv.deepnullreforged.DeepNullReforged.id("textures/gui/deepnull_filter.png");
+
+    /** 5x5 symbols for the small Legacy buttons, centred on the face (inside the rim, left of / above the shadow). */
+    private static final java.util.Map<String, String[]> LEGACY_GLYPHS = java.util.Map.of(
+            "-", new String[]{".....", ".....", "#####", ".....", "....."},
+            "+", new String[]{"..#..", "..#..", "#####", "..#..", "..#.."},
+            "\u2191", new String[]{"..#..", ".###.", "#.#.#", "..#..", "..#.."},
+            "\u00d7", new String[]{"#...#", ".#.#.", "..#..", ".#.#.", "#...#"});
+
+    private void legacyGlyph(GuiGraphicsExtractor graphics, int x, int y, String label, int color) {
+        String[] rows = LEGACY_GLYPHS.get(label);
+        if (rows == null) {
+            return;
+        }
+        int gx = x + 1 + (CONTROL_SIZE - 3 - 5) / 2;
+        int gy = y + 1 + (CONTROL_SIZE - 3 - 5) / 2;
+        for (int j = 0; j < 5; j++) {
+            for (int i = 0; i < 5; i++) {
+                if (rows[j].charAt(i) == '#') {
+                    graphics.fill(gx + i, gy + j, gx + i + 1, gy + j + 1, color);
+                }
+            }
+        }
+    }
+
+    /** A sunken box: the theme's well, or for Legacy a dark box with a white outline and corner ticks like its slots. */
+    private void well(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+        if (!menu.isLegacyLook()) {
+            theme.well(graphics, x, y, width, height);
+            return;
+        }
+        graphics.fill(x, y, x + width, y + height, 0xFF262626);
+        graphics.outline(x, y, width, height, 0xFFFFFFFF);
+        graphics.fill(x - 1, y - 1, x, y, 0xFF7C7C7C);
+        graphics.fill(x + width, y - 1, x + width + 1, y, 0xFF7C7C7C);
+        graphics.fill(x - 1, y + height, x, y + height + 1, 0xFF7C7C7C);
+        graphics.fill(x + width, y + height, x + width + 1, y + height + 1, 0xFF7C7C7C);
+    }
+
+    /**
+     * The Legacy panel, from the original filter screen art (202 px wide) widened to this screen: each band is drawn
+     * in five pieces, the two plain columns either side of the header traces stretched, so the traces, the title line
+     * and its fade keep the original pixels.
+     */
+    private void renderLegacyPanel(GuiGraphicsExtractor graphics) {
+        legacyBand(graphics, 0, 17, topPos);
+        int y = topPos + 17;
+        int bodyEnd = topPos + imageHeight - 7;
+        while (y < bodyEnd) {
+            int h = Math.min(6, bodyEnd - y);
+            legacyBand(graphics, 81, h, y);
+            y += h;
+        }
+        legacyBand(graphics, 176, 7, bodyEnd);
+    }
+
+    private void legacyBand(GuiGraphicsExtractor graphics, int v, int h, int y) {
+        int extra = imageWidth - 202;
+        int left = extra / 2;
+        int x = leftPos;
+        graphics.blit(RenderPipelines.GUI_TEXTURED, LEGACY_TEXTURE, x, y, 0, v, 40, h, 256, 256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, LEGACY_TEXTURE, x + 40, y, 39, v, left, h, 1, h, 256, 256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, LEGACY_TEXTURE, x + 40 + left, y, 40, v, 110, h, 256, 256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, LEGACY_TEXTURE, x + 150 + left, y, 150, v, extra - left, h, 1, h, 256, 256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, LEGACY_TEXTURE, x + 150 + extra, y, 150, v, 52, h, 256, 256);
     }
 
     private void renderScrollbar(GuiGraphicsExtractor graphics) {
         int x = leftPos + SCROLL_X;
         int y = topPos + LIST_Y;
         int height = VISIBLE_ROWS * ROW_HEIGHT;
-        theme.well(graphics, x, y - 1, 6, height + 2);
+        well(graphics, x, y - 1, 6, height + 2);
         int total = rows().size();
         if (total > VISIBLE_ROWS) {
             int thumb = Math.max(10, height * VISIBLE_ROWS / total);
@@ -151,7 +232,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
         }
         int y = topPos + BAR_Y;
         if (renamingNow) {
-            theme.well(graphics, leftPos + LIST_X, y, 144, BAR_HEIGHT);
+            well(graphics, leftPos + LIST_X, y, 144, BAR_HEIGHT);
         } else {
             button(graphics, mouseX, mouseY, leftPos + LIST_X, y, RESCAN_WIDTH,
                     Component.translatable("screen.deepnullreforged.controller.rescan").getString(), true);
@@ -205,8 +286,8 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
         graphics.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, theme.titleColor(), false);
         String rangeLabel = Component.translatable("screen.deepnullreforged.controller.range_slot").getString();
         String enderLabel = Component.translatable("screen.deepnullreforged.controller.ender_slot").getString();
-        graphics.text(font, rangeLabel, ControllerMenu.UPGRADE_X + 8 - font.width(rangeLabel) / 2, ControllerMenu.RANGE_Y - 10, theme.mutedColor(), false);
-        graphics.text(font, enderLabel, ControllerMenu.UPGRADE_X + 8 - font.width(enderLabel) / 2, ControllerMenu.ENDER_Y - 10, theme.mutedColor(), false);
+        graphics.text(font, rangeLabel, menu.upgradeX() + 8 - font.width(rangeLabel) / 2, ControllerMenu.RANGE_Y - 10, theme.mutedColor(), false);
+        graphics.text(font, enderLabel, menu.upgradeX() + 8 - font.width(enderLabel) / 2, ControllerMenu.ENDER_Y - 10, theme.mutedColor(), false);
     }
 
     @Override
