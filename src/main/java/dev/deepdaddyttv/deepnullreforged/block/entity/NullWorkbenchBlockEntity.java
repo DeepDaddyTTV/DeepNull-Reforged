@@ -61,6 +61,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity implements TickableBlo
     private static final String CRAFT_DURATION_TAG = "CraftDuration";
     private static final String SYNC_PROGRESS_TAG = "SyncProgress";
     private static final String SYNC_ACTION_TAG = "SyncAction";
+    private static final String OUTPUT_QUEUE_TAG = "OutputQueue";
 
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
@@ -97,6 +98,8 @@ public class NullWorkbenchBlockEntity extends BlockEntity implements TickableBlo
     };
 
     private int craftProgress;
+    /** Items waiting to come out of the Craft output slot one by one, after the crafted item is taken (main line). */
+    private final List<ItemStack> outputQueue = new ArrayList<ItemStack>();
     private int craftDuration = CRAFT_DURATION;
     private int syncProgress;
     private SyncAction syncAction = SyncAction.NONE;
@@ -161,6 +164,18 @@ public class NullWorkbenchBlockEntity extends BlockEntity implements TickableBlo
 
     public static void registerStorages() {
         ItemStorage.SIDED.registerForBlockEntity((workbench, side) -> workbench.getAutomationStorage(), ModContent.NULL_WORKBENCH_TILE.get());
+    }
+
+    /** How many items are still waiting to come out of the Craft output slot. */
+    public int getQueuedOutputCount() {
+        return outputQueue.size();
+    }
+
+    /** Hands out everything still queued, for dropping when the Workbench is broken, and empties the queue. */
+    public List<ItemStack> takeQueuedOutput() {
+        List<ItemStack> queued = new ArrayList<ItemStack>(outputQueue);
+        outputQueue.clear();
+        return queued;
     }
 
     public int getCraftProgress() {
@@ -316,6 +331,11 @@ public class NullWorkbenchBlockEntity extends BlockEntity implements TickableBlo
         root.putInt(CRAFT_DURATION_TAG, craftDuration);
         root.putInt(SYNC_PROGRESS_TAG, syncProgress);
         root.putInt(SYNC_ACTION_TAG, syncAction.ordinal());
+        if (!outputQueue.isEmpty()) {
+            net.minecraft.nbt.ListTag queue = new net.minecraft.nbt.ListTag();
+            for (ItemStack queued : outputQueue) queue.add(queued.save(new CompoundTag()));
+            root.put(OUTPUT_QUEUE_TAG, queue);
+        }
         return root;
     }
 
@@ -324,10 +344,28 @@ public class NullWorkbenchBlockEntity extends BlockEntity implements TickableBlo
         craftProgress = root.getInt(CRAFT_PROGRESS_TAG);
         craftDuration = root.contains(CRAFT_DURATION_TAG) ? root.getInt(CRAFT_DURATION_TAG) : CRAFT_DURATION;
         syncProgress = root.getInt(SYNC_PROGRESS_TAG);
+        outputQueue.clear();
+        net.minecraft.nbt.ListTag queue = root.getList(OUTPUT_QUEUE_TAG, 10);
+        for (int i = 0; i < queue.size(); i++) {
+            ItemStack queued = ItemStack.of(queue.getCompound(i));
+            if (!queued.isEmpty()) outputQueue.add(queued);
+        }
         syncAction = SyncAction.byId(root.getInt(SYNC_ACTION_TAG));
     }
 
     private void tickCrafting() {
+        // Queued items come out of the output slot one at a time, and no new craft starts until they're all out.
+        if (!outputQueue.isEmpty()) {
+            if (items.getStackInSlot(OUTPUT_SLOT).isEmpty()) {
+                items.setStackInSlot(OUTPUT_SLOT, outputQueue.remove(0));
+                setChangedAndSync();
+            }
+            if (craftProgress != 0) {
+                craftProgress = 0;
+                setChangedAndSync();
+            }
+            return;
+        }
         int enderBlank = enderCopyBlankSlot();
         NullWorkbenchRecipes.CraftRecipe recipe = enderBlank >= 0 ? null : findCraftRecipe();
         ItemStack result = enderBlank >= 0 ? enderCopyResult() : recipe == null ? null : craftResult(recipe);
@@ -451,10 +489,12 @@ public class NullWorkbenchBlockEntity extends BlockEntity implements TickableBlo
     private void consumeIngredients(NullWorkbenchRecipes.CraftRecipe recipe) {
         ItemStack[] grid = inputGridCopy();
         consumeIngredients(recipe, grid);
-        // A DampNull craft hands back the upgrades a DampNull can't hold (main line); dampNullResult checked they fit.
+        // Upgrades a DampNull can't hold come out of the output slot after it, one at a time (main line).
         if (recipe.result().getItem() instanceof DampNullItem) {
             ItemStack source = dampNullSource();
-            if (!source.isEmpty()) placeRefunds(grid, carryUpgrades(source, recipe.result().copy()));
+            if (!source.isEmpty()) {
+                for (ItemStack refund : carryUpgrades(source, recipe.result().copy())) outputQueue.add(refund.copy());
+            }
         }
         for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
             items.setStackInSlot(INPUT_SLOT_START + i, grid[i].isEmpty() ? ItemStack.EMPTY : grid[i]);
@@ -480,30 +520,6 @@ public class NullWorkbenchBlockEntity extends BlockEntity implements TickableBlo
         ItemStack[] grid = new ItemStack[INPUT_SLOT_COUNT];
         for (int i = 0; i < INPUT_SLOT_COUNT; i++) grid[i] = items.getStackInSlot(INPUT_SLOT_START + i).copy();
         return grid;
-    }
-
-    /** Puts each refund into the grid, stacking onto a matching stack first, then into an empty slot. */
-    private static boolean placeRefunds(ItemStack[] grid, List<ItemStack> refunds) {
-        for (ItemStack refund : refunds) {
-            ItemStack left = refund.copy();
-            for (int i = 0; i < grid.length && !left.isEmpty(); i++) {
-                if (!grid[i].isEmpty() && ItemStack.isSame(grid[i], left) && ItemStack.tagMatches(grid[i], left)) {
-                    int move = Math.min(left.getCount(), grid[i].getMaxStackSize() - grid[i].getCount());
-                    if (move > 0) {
-                        grid[i].grow(move);
-                        left.shrink(move);
-                    }
-                }
-            }
-            for (int i = 0; i < grid.length && !left.isEmpty(); i++) {
-                if (grid[i].isEmpty()) {
-                    grid[i] = left;
-                    left = ItemStack.EMPTY;
-                }
-            }
-            if (!left.isEmpty()) return false;
-        }
-        return true;
     }
 
     /** The stack a recipe makes now, or null while the craft must wait. */
@@ -548,8 +564,8 @@ public class NullWorkbenchBlockEntity extends BlockEntity implements TickableBlo
     /**
      * Null + Fluid Upgrade makes a DampNull (main line). A DampNull holds no items, so a Null that still holds any
      * is refused instead of having them wiped. Its installed upgrades move over to the DampNull; one that can't go
-     * on a DampNull of that tier is handed back in the input grid. If the grid has no room for it, the craft waits,
-     * so nothing is lost.
+     * on a DampNull of that tier comes out of the output slot after the DampNull is taken. A linked Ender card keeps
+     * its channel.
      */
     @Nullable
     private ItemStack dampNullResult(NullWorkbenchRecipes.CraftRecipe recipe) {
@@ -560,12 +576,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity implements TickableBlo
             if (!contents.getStackInSlot(slot).isEmpty()) return null;
         }
         ItemStack result = recipe.result().copy();
-        List<ItemStack> refunds = carryUpgrades(source, result);
-        if (!refunds.isEmpty()) {
-            ItemStack[] grid = inputGridCopy();
-            consumeIngredients(recipe, grid);
-            if (!placeRefunds(grid, refunds)) return null;
-        }
+        carryUpgrades(source, result);
         if (source.hasCustomHoverName()) result.setHoverName(source.getHoverName());
         return result;
     }
@@ -587,7 +598,21 @@ public class NullWorkbenchBlockEntity extends BlockEntity implements TickableBlo
         List<ItemStack> refunds = new ArrayList<ItemStack>();
         for (DeepNullUpgradeType type : DeepNullUpgradeType.values()) {
             if (!DeepNullUpgrades.has(source, type)) continue;
-            if (DeepNullUpgrades.supports(tier, true, type) && DeepNullData.addUpgrade(result, type.itemId())) continue;
+            if (type == DeepNullUpgradeType.ENDER) {
+                // A linked card only carries over when its channel is a DampNull channel of this tier. A card on an
+                // item channel comes back still linked, so its items stay reachable (main line).
+                CompoundTag card = dev.deepdaddyttv.deepnullreforged.inventory.EnderLink.installedCard(source);
+                if (card != null && !dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.matchesData(card, tier, true)) {
+                    refunds.add(DeepNullUpgrades.itemFor(source, type));
+                    continue;
+                }
+                if (DeepNullUpgrades.supports(tier, true, type) && DeepNullData.addUpgrade(result, type.itemId())) {
+                    if (card != null) result.getOrCreateTag().put(dev.deepdaddyttv.deepnullreforged.inventory.EnderLink.CARD_TAG, card.copy());
+                    continue;
+                }
+            } else if (DeepNullUpgrades.supports(tier, true, type) && DeepNullData.addUpgrade(result, type.itemId())) {
+                continue;
+            }
             ItemStack item = DeepNullUpgrades.itemFor(source, type);
             if (!item.isEmpty()) refunds.add(item);
         }

@@ -139,6 +139,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "dampnull place/like a bucket: replaceable blocks stay, waterloggable blocks fill", this::dampNullPlacesLikeBucket);
         check(failures, "workbench/both halves lead automation to the main half", this::workbenchHalvesResolveMain);
         check(failures, "dampnull pickup/a full tank voids its fluid, never starts a second tank", this::dampNullPickupVoidsFullTank);
+        check(failures, "dock/hopper pulls with rolled-back moves lose nothing (19 cobble, Keep 1 -> 18 out, 1 kept)", this::dockHopperRollbackKeepsItems);
         check(failures, "client lookup/DampNull and Shift-transfer storage lookups on a client world count as no storage", this::clientSidedLookup);
         check(failures, "pickup dupe/nearly full Null without voiding gives only the rest, via the real playerTouch", this::pickupNearlyFullNoVoid);
         check(failures, "rei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
@@ -1214,29 +1215,59 @@ public final class OpenIssueRegressions implements ModInitializer {
         require(items.getStackInSlot(4).isEmpty(), "made a DampNull from a Null that holds items");
         require(((DeepNullItem) items.getStackInSlot(0).getItem()).createHandler(items.getStackInSlot(0)).getStackInSlot(0).getCount() == 32, "the Null lost its items");
         require(!items.getStackInSlot(1).isEmpty(), "the Fluid Upgrade was used");
-        // Upgrades a DampNull can't hold go back into the grid (main f52315e); with no room for them the craft waits.
+        // Upgrades a DampNull can't hold queue behind the output slot and come out one at a time (main 052e2c0).
+        // A card linked to an item channel comes back still linked.
         DeepNullUpgradeType[] unsupported = {DeepNullUpgradeType.FILTER, DeepNullUpgradeType.AUTO_FEEDING,
                 DeepNullUpgradeType.AUTO_SMELTING, DeepNullUpgradeType.BASIC_COMPRESSION};
         ItemStack filtered = new ItemStack(ModContent.DEEP_NULLS[2].get());
         for (DeepNullUpgradeType type : unsupported) require(DeepNullUpgrades.install(filtered, type), type + " install failed");
         require(DeepNullUpgrades.install(filtered, DeepNullUpgradeType.ENDER), "Ender install failed");
+        java.util.UUID itemChannel = java.util.UUID.randomUUID();
+        ItemStack linkedCard = DeepNullUpgrades.itemFor(DeepNullUpgradeType.ENDER);
+        dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.setChannel(linkedCard, itemChannel, false, DeepNullTier.values()[2]);
+        filtered.getOrCreateTag().put(dev.deepdaddyttv.deepnullreforged.inventory.EnderLink.CARD_TAG,
+                dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.linkData(linkedCard));
         items.setStackInSlot(0, filtered);
-        // Two Fluid Upgrades: one stays in its slot, leaving three free slots for four upgrades.
-        items.setStackInSlot(1, new ItemStack(ModContent.UPGRADES.get("fluid_upgrade").get(), 2));
-        tick(bench, 80);
-        require(items.getStackInSlot(4).isEmpty() && items.getStackInSlot(0) == filtered,
-                "crafted with no room in the grid for the handed-back upgrades");
         items.setStackInSlot(1, new ItemStack(ModContent.UPGRADES.get("fluid_upgrade").get()));
         tick(bench, 80);
-        ItemStack refunded = items.getStackInSlot(4);
+        ItemStack refunded = items.getStackInSlot(4).copy();
         require(refunded.getItem() == ModContent.DAMP_NULLS[2].get(), "a Null with a Filter did not craft into a DampNull");
-        require(DeepNullUpgrades.has(refunded, DeepNullUpgradeType.ENDER), "the Ender Upgrade did not carry over");
+        require(items.getStackInSlot(0).isEmpty() && items.getStackInSlot(1).isEmpty() && items.getStackInSlot(2).isEmpty()
+                && items.getStackInSlot(3).isEmpty(), "something was handed back into the grid");
+        require(bench.getQueuedOutputCount() == unsupported.length + 1, "expected the four upgrades and the linked card queued, got " + bench.getQueuedOutputCount());
+        // Saved with the block.
+        NullWorkbenchBlockEntity reloaded = workbench();
+        reloaded.load(reloaded.getBlockState(), bench.save(new CompoundTag()));
+        require(reloaded.getQueuedOutputCount() == bench.getQueuedOutputCount(), "the queue was not saved");
+        // A new craft waits while the queue has items.
+        items.setStackInSlot(4, ItemStack.EMPTY);
+        items.setStackInSlot(0, new ItemStack(ModContent.DEEP_NULLS[2].get()));
+        items.setStackInSlot(1, new ItemStack(ModContent.UPGRADES.get("fluid_upgrade").get()));
+        java.util.List<ItemStack> handedBack = new java.util.ArrayList<ItemStack>();
+        for (int i = 0; i < unsupported.length + 1; i++) {
+            tick(bench, 1);
+            ItemStack next = items.getStackInSlot(4);
+            require(next.getCount() == 1 && !(next.getItem() instanceof DampNullItem), "queued upgrade " + i + " did not come out alone");
+            handedBack.add(next.copy());
+            items.setStackInSlot(4, ItemStack.EMPTY);
+        }
+        require(bench.getQueuedOutputCount() == 0 && !items.getStackInSlot(0).isEmpty(), "the next craft did not wait for the queue");
+        require(!DeepNullUpgrades.has(refunded, DeepNullUpgradeType.ENDER), "the DampNull kept a card on an item channel");
         for (DeepNullUpgradeType type : unsupported) {
             require(!DeepNullUpgrades.has(refunded, type), "the DampNull kept " + type);
             boolean back = false;
-            for (int slot = 0; slot < 4; slot++) back |= DeepNullUpgrades.typeOf(items.getStackInSlot(slot)) == type;
-            require(back, type + " was not handed back in the grid");
+            for (ItemStack stack : handedBack) back |= DeepNullUpgrades.typeOf(stack) == type;
+            require(back, type + " did not come out of the output slot");
         }
+        boolean cardBack = false;
+        for (ItemStack stack : handedBack) {
+            cardBack |= DeepNullUpgrades.typeOf(stack) == DeepNullUpgradeType.ENDER
+                    && itemChannel.equals(dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.getChannel(stack));
+        }
+        require(cardBack, "the linked Ender card did not come back on its item channel");
+        // Breaking the Workbench drops anything still queued.
+        require(reloaded.takeQueuedOutput().size() == unsupported.length + 1 && reloaded.getQueuedOutputCount() == 0,
+                "the queue was not handed out for dropping");
         for (int slot = 0; slot < 5; slot++) items.setStackInSlot(slot, ItemStack.EMPTY);
         items.setStackInSlot(1, new ItemStack(ModContent.UPGRADES.get("fluid_upgrade").get()));
         ItemStack ender = new ItemStack(ModContent.DEEP_NULLS[2].get());
@@ -1265,6 +1296,47 @@ public final class OpenIssueRegressions implements ModInitializer {
         require(items.getStackInSlot(0).isEmpty(), "shift-click left the Null in the input");
         tick(bench, 80);
         require(items.getStackInSlot(4).isEmpty(), "the craft finished after its Null was shift-clicked out");
+    }
+
+    private void dockHopperRollbackKeepsItems() {
+        DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+        ItemStack nul = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        ((DeepNullItem) nul.getItem()).createHandler(nul).insertItem(0, new ItemStack(Items.COBBLESTONE, 19), false);
+        require(dock.insertNull(nul), "dock refused the Null");
+        net.fabricmc.fabric.api.transfer.v1.storage.Storage<ItemVariant> storage = dock.getItemStorage(Direction.DOWN);
+        int moved = 0;
+        for (int i = 0; i < 40; i++) {
+            // A hopper tries a move that gets rolled back (target full), then a real one.
+            try (Transaction tx = Transaction.openOuter()) {
+                storage.extract(ItemVariant.of(Items.COBBLESTONE), 1, tx);
+            }
+            try (Transaction tx = Transaction.openOuter()) {
+                try (Transaction nested = tx.openNested()) {
+                    storage.extract(ItemVariant.of(Items.COBBLESTONE), 1, nested);
+                }
+                long got = storage.extract(ItemVariant.of(Items.COBBLESTONE), 1, tx);
+                tx.commit();
+                moved += got;
+            }
+        }
+        // The same drain through Fabric's own move into a chest-like container.
+        net.minecraft.world.SimpleContainer chest = new net.minecraft.world.SimpleContainer(27);
+        net.fabricmc.fabric.api.transfer.v1.storage.Storage<ItemVariant> chestStorage =
+                net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage.of(chest, null);
+        ItemStack again = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        ((DeepNullItem) again.getItem()).createHandler(again).insertItem(0, new ItemStack(Items.COBBLESTONE, 19), false);
+        DeepNullDockBlockEntity second = new DeepNullDockBlockEntity();
+        require(second.insertNull(again), "dock refused the second Null");
+        for (int i = 0; i < 40; i++) {
+            net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil.move(second.getItemStorage(Direction.DOWN), chestStorage, v -> true, 1, null);
+        }
+        ItemStack secondNull = second.getNull();
+        int kept = ((DeepNullItem) secondNull.getItem()).createHandler(secondNull).getStackInSlot(0).getCount();
+        require(chest.countItem(Items.COBBLESTONE) == 18 && kept == 1,
+                "StorageUtil.move put " + chest.countItem(Items.COBBLESTONE) + " in the chest and left " + kept);
+        ItemStack docked = dock.getNull();
+        int left = ((DeepNullItem) docked.getItem()).createHandler(docked).getStackInSlot(0).getCount();
+        require(moved == 18 && left == 1, "a hopper draining 19 cobblestone with Keep 1 moved " + moved + " and left " + left);
     }
 
     private void dockInsertPrefersMatchingSlot() {
