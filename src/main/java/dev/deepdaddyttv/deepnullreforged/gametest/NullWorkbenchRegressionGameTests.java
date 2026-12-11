@@ -20,6 +20,8 @@ import dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem;
 import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
+import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
+import java.util.ArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -290,23 +292,42 @@ public final class NullWorkbenchRegressionGameTests {
             sourceInventory.getUpgradeHandler().setStackInSlot(types[i].slot(), new ItemStack(installed[i]));
         }
 
-        // With the rest of the grid full there's no room to hand the upgrades back, so the craft waits.
+        // The craft goes ahead, and the upgrades queue behind the output slot instead of landing in the grid.
         grid.setStackInSlot(start, source.copy());
         grid.setStackInSlot(start + 1, new ItemStack(ModItems.FLUID_UPGRADE.get()));
-        grid.setStackInSlot(start + 2, new ItemStack(Items.DIRT, 64));
-        grid.setStackInSlot(start + 3, new ItemStack(Items.STONE, 64));
         DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 80);
-        GameTestAsserts.assertTrue(helper, workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "No DampNull while the grid can't take the upgrades back");
-        GameTestAsserts.assertTrue(helper, grid.getStackInSlot(start).getItem() == source.getItem(), "The Null stays in the grid");
-        GameTestAsserts.assertValueEqual(helper, new DeepNullInventory(DeepNullTier.IRON, grid.getStackInSlot(start), helper.getLevel().registryAccess(), null)
-                .getUpgradeHandler().getStackInSlot(DeepNullUpgradeType.FILTER.slot()).getItem(), ModItems.FILTER_UPGRADE.get(), "The Null keeps its upgrades");
-
-        // With room, the DampNull is made: upgrades it can hold carry over and the rest come back in the grid.
-        grid.setStackInSlot(start + 2, ItemStack.EMPTY);
-        grid.setStackInSlot(start + 3, ItemStack.EMPTY);
-        DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 80);
-        ItemStack damp = workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT);
+        ItemStack damp = workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).copy();
         GameTestAsserts.assertTrue(helper, damp.is(ModItems.IRON_DAMP_NULL.get()), "The Null becomes a DampNull");
+        for (int slot = start; slot < start + NullWorkbenchBlockEntity.INPUT_SLOT_COUNT; slot++) {
+            GameTestAsserts.assertTrue(helper, grid.getStackInSlot(slot).isEmpty(), "Nothing is handed back into the grid");
+        }
+        int queued = workbench.getQueuedOutputCount();
+        GameTestAsserts.assertTrue(helper, queued > 0, "Upgrades the DampNull can't hold are queued");
+
+        // A new craft can't start while the queue still has items.
+        grid.setStackInSlot(start, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        grid.setStackInSlot(start + 1, new ItemStack(ModItems.FLUID_UPGRADE.get()));
+        grid.setStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT, ItemStack.EMPTY);
+        DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 80);
+        GameTestAsserts.assertFalse(helper, workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).is(ModItems.IRON_DAMP_NULL.get()), "No second DampNull while upgrades are queued");
+        GameTestAsserts.assertFalse(helper, grid.getStackInSlot(start).isEmpty(), "The next Null waits in the grid");
+        grid.setStackInSlot(start, ItemStack.EMPTY);
+        grid.setStackInSlot(start + 1, ItemStack.EMPTY);
+        List<ItemStack> handedBack = new ArrayList<>();
+        handedBack.add(workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).copy());
+        queued--;
+
+        // Each take lets the next queued upgrade into the output slot, one at a time.
+        grid.setStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT, ItemStack.EMPTY);
+        for (int i = 0; i < queued; i++) {
+            DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 1);
+            ItemStack next = workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT);
+            GameTestAsserts.assertValueEqual(helper, next.getCount(), 1, "One queued upgrade comes out at a time");
+            handedBack.add(next.copy());
+            grid.setStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT, ItemStack.EMPTY);
+        }
+        GameTestAsserts.assertValueEqual(helper, workbench.getQueuedOutputCount(), 0, "The queue is empty once everything is taken");
+
         var dampUpgrades = new DeepNullInventory(DeepNullTier.IRON, damp, helper.getLevel().registryAccess(), null).getUpgradeHandler();
         var sourceUpgrades = new DeepNullInventory(DeepNullTier.IRON, source, helper.getLevel().registryAccess(), null).getUpgradeHandler();
         for (net.minecraft.world.item.Item upgrade : installed) {
@@ -325,21 +346,82 @@ public final class NullWorkbenchRegressionGameTests {
                     onDamp += dampUpgrades.getStackInSlot(slot).getCount();
                 }
             }
-            int inGrid = 0;
-            for (int slot = start; slot < start + NullWorkbenchBlockEntity.INPUT_SLOT_COUNT; slot++) {
-                if (grid.getStackInSlot(slot).is(upgrade)) {
-                    inGrid += grid.getStackInSlot(slot).getCount();
+            int fromQueue = 0;
+            for (ItemStack stack : handedBack) {
+                if (stack.is(upgrade)) {
+                    fromQueue += stack.getCount();
                 }
             }
-            GameTestAsserts.assertValueEqual(helper, onDamp + inGrid, 1, upgrade + " is kept exactly once");
+            GameTestAsserts.assertValueEqual(helper, onDamp + fromQueue, 1, upgrade + " is kept exactly once");
         }
-        int gridFilters = 0;
-        for (int slot = start; slot < start + NullWorkbenchBlockEntity.INPUT_SLOT_COUNT; slot++) {
-            if (grid.getStackInSlot(slot).is(ModItems.FILTER_UPGRADE.get())) {
-                gridFilters++;
-            }
+        GameTestAsserts.assertTrue(helper, handedBack.stream().anyMatch(stack -> stack.is(ModItems.FILTER_UPGRADE.get())), "The Filter Upgrade comes out after the DampNull");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void workbench_queued_upgrades_survive_a_reload_and_drop_when_broken(GameTestHelper helper) {
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        var grid = workbench.getItemHandler();
+        int start = NullWorkbenchBlockEntity.INPUT_SLOT_START;
+        ItemStack source = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        new DeepNullInventory(DeepNullTier.IRON, source, helper.getLevel().registryAccess(), null)
+                .getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), new ItemStack(ModItems.FILTER_UPGRADE.get()));
+        grid.setStackInSlot(start, source);
+        grid.setStackInSlot(start + 1, new ItemStack(ModItems.FLUID_UPGRADE.get()));
+        DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 80);
+        GameTestAsserts.assertTrue(helper, workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).is(ModItems.IRON_DAMP_NULL.get()), "The DampNull is made");
+        GameTestAsserts.assertValueEqual(helper, workbench.getQueuedOutputCount(), 1, "The Filter Upgrade is queued");
+
+        // The queue is saved with the block.
+        var saved = workbench.saveWithoutMetadata();
+        NullWorkbenchBlockEntity reloaded = new NullWorkbenchBlockEntity(workbench.getBlockPos(), workbench.getBlockState());
+        reloaded.load(saved);
+        GameTestAsserts.assertValueEqual(helper, reloaded.getQueuedOutputCount(), 1, "The queue survives a save and load");
+
+        // Breaking the Workbench drops the queued upgrade too.
+        helper.destroyBlock(WORKBENCH_POS);
+        helper.runAfterDelay(2, () -> {
+            helper.assertItemEntityPresent(ModItems.FILTER_UPGRADE.get(), WORKBENCH_POS, 3.0);
+            helper.assertItemEntityPresent(ModItems.IRON_DAMP_NULL.get(), WORKBENCH_POS, 3.0);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void workbench_damp_null_craft_hands_back_a_linked_ender_card_on_its_channel(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(3, 1, 1);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        ItemStack card = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
+        java.util.UUID channel = DeepNullInventory.linkDockedNull(dock, card);
+        GameTestAsserts.assertTrue(helper, channel != null, "The card is linked to an item channel");
+
+        ItemStack source = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        DeepNullInventory sourceInventory = new DeepNullInventory(DeepNullTier.IRON, source, helper.getLevel().registryAccess(), null);
+        sourceInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), card);
+        sourceInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), new ItemStack(ModItems.FILTER_UPGRADE.get()));
+
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        var grid = workbench.getItemHandler();
+        grid.setStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START, source);
+        grid.setStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 1, new ItemStack(ModItems.FLUID_UPGRADE.get()));
+        DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 80);
+        ItemStack damp = workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).copy();
+        GameTestAsserts.assertTrue(helper, damp.is(ModItems.IRON_DAMP_NULL.get()), "The Null becomes a DampNull");
+        GameTestAsserts.assertTrue(helper, new DeepNullInventory(DeepNullTier.IRON, damp, helper.getLevel().registryAccess(), null)
+                .getUpgradeHandler().getStackInSlot(DeepNullUpgradeType.ENDER.slot()).isEmpty(), "The item-channel card does not go on the DampNull");
+        GameTestAsserts.assertValueEqual(helper, workbench.getQueuedOutputCount(), 2, "The Ender card and the Filter are queued");
+
+        List<ItemStack> handedBack = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            grid.setStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT, ItemStack.EMPTY);
+            DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 1);
+            handedBack.add(workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).copy());
         }
-        GameTestAsserts.assertValueEqual(helper, gridFilters, 1, "The Filter Upgrade comes back in the grid");
+        GameTestAsserts.assertTrue(helper, handedBack.stream().anyMatch(stack -> stack.is(ModItems.FILTER_UPGRADE.get())), "The Filter comes back");
+        GameTestAsserts.assertTrue(helper, handedBack.stream().anyMatch(stack -> stack.is(ModItems.ENDER_UPGRADE.get())
+                && channel.equals(EnderUpgradeItem.getChannel(stack))), "The Ender card comes back still on its channel");
         helper.succeed();
     }
 
