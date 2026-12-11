@@ -337,5 +337,6 @@
   "message.deepnullreforged.controller.link.out_of_range": "That dock is out of range.",
   "message.deepnullreforged.controller.link.linked_elsewhere": "That dock is linked to another controller.",
   "message.deepnullreforged.controller.link.already_linked": "That dock is already linked.",
-  "message.deepnullreforged.controller.link.full": "This controller can't link any more docks."
+  "message.deepnullreforged.controller.link.full": "This controller can't link any more docks.",
+  "screen.deepnullreforged.controller.access.tooltip": "Private: only you. Members: you and your FTB Teams team. Public: anyone. Click to change."
 }

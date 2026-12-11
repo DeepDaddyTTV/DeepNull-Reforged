@@ -128,7 +128,8 @@ public class NullControllerBlockEntity extends BlockEntity {
     public boolean canUse(UUID player) {
         return switch (accessMode) {
             case PUBLIC -> true;
-            case MEMBERS -> player.equals(owner) || accessList.contains(player);
+            case MEMBERS -> player.equals(owner) || accessList.contains(player)
+                    || (owner != null && dev.deepdaddyttv.deepnullreforged.integration.ftbteams.FtbTeamsCompat.sameTeam(owner, player));
             case PRIVATE -> owner == null || player.equals(owner);
         };
     }
