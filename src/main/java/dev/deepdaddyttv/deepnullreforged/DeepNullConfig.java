@@ -21,8 +21,10 @@ public final class DeepNullConfig {
 
     public static final ModConfigSpec CLIENT_SPEC;
     private static final ModConfigSpec.EnumValue<UiTheme> CLIENT_UI_THEME;
+    private static final ModConfigSpec.ConfigValue<String> CLIENT_SHORTCUT_RAIL_POSITION;
     private static volatile boolean legacyThemeMigrationPending;
     private static volatile UiTheme clientUiTheme = UiTheme.VANILLA;
+    private static volatile String clientShortcutRailPosition = "top";
     public static final ModConfigSpec COMMON_SPEC;
     public static final ModConfigSpec SERVER_SPEC;
 
@@ -196,9 +198,13 @@ public final class DeepNullConfig {
                 .define("showFullDeepNullCounts", false);
         CLIENT_UI_THEME = CLIENT_BUILDER.comment(
                         "Look of the DeepNull screens: LEGACY, VANILLA or VANILLA_DARK.",
-                        "This version draws LEGACY only; the choice is kept for the themes coming in a later version.",
+                        "The theme button at the bottom of a DeepNull screen's side rail switches it in game.",
                         "New installs start on VANILLA. Installs updated from an earlier version start on LEGACY.")
                 .defineEnum(UiTheme.CONFIG_KEY, UiTheme.VANILLA);
+        CLIENT_SHORTCUT_RAIL_POSITION = CLIENT_BUILDER.comment(
+                        "Where the shortcut key rail sits around DeepNull screens: top, left, right or gap.",
+                        "The arrow button at the end of the rail moves it, and the choice is saved here.")
+                .defineInList("shortcutRailPosition", "top", java.util.List.of("top", "left", "right", "gap"));
         CLIENT_BUILDER.pop();
         CLIENT_SPEC = CLIENT_BUILDER.build();
 
@@ -325,6 +331,22 @@ public final class DeepNullConfig {
     /** The theme screens are drawn with. */
     public static UiTheme getRenderedUiTheme() {
         return clientUiTheme;
+    }
+
+    /** Where the shortcut rail sits: top, left, right or gap. */
+    public static String getShortcutRailPosition() {
+        return clientShortcutRailPosition;
+    }
+
+    /** Saves where the shortcut rail sits, so every DeepNull screen opens with it there. */
+    public static void setShortcutRailPosition(String position) {
+        clientShortcutRailPosition = position;
+        try {
+            CLIENT_SHORTCUT_RAIL_POSITION.set(position);
+            CLIENT_SHORTCUT_RAIL_POSITION.save();
+        } catch (RuntimeException ignored) {
+            // The client config is not loaded (tests, dedicated server); the in-memory choice still applies.
+        }
     }
 
     /** Saves a new theme choice to the client config. It applies to screens opened after this call. */
@@ -570,6 +592,7 @@ public final class DeepNullConfig {
             CLIENT_UI_THEME.save();
         }
         clientUiTheme = CLIENT_UI_THEME.get();
+        clientShortcutRailPosition = CLIENT_SHORTCUT_RAIL_POSITION.get();
         clientShowHud = CLIENT_SHOW_HUD.getAsBoolean();
         clientHudOffsetX = CLIENT_HUD_OFFSET_X.getAsInt();
         clientHudOffsetY = CLIENT_HUD_OFFSET_Y.getAsInt();

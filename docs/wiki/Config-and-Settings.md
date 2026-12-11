@@ -25,7 +25,8 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `showGuideMeHint` | Shows the GuideME tooltip hint when GuideME is installed. |
 | `animateDockedNulls` | Enables the dock hover and spin render animation. |
 | `showFullDeepNullCounts` | Shows full stored numbers in the DeepNull GUI instead of compact `1.9K` / `2M` style values. |
-| `uiTheme` | Look of the DeepNull screens: `LEGACY`, `VANILLA` or `VANILLA_DARK`. 4.3.0 draws `LEGACY` only and keeps your choice for the themes coming later. New installs start on `VANILLA`; installs updated from an earlier version start on `LEGACY`. |
+| `uiTheme` | Look of the DeepNull screens: `LEGACY`, `VANILLA` or `VANILLA_DARK`. 4.3.0 draws `LEGACY` only and keeps your choice. From 4.4.0, all three themes draw, and the theme button at the bottom of the side rail switches it in game. New installs start on `VANILLA`; installs updated from an earlier version start on `LEGACY`. |
+| `shortcutRailPosition` | (4.4.0) Where the shortcut key rail sits: `top`, `left`, `right` or `gap`. The arrow at the end of the rail moves it, and every screen remembers the choice. |
 
 > [!edition 1.16.5]
 > The `uiTheme` setting isn't on 1.16.5.
