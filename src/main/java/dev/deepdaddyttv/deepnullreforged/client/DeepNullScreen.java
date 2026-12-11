@@ -291,6 +291,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             clearConfirm.render(graphics, font, mouseX, mouseY);
         }
         graphics.pose().popPose();
+        if (clearConfirm.isOpen()) {
+            // The prompt is modal: no slot, tank or button tooltips are drawn over it.
+            return;
+        }
 
         if (customExtractionBox == null || !customExtractionBox.visible || !isWithin(customExtractionPopupBounds(), mouseX, mouseY)) {
             renderTooltip(graphics, mouseX, mouseY);
