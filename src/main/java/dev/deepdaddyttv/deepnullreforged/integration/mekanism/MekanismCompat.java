@@ -64,6 +64,33 @@ public final class MekanismCompat {
         return target;
     }
 
+    /** The block's chemical handlers: the clicked face first, then its other faces, then the side-less one. */
+    public static java.util.List<IChemicalHandler> getBlockChemicalHandlers(UseOnContext context) {
+        java.util.List<IChemicalHandler> handlers = new java.util.ArrayList<>(7);
+        java.util.List<net.minecraft.core.Direction> sides = new java.util.ArrayList<>(7);
+        sides.add(context.getClickedFace());
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+            if (side != context.getClickedFace()) {
+                sides.add(side);
+            }
+        }
+        sides.add(null);
+        for (net.minecraft.core.Direction side : sides) {
+            IChemicalHandler handler = context.getLevel().getCapability(Capabilities.CHEMICAL.block(), context.getClickedPos(), side);
+            if (handler != null) {
+                handlers.add(handler);
+            }
+        }
+        // Mekanism chemical tanks give nothing through unconfigured faces, and their side-less handler is
+        // read-only. A player's crouch-click works on the tank itself, like a bucket on a Mekanism fluid tank.
+        var blockId = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(context.getLevel().getBlockState(context.getClickedPos()).getBlock());
+        if (blockId.getNamespace().equals("mekanism") && blockId.getPath().endsWith("chemical_tank")
+                && context.getLevel().getBlockEntity(context.getClickedPos()) instanceof mekanism.api.chemical.IMekanismChemicalHandler tank) {
+            handlers.add(tank);
+        }
+        return handlers;
+    }
+
     public static StoredChemical fromChemicalStack(ChemicalStack stack) {
         if (stack.isEmpty()) {
             return StoredChemical.EMPTY;

@@ -17,8 +17,8 @@ public final class MekanismTransferCompat {
         if (!inventory.supportsChemicalStorage()) {
             return null;
         }
-        IChemicalHandler target = MekanismCompat.getBlockChemicalHandler(context);
-        if (target == null) {
+        java.util.List<IChemicalHandler> targets = MekanismCompat.getBlockChemicalHandlers(context);
+        if (targets.isEmpty()) {
             return null;
         }
 
@@ -26,12 +26,24 @@ public final class MekanismTransferCompat {
             return InteractionResult.sidedSuccess(true);
         }
 
+        // Mekanism side configs decide which faces take or give chemicals (a tank's unconfigured faces and its
+        // side-less handler are read-only), so try the clicked face first and then the block's other faces.
         boolean moved = false;
         if (inventory.getTransferDirectionMode().allowsInsert()) {
-            moved = moveChemicalsToTarget(inventory, target);
+            for (IChemicalHandler target : targets) {
+                if (moveChemicalsToTarget(inventory, target)) {
+                    moved = true;
+                    break;
+                }
+            }
         }
         if (!moved && inventory.getTransferDirectionMode().allowsExtract()) {
-            moved = moveChemicalsFromTarget(inventory, target);
+            for (IChemicalHandler target : targets) {
+                if (moveChemicalsFromTarget(inventory, target)) {
+                    moved = true;
+                    break;
+                }
+            }
         }
         return moved ? InteractionResult.sidedSuccess(false) : InteractionResult.FAIL;
     }
