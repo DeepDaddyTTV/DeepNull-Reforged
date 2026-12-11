@@ -122,8 +122,10 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "storage/custom extraction editor sets, applies to all and undoes", this::extractionEditor);
         check(failures, "dock/Shift-right-click with a held item takes the docked Null back", this::dockSneakRetrieve);
         check(failures, "workbench/DampNull craft refuses held items and keeps upgrades", this::workbenchDampNullKeepsContents);
+        check(failures, "workbench/DampNull craft hands a linked Ender card back on its channel through the output queue", this::workbenchDampNullHandsBackLinkedEnderCard);
         check(failures, "workbench/shift-clicking an input out cancels the craft", this::workbenchShiftClickCancels);
         check(failures, "dock/hoppers fill the matching slot before an empty one", this::dockInsertPrefersMatchingSlot);
+        check(failures, "dock/a hopper draining a docked Null (19 cobblestone, Keep 1) moves 18 and loses nothing", this::dockHopperDrainLosesNothing);
         check(failures, "dock screen/shift-click, Ctrl+Q, pickup and hotbar swap leave the keep amount", this::dockScreenKeepAmounts);
         check(failures, "upgrades/off-hand install uses the Upgrades screen rules", this::offhandUpgradeInstall);
         check(failures, "dock/crouch right-click with an upgrade installs it", this::dockCrouchInstallsUpgrade);
@@ -1015,6 +1017,42 @@ public final class OpenIssueRegressions implements IDataProvider {
     }
 
     // ---- Docking station ----
+    private void dockHopperDrainLosesNothing() {
+        DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+        ItemStack nul = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        ((DeepNullItem) nul.getItem()).createHandler(nul).insertItem(0, new ItemStack(Items.COBBLESTONE, 19), false);
+        require(dock.insertNull(nul), "dock refused the Null");
+        IItemHandler source = dockItems(dock);
+        net.minecraftforge.items.ItemStackHandler hopper = new net.minecraftforge.items.ItemStackHandler(5);
+        net.minecraftforge.items.ItemStackHandler chest = new net.minecraftforge.items.ItemStackHandler(27);
+        // Forge's VanillaInventoryCodeHooks.extractHook, one item per hopper tick, then the hopper empties into a chest.
+        for (int tick = 0; tick < 200; tick++) {
+            boolean moved = false;
+            for (int i = 0; i < source.getSlots() && !moved; i++) {
+                ItemStack extract = source.extractItem(i, 1, true);
+                if (extract.isEmpty()) continue;
+                for (int j = 0; j < hopper.getSlots(); j++) {
+                    ItemStack dest = hopper.getStackInSlot(j);
+                    if (dest.isEmpty() || (dest.getCount() < dest.getMaxStackSize() && net.minecraftforge.items.ItemHandlerHelper.canItemStacksStack(extract, dest))) {
+                        extract = source.extractItem(i, 1, false);
+                        if (dest.isEmpty()) hopper.setStackInSlot(j, extract);
+                        else hopper.setStackInSlot(j, net.minecraftforge.items.ItemHandlerHelper.copyStackWithSize(dest, dest.getCount() + 1));
+                        moved = true;
+                        break;
+                    }
+                }
+            }
+            for (int j = 0; j < hopper.getSlots(); j++) {
+                ItemStack left = net.minecraftforge.items.ItemHandlerHelper.insertItemStacked(chest, hopper.extractItem(j, 1, false), false);
+                require(left.isEmpty(), "the chest refused cobblestone");
+            }
+        }
+        int inChest = 0;
+        for (int j = 0; j < chest.getSlots(); j++) inChest += chest.getStackInSlot(j).getCount();
+        int inDock = dock.createNullHandler().getStackInSlot(0).getCount();
+        require(inChest == 18 && inDock == 1, "the hopper drain ended with " + inChest + " in the chest and " + inDock + " in the dock (expected 18 and 1)");
+    }
+
     private static IItemHandler dockItems(DeepNullDockBlockEntity dock) {
         return dock.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, Direction.UP).orElseThrow(AssertionError::new);
     }
@@ -1878,11 +1916,14 @@ public final class OpenIssueRegressions implements IDataProvider {
         ItemStack refunded = items.getStackInSlot(4);
         require(refunded.getItem() == ModContent.DAMP_NULLS[2].get() && DeepNullUpgrades.has(refunded, DeepNullUpgradeType.ENDER),
                 "a Null with DampNull-unsafe upgrades made no DampNull, or lost its Ender Upgrade");
+        require(bench.getQueuedOutputCount() == refused.size(), "the upgrades the DampNull can't hold were not queued behind the output");
+        for (int slot = 0; slot < 4; slot++) require(items.getStackInSlot(slot).isEmpty(), "the craft left something in the grid");
+        java.util.List<ItemStack> handedBack = takeQueuedOutput(bench, items);
         for (DeepNullUpgradeType type : refused) {
             require(!DeepNullUpgrades.has(refunded, type), type + " went onto the DampNull");
             int back = 0;
-            for (int slot = 0; slot < 4; slot++) if (DeepNullUpgrades.typeOf(items.getStackInSlot(slot)) == type) back += items.getStackInSlot(slot).getCount();
-            require(back == 1, type + " was not handed back in the grid exactly once");
+            for (ItemStack stack : handedBack) if (DeepNullUpgrades.typeOf(stack) == type) back += stack.getCount();
+            require(back == 1, type + " did not come out of the output slot exactly once");
         }
         for (int slot = 0; slot < 4; slot++) items.setStackInSlot(slot, ItemStack.EMPTY);
         items.setStackInSlot(4, ItemStack.EMPTY);
@@ -1897,6 +1938,72 @@ public final class OpenIssueRegressions implements IDataProvider {
         require(DeepNullUpgrades.has(damp, DeepNullUpgradeType.ENDER), "the Ender Upgrade did not carry over");
         require(damp.hasCustomHoverName() && "Tank".equals(damp.getHoverName().getString()), "the DampNull lost the Null's name");
         require(items.getStackInSlot(0).isEmpty() && items.getStackInSlot(1).isEmpty(), "the inputs were not used");
+    }
+
+    /** Takes the output slot item by item while the Workbench hands queued items out, as a player would. */
+    private java.util.List<ItemStack> takeQueuedOutput(NullWorkbenchBlockEntity bench, net.minecraftforge.items.IItemHandlerModifiable items) {
+        java.util.List<ItemStack> taken = new java.util.ArrayList<>();
+        items.setStackInSlot(4, ItemStack.EMPTY);
+        for (int round = 0; round < 20 && bench.getQueuedOutputCount() + (items.getStackInSlot(4).isEmpty() ? 0 : 1) > 0; round++) {
+            tick(bench, 1);
+            if (!items.getStackInSlot(4).isEmpty()) {
+                taken.add(items.getStackInSlot(4).copy());
+                items.setStackInSlot(4, ItemStack.EMPTY);
+            }
+        }
+        require(bench.getQueuedOutputCount() == 0, "items stayed queued behind the output slot");
+        return taken;
+    }
+
+    private void workbenchDampNullHandsBackLinkedEnderCard() {
+        EnderChannels.useForTests(new EnderChannels());
+        try {
+            PlayerEntity player = player();
+            World level = mock(World.class);
+            player.level = level;
+            when(player.isShiftKeyDown()).thenReturn(true);
+            DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+            when(level.getBlockEntity(BlockPos.ZERO)).thenReturn(dock);
+            require(dock.insertNull(new ItemStack(ModContent.DEEP_NULLS[2].get())), "dock refused the Null");
+            ItemStack card = enderCard();
+            require(card.getItem().useOn(dockClick(player, level, card)).consumesAction(), "the card did not link");
+            UUID channel = EnderUpgradeItem.getChannel(card);
+            ItemStack linked = new ItemStack(ModContent.DEEP_NULLS[2].get());
+            require(channel != null && DeepNullUpgrades.installStack(linked, card) && EnderLink.isOnChannel(linked), "the empty Null did not join the channel");
+            require(DeepNullUpgrades.install(linked, DeepNullUpgradeType.FILTER), "Filter install failed");
+
+            NullWorkbenchBlockEntity bench = workbench();
+            net.minecraftforge.items.IItemHandlerModifiable items = (net.minecraftforge.items.IItemHandlerModifiable) bench.getItemHandler();
+            items.setStackInSlot(0, linked);
+            items.setStackInSlot(1, new ItemStack(ModContent.UPGRADES.get("fluid_upgrade").get()));
+            tick(bench, 80);
+            ItemStack damp = items.getStackInSlot(4);
+            require(damp.getItem() == ModContent.DAMP_NULLS[2].get(), "a Null on an item channel made no DampNull");
+            require(!DeepNullUpgrades.has(damp, DeepNullUpgradeType.ENDER), "the item-channel card went onto the DampNull");
+            require(bench.getQueuedOutputCount() == 2, "the Ender card and the Filter were not both queued");
+            // Nothing new starts while items are queued, even with a full recipe in the grid.
+            items.setStackInSlot(0, new ItemStack(ModContent.DEEP_NULLS[2].get()));
+            items.setStackInSlot(1, new ItemStack(ModContent.UPGRADES.get("fluid_upgrade").get()));
+            tick(bench, 80);
+            require(items.getStackInSlot(4) == damp && bench.getCraftProgress() == 0, "a new craft started before the queue was empty");
+            items.setStackInSlot(0, ItemStack.EMPTY);
+            items.setStackInSlot(1, ItemStack.EMPTY);
+            // The queue survives a save and load.
+            CompoundNBT saved = bench.save(new CompoundNBT());
+            NullWorkbenchBlockEntity reloaded = workbench();
+            reloaded.load(ModContent.NULL_WORKBENCH.get().defaultBlockState(), saved);
+            require(reloaded.getQueuedOutputCount() == 2, "the output queue was not saved");
+            java.util.List<ItemStack> handedBack = takeQueuedOutput(bench, items);
+            boolean cardBack = false;
+            boolean filterBack = false;
+            for (ItemStack stack : handedBack) {
+                if (stack.getItem() instanceof EnderUpgradeItem && channel.equals(EnderUpgradeItem.getChannel(stack))) cardBack = true;
+                if (DeepNullUpgrades.typeOf(stack) == DeepNullUpgradeType.FILTER) filterBack = true;
+            }
+            require(cardBack && filterBack && handedBack.size() == 2, "expected the card on its channel and the Filter back, got " + handedBack);
+        } finally {
+            EnderChannels.useForTests(null);
+        }
     }
 
     private void workbenchShiftClickCancels() {

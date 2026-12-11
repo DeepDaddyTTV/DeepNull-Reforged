@@ -4,6 +4,7 @@ import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock;
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart;
+import dev.deepdaddyttv.deepnullreforged.inventory.EnderLink;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullConfiguration;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullStyle;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
@@ -55,6 +56,7 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
     private static final String CRAFT_DURATION_TAG = "CraftDuration";
     private static final String SYNC_PROGRESS_TAG = "SyncProgress";
     private static final String SYNC_ACTION_TAG = "SyncAction";
+    private static final String OUTPUT_QUEUE_TAG = "OutputQueue";
 
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
@@ -91,6 +93,8 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
     };
 
     private int craftProgress;
+    /** Items waiting to come out of the Craft output slot one by one, after the crafted item is taken. */
+    private final java.util.List<ItemStack> outputQueue = new java.util.ArrayList<>();
     private int craftDuration = CRAFT_DURATION;
     private int syncProgress;
     private SyncAction syncAction = SyncAction.NONE;
@@ -144,6 +148,18 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
     /** Hoppers and pipes: insert into the four inputs, extract from the inputs and the output. */
     public IItemHandler getAutomationHandler() {
         return automationHandler;
+    }
+
+    /** How many items are still waiting to come out of the Craft output slot. */
+    public int getQueuedOutputCount() {
+        return outputQueue.size();
+    }
+
+    /** Takes everything still queued behind the output slot, for dropping when the Workbench is broken. */
+    public java.util.List<ItemStack> takeQueuedOutput() {
+        java.util.List<ItemStack> queued = new java.util.ArrayList<>(outputQueue);
+        outputQueue.clear();
+        return queued;
     }
 
     public int getCraftProgress() {
@@ -305,6 +321,11 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
         root.putInt(CRAFT_DURATION_TAG, craftDuration);
         root.putInt(SYNC_PROGRESS_TAG, syncProgress);
         root.putInt(SYNC_ACTION_TAG, syncAction.ordinal());
+        if (!outputQueue.isEmpty()) {
+            net.minecraft.nbt.ListNBT queue = new net.minecraft.nbt.ListNBT();
+            for (ItemStack queued : outputQueue) queue.add(queued.save(new CompoundNBT()));
+            root.put(OUTPUT_QUEUE_TAG, queue);
+        }
         return root;
     }
 
@@ -314,9 +335,27 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
         craftDuration = root.contains(CRAFT_DURATION_TAG) ? root.getInt(CRAFT_DURATION_TAG) : CRAFT_DURATION;
         syncProgress = root.getInt(SYNC_PROGRESS_TAG);
         syncAction = SyncAction.byId(root.getInt(SYNC_ACTION_TAG));
+        outputQueue.clear();
+        net.minecraft.nbt.ListNBT queue = root.getList(OUTPUT_QUEUE_TAG, net.minecraftforge.common.util.Constants.NBT.TAG_COMPOUND);
+        for (int i = 0; i < queue.size(); i++) {
+            ItemStack queued = ItemStack.of(queue.getCompound(i));
+            if (!queued.isEmpty()) outputQueue.add(queued);
+        }
     }
 
     private void tickCrafting() {
+        // Queued items come out of the output slot one at a time, and no new craft starts until they're all out.
+        if (!outputQueue.isEmpty()) {
+            if (items.getStackInSlot(OUTPUT_SLOT).isEmpty()) {
+                items.setStackInSlot(OUTPUT_SLOT, outputQueue.remove(0));
+                setChangedAndSync();
+            }
+            if (craftProgress != 0) {
+                craftProgress = 0;
+                setChangedAndSync();
+            }
+            return;
+        }
         int enderBlank = enderCopyBlankSlot();
         NullWorkbenchRecipes.CraftRecipe recipe = enderBlank >= 0 ? null : findCraftRecipe();
         ItemStack result = enderBlank >= 0 ? enderCopyResult() : recipe == null ? null : craftResult(recipe);
@@ -339,11 +378,10 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
             blank.shrink(1);
             items.setStackInSlot(enderBlank, blank.isEmpty() ? ItemStack.EMPTY : blank);
         } else {
-            // Upgrades a DampNull can't hold go back into the grid; dampNullResult already checked they fit.
-            java.util.List<ItemStack> refunds = recipe.result().getItem() instanceof DampNullItem ? dampNullRefunds(recipe) : java.util.Collections.<ItemStack>emptyList();
+            // Upgrades a DampNull can't hold come out of the output slot after it, one at a time.
+            if (recipe.result().getItem() instanceof DampNullItem) outputQueue.addAll(dampNullRefunds(recipe));
             ItemStack[] grid = inputGridCopy();
             consumeIngredients(recipe, grid);
-            placeRefunds(grid, refunds);
             for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
                 items.setStackInSlot(INPUT_SLOT_START + i, grid[i].isEmpty() ? ItemStack.EMPTY : grid[i]);
             }
@@ -465,29 +503,6 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
         return grid;
     }
 
-    /** Puts each refund into the grid, stacking onto a matching stack first, then into an empty slot. */
-    private static boolean placeRefunds(ItemStack[] grid, java.util.List<ItemStack> refunds) {
-        for (ItemStack refund : refunds) {
-            ItemStack left = refund.copy();
-            for (int i = 0; i < grid.length && !left.isEmpty(); i++) {
-                if (!grid[i].isEmpty() && ItemStack.isSame(grid[i], left) && ItemStack.tagMatches(grid[i], left)) {
-                    int move = Math.min(left.getCount(), grid[i].getMaxStackSize() - grid[i].getCount());
-                    if (move > 0) {
-                        grid[i].grow(move);
-                        left.shrink(move);
-                    }
-                }
-            }
-            for (int i = 0; i < grid.length && !left.isEmpty(); i++) {
-                if (grid[i].isEmpty()) {
-                    grid[i] = left;
-                    left = ItemStack.EMPTY;
-                }
-            }
-            if (!left.isEmpty()) return false;
-        }
-        return true;
-    }
 
     /** The stack a recipe makes now, or null while the craft must wait. */
     @Nullable
@@ -531,8 +546,8 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
     /**
      * Null + Fluid Upgrade makes a DampNull (main line). A DampNull holds no items, so a Null that still holds any
      * is refused instead of having them wiped. Its installed upgrades move over to the DampNull; one that can't go
-     * on a DampNull of that tier is handed back in the input grid. If the grid has no room for it, the craft waits,
-     * so nothing is lost.
+     * on a DampNull of that tier (or an Ender card linked to the Null's item channel) comes out of the output slot
+     * after the DampNull is taken.
      */
     @Nullable
     private ItemStack dampNullResult(NullWorkbenchRecipes.CraftRecipe recipe) {
@@ -552,17 +567,17 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
         ItemStack result = recipe.result().copy();
         DeepNullTier tier = ((DampNullItem) result.getItem()).getTier();
         for (DeepNullUpgradeType type : DeepNullUpgradeType.values()) {
-            if (!DeepNullUpgrades.has(source, type) || !DeepNullUpgrades.supports(tier, true, type)) continue;
+            if (!DeepNullUpgrades.has(source, type) || !carriesOver(source, tier, type)) continue;
             if (!DeepNullData.addUpgrade(result, type.itemId())) return null;
-        }
-        java.util.List<ItemStack> refunds = dampNullRefunds(recipe);
-        if (!refunds.isEmpty()) {
-            ItemStack[] grid = inputGridCopy();
-            consumeIngredients(recipe, grid);
-            if (!placeRefunds(grid, refunds)) return null;
         }
         if (source.hasCustomHoverName()) result.setHoverName(source.getHoverName());
         return result;
+    }
+
+    /** An Ender card linked to the Null's item channel can't serve a DampNull, so it comes back linked instead. */
+    private static boolean carriesOver(ItemStack source, DeepNullTier tier, DeepNullUpgradeType type) {
+        if (!DeepNullUpgrades.supports(tier, true, type)) return false;
+        return type != DeepNullUpgradeType.ENDER || !EnderLink.isOnChannel(source);
     }
 
     /** The upgrade items on the grid's Null that a DampNull of the recipe's tier can't hold. */
@@ -579,7 +594,7 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
         if (source.isEmpty()) return refunds;
         DeepNullTier tier = ((DampNullItem) recipe.result().getItem()).getTier();
         for (DeepNullUpgradeType type : DeepNullUpgradeType.values()) {
-            if (!DeepNullUpgrades.has(source, type) || DeepNullUpgrades.supports(tier, true, type)) continue;
+            if (!DeepNullUpgrades.has(source, type) || carriesOver(source, tier, type)) continue;
             ItemStack item = DeepNullUpgrades.itemFor(source, type);
             if (!item.isEmpty()) refunds.add(item);
         }
