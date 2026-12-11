@@ -72,6 +72,11 @@ public final class Ae2TransferCompat {
     }
 
     public static @Nullable MEStorage getStorage(UseOnContext context) {
+        // An unpowered ME Chest refuses, like an unpowered terminal; its storage capability would still take items.
+        if (context.getLevel().getBlockEntity(context.getClickedPos()) instanceof appeng.api.implementations.blockentities.IMEChest chest
+                && !chest.isPowered()) {
+            return null;
+        }
         MEStorage storage = context.getLevel().getCapability(AECapabilities.ME_STORAGE, context.getClickedPos(), context.getClickedFace());
         if (storage == null) {
             storage = context.getLevel().getCapability(AECapabilities.ME_STORAGE, context.getClickedPos(), null);

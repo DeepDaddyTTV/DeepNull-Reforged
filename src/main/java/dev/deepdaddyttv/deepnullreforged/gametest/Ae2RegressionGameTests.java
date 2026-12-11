@@ -233,6 +233,67 @@ public final class Ae2RegressionGameTests {
         });
     }
 
+    /** An ME Chest with a cell takes a crouch-click only while powered; unpowered it refuses and places nothing. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void crouch_click_on_an_unpowered_me_chest_refuses(GameTestHelper helper) throws ReflectiveOperationException {
+        if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ae2", "chest"))) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 2.0D, 4.5D)));
+        var chest = new net.minecraft.core.BlockPos(2, 1, 2);
+        var cell = chest.east();
+        for (var pos : new net.minecraft.core.BlockPos[]{chest, cell}) {
+            helper.setBlock(pos.below(), net.minecraft.world.level.block.Blocks.STONE);
+            helper.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR);
+            helper.setBlock(pos.south(), net.minecraft.world.level.block.Blocks.AIR);
+        }
+        var chestFloor = helper.absolutePos(chest.below());
+        useItemOn(player, helper, new ItemStack(ae2Item("chest")), chestFloor, net.minecraft.core.Direction.UP,
+                net.minecraft.world.phys.Vec3.atCenterOf(chestFloor).add(0, 0.5D, 0));
+        var absChest = helper.absolutePos(chest);
+        Object chestEntity = level.getBlockEntity(absChest);
+        helper.assertTrue(chestEntity != null, "The ME Chest is placed, found " + level.getBlockState(absChest));
+        Object internal = chestEntity.getClass().getMethod("getInternalInventory").invoke(chestEntity);
+        Object left = internal.getClass().getMethod("insertItem", int.class, ItemStack.class, boolean.class)
+                .invoke(internal, 1, new ItemStack(ae2Item("item_storage_cell_1k")), false);
+        helper.assertTrue(((ItemStack) left).isEmpty(), "The 1k cell goes into the ME Chest");
+
+        helper.runAfterDelay(20, () -> {
+            ItemStack nullStack = crouchClickWithCobble(player, level, absChest);
+            helper.assertFalse(level.getBlockState(absChest.south()).is(net.minecraft.world.level.block.Blocks.COBBLESTONE), "No cobblestone is placed");
+            helper.assertValueEqual(new DeepNullInventory(DeepNullTier.IRON, nullStack, level.registryAccess(), null).getStackInSlot(0).getCount(), 20,
+                    "An unpowered ME Chest takes nothing");
+
+            var cellFloor = helper.absolutePos(cell.below());
+            useItemOn(player, helper, new ItemStack(ae2Item("creative_energy_cell")), cellFloor, net.minecraft.core.Direction.UP,
+                    net.minecraft.world.phys.Vec3.atCenterOf(cellFloor).add(0, 0.5D, 0));
+            helper.runAfterDelay(40, () -> {
+                ItemStack powered = crouchClickWithCobble(player, level, absChest);
+                helper.assertValueEqual(new DeepNullInventory(DeepNullTier.IRON, powered, level.registryAccess(), null).getStackInSlot(0).getCount(), 1,
+                        "A powered ME Chest takes 19 and the Null keeps 1");
+                helper.succeed();
+            });
+        });
+    }
+
+    private static ItemStack crouchClickWithCobble(net.minecraft.server.level.ServerPlayer player, net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos target) {
+        ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.IRON, nullStack, level.registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(COBBLESTONE, 20));
+        inventory.setSelectedSlot(0);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, nullStack);
+        player.setShiftKeyDown(true);
+        player.gameMode.useItemOn(player, level, nullStack, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(target).add(0, 0, 0.5D),
+                        net.minecraft.core.Direction.SOUTH, target, false));
+        player.setShiftKeyDown(false);
+        return nullStack;
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void ae2_item_transfer_pushes_and_refills_only_matching_types(GameTestHelper helper) throws ReflectiveOperationException {
         if (!classPresent("appeng.api.storage.MEStorage")) {
