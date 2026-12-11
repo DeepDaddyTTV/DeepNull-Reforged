@@ -190,7 +190,7 @@ public final class DeepNullConfig {
         CLIENT_BUILDER.push("visuals");
         CLIENT_ANIMATE_DOCKED_NULLS = CLIENT_BUILDER.comment("Animate docked DeepNulls and DampNulls while rendering on the dock.")
                 .define("animateDockedNulls", true);
-        CLIENT_SHOW_FULL_DEEPNULL_COUNTS = CLIENT_BUILDER.comment("Show full item counts in DeepNull screens instead of compact 1.5K / 2M style numbers.")
+        CLIENT_SHOW_FULL_DEEPNULL_COUNTS = CLIENT_BUILDER.comment("Show full item counts on DeepNull slots and the HUD instead of compact 1.5K / 2M style numbers. Holding Shift in a DeepNull screen shows them either way.")
                 .define("showFullDeepNullCounts", false);
         CLIENT_UI_THEME = CLIENT_BUILDER.comment(
                         "Look of the DeepNull screens: LEGACY, VANILLA or VANILLA_DARK.",
