@@ -100,6 +100,16 @@ public final class ModCapabilities {
                 }
         );
         event.registerBlockEntity(
+                Capabilities.Item.BLOCK,
+                ModBlockEntities.NULL_CONTROLLER.get(),
+                (controller, side) -> controller.getItemHandler()
+        );
+        event.registerBlockEntity(
+                Capabilities.Fluid.BLOCK,
+                ModBlockEntities.NULL_CONTROLLER.get(),
+                (controller, side) -> controller.getFluidHandler()
+        );
+        event.registerBlockEntity(
                 Capabilities.Fluid.BLOCK,
                 ModBlockEntities.DEEP_NULL_DOCK.get(),
                 ModCapabilities::createDockEntityFluidHandler

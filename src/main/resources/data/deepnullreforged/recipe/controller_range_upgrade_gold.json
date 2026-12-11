@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BRB",
+    "PUP",
+    "BRB"
+  ],
+  "key": {
+    "B": "minecraft:gold_block",
+    "R": "minecraft:repeater",
+    "P": "minecraft:ender_pearl",
+    "U": "deepnullreforged:upgrade_core"
+  },
+  "result": {
+    "id": "deepnullreforged:controller_range_upgrade_gold",
+    "count": 1
+  }
+}

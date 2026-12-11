@@ -57,6 +57,9 @@ public final class ModCreativeTabs {
                 output.accept(ModItems.ENDER_UPGRADE.get());
                 output.accept(ModItems.DEEP_NULL_DOCK.get());
                 output.accept(ModItems.NULL_WORKBENCH.get());
+                output.accept(ModItems.NULL_CONTROLLER.get());
+                ModItems.CONTROLLER_RANGE_UPGRADES.forEach(upgrade -> output.accept(upgrade.get()));
+                output.accept(ModItems.CONTROLLER_ENDER_UPGRADE.get());
             })
             .build());
 

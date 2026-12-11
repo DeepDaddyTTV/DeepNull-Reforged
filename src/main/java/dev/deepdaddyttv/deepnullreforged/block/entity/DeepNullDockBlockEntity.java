@@ -47,12 +47,15 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private static final String STORED_DANK_TAG = "StoredDeepNull";
     private static final String GENERATOR_BUFFER_TAG = "GeneratorBuffer";
     private static final String AUTO_EXPORT_TAG = "AutoExport";
+    private static final String CONTROLLER_TAG = "Controller";
     private static final int EMPTY_DOCK_SLOT = 0;
     private static final int GENERATOR_BUFFER_SLOT = 0;
 
     private ItemStack storedDeepNull = ItemStack.EMPTY;
     private ItemStack generatorBuffer = ItemStack.EMPTY;
     private boolean autoExportEnabled;
+    // The Null Controller this dock is linked to, if any. A dock belongs to one controller at most.
+    private @Nullable BlockPos controllerPos;
     private final RootCommitJournal syncContents = new RootCommitJournal(() -> syncImmediately(false));
     private final RootCommitJournal syncCapabilities = new RootCommitJournal(() -> syncImmediately(true));
     private final IItemHandler automationHandler = new DockAutomationHandler(this);
@@ -346,6 +349,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         storeItem(output, STORED_DANK_TAG, storedDeepNull);
         storeItem(output, GENERATOR_BUFFER_TAG, generatorBuffer);
         output.putBoolean(AUTO_EXPORT_TAG, autoExportEnabled);
+        if (controllerPos != null) {
+            output.putLong(CONTROLLER_TAG, controllerPos.asLong());
+        }
     }
 
     @Override
@@ -354,6 +360,17 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         storedDeepNull = readItem(input, STORED_DANK_TAG);
         generatorBuffer = readItem(input, GENERATOR_BUFFER_TAG);
         autoExportEnabled = input.getBooleanOr(AUTO_EXPORT_TAG, false);
+        controllerPos = input.getLong(CONTROLLER_TAG).map(BlockPos::of).orElse(null);
+    }
+
+    /** The Null Controller this dock is linked to, or null. */
+    public @Nullable BlockPos getControllerPos() {
+        return controllerPos;
+    }
+
+    public void setControllerPos(@Nullable BlockPos pos) {
+        controllerPos = pos;
+        setChanged();
     }
 
     @Override

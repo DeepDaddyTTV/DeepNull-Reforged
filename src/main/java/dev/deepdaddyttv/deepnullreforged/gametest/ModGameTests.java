@@ -39,6 +39,7 @@ public final class ModGameTests {
         registerSuite("mekanism", MekanismRegressionGameTests.class);
         registerSuite("theme_layout", ThemeLayoutGameTests.class);
         registerSuite("dampnull_recipes", DampNullRecipeGameTests.class);
+        registerSuite("null_controller", NullControllerGameTests.class);
     }
 
     private ModGameTests() {

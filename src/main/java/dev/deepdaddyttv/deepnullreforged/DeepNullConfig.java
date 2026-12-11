@@ -102,6 +102,11 @@ public final class DeepNullConfig {
     private static final ModConfigSpec.IntValue SERVER_DOCK_GENERATOR_BUFFER_SIZE;
     private static final ModConfigSpec.BooleanValue SERVER_NETWORKED_STORAGE_COMPATIBILITY;
     private static final ModConfigSpec.BooleanValue SERVER_ALLOW_DAMPNULL_IN_RECIPES;
+    private static final ModConfigSpec.IntValue SERVER_CONTROLLER_BASE_RANGE;
+    private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_CONTROLLER_RANGE_BY_TIER;
+    private static final ModConfigSpec.IntValue SERVER_CONTROLLER_MAX_RANGE;
+    private static final ModConfigSpec.IntValue SERVER_CONTROLLER_MEMBER_CAP;
+    private static final int[] DEFAULT_CONTROLLER_RANGE_BY_TIER = {16, 24, 32, 48, 64, 128};
     private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ITEM_CAPACITY_BY_TIER;
     private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_FLUID_CAPACITY_BY_TIER;
     private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ENERGY_CAPACITY_BY_TIER;
@@ -151,6 +156,10 @@ public final class DeepNullConfig {
     private static volatile int dockGeneratorBufferSize = 64;
     private static volatile boolean networkedStorageCompatibility = true;
     private static volatile boolean allowDampNullInRecipes = true;
+    private static volatile int controllerBaseRange = 8;
+    private static volatile int[] controllerRangeByTier = DEFAULT_CONTROLLER_RANGE_BY_TIER.clone();
+    private static volatile int controllerMaxRange = 128;
+    private static volatile int controllerMemberCap = 64;
     private static volatile int[] itemCapacityByTier = DEFAULT_ITEM_CAPACITY_BY_TIER.clone();
     private static volatile int[] fluidCapacityByTier = DEFAULT_FLUID_CAPACITY_BY_TIER.clone();
     private static volatile int[] energyCapacityByTier = DEFAULT_ENERGY_CAPACITY_BY_TIER.clone();
@@ -279,6 +288,17 @@ public final class DeepNullConfig {
                         "bucket in shaped and shapeless crafting recipes, and gives back the DampNull with 1000 mB drained.",
                         "Turn this off if it conflicts with another mod's recipes.")
                 .define("allowDampNullInRecipes", true);
+        SERVER_BUILDER.pop();
+
+        SERVER_BUILDER.push("controller");
+        SERVER_CONTROLLER_BASE_RANGE = SERVER_BUILDER.comment("Null Controller range in blocks out from the controller, with no Range upgrade.")
+                .defineInRange("baseRange", 8, 1, 256);
+        SERVER_CONTROLLER_RANGE_BY_TIER = integerListConfig(SERVER_BUILDER, "rangeByTier", DEFAULT_CONTROLLER_RANGE_BY_TIER,
+                "Null Controller range in blocks for each Range upgrade: Redstone, Lapis, Iron, Gold, Diamond, Emerald.");
+        SERVER_CONTROLLER_MAX_RANGE = SERVER_BUILDER.comment("Hard ceiling on Null Controller range, whatever the upgrades say.")
+                .defineInRange("maxRange", 128, 1, 256);
+        SERVER_CONTROLLER_MEMBER_CAP = SERVER_BUILDER.comment("Most docks one Null Controller can link.")
+                .defineInRange("memberCap", 64, 1, 1024);
         SERVER_BUILDER.pop();
 
         SERVER_BUILDER.push("tiers");
@@ -516,6 +536,16 @@ public final class DeepNullConfig {
         return allowDampNullInRecipes;
     }
 
+    /** Null Controller range in blocks for a Range upgrade tier (0 = Redstone ... 5 = Emerald), or -1 for none. */
+    public static int controllerRange(int rangeTier) {
+        int range = rangeTier >= 0 && rangeTier < controllerRangeByTier.length ? controllerRangeByTier[rangeTier] : controllerBaseRange;
+        return Math.max(1, Math.min(range, controllerMaxRange));
+    }
+
+    public static int controllerMemberCap() {
+        return controllerMemberCap;
+    }
+
     /** For GameTests: switches the option without touching the config file. Not saved. */
     public static void setAllowDampNullInRecipesForTests(boolean enabled) {
         allowDampNullInRecipes = enabled;
@@ -634,6 +664,13 @@ public final class DeepNullConfig {
         dockGeneratorBufferSize = SERVER_DOCK_GENERATOR_BUFFER_SIZE.getAsInt();
         networkedStorageCompatibility = SERVER_NETWORKED_STORAGE_COMPATIBILITY.getAsBoolean();
         allowDampNullInRecipes = SERVER_ALLOW_DAMPNULL_IN_RECIPES.getAsBoolean();
+        controllerBaseRange = SERVER_CONTROLLER_BASE_RANGE.getAsInt();
+        List<? extends Integer> ranges = SERVER_CONTROLLER_RANGE_BY_TIER.get();
+        controllerRangeByTier = ranges.size() == DEFAULT_CONTROLLER_RANGE_BY_TIER.length
+                ? ranges.stream().mapToInt(Integer::intValue).toArray()
+                : DEFAULT_CONTROLLER_RANGE_BY_TIER.clone();
+        controllerMaxRange = SERVER_CONTROLLER_MAX_RANGE.getAsInt();
+        controllerMemberCap = SERVER_CONTROLLER_MEMBER_CAP.getAsInt();
         itemCapacityByTier = normalizeIntList(SERVER_ITEM_CAPACITY_BY_TIER.get(), DEFAULT_ITEM_CAPACITY_BY_TIER);
         fluidCapacityByTier = normalizeFluidCapacityByTier(SERVER_FLUID_CAPACITY_BY_TIER.get());
         if (Arrays.equals(fluidCapacityByTier, DEFAULT_FLUID_CAPACITY_BY_TIER)
