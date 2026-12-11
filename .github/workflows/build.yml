@@ -1,11 +1,9 @@
 name: Build
 
+# Full build and GameTests. Runs only when started by hand (Actions > Build > Run workflow),
+# before a potential release, and on pull requests. It does not run on every push.
 on:
-  push:
-    paths-ignore:
-      - "docs/**"
-      - "*.md"
-      - ".github/workflows/pages.yml"
+  workflow_dispatch:
   pull_request:
     paths-ignore:
       - "docs/**"
@@ -55,10 +53,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Mekanism does not publish a Minecraft 26.1 artifact yet, so 26.1 CI can
-          # only exercise the optional integrations that exist on this target today.
+          # Mekanism has no Minecraft 26.1 build yet. AE2 26.1 needs NeoForge 26.1.2.
           - name: ae2
-            gradle_args: "-PincludeJeiRuntime=false -PincludeMekanismRuntime=false -PincludeAe2Runtime=true"
+            gradle_args: "-Pminecraft_version=26.1.2 -Pneo_version=26.1.2.130 -Pae2_version=26.1.13-beta -Pguideme_version=26.1.17-beta -PincludeJeiRuntime=false -PincludeMekanismRuntime=false -PincludeAe2Runtime=true"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -78,38 +75,8 @@ jobs:
       - name: Build and run unit tests
         run: ./gradlew build --stacktrace ${{ matrix.gradle_args }}
 
-      - name: Check optional runtime compatibility
-        id: runtime_compat
-        shell: bash
-        run: |
-          can_run=true
-          reason=
-
-          ae2_jar=$(find ~/.gradle/caches/modules-2/files-2.1/org.appliedenergistics/appliedenergistics2 -name 'appliedenergistics2-*.jar' ! -name '*-api.jar' | sort | tail -n1)
-          guideme_jar=$(find ~/.gradle/caches/modules-2/files-2.1/org.appliedenergistics/guideme -name 'guideme-*.jar' | sort | tail -n1)
-
-          for jar in "$ae2_jar" "$guideme_jar"; do
-            if [[ -z "$jar" ]]; then
-              continue
-            fi
-
-            if unzip -p "$jar" META-INF/neoforge.mods.toml | grep -q '26.1-snapshot-'; then
-              can_run=false
-              reason="Published AE2/GuideME runtime artifacts still target Minecraft 26.1 snapshot builds instead of the 26.1 release."
-              break
-            fi
-          done
-
-          echo "can_run=$can_run" >> "$GITHUB_OUTPUT"
-          echo "reason=$reason" >> "$GITHUB_OUTPUT"
-
       - name: Run regression GameTests
-        if: steps.runtime_compat.outputs.can_run == 'true'
         run: ./gradlew runGameTestServer --stacktrace ${{ matrix.gradle_args }}
-
-      - name: Skip runtime validation until upstream optional mods update
-        if: steps.runtime_compat.outputs.can_run != 'true'
-        run: echo "${{ steps.runtime_compat.outputs.reason }}"
 
       - name: Upload test logs
         if: failure()
