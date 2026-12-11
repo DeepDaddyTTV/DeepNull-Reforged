@@ -70,10 +70,10 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
                 return false;
             }
             if (slot == NULL_SLOT) {
-                return stack.getItem() instanceof DeepNullItem;
+                return stack.getItem() instanceof DeepNullItem || isCardToCopy(stack);
             }
             if (slot == SYNCHRONIZER_SLOT) {
-                return stack.is(ModItems.SYNCHRONIZER.get());
+                return stack.is(ModItems.SYNCHRONIZER.get()) || isBlankCard(stack);
             }
             if (slot == STYLE_MODIFIER_SLOT) {
                 return StyleGlassVariant.isSupportedModifier(stack);
@@ -143,6 +143,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         return switch (syncAction) {
             case BACKUP -> Component.translatable("container.deepnullreforged.null_workbench.backup");
             case RESTORE -> Component.translatable("container.deepnullreforged.null_workbench.restore");
+            case COPY -> Component.translatable("container.deepnullreforged.null_workbench.copy_card");
             case NONE -> Component.empty();
         };
     }
@@ -169,6 +170,39 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         syncProgress = 0;
         setChangedAndSync();
         return true;
+    }
+
+    /**
+     * Sync tab: an Ender card on a channel in the Null slot plus a blank Ender Upgrade in the Synchronizer slot make
+     * a second card on the same channel. The original card comes back in the left output and the copy in the right.
+     */
+    public boolean startCopy() {
+        if (isSyncing() || !canCopy()) {
+            return false;
+        }
+        syncAction = SyncAction.COPY;
+        syncProgress = 0;
+        setChangedAndSync();
+        return true;
+    }
+
+    public boolean canCopy() {
+        ItemStack card = items.getStackInSlot(NULL_SLOT);
+        ItemStack copy = EnderUpgradeItem.channelCopy(card, items.getStackInSlot(SYNCHRONIZER_SLOT));
+        return !copy.isEmpty() && canSyncOutput(card, copy);
+    }
+
+    /** True when the Sync tab holds an Ender card to copy rather than a Null. */
+    public boolean holdsCardToCopy() {
+        return isCardToCopy(items.getStackInSlot(NULL_SLOT));
+    }
+
+    private static boolean isCardToCopy(ItemStack stack) {
+        return stack.getItem() instanceof EnderUpgradeItem && EnderUpgradeItem.getChannel(stack) != null;
+    }
+
+    private static boolean isBlankCard(ItemStack stack) {
+        return stack.getItem() instanceof EnderUpgradeItem && !EnderUpgradeItem.isLinked(stack);
     }
 
     public boolean canBackup() {
@@ -353,7 +387,8 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             return;
         }
 
-        if ((syncAction == SyncAction.BACKUP && !canBackup()) || (syncAction == SyncAction.RESTORE && !canRestore())) {
+        if ((syncAction == SyncAction.BACKUP && !canBackup()) || (syncAction == SyncAction.RESTORE && !canRestore())
+                || (syncAction == SyncAction.COPY && !canCopy())) {
             syncAction = SyncAction.NONE;
             syncProgress = 0;
             setChangedAndSync();
@@ -370,6 +405,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         switch (syncAction) {
             case BACKUP -> performBackup();
             case RESTORE -> performRestore();
+            case COPY -> performCopy();
             case NONE -> {
             }
         }
@@ -392,6 +428,19 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         items.setStackInSlot(NULL_SLOT, ItemStack.EMPTY);
         items.setStackInSlot(SYNCHRONIZER_SLOT, ItemStack.EMPTY);
         placeSyncOutputs(outputNull, outputSynchronizer);
+    }
+
+    private void performCopy() {
+        ItemStack card = items.getStackInSlot(NULL_SLOT).copy();
+        ItemStack blanks = items.getStackInSlot(SYNCHRONIZER_SLOT).copy();
+        ItemStack copy = EnderUpgradeItem.channelCopy(card, blanks);
+        if (copy.isEmpty() || !canSyncOutput(card, copy)) {
+            return;
+        }
+        blanks.shrink(1);
+        items.setStackInSlot(NULL_SLOT, ItemStack.EMPTY);
+        items.setStackInSlot(SYNCHRONIZER_SLOT, blanks.isEmpty() ? ItemStack.EMPTY : blanks);
+        placeSyncOutputs(card, copy);
     }
 
     private void performRestore() {
@@ -483,10 +532,6 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     private @Nullable WorkbenchCraft findCraft() {
-        WorkbenchCraft enderCopy = findEnderCopy();
-        if (enderCopy != null) {
-            return enderCopy;
-        }
         NullWorkbenchRecipes.CraftRecipe recipe = findCraftRecipe();
         if (recipe == null) {
             return null;
@@ -558,44 +603,6 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         return false;
     }
 
-    /**
-     * A card on an Ender channel plus a blank Ender Upgrade, and nothing else, copy the card: the output is a
-     * second card on the same channel, the blank card is used up, and the original stays in its slot.
-     */
-    private @Nullable WorkbenchCraft findEnderCopy() {
-        int linkedSlot = -1;
-        int blankSlot = -1;
-        for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
-            ItemStack stack = items.getStackInSlot(slot);
-            if (stack.isEmpty()) {
-                continue;
-            }
-            if (!(stack.getItem() instanceof EnderUpgradeItem)) {
-                return null;
-            }
-            if (EnderUpgradeItem.getChannel(stack) != null && linkedSlot < 0) {
-                linkedSlot = slot;
-            } else if (!EnderUpgradeItem.isLinked(stack) && blankSlot < 0) {
-                blankSlot = slot;
-            } else {
-                return null;
-            }
-        }
-        if (linkedSlot < 0 || blankSlot < 0) {
-            return null;
-        }
-        ItemStack copy = EnderUpgradeItem.channelCopy(items.getStackInSlot(linkedSlot), items.getStackInSlot(blankSlot));
-        if (copy.isEmpty()) {
-            return null;
-        }
-        int consumedSlot = blankSlot;
-        return new WorkbenchCraft(copy, () -> {
-            ItemStack blank = items.getStackInSlot(consumedSlot).copy();
-            blank.shrink(1);
-            items.setStackInSlot(consumedSlot, blank.isEmpty() ? ItemStack.EMPTY : blank);
-        });
-    }
-
     private @Nullable NullWorkbenchRecipes.CraftRecipe findCraftRecipe() {
         for (NullWorkbenchRecipes.CraftRecipe recipe : NullWorkbenchRecipes.all()) {
             if (matches(recipe)) {
@@ -634,7 +641,8 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     public enum SyncAction {
         NONE,
         BACKUP,
-        RESTORE;
+        RESTORE,
+        COPY;
 
         public static SyncAction byId(int id) {
             SyncAction[] values = values();

@@ -3,6 +3,7 @@ package dev.deepdaddyttv.deepnullreforged.menu;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
+import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import dev.deepdaddyttv.deepnullreforged.registry.ModMenus;
@@ -19,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 public class NullWorkbenchMenu extends AbstractContainerMenu {
     public static final int BUTTON_BACKUP = 0;
     public static final int BUTTON_RESTORE = 1;
+    public static final int BUTTON_COPY_CARD = 2;
     /** Tab buttons tell the server which tab is open, so shift-click fills that tab's slots. */
     public static final int TAB_CRAFT = 0;
     public static final int TAB_SYNC = 1;
@@ -141,6 +143,14 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
         return workbench != null && workbench.canBackup();
     }
 
+    public boolean canCopyCard() {
+        return workbench != null && workbench.canCopy();
+    }
+
+    public boolean holdsCardToCopy() {
+        return workbench != null && workbench.holdsCardToCopy();
+    }
+
     public boolean canRestore() {
         return workbench != null && workbench.canRestore();
     }
@@ -219,6 +229,7 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
         return switch (id) {
             case BUTTON_BACKUP -> workbench.startBackup();
             case BUTTON_RESTORE -> workbench.startRestore();
+            case BUTTON_COPY_CARD -> workbench.startCopy();
             default -> false;
         };
     }
@@ -249,6 +260,12 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
                     end = NullWorkbenchBlockEntity.INPUT_SLOT_START + NullWorkbenchBlockEntity.INPUT_SLOT_COUNT;
                 } else if (stack.getItem() instanceof DeepNullItem) {
                     start = NullWorkbenchBlockEntity.NULL_SLOT;
+                    end = start + 1;
+                } else if (activeTab == TAB_SYNC && stack.getItem() instanceof EnderUpgradeItem) {
+                    // A card on a channel goes in the Null slot to be copied; a blank card goes where the copy is made.
+                    start = EnderUpgradeItem.getChannel(stack) != null
+                            ? NullWorkbenchBlockEntity.NULL_SLOT
+                            : NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT;
                     end = start + 1;
                 } else if (activeTab == TAB_SYNC && stack.is(ModItems.SYNCHRONIZER.get())) {
                     start = NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT;

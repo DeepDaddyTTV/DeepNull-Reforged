@@ -137,22 +137,30 @@ public final class EnderChannelGameTests {
         BlockPos benchPos = new BlockPos(4, 1, 1);
         NullWorkbenchBlockEntity bench = DeepNullGameTestSupport.placeWorkbench(helper, benchPos);
         var benchItems = bench.getItemHandler();
-        benchItems.setStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START, card.copy());
-        benchItems.setStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 1, blank.copyWithCount(2));
-        DeepNullGameTestSupport.tickWorkbench(helper, benchPos, bench.getCraftDuration() + 1);
-        ItemStack copy = benchItems.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT);
+        // The copy is made on the Sync tab: the card in the Null slot, blank cards in the Synchronizer slot.
+        benchItems.setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, card.copy());
+        benchItems.setStackInSlot(NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT, blank.copyWithCount(2));
+        helper.assertTrue(bench.holdsCardToCopy() && bench.canCopy(), "A card and a blank card are ready to copy");
+        helper.assertFalse(bench.canBackup() || bench.canRestore(), "A card is not backed up or restored like a Null");
+        helper.assertTrue(bench.startCopy(), "Copy starts");
+        DeepNullGameTestSupport.tickWorkbench(helper, benchPos, bench.getSyncDuration() + 1);
+        ItemStack copy = benchItems.getStackInSlot(NullWorkbenchBlockEntity.SYNC_SYNCHRONIZER_OUTPUT_SLOT);
         helper.assertTrue(EnderUpgradeItem.sameChannel(card, copy), "The Workbench makes a card on the same channel");
-        helper.assertTrue(EnderUpgradeItem.sameChannel(card, benchItems.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START)),
-                "The original card stays in its slot");
-        helper.assertValueEqual(benchItems.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 1).getCount(), 1, "One blank card is used up");
+        helper.assertTrue(EnderUpgradeItem.sameChannel(card, benchItems.getStackInSlot(NullWorkbenchBlockEntity.SYNC_NULL_OUTPUT_SLOT)),
+                "The original card comes back in the other output");
+        helper.assertTrue(benchItems.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT).isEmpty(), "The card slot is empty again");
+        helper.assertValueEqual(benchItems.getStackInSlot(NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT).getCount(), 1, "One blank card is used up");
 
         BlockPos otherBench = new BlockPos(4, 1, 4);
         NullWorkbenchBlockEntity extra = DeepNullGameTestSupport.placeWorkbench(helper, otherBench);
         extra.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START, card.copy());
         extra.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 1, blank.copy());
-        extra.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 2, new ItemStack(Items.DIRT));
         DeepNullGameTestSupport.tickWorkbench(helper, otherBench, extra.getCraftDuration() + 1);
-        helper.assertTrue(extra.getItemHandler().getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "Anything else in the grid blocks the copy");
+        helper.assertTrue(extra.getItemHandler().getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "The Craft grid no longer copies cards");
+        helper.assertFalse(extra.getItemHandler().isItemValid(NullWorkbenchBlockEntity.NULL_SLOT, blank),
+                "A blank card can't go in the card slot");
+        helper.assertFalse(extra.getItemHandler().isItemValid(NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT, card),
+                "A linked card can't go where the copy is made");
 
         ItemStack a = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
         ItemStack b = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
@@ -330,26 +338,31 @@ public final class EnderChannelGameTests {
         helper.succeed();
     }
 
-    public static void workbench_copy_shift_click_keeps_the_original_card(GameTestHelper helper) {
+    public static void workbench_copy_shift_click_fills_the_sync_tab_and_keeps_the_original_card(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         ItemStack card = linkedCard(helper, dock);
         BlockPos benchPos = new BlockPos(4, 1, 1);
         NullWorkbenchBlockEntity bench = DeepNullGameTestSupport.placeWorkbench(helper, benchPos);
         var benchItems = bench.getItemHandler();
-        benchItems.setStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START, card.copy());
-        benchItems.setStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + 1, DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER));
-        DeepNullGameTestSupport.tickWorkbench(helper, benchPos, bench.getCraftDuration() + 1);
 
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().clearContent();
+        player.getInventory().setItem(9, card.copy());
+        player.getInventory().setItem(10, DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER));
         NullWorkbenchMenu menu = new NullWorkbenchMenu(0, player.getInventory(), bench);
-        menu.quickMoveStack(player, NullWorkbenchBlockEntity.OUTPUT_SLOT);
-        helper.assertTrue(benchItems.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "Shift-click takes the copy");
-        helper.assertTrue(EnderUpgradeItem.sameChannel(card, benchItems.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START)),
-                "The original card stays in the grid after shift-clicking the copy");
-        DeepNullGameTestSupport.tickWorkbench(helper, benchPos, bench.getCraftDuration() + 1);
-        helper.assertTrue(benchItems.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "Without a blank card nothing more is made");
-        menu.quickMoveStack(player, NullWorkbenchBlockEntity.INPUT_SLOT_START);
+        menu.clickMenuButton(player, NullWorkbenchMenu.BUTTON_TAB_BASE + NullWorkbenchMenu.TAB_SYNC);
+        int playerStart = 10; // the ten Workbench slots come first
+        menu.quickMoveStack(player, playerStart);
+        menu.quickMoveStack(player, playerStart + 1);
+        helper.assertTrue(EnderUpgradeItem.sameChannel(card, benchItems.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT)),
+                "Shift-click puts the linked card in the card slot");
+        helper.assertFalse(benchItems.getStackInSlot(NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT).isEmpty(),
+                "Shift-click puts the blank card where the copy is made");
+
+        helper.assertTrue(menu.clickMenuButton(player, NullWorkbenchMenu.BUTTON_COPY_CARD), "The Copy Card button starts the copy");
+        DeepNullGameTestSupport.tickWorkbench(helper, benchPos, bench.getSyncDuration() + 1);
+        menu.quickMoveStack(player, NullWorkbenchBlockEntity.SYNC_NULL_OUTPUT_SLOT);
+        menu.quickMoveStack(player, NullWorkbenchBlockEntity.SYNC_SYNCHRONIZER_OUTPUT_SLOT);
 
         int linkedCards = 0;
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {

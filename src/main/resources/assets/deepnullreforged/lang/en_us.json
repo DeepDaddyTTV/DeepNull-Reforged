@@ -267,6 +267,7 @@
   "container.deepnullreforged.null_workbench.style": "Style",
   "container.deepnullreforged.null_workbench.backup": "Back Up",
   "container.deepnullreforged.null_workbench.restore": "Restore",
+  "container.deepnullreforged.null_workbench.copy_card": "Copy Card",
   "container.deepnullreforged.null_workbench.frame_color": "Frame Color",
   "container.deepnullreforged.null_workbench.glass_color": "Glass Color",
   "container.deepnullreforged.null_workbench.preview": "Preview",

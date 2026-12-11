@@ -155,7 +155,8 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
 
         backupButton = addRenderableWidget(Button.builder(Component.translatable("container.deepnullreforged.null_workbench.backup"), button -> {
             if (minecraft != null && minecraft.gameMode != null) {
-                minecraft.gameMode.handleInventoryButtonClick(menu.containerId, NullWorkbenchMenu.BUTTON_BACKUP);
+                minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
+                        menu.holdsCardToCopy() ? NullWorkbenchMenu.BUTTON_COPY_CARD : NullWorkbenchMenu.BUTTON_BACKUP);
             }
         }).bounds(leftPos + SYNC_BACKUP_BUTTON_X, topPos + SYNC_BACKUP_BUTTON_Y, SYNC_BACKUP_BUTTON_WIDTH, SYNC_BACKUP_BUTTON_HEIGHT).build());
 
@@ -657,9 +658,14 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     private void updateWidgetVisibility() {
         boolean sync = activeTab == WorkbenchTab.SYNC;
         boolean style = activeTab == WorkbenchTab.STYLE && hasStyledNull();
+        // With an Ender card in the Null slot, the Back Up button copies the card and Restore is hidden.
+        boolean copyCard = sync && menu.holdsCardToCopy();
         backupButton.visible = sync;
-        backupButton.active = sync && menu.canBackup();
-        restoreButton.visible = sync;
+        backupButton.setMessage(Component.translatable(copyCard
+                ? "container.deepnullreforged.null_workbench.copy_card"
+                : "container.deepnullreforged.null_workbench.backup"));
+        backupButton.active = copyCard ? menu.canCopyCard() : sync && menu.canBackup();
+        restoreButton.visible = sync && !copyCard;
         restoreButton.active = sync && menu.canRestore();
         frameColorBox.visible = style;
         frameColorBox.setEditable(style);
