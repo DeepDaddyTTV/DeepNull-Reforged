@@ -31,13 +31,15 @@ public final class Ae2TransferCompat {
     }
 
     public static @Nullable InteractionResult tryShiftItemTransfer(UseOnContext context, DeepNullInventory inventory) {
+        if (context.getLevel().isClientSide) {
+            // The client has no grid, so it can't see the network's storage. Answer for every transfer target so
+            // the client never predicts a block placement that the server won't make.
+            return isTransferTarget(context) ? InteractionResult.sidedSuccess(true) : null;
+        }
         MEStorage storage = getStorage(context);
         if (storage == null) {
-            return null;
-        }
-
-        if (context.getLevel().isClientSide) {
-            return InteractionResult.sidedSuccess(true);
+            // An unpowered or channel-less terminal refuses, like AE2 itself; it never places the Null's block.
+            return isTransferTarget(context) ? InteractionResult.FAIL : null;
         }
 
         IActionSource actionSource = context.getPlayer() != null
@@ -54,13 +56,15 @@ public final class Ae2TransferCompat {
     }
 
     public static @Nullable InteractionResult tryShiftFluidTransfer(UseOnContext context, DeepNullInventory inventory) {
+        if (context.getLevel().isClientSide) {
+            // The client has no grid, so it can't see the network's storage. Answer for every transfer target so
+            // the client never predicts a block placement that the server won't make.
+            return isTransferTarget(context) ? InteractionResult.sidedSuccess(true) : null;
+        }
         MEStorage storage = getStorage(context);
         if (storage == null) {
-            return null;
-        }
-
-        if (context.getLevel().isClientSide) {
-            return InteractionResult.sidedSuccess(true);
+            // An unpowered or channel-less terminal refuses, like AE2 itself; it never places the Null's block.
+            return isTransferTarget(context) ? InteractionResult.FAIL : null;
         }
 
         IActionSource actionSource = context.getPlayer() != null
@@ -115,8 +119,28 @@ public final class Ae2TransferCompat {
         return null;
     }
 
+    /**
+     * Whether the clicked block is one the Null transfers with: the ME Chest, a terminal part or an ME Interface
+     * (block or part). Works on the client too, where parts exist but grids don't.
+     */
+    private static boolean isTransferTarget(UseOnContext context) {
+        BlockEntity blockEntity = context.getLevel().getBlockEntity(context.getClickedPos());
+        if (blockEntity instanceof IPartHost host) {
+            SelectedPart selected = host.selectPartWorld(context.getClickLocation());
+            IPart part = selected == null ? null : selected.part;
+            if (part == null) {
+                part = host.getPart(context.getClickedFace());
+            }
+            return part instanceof ITerminalHost || isInterface(part);
+        }
+        return blockEntity instanceof ITerminalHost || isInterface(blockEntity);
+    }
+
     /** The ME Interface (block or part). Its host type isn't in AE2's API jar, so match it by name. */
-    private static boolean isInterface(Object host) {
+    private static boolean isInterface(@Nullable Object host) {
+        if (host == null) {
+            return false;
+        }
         for (Class<?> type = host.getClass(); type != null; type = type.getSuperclass()) {
             for (Class<?> implemented : type.getInterfaces()) {
                 if (implemented.getName().equals("appeng.helpers.InterfaceLogicHost")) {
