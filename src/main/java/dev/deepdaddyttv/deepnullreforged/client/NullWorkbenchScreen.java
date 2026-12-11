@@ -23,6 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import dev.deepdaddyttv.deepnullreforged.client.theme.NullTheme;
+import dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts;
 import net.minecraft.world.inventory.Slot;
 
 public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMenu> {
@@ -114,7 +115,7 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     private static final int ARROW_BOX_WIDTH = 46;
     private static final int ARROW_BOX_HEIGHT = 23;
 
-    private final NullTheme theme = NullTheme.current();
+    private final NullTheme theme = NullTheme.current().forTier(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.CREATIVE);
     private WorkbenchTab activeTab = WorkbenchTab.CRAFT;
     private StyleTarget selectedStyleTarget = StyleTarget.FRAME;
     private Button backupButton;
@@ -388,6 +389,7 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         // The active tab is drawn over the panel's top edge so the two read as one piece.
         theme.panel(graphics, tabX(activeTab.ordinal()), tabY(), TAB_WIDTH, TAB_HEIGHT + 4);
         graphics.fill(tabX(activeTab.ordinal()) + 3, topPos, tabX(activeTab.ordinal()) + TAB_WIDTH - 3, topPos + 4, panelFillColor());
+        ThemedParts.circuitHeader(graphics, theme, leftPos, topPos, imageWidth, leftPos + titleLabelX + font.width(title));
         for (Slot slot : menu.slots) {
             if (slot.isActive() && slot.x > -100) {
                 theme.slot(graphics, leftPos + slot.x, topPos + slot.y);
@@ -424,7 +426,7 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     }
 
     private int panelFillColor() {
-        return theme.isDark() ? 0xFF4F4F4F : 0xFFC6C6C6;
+        return theme.panelFillColor();
     }
 
     /** Apply / Reset as {x, y, width, height} relative to the panel, the same area that takes the click. */
@@ -456,8 +458,8 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     }
 
     private void renderThemedCraftLines(GuiGraphicsExtractor graphics) {
-        int base = theme.isDark() ? 0xFF2A2A2A : 0xFF555555;
-        int done = theme.isDark() ? 0xFFAAAAAA : 0xFFFFFFFF;
+        int base = theme.isReimagined() ? 0xFF45484F : theme.isDark() ? 0xFF2A2A2A : 0xFF555555;
+        int done = theme.isReimagined() ? theme.accentColor() : theme.isDark() ? 0xFFAAAAAA : 0xFFFFFFFF;
         int filled = Math.round(CRAFT_PROGRESS_WIDTH * (menu.getCraftProgress() / (float) Math.max(1, menu.getCraftDuration())));
         int doneRight = CRAFT_PROGRESS_X + filled;
         for (int[] line : CRAFT_LINES) {

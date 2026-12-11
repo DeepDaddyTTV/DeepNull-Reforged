@@ -40,4 +40,44 @@ public final class ThemedParts {
         theme.blit(graphics, "energy_fill", well.getX() + 1, well.getY() + 1 + innerHeight - fill, well.getWidth() - 2, fill,
                 NullTheme.energyTint(menu.getTier()));
     }
+
+    /**
+     * Legacy Reimagined's header: a line under the title the width of the panel, and one right-angle circuit cluster
+     * centred on the panel (moved right of a long title). Only one trace meets the line; the top one stops at the
+     * panel's highlight row.
+     */
+    public static void circuitHeader(GuiGraphicsExtractor graphics, NullTheme theme, int left, int top, int width, int titleRight) {
+        if (!theme.isReimagined()) {
+            return;
+        }
+        int c = theme.accentColor();
+        int y = top + 16;
+        graphics.fill(left + 3, y, left + width - 4, y + 1, c);
+        int tx = Math.max(titleRight, left + width / 2 - 25);
+        int a = tx + 5;
+        int b = tx + 11;
+        int branch = tx + 23;
+        vertical(graphics, a, top + 10, top + 16, c);
+        horizontal(graphics, a, tx + 33, top + 10, c);
+        node(graphics, tx + 34, top + 10, c);
+        vertical(graphics, b, top + 3, top + 10, c);
+        horizontal(graphics, b, b + 8, top + 3, c);
+        vertical(graphics, b + 8, top + 1, top + 3, c);
+        vertical(graphics, branch, top + 5, top + 10, c);
+        horizontal(graphics, branch, tx + 43, top + 5, c);
+        node(graphics, tx + 44, top + 5, c);
+    }
+
+    private static void horizontal(GuiGraphicsExtractor graphics, int x1, int x2, int y, int color) {
+        graphics.fill(x1, y, x2 + 1, y + 1, color);
+    }
+
+    private static void vertical(GuiGraphicsExtractor graphics, int x, int y1, int y2, int color) {
+        graphics.fill(x, y1, x + 1, y2 + 1, color);
+    }
+
+    private static void node(GuiGraphicsExtractor graphics, int x, int y, int color) {
+        graphics.fill(x - 1, y - 1, x + 2, y + 2, color);
+        graphics.fill(x, y, x + 1, y + 1, 0xFF202226);
+    }
 }

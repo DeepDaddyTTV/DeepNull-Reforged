@@ -20,6 +20,10 @@ import java.util.Map;
 final class NullShortcutController {
     static final int CHIP_WIDTH = 42;
     static final int CHIP_HEIGHT = 15;
+    /** Legacy chips wear a small copy of the legacy panel frame, so they are taller to keep the text clear of it. */
+    static final int LEGACY_CHIP_HEIGHT = 19;
+    private static int chipHeight = CHIP_HEIGHT;
+    private static boolean wideChips;
     static final int CHIP_GAP = 3;
     static final int EDGE_GAP = 11;
     static final int HEADER_TITLE_GAP = 4;
@@ -158,6 +162,65 @@ final class NullShortcutController {
         return anchor;
     }
 
+    private dev.deepdaddyttv.deepnullreforged.client.theme.NullTheme chipTheme;
+    private dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier chipTier = dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.GOLD;
+
+    /** The theme the chips are drawn in: themed buttons, or for Legacy, slot-style boxes in the tier's colours. */
+    void setTheme(dev.deepdaddyttv.deepnullreforged.client.theme.NullTheme theme, dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier tier) {
+        this.chipTheme = theme;
+        this.chipTier = tier;
+        boolean legacy = theme != null && theme.isLegacy();
+        chipHeight = legacy ? LEGACY_CHIP_HEIGHT : CHIP_HEIGHT;
+        wideChips = legacy;
+    }
+
+    /** One chip: the theme's look, a 1 px underline in the action colour, and the action colour fading in on reveal. */
+    private void drawChip(GuiGraphicsExtractor graphics, Bounds bound, int actionColor, float reveal, float active, boolean hovered) {
+        int x = bound.x();
+        int y = bound.y();
+        int w = bound.width();
+        int h = bound.height();
+        if (chipTheme == null) {
+            graphics.fill(x, y, x + w, y + h, blend(0xCC17202A, actionColor == 0 ? 0xCC17202A : actionColor, reveal));
+            graphics.outline(x, y, w, h, blend(0xFF607080, 0xFFFFFFFF, active));
+            return;
+        }
+        if (chipTheme.isLegacy()) {
+            chipTheme.blit(graphics, "chip", x, y, w, h);
+            if (actionColor != 0) {
+                if (reveal > 0.0F) {
+                    graphics.fill(x + 3, y + 4, x + w - 4, y + h - 3, withAlpha(actionColor, Math.round(reveal * 0x99)));
+                }
+                graphics.fill(x + 3, y + h - 3, x + w - 4, y + h - 2, 0xFF000000 | (actionColor & 0xFFFFFF));
+            }
+            if (active > 0.5F) {
+                graphics.outline(x, y, w, h, 0xFFFFFFFF);
+            }
+            return;
+        } else {
+            chipTheme.button(graphics, x, y, w, h, hovered || active > 0.5F, true);
+        }
+        if (actionColor != 0) {
+            if (reveal > 0.0F) {
+                graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, withAlpha(actionColor, Math.round(reveal * 0x99)));
+            }
+            graphics.fill(x + 2, y + h - 3, x + w - 2, y + h - 2, 0xFF000000 | (actionColor & 0xFFFFFF));
+        }
+    }
+
+    /** The bright outline and dark fill the legacy screens use for slots, per tier. */
+    private static int[] legacySlotColors(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier tier) {
+        return switch (tier) {
+            case REDSTONE -> new int[]{0xFFA60808, 0xFF3C0505};
+            case LAPIS -> new int[]{0xFF0852A6, 0xFF070B19};
+            case IRON -> new int[]{0xFF8C8B8B, 0xFF292929};
+            case GOLD -> new int[]{0xFFB4AA07, 0xFF3F4007};
+            case DIAMOND -> new int[]{0xFF0EEDF0, 0xFF07403C};
+            case EMERALD -> new int[]{0xFF0EF088, 0xFF074028};
+            case CREATIVE -> new int[]{0xFFB50EF0, 0xFF2B1036};
+        };
+    }
+
     void render(
             GuiGraphicsExtractor graphics,
             Font font,
@@ -183,9 +246,7 @@ final class NullShortcutController {
             boolean keyDown = isKeyHeld(action);
             boolean isPending = pending.test(action);
             NullShortcutLegendState.Frame frame = states.get(action).advance(hovered, keyDown, armedAction == action, isPending, 0.24F);
-            int background = blend(0xCC17202A, action.color(), Math.max(frame.reveal(), frame.active()));
-            graphics.fill(bound.x(), bound.y(), bound.x() + bound.width(), bound.y() + bound.height(), background);
-            graphics.outline(bound.x(), bound.y(), bound.width(), bound.height(), blend(0xFF607080, 0xFFFFFFFF, frame.active()));
+            drawChip(graphics, bound, action.color(), Math.max(frame.reveal(), frame.active()), frame.active(), hovered);
             String key = ClientUiText.shortcutKeyToken(action.keyMapping());
             String label = Component.translatable(action.shortLabelKey()).getString();
             if (frame.keyVisibility() > 0.0F) {
@@ -197,8 +258,7 @@ final class NullShortcutController {
         }
         Bounds anchorBound = anchorBounds(actions);
         if (anchorBound != null) {
-            graphics.fill(anchorBound.x(), anchorBound.y(), anchorBound.x() + anchorBound.width(), anchorBound.y() + anchorBound.height(), 0xCC10161D);
-            graphics.outline(anchorBound.x(), anchorBound.y(), anchorBound.width(), anchorBound.height(), 0xFF607080);
+            drawChip(graphics, anchorBound, 0, 0.0F, 0.0F, anchorBound.contains(mouseX, mouseY));
             drawAnchorArrow(graphics, anchorBound, displayedAnchor);
         }
     }
@@ -227,26 +287,29 @@ final class NullShortcutController {
         boolean header = anchor == Anchor.TOP && usesHeaderRail(top);
         int titleWidth = header ? headerTitleWidth(screenWidth) + HEADER_TITLE_GAP : 0;
         int available = screenWidth - titleWidth;
-        int chipWidth = anchor == Anchor.TOP ? Math.min(CHIP_WIDTH, (available - 18) / count - CHIP_GAP) : CHIP_WIDTH;
+        int chipWidth = anchor == Anchor.TOP && !wideChips ? Math.min(CHIP_WIDTH, (available - 18) / count - CHIP_GAP) : CHIP_WIDTH;
         int totalWidth = count * (chipWidth + CHIP_GAP) + 18;
-        int totalHeight = count * CHIP_HEIGHT + (count - 1) * CHIP_GAP;
+        int totalHeight = count * chipHeight + (count - 1) * CHIP_GAP;
         int x = switch (anchor) {
             case LEFT -> left - CHIP_WIDTH - EDGE_GAP;
-            case TOP -> Math.max(0, left + titleWidth + Math.max(0, (available - totalWidth) / 2));
+            case TOP -> wideChips
+                    // Legacy chips sit centred over the panel itself; in a title-bar rail they still keep clear of the title.
+                    ? Math.max(0, header ? Math.max(left + titleWidth, left + (screenWidth - totalWidth) / 2) : left + (screenWidth - totalWidth) / 2)
+                    : Math.max(0, left + titleWidth + Math.max(0, (available - totalWidth) / 2));
             case RIGHT, GAP -> left + screenWidth + EDGE_GAP + rightTabClearance;
         };
         int y = switch (anchor) {
             case LEFT, RIGHT -> top + 19;
-            case TOP -> header ? Math.max(0, top + 1) : Math.max(4, top - CHIP_HEIGHT - EDGE_GAP);
+            case TOP -> header ? Math.max(0, top + 1) : Math.max(4, top - chipHeight - EDGE_GAP);
             case GAP -> Math.min(top + screenHeight - totalHeight - 8, top + Math.max(54, screenHeight / 2));
         };
         return new Bounds(anchor == Anchor.TOP ? x + index * (chipWidth + CHIP_GAP) : x,
-                anchor == Anchor.TOP ? y : y + index * (CHIP_HEIGHT + CHIP_GAP), chipWidth, CHIP_HEIGHT);
+                anchor == Anchor.TOP ? y : y + index * (chipHeight + CHIP_GAP), chipWidth, chipHeight);
     }
 
     /** True when the screen sits so high that a Top rail has to share the title bar. */
     static boolean usesHeaderRail(int top) {
-        return top < CHIP_HEIGHT + 4;
+        return top < chipHeight + 4;
     }
 
     /** Width reserved for the title when the Top rail shares the title bar. */
@@ -328,7 +391,7 @@ final class NullShortcutController {
 
     private static Bounds anchorButton(Anchor anchor, Bounds last) {
         return anchor == Anchor.TOP
-                ? new Bounds(last.x() + last.width() + CHIP_GAP, last.y(), 18, CHIP_HEIGHT)
+                ? new Bounds(last.x() + last.width() + CHIP_GAP, last.y(), 18, chipHeight)
                 : new Bounds(last.x(), last.y() + last.height() + CHIP_GAP, CHIP_WIDTH, 12);
     }
 

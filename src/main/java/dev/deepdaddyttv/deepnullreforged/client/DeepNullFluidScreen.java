@@ -112,14 +112,15 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
 
     public DeepNullFluidScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, menu.getLayout().width(false), imageHeightFor(menu));
-        this.theme = ThemeSwitch.themeFor(menu.getLayout());
-        this.inventoryLabelX = theme.isLegacy() ? 7 : menu.getLayout().storageX() - 1;
-        this.inventoryLabelY = this.imageHeight - (theme.isLegacy() ? 103 : 94);
+        this.theme = ThemeSwitch.themeFor(menu.getLayout(), menu.getTier());
+        this.shortcutController.setTheme(theme, menu.getTier());
+        this.inventoryLabelX = menu.getLayout().isLegacy() ? 7 : menu.getLayout().storageX() - 1;
+        this.inventoryLabelY = this.imageHeight - (menu.getLayout().isLegacy() ? 103 : 94);
         this.titleLabelX = 7;
         this.titleLabelY = 6;
         this.backgroundTexture = DeepNullReforged.id("textures/gui/dampnullscreen" + menu.getTier().ordinalId() + ".png");
         this.tankOverlayTexture = DeepNullReforged.id("textures/gui/dampnullscreen" + menu.getTier().ordinalId() + "_tank.png");
-        this.tankWindows = theme.isLegacy()
+        this.tankWindows = menu.getLayout().isLegacy()
                 ? resolveTankWindows(backgroundTexture, menu.getStorageSlotCount())
                 : themedTankWindows(menu);
         this.tankHitboxes = new TankHitboxes(tankWindows);
@@ -154,6 +155,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         } else {
             renderSideButtons(graphics);
             theme.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
+            ThemedParts.circuitHeader(graphics, theme, leftPos, topPos, imageWidth, leftPos + titleLabelX + Math.min(font.width(title), titleRoom()));
             for (int index = menu.getStorageSlotCount(); index < menu.slots.size(); index++) {
                 Slot slot = menu.slots.get(index);
                 theme.slot(graphics, leftPos + slot.x, topPos + slot.y);

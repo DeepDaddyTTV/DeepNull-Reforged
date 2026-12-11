@@ -7,13 +7,17 @@ import java.nio.file.Path;
 /**
  * The look of DeepNull screens, chosen with the client config option {@code uiTheme}.
  *
- * <p>New installs start on {@link #VANILLA}. An install that already had a client config file before this option
- * existed is set to {@link #LEGACY}, so updating does not change how its screens look.
+ * <p>New installs start on {@link #REIMAGINED}. An install that already had a client config file before this option
+ * existed is set to {@link #LEGACY}, so updating does not change how its screens look. The order here is the order the
+ * change-theme button cycles through.
  */
 public enum UiTheme {
+    REIMAGINED,
     LEGACY,
+    MODERN,
     VANILLA,
-    VANILLA_DARK;
+    VANILLA_DARK,
+    VANILLA_RAIL;
 
     public static final String CONFIG_KEY = "uiTheme";
 
@@ -21,6 +25,11 @@ public enum UiTheme {
     public UiTheme next() {
         UiTheme[] values = values();
         return values[(ordinal() + 1) % values.length];
+    }
+
+    /** Legacy and Legacy Reimagined keep the original 21 px slot spacing and screen sizes. */
+    public boolean usesLegacyLayout() {
+        return this == LEGACY || this == REIMAGINED;
     }
 
     public String translationKey() {

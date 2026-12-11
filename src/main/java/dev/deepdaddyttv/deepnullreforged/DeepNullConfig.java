@@ -23,7 +23,7 @@ public final class DeepNullConfig {
     private static final ModConfigSpec.EnumValue<UiTheme> CLIENT_UI_THEME;
     private static final ModConfigSpec.ConfigValue<String> CLIENT_SHORTCUT_RAIL_POSITION;
     private static volatile boolean legacyThemeMigrationPending;
-    private static volatile UiTheme clientUiTheme = UiTheme.VANILLA;
+    private static volatile UiTheme clientUiTheme = UiTheme.REIMAGINED;
     private static volatile String clientShortcutRailPosition = "top";
     public static final ModConfigSpec COMMON_SPEC;
     public static final ModConfigSpec SERVER_SPEC;
@@ -206,10 +206,10 @@ public final class DeepNullConfig {
         CLIENT_SHOW_FULL_DEEPNULL_COUNTS = CLIENT_BUILDER.comment("Show full item counts on DeepNull slots and the HUD instead of compact 1.5K / 2M style numbers. Holding Shift in a DeepNull screen shows them either way.")
                 .define("showFullDeepNullCounts", false);
         CLIENT_UI_THEME = CLIENT_BUILDER.comment(
-                        "Look of the DeepNull screens: LEGACY, VANILLA or VANILLA_DARK.",
+                        "Look of the DeepNull screens: REIMAGINED, LEGACY, MODERN, VANILLA, VANILLA_DARK or VANILLA_RAIL.",
                         "The theme button at the bottom of a DeepNull screen's side rail switches it in game.",
-                        "New installs start on VANILLA. Installs updated from an earlier version start on LEGACY.")
-                .defineEnum(UiTheme.CONFIG_KEY, UiTheme.VANILLA);
+                        "New installs start on REIMAGINED. Installs updated from a version before themes start on LEGACY.")
+                .defineEnum(UiTheme.CONFIG_KEY, UiTheme.REIMAGINED);
         CLIENT_SHORTCUT_RAIL_POSITION = CLIENT_BUILDER.comment(
                         "Where the shortcut key rail sits around DeepNull screens: top, left, right or gap.",
                         "The arrow button at the end of the rail moves it, and the choice is saved here.")
