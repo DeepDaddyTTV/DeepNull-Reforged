@@ -173,6 +173,10 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
             for (int slot = 0; slot < workbench.getItemHandler().getSlots(); slot++) {
                 popResource(level, mainPos, workbench.getItemHandler().getStackInSlot(slot));
             }
+            // Upgrades still queued behind the output slot drop too.
+            for (ItemStack queued : workbench.takeQueuedOutput()) {
+                popResource(level, mainPos, queued);
+            }
         }
 
         if (removingMain) {
