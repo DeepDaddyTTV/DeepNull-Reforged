@@ -72,7 +72,7 @@ public final class NullWorkbenchRenderer implements BlockEntityRenderer<NullWork
         }
         poseStack.pushPose();
         poseStack.translate(0.5D + state.offsetX, state.centerY, 0.5D + state.offsetZ);
-        poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - state.rotation));
+        poseStack.rotate(Axis.YP.rotationDegrees(180.0F - state.rotation));
         poseStack.scale(DISPLAY_SCALE, DISPLAY_SCALE, DISPLAY_SCALE);
         state.item.submit(poseStack, submitNodeCollector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
         poseStack.popPose();

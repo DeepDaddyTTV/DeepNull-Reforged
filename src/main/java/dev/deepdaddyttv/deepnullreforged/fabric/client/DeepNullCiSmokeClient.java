@@ -51,9 +51,9 @@ public final class DeepNullCiSmokeClient {
                 throw new IllegalStateException("DeepNull key mapping " + mapping.getName() + " is bound to a mouse button");
             }
         }
-        if (!dev.deepdaddyttv.deepnullreforged.client.ClientModEvents.isPrimaryGuiButton(0)
-                || !dev.deepdaddyttv.deepnullreforged.client.ClientModEvents.isSecondaryGuiButton(1)
-                || !dev.deepdaddyttv.deepnullreforged.client.ClientModEvents.isTertiaryGuiButton(2)) {
+        if (!dev.deepdaddyttv.deepnullreforged.client.ClientModEvents.isPrimaryGuiButton(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT)
+                || !dev.deepdaddyttv.deepnullreforged.client.ClientModEvents.isSecondaryGuiButton(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT)
+                || !dev.deepdaddyttv.deepnullreforged.client.ClientModEvents.isTertiaryGuiButton(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_MIDDLE)) {
             throw new IllegalStateException("GUI mouse actions no longer match screen buttons");
         }
     }

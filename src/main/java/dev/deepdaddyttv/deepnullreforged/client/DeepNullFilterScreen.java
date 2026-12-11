@@ -128,11 +128,11 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 2 && isWithin(event.x(), event.y(), leftPos, topPos, imageWidth, imageHeight)) {
+        if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_MIDDLE && isWithin(event.x(), event.y(), leftPos, topPos, imageWidth, imageHeight)) {
             return true;
         }
 
-        if (event.button() == 0 && event.hasShiftDown()) {
+        if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && event.hasShiftDown()) {
             Slot hoveredSlot = findMenuSlot(event.x(), event.y());
             int hoveredMenuIndex = hoveredSlot == null ? -1 : menu.slots.indexOf(hoveredSlot);
             if (hoveredMenuIndex >= menu.getPlayerInventorySlotStartIndex() && hoveredSlot.hasItem()) {
@@ -149,12 +149,12 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
         int filterSlot = getFilterSlotAt(event.x(), event.y());
         if (filterSlot >= 0) {
             ItemStack carried = menu.getCarried();
-            if (event.button() == 1 || carried.isEmpty()) {
+            if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT || carried.isEmpty()) {
                 setDisplayedFilterStack(filterSlot, ItemStack.EMPTY);
                 PacketDistributor.sendToServer(new DeepNullPayloads.MenuFilterSlotPayload(filterSlot, ItemStack.EMPTY));
                 return true;
             }
-            if (event.button() == 0) {
+            if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
                 ItemStack ghostStack = carried.copyWithCount(1);
                 setDisplayedFilterStack(filterSlot, ghostStack);
                 PacketDistributor.sendToServer(new DeepNullPayloads.MenuFilterSlotPayload(filterSlot, ghostStack));

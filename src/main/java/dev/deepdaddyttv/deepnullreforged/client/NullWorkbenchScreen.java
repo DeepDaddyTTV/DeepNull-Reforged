@@ -305,7 +305,7 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (activeTab == WorkbenchTab.STYLE && hasStyledNull() && event.button() == 0) {
+        if (activeTab == WorkbenchTab.STYLE && hasStyledNull() && event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
             int localX = (int) event.x() - leftPos;
             int localY = (int) event.y() - topPos;
             if (draggingStylePicker) {
@@ -453,8 +453,8 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
             return false;
         }
         Slot slot = menu.slots.get(slotIndex);
-        ContainerInput input = event.hasShiftDown() && event.button() == 0 ? ContainerInput.QUICK_MOVE : ContainerInput.PICKUP;
-        slotClicked(slot, slot.index, event.button(), input);
+        ContainerInput input = event.hasShiftDown() && event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT ? ContainerInput.QUICK_MOVE : ContainerInput.PICKUP;
+        slotClicked(slot, slot.index, ClientModEvents.containerClickButton(event.button()), input);
         if (activeTab == WorkbenchTab.STYLE) {
             refreshStyleFields();
         }
@@ -480,7 +480,7 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
             frameColorBox.setFocused(false);
             return false;
         }
-        if (event.button() != 0) {
+        if (event.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
         if (inside(localX, localY, STYLE_PICKER_X, STYLE_PICKER_Y, STYLE_PICKER_SIZE, STYLE_PICKER_SIZE)) {
