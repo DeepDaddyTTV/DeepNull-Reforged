@@ -465,7 +465,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return customExtractionBox.keyPressed(event) || passTypingKeyToScreen(event);
         }
         if (stoneworksAmountBox != null && stoneworksAmountBox.isFocused()) {
-            if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+            if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) {
                 // The amount is saved as it is typed; Enter just lets go of the box.
                 stoneworksAmountBox.setFocused(false);
                 return true;
