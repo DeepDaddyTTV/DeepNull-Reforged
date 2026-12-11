@@ -57,20 +57,14 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     protected void init() {
         super.init();
 
-        addRenderableWidget(Button.builder(Component.translatable("dn.back.desc"), button ->
-                        ClientPacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.MAIN.ordinal())))
-                .bounds(leftPos, topPos - 20, 50, 18)
-                .build());
+        addRenderableWidget(new ThemedButton(leftPos, topPos - 20, 50, 18, Component.translatable("dn.back.desc"), button ->
+                        ClientPacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.MAIN.ordinal())), () -> theme));
 
-        filterButton = addRenderableWidget(Button.builder(Component.translatable("dn.configure_filter.desc"), button ->
-                        ClientPacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.FILTER.ordinal())))
-                .bounds(leftPos + 55, topPos - 20, headerButtonWidth(), 18)
-                .build());
+        filterButton = addRenderableWidget(new ThemedButton(leftPos + 55, topPos - 20, headerButtonWidth(), 18, Component.translatable("dn.configure_filter.desc"), button ->
+                        ClientPacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.FILTER.ordinal())), () -> theme));
 
-        autoSmeltButton = addRenderableWidget(Button.builder(Component.translatable("dn.configure_auto_smelt.desc"), button ->
-                        ClientPacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.AUTO_SMELT_FILTER.ordinal())))
-                .bounds(leftPos + 55, topPos - 20, headerButtonWidth(), 18)
-                .build());
+        autoSmeltButton = addRenderableWidget(new ThemedButton(leftPos + 55, topPos - 20, headerButtonWidth(), 18, Component.translatable("dn.configure_auto_smelt.desc"), button ->
+                        ClientPacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.AUTO_SMELT_FILTER.ordinal())), () -> theme));
 
         layoutConfigButtons();
     }

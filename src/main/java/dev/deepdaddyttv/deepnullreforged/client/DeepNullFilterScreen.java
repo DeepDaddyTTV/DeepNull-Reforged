@@ -62,14 +62,10 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
     protected void init() {
         super.init();
 
-        addRenderableWidget(Button.builder(Component.translatable("dn.back.desc"), button ->
-                        ClientPacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.UPGRADES.ordinal())))
-                .bounds(leftPos, topPos - 20, 50, 18)
-                .build());
+        addRenderableWidget(new ThemedButton(leftPos, topPos - 20, 50, 18, Component.translatable("dn.back.desc"), button ->
+                        ClientPacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.UPGRADES.ordinal())), () -> theme));
 
-        modeButton = addRenderableWidget(Button.builder(filterModeLabel(), button -> cycleFilterMode())
-                .bounds(leftPos + 55, topPos - 20, headerButtonWidth(), 18)
-                .build());
+        modeButton = addRenderableWidget(new ThemedButton(leftPos + 55, topPos - 20, headerButtonWidth(), 18, filterModeLabel(), button -> cycleFilterMode(), () -> theme));
     }
 
     @Override
@@ -129,7 +125,10 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
         }
         graphics.text(font, Component.translatable(isAutoSmeltView() ? "dn.auto_smelt_filter_screen.desc" : "dn.filter_screen.desc"), titleLabelX, titleLabelY, theme.titleColor(), false);
         graphics.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, theme.titleColor(), false);
-        graphics.text(font, Component.translatable(isAutoSmeltView() ? "dn.auto_smelt_mode_label.desc" : "dn.filter_mode_label.desc"), 118, 6, theme.text(0xFFE8EDF5), false);
+        if (!theme.isLegacy()) {
+            // Legacy's baked header traces run under this spot; the mode button above already names the mode.
+            graphics.text(font, Component.translatable(isAutoSmeltView() ? "dn.auto_smelt_mode_label.desc" : "dn.filter_mode_label.desc"), 118, 6, theme.text(0xFFE8EDF5), false);
+        }
     }
 
     @Override

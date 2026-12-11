@@ -208,6 +208,14 @@ public final class NullTheme {
         blit(graphics, !active ? "button_disabled" : hovered ? "button_highlighted" : "button", x, y, width, height);
     }
 
+    /** Label colour on a button: white like vanilla buttons, except Modern and Reimagined, which use their own body text. */
+    public int buttonTextColor(boolean active) {
+        if (!active) {
+            return 0xFFA0A0A0;
+        }
+        return theme == UiTheme.MODERN || theme == UiTheme.REIMAGINED ? bodyColor : 0xFFFFFFFF;
+    }
+
     /** Draws a glyph centred in the given box. */
     public void glyph(GuiGraphicsExtractor graphics, String name, int width, int height, int boxX, int boxY, int boxWidth, int boxHeight) {
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, glyph(name), boxX + (boxWidth - width) / 2, boxY + (boxHeight - height) / 2, width, height);
