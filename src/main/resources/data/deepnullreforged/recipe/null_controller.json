@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ICI",
+    "PDP",
+    "ICI"
+  ],
+  "key": {
+    "I": "minecraft:iron_block",
+    "C": "minecraft:comparator",
+    "P": "minecraft:ender_pearl",
+    "D": "deepnullreforged:deepnull_dock"
+  },
+  "result": {
+    "id": "deepnullreforged:null_controller",
+    "count": 1
+  }
+}
