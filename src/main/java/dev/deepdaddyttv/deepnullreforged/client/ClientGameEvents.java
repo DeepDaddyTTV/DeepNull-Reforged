@@ -33,7 +33,6 @@ public final class ClientGameEvents {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
-        FullscreenTransition.tick(minecraft);
         Player player = minecraft.player;
         if (player == null) {
             DeepNullHudState.clear();
@@ -225,7 +224,7 @@ public final class ClientGameEvents {
                 || !ClientModEvents.isTertiaryGuiButton(event.getButton())) return;
         double x = mc.mouseHandler.getScaledXPos(mc.getWindow());
         double y = mc.mouseHandler.getScaledYPos(mc.getWindow());
-        if (event.getAction() == org.lwjgl.glfw.GLFW.GLFW_PRESS
+        if (event.getAction() == com.mojang.blaze3d.platform.InputConstants.PRESS
                 ? screen.captureTertiaryClick(x, y) : screen.releaseTertiaryClick()) {
             event.setCanceled(true);
         }

@@ -7,7 +7,7 @@ plugins {
 def includeJeiRuntime = providers.gradleProperty("includeJeiRuntime").map(Boolean.&parseBoolean).orElse(false)
 def includeAe2Runtime = providers.gradleProperty("includeAe2Runtime").map(Boolean.&parseBoolean).orElse(false)
 def includeMekanismRuntime = providers.gradleProperty("includeMekanismRuntime").map(Boolean.&parseBoolean).orElse(false)
-// Refined Storage has no 26.2 build yet; its 26.1 API stays compile-only and the runtime flag is off by default.
+// Refined Storage has no 26.3 build yet; its 26.1 API stays compile-only and the runtime flag is off by default.
 def includeRefinedStorageRuntime = providers.gradleProperty("includeRefinedStorageRuntime").map(Boolean.&parseBoolean).orElse(false)
 tasks.named('wrapper', Wrapper).configure {
     // Define wrapper values here so as to not have to always do so when updating gradlew.properties.
@@ -37,12 +37,12 @@ base {
 }
 
 // Release file names: deepnull-reforged-<mod version>-<loader>-<Minecraft version>.jar,
-// e.g. deepnull-reforged-4.3.0-neoforge-26.2.jar. The mod and Maven versions stay mod_version.
+// e.g. deepnull-reforged-4.3.0-neoforge-26.3.jar. The mod and Maven versions stay mod_version.
 tasks.withType(AbstractArchiveTask).configureEach {
     archiveVersion = "${mod_version}-neoforge-${minecraft_version}"
 }
 
-// Minecraft 26.2 ships Java 25.
+// Minecraft 26.3 ships Java 25.
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 //minecraft.accessTransformers.entry public net.minecraft.client.Minecraft textureManager # textureManager

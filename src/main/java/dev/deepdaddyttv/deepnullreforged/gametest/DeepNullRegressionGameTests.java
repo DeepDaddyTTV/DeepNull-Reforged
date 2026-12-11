@@ -55,9 +55,9 @@ import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.FluidTank;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.IItemHandler;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.ItemStackHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
@@ -1022,7 +1022,7 @@ public final class DeepNullRegressionGameTests {
         inventory.setSelectedSlot(2);
 
         DeepNullFluidHandler handler = new DeepNullFluidHandler(inventory, dampNull, true);
-        int filled = handler.fill(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME * 3), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+        int filled = handler.fill(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME * 3), dev.deepdaddyttv.deepnullreforged.capability.legacy.IFluidHandler.FluidAction.EXECUTE);
 
         helper.assertValueEqual(filled, FluidType.BUCKET_VOLUME * 3, "Held DampNull capability should accept the fluid");
         helper.assertTrue(inventory.getFluidInSlot(0).isEmpty(), "Held DampNull capability should not spread the fill into tank 0");

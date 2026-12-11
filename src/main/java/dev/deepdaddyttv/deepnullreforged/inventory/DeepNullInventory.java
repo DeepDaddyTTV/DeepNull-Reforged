@@ -35,12 +35,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.IItemHandlerModifiable;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.IItemHandler;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.ItemStackHandler;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.IFluidHandler;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
@@ -3505,7 +3505,7 @@ public class DeepNullInventory extends ItemStackHandler {
             }
             if (player != null) {
                 if (!player.getInventory().add(stack)) {
-                    player.drop(stack, false);
+                    player.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY);
                 }
             } else if (dock != null && dock.getLevel() != null) {
                 ItemEntity entity = new ItemEntity(dock.getLevel(), dock.getBlockPos().getX() + 0.5D,

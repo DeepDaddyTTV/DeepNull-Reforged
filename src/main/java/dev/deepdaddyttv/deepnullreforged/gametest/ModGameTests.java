@@ -77,6 +77,7 @@ public final class ModGameTests {
         for (RegisteredGameTest test : REGISTERED_TESTS) {
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(
                     environment,
+                    net.minecraft.world.level.Level.OVERWORLD,
                     EMPTY_STRUCTURE,
                     400,
                     0,

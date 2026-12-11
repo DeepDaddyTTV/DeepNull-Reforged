@@ -23,9 +23,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.IItemHandler;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.IItemHandlerModifiable;
+import dev.deepdaddyttv.deepnullreforged.capability.legacy.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 public class NullWorkbenchBlockEntity extends BlockEntity {
@@ -246,7 +246,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             return;
         }
         if (player != null) {
-            player.getInventory().placeItemBackInInventory(stack);
+            player.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
         } else {
             net.minecraft.world.Containers.dropItemStack(level, worldPosition.getX() + 0.5D, worldPosition.getY() + 1.0D,
                     worldPosition.getZ() + 0.5D, stack);
