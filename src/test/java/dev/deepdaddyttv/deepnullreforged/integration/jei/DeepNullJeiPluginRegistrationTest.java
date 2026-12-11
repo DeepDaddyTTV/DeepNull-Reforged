@@ -113,6 +113,9 @@ class DeepNullJeiPluginRegistrationTest {
         public <C extends AbstractContainerMenu> void addUniversalRecipeTransferHandler(IUniversalRecipeTransferHandler<C> recipeTransferHandler) {
         }
 
+        @Override
+        public void addRecipeTransferListener(mezz.jei.api.recipe.transfer.IRecipeTransferListener listener) {
+        }
     }
 
     private record SpecificRegistration(IRecipeTransferHandler<?, ?> handler, IRecipeType<?> recipeType) {

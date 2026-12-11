@@ -55,9 +55,9 @@ public final class ClientGameEvents {
         }
 
         if (ClientModEvents.OPEN_DEEP_NULL.consumeClick()) {
-            if (isDeepNullScreen(minecraft.screen)) {
+            if (isDeepNullScreen(minecraft.gui.screen())) {
                 ((LocalPlayer) player).closeContainer();
-            } else if (minecraft.screen == null) {
+            } else if (minecraft.gui.screen() == null) {
                 int inventorySlot = ClientDeepNullAccess.findHotbarDeepNullSlot(player.getInventory());
                 if (inventorySlot >= 0) {
                     PacketDistributor.sendToServer(new DeepNullPayloads.OpenItemMenuPayload(inventorySlot));
@@ -83,11 +83,11 @@ public final class ClientGameEvents {
             }
         }
 
-        if (minecraft.screen instanceof AbstractContainerScreen<?> containerScreen) {
+        if (minecraft.gui.screen() instanceof AbstractContainerScreen<?> containerScreen) {
             ClientDeepNullJeiSession.captureCraftContents(containerScreen.getMenu());
         }
 
-        if (minecraft.screen != null) {
+        if (minecraft.gui.screen() != null) {
             return;
         }
 
@@ -145,7 +145,7 @@ public final class ClientGameEvents {
     public static boolean handleShiftScrollSelection(Player player, double scrollDeltaY) {
         Minecraft minecraft = Minecraft.getInstance();
         if (player == null
-                || minecraft.screen != null
+                || minecraft.gui.screen() != null
                 || !DeepNullConfig.isShiftScrollSelectionEnabled()
                 || !player.isShiftKeyDown()
                 || scrollDeltaY == 0.0D) {
@@ -214,7 +214,7 @@ public final class ClientGameEvents {
     // Inventory sorters can consume the raw press before screens see it, so capture it first.
     public static boolean handleStorageMouseButton(int button, int action) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.getOverlay() != null || !(mc.screen instanceof DeepNullScreen screen)
+        if (mc.gui.overlay() != null || !(mc.gui.screen() instanceof DeepNullScreen screen)
                 || !ClientModEvents.isTertiaryGuiButton(button)) return false;
         double x = mc.mouseHandler.getScaledXPos(mc.getWindow());
         double y = mc.mouseHandler.getScaledYPos(mc.getWindow());
@@ -223,17 +223,17 @@ public final class ClientGameEvents {
     }
 
     private static boolean handleTransferLockHotkey(Minecraft minecraft, Player player) {
-        if (minecraft.screen instanceof DeepNullScreen screen) {
+        if (minecraft.gui.screen() instanceof DeepNullScreen screen) {
             TransferOutputMode next = screen.toggleTransferOutputMode();
             player.sendOverlayMessage(ClientUiText.transferOutputModeMessage(false, next));
             return true;
         }
-        if (minecraft.screen instanceof DeepNullFluidScreen screen) {
+        if (minecraft.gui.screen() instanceof DeepNullFluidScreen screen) {
             TransferOutputMode next = screen.toggleTransferOutputMode();
             player.sendOverlayMessage(ClientUiText.transferOutputModeMessage(true, next));
             return true;
         }
-        if (minecraft.screen != null) {
+        if (minecraft.gui.screen() != null) {
             return false;
         }
 
@@ -249,17 +249,17 @@ public final class ClientGameEvents {
     }
 
     private static boolean handleTransferDirectionHotkey(Minecraft minecraft, Player player) {
-        if (minecraft.screen instanceof DeepNullScreen screen) {
+        if (minecraft.gui.screen() instanceof DeepNullScreen screen) {
             TransferDirectionMode next = screen.toggleTransferDirectionMode();
             player.sendOverlayMessage(ClientUiText.transferDirectionModeMessage(false, next));
             return true;
         }
-        if (minecraft.screen instanceof DeepNullFluidScreen screen) {
+        if (minecraft.gui.screen() instanceof DeepNullFluidScreen screen) {
             TransferDirectionMode next = screen.toggleTransferDirectionMode();
             player.sendOverlayMessage(ClientUiText.transferDirectionModeMessage(true, next));
             return true;
         }
-        if (minecraft.screen != null) {
+        if (minecraft.gui.screen() != null) {
             return false;
         }
 
@@ -275,7 +275,7 @@ public final class ClientGameEvents {
     }
 
     private static boolean handleSpongeHotkey(Minecraft minecraft, Player player) {
-        if (minecraft.screen != null && !(minecraft.screen instanceof DeepNullFluidScreen)) {
+        if (minecraft.gui.screen() != null && !(minecraft.gui.screen() instanceof DeepNullFluidScreen)) {
             return false;
         }
 
@@ -294,7 +294,7 @@ public final class ClientGameEvents {
     public static boolean handleInvertedDampNullUse() {
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
-        if (!DeepNullConfig.isDampNullInteractionInverted() || player == null || minecraft.screen != null) {
+        if (!DeepNullConfig.isDampNullInteractionInverted() || player == null || minecraft.gui.screen() != null) {
             return false;
         }
 

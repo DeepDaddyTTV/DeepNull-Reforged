@@ -36,7 +36,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
@@ -2086,7 +2086,7 @@ public final class DeepNullRegressionGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
         helper.assertTrue(helper.getLevel().destroyBlock(absoluteDockPos, true, player, 512), "Survival mining should remove the filled dock");
 
-        List<ItemEntity> drops = helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D);
+        List<ItemEntity> drops = helper.getEntities(EntityTypes.ITEM, relativeDockPos, 3.0D);
         List<ItemEntity> nullDrops = drops.stream().filter(entity -> entity.getItem().getItem() instanceof DeepNullItem).toList();
         helper.assertValueEqual(nullDrops.size(), 1, "A mined filled dock must drop exactly one stored Null");
         helper.assertTrue(ItemStack.isSameItemSameComponents(nullDrops.getFirst().getItem(), expectedNull), "The dropped Null must preserve all stored data and components");
@@ -2220,18 +2220,18 @@ public final class DeepNullRegressionGameTests {
         inventory.setExtractionMode(0, ItemExtractionMode.KEEP_ALL);
         menu.clicked(0, 1, ContainerInput.THROW, player);
         helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 500_000, "KEEP_ALL must prevent Ctrl+Q extraction");
-        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D), Items.CLAY), 0, "KEEP_ALL must not create dropped items");
+        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityTypes.ITEM, new BlockPos(1, 1, 1), 3.0D), Items.CLAY), 0, "KEEP_ALL must not create dropped items");
 
         inventory.setExtractionMode(0, ItemExtractionMode.KEEP_1);
         menu.clicked(0, 1, ContainerInput.THROW, player);
-        List<ItemEntity> drops = helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D);
+        List<ItemEntity> drops = helper.getEntities(EntityTypes.ITEM, new BlockPos(1, 1, 1), 3.0D);
         helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 499_936, "Ctrl+Q must remove at most one normal stack");
         helper.assertValueEqual(droppedItemCount(drops, Items.CLAY), 64, "Ctrl+Q must drop exactly one normal stack");
         helper.assertValueEqual(drops.stream().filter(entity -> entity.getItem().is(Items.CLAY)).count(), 1L, "Ctrl+Q must create at most one clay item entity");
 
         menu.clicked(0, 0, ContainerInput.THROW, player);
         helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 499_935, "Q must remove exactly one stored item");
-        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D), Items.CLAY), 65, "Q must add exactly one dropped item");
+        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityTypes.ITEM, new BlockPos(1, 1, 1), 3.0D), Items.CLAY), 65, "Q must add exactly one dropped item");
         helper.succeed();
     }
 
@@ -2258,8 +2258,8 @@ public final class DeepNullRegressionGameTests {
         DeepNullMenu dockMenu = DeepNullMenu.forDock(1, player.getInventory(), dock);
         dockMenu.clicked(0, 1, ContainerInput.THROW, player);
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 499_936, "Docked Ctrl+Q must be bounded");
-        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Docked Ctrl+Q must drop one normal stack");
-        helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D).forEach(ItemEntity::discard);
+        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityTypes.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Docked Ctrl+Q must drop one normal stack");
+        helper.getEntities(EntityTypes.ITEM, relativeDockPos, 3.0D).forEach(ItemEntity::discard);
 
         ItemStack heldNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
         player.getInventory().setItem(0, heldNull);
@@ -2271,7 +2271,7 @@ public final class DeepNullRegressionGameTests {
         DeepNullMenu linkedMenu = DeepNullMenu.forItem(2, player.getInventory(), 0, DeepNullTier.EMERALD);
         linkedMenu.clicked(0, 1, ContainerInput.THROW, player);
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 499_872, "Ender-linked Ctrl+Q must remove only one normal stack from the dock");
-        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Ender-linked Ctrl+Q must create one bounded drop");
+        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityTypes.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Ender-linked Ctrl+Q must create one bounded drop");
         helper.succeed();
     }
 

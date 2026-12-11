@@ -36,12 +36,12 @@ public final class NullWorkbenchRecipes {
                 case CREATIVE -> null;
             };
             Item dyeItem = switch (tier) {
-                case REDSTONE -> Items.RED_DYE;
-                case LAPIS -> Items.BLUE_DYE;
-                case IRON -> Items.WHITE_DYE;
-                case GOLD -> Items.YELLOW_DYE;
-                case DIAMOND -> Items.CYAN_DYE;
-                case EMERALD -> Items.GREEN_DYE;
+                case REDSTONE -> Items.DYE.red();
+                case LAPIS -> Items.DYE.blue();
+                case IRON -> Items.DYE.white();
+                case GOLD -> Items.DYE.yellow();
+                case DIAMOND -> Items.DYE.cyan();
+                case EMERALD -> Items.DYE.green();
                 case CREATIVE -> null;
             };
             if (tierItem == null) {

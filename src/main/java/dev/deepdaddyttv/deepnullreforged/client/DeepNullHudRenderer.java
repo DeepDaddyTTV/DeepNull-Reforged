@@ -31,7 +31,7 @@ public final class DeepNullHudRenderer {
     public static void render(GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker) {
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
-        if (player == null || minecraft.screen != null || !DeepNullConfig.isHudEnabled()) {
+        if (player == null || minecraft.gui.screen() != null || !DeepNullConfig.isHudEnabled()) {
             return;
         }
 
