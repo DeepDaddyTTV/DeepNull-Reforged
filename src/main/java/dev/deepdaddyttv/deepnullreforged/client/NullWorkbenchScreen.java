@@ -12,7 +12,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
@@ -123,6 +123,7 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         // The tabs sit above the panel. On short windows (GUI scale 3) the centred panel leaves no room for them,
         // so move it down as far as the window allows.
         topPos = Math.max(topPos, Math.min(TAB_Y_OFFSET, height - imageHeight));
+        updateSlotWidgets(); // slot widgets were placed at the centred position
 
         frameColorBox = addRenderableWidget(new FilteredEditBox(font, leftPos + STYLE_FRAME_BOX_X + 1, topPos + STYLE_FRAME_BOX_Y + 1, STYLE_BOX_WIDTH, STYLE_BOX_HEIGHT, Component.translatable("container.deepnullreforged.null_workbench.frame_color")));
         frameColorBox.setMaxLength(7);
@@ -171,7 +172,10 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     }
 
     @Override
-    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractContents(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         renderTabs(graphics);
 
         Identifier background = switch (activeTab) {
@@ -179,7 +183,7 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
             case SYNC -> SYNC_TEXTURE;
             case STYLE -> STYLE_TEXTURE;
         };
-        graphics.blit(RenderPipelines.GUI_TEXTURED, background, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, background, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
 
         if (activeTab == WorkbenchTab.CRAFT) {
             renderCraftProgress(graphics);
@@ -210,11 +214,13 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
             renderLargeSlotHover(graphics, mouseX, mouseY, leftPos + STYLE_OUTPUT_PREVIEW_X, topPos + STYLE_OUTPUT_PREVIEW_Y);
         }
 
-        super.extractContents(graphics, mouseX, mouseY, partialTick);
+        super.extractContents(graphics);
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         graphics.text(font, title, titleLabelX, titleLabelY, 0xFFFFFFFF, false);
         if (activeTab != WorkbenchTab.STYLE) {
             graphics.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFFFFFFFF, false);
@@ -222,8 +228,11 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
+        super.extractRenderState(graphics);
         renderCustomTooltips(graphics, mouseX, mouseY);
     }
 
@@ -335,20 +344,20 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     }
 
     private void drawTab(GuiGraphicsExtractor graphics, Identifier inactiveTexture, Identifier activeTexture, int x, int y, boolean active) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, active ? activeTexture : inactiveTexture, x, y, TAB_U, TAB_V, TAB_WIDTH, TAB_HEIGHT, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, active ? activeTexture : inactiveTexture, x, y, TAB_U, TAB_V, TAB_WIDTH, TAB_HEIGHT, 256, 256);
     }
 
     private void renderCraftProgress(GuiGraphicsExtractor graphics) {
         int filled = Math.round(CRAFT_PROGRESS_WIDTH * (menu.getCraftProgress() / (float) menu.getCraftDuration()));
         if (filled > 0) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, CRAFT_PROGRESS_TEXTURE, leftPos + CRAFT_PROGRESS_X, topPos + CRAFT_PROGRESS_Y, CRAFT_PROGRESS_X, CRAFT_PROGRESS_Y, filled, CRAFT_PROGRESS_HEIGHT, 256, 256);
+            graphics.blit(GuiPipeline.TEXTURED, CRAFT_PROGRESS_TEXTURE, leftPos + CRAFT_PROGRESS_X, topPos + CRAFT_PROGRESS_Y, CRAFT_PROGRESS_X, CRAFT_PROGRESS_Y, filled, CRAFT_PROGRESS_HEIGHT, 256, 256);
         }
     }
 
     private void renderSyncProgress(GuiGraphicsExtractor graphics) {
         int filled = Math.round(SYNC_PROGRESS_WIDTH * (menu.getSyncProgress() / (float) menu.getSyncDuration()));
         if (filled > 0) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, SYNC_PROGRESS_TEXTURE, leftPos + SYNC_PROGRESS_X, topPos + SYNC_PROGRESS_Y, SYNC_PROGRESS_X, SYNC_PROGRESS_Y, filled, SYNC_PROGRESS_HEIGHT, 256, 256);
+            graphics.blit(GuiPipeline.TEXTURED, SYNC_PROGRESS_TEXTURE, leftPos + SYNC_PROGRESS_X, topPos + SYNC_PROGRESS_Y, SYNC_PROGRESS_X, SYNC_PROGRESS_Y, filled, SYNC_PROGRESS_HEIGHT, 256, 256);
         }
     }
 
@@ -455,7 +464,7 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         }
         Slot slot = menu.slots.get(slotIndex);
         ContainerInput input = event.hasShiftDown() && event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT ? ContainerInput.QUICK_MOVE : ContainerInput.PICKUP;
-        slotClicked(slot, slot.index, ClientModEvents.containerClickButton(event.button()), input);
+        slotClicked(SlotWidgets.find(children(), slot), slot.index, ClientModEvents.containerClickButton(event.button()), input);
         if (activeTab == WorkbenchTab.STYLE) {
             refreshStyleFields();
         }
@@ -500,13 +509,13 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     private void updateWidgetVisibility() {
         boolean sync = activeTab == WorkbenchTab.SYNC;
         boolean style = activeTab == WorkbenchTab.STYLE && hasStyledNull();
-        backupButton.visible = sync;
+        backupButton.setVisible(sync);
         backupButton.active = sync && menu.canBackup();
-        restoreButton.visible = sync;
+        restoreButton.setVisible(sync);
         restoreButton.active = sync && menu.canRestore();
-        frameColorBox.visible = style;
+        frameColorBox.setVisible(style);
         frameColorBox.setEditable(style);
-        glassColorBox.visible = style;
+        glassColorBox.setVisible(style);
         glassColorBox.setEditable(style);
     }
 

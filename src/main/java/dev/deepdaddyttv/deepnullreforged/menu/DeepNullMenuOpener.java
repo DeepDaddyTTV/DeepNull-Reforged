@@ -41,7 +41,7 @@ public final class DeepNullMenuOpener {
         DeepNullTier tier = deepNullItem.tier();
         DeepNullInventory deepNullInventory = new DeepNullInventory(tier, stack, player.level().registryAccess(), null);
         DeepNullMenu.ViewMode normalizedView = normalizeView(viewMode, deepNullInventory);
-        player.openMenu(new SimpleMenuProvider(
+        MenuOpening.open(player, new SimpleMenuProvider(
                 (containerId, playerInventory, livingPlayer) -> DeepNullMenu.forItem(containerId, playerInventory, inventorySlot, tier, normalizedView),
                 stack.getHoverName()
         ), buffer -> {
@@ -70,7 +70,7 @@ public final class DeepNullMenuOpener {
         DeepNullTier tier = dock.getTier();
         DeepNullInventory inventory = dock.createInventory();
         DeepNullMenu.ViewMode normalizedView = normalizeView(viewMode, inventory);
-        player.openMenu(new SimpleMenuProvider(
+        MenuOpening.open(player, new SimpleMenuProvider(
                 (containerId, playerInventory, livingPlayer) -> DeepNullMenu.forDock(containerId, playerInventory, dock, normalizedView),
                 Component.translatable("block." + DeepNullReforged.MODID + ".deepnull_dock")
         ), buffer -> {

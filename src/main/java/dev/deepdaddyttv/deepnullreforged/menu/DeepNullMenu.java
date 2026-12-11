@@ -33,7 +33,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.FluidInstance;
 import dev.deepdaddyttv.deepnullreforged.capability.legacy.FluidUtil;
 import dev.deepdaddyttv.deepnullreforged.capability.legacy.IFluidHandlerItem;
 import dev.deepdaddyttv.deepnullreforged.capability.legacy.SlotItemHandler;
@@ -1085,7 +1085,11 @@ public class DeepNullMenu extends AbstractContainerMenu {
         if (sourceType == SourceType.ITEM && slotIndex == inventorySlot) {
             return new LockedPlayerSlot(inventory, slotIndex, x, y);
         }
-        return new Slot(inventory, slotIndex, x, y);
+        return new Slot(inventory, slotIndex, x, y, playerSection(slotIndex));
+    }
+
+    static Slot.Section playerSection(int slotIndex) {
+        return slotIndex < 9 ? Slot.Section.HOTBAR : Slot.Section.INVENTORY;
     }
 
     private boolean isStorageSlot(int slot) {
@@ -1188,7 +1192,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 : FluidUtil.getFluidContained(working).orElseGet(() -> firstFluidIn(itemHandler));
         boolean rawBucket = false;
         if (contained.isEmpty() && working.getItem() instanceof BucketItem bucketItem && bucketItem.content != Fluids.EMPTY) {
-            contained = new FluidStack(bucketItem.content, FluidType.BUCKET_VOLUME);
+            contained = new FluidStack(bucketItem.content, FluidInstance.BUCKET_VOLUME);
             rawBucket = true;
         }
         if (contained.isEmpty()) {
@@ -1283,7 +1287,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
 
     private static final class LockedPlayerSlot extends Slot {
         private LockedPlayerSlot(Inventory container, int slot, int x, int y) {
-            super(container, slot, x, y);
+            super(container, slot, x, y, playerSection(slot));
         }
 
         @Override
@@ -1310,7 +1314,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
 
     public static final class FluidStorageSlot extends Slot {
         private FluidStorageSlot(SimpleContainer container, int slot, int xPosition, int yPosition) {
-            super(container, slot, xPosition, yPosition);
+            super(container, slot, xPosition, yPosition, Slot.Section.CONTAINER);
         }
 
         @Override

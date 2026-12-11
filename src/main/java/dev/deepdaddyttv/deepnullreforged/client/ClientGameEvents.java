@@ -21,7 +21,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderHudEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
@@ -195,8 +195,8 @@ public final class ClientGameEvents {
     }
 
     @SubscribeEvent
-    public static void onRenderGui(RenderGuiEvent.Post event) {
-        DeepNullHudRenderer.render(event.getGuiGraphics(), event.getPartialTick());
+    public static void onRenderGui(RenderHudEvent.Post event) {
+        DeepNullHudRenderer.render(event.getGuiGraphics(), Minecraft.getInstance().getDeltaTracker());
     }
 
     @SubscribeEvent

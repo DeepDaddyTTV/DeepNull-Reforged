@@ -21,10 +21,12 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RegisterItemModelsEvent;
+import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.item.ItemModel;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -60,16 +62,9 @@ public final class ClientModEvents {
     }
 
     public static void register(IEventBus modEventBus) {
-        modEventBus.addListener(ClientModEvents::registerScreens);
+        ClientRegistrations.register(modEventBus);
         modEventBus.addListener(ClientModEvents::registerKeyMappings);
-        modEventBus.addListener(ClientModEvents::registerItemModels);
-        modEventBus.addListener(ClientModEvents::registerRenderers);
         registerItemColorListener(modEventBus);
-    }
-
-    public static void registerScreens(RegisterMenuScreensEvent event) {
-        event.register(ModMenus.DEEP_NULL_MENU.get(), ClientModEvents::createDeepNullScreen);
-        event.register(ModMenus.NULL_WORKBENCH_MENU.get(), NullWorkbenchScreen::new);
     }
 
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
@@ -120,14 +115,40 @@ public final class ClientModEvents {
                 && GUI_TERTIARY_ACTION.getKey().getValue() == button;
     }
 
-    public static void registerItemModels(RegisterItemModelsEvent event) {
-        event.register(DeepNullReforged.id("selected_item"), DeepNullSelectedItemModel.Unbaked.MAP_CODEC);
-        event.register(DeepNullReforged.id("deep_null"), DeepNullItemModel.Unbaked.MAP_CODEC);
-    }
+    /** Kept apart so the registries are only touched when the client registers, not when key helpers load. */
+    private static final class ClientRegistrations {
+        // Minecraft 26.4 keeps menu screens, item model types and block entity renderers in client registries.
+        private static final DeferredRegister<MenuScreens.ScreenConstructor<?, ?>> MENU_SCREENS =
+                DeferredRegister.create(ClientRegistries.MENU_SCREEN, DeepNullReforged.MODID);
+        private static final DeferredRegister<com.mojang.serialization.MapCodec<? extends ItemModel.Unbaked>> ITEM_MODEL_TYPES =
+                DeferredRegister.create(ClientRegistries.ITEM_MODEL_TYPE, DeepNullReforged.MODID);
+        private static final DeferredRegister<BlockEntityRendererProvider<?, ?>> BLOCK_ENTITY_RENDERERS =
+                DeferredRegister.create(ClientRegistries.BLOCK_ENTITY_RENDERER, DeepNullReforged.MODID);
 
-    public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(ModBlockEntities.DEEP_NULL_DOCK.get(), DeepNullDockRenderer::new);
-        event.registerBlockEntityRenderer(ModBlockEntities.NULL_WORKBENCH.get(), NullWorkbenchRenderer::new);
+        static {
+            MENU_SCREENS.register(ModMenus.DEEP_NULL_MENU.getId().getPath(),
+                    () -> (MenuScreens.ScreenConstructor<DeepNullMenu, AbstractContainerScreen<DeepNullMenu>>) ClientModEvents::createDeepNullScreen);
+            MENU_SCREENS.register(ModMenus.NULL_WORKBENCH_MENU.getId().getPath(),
+                    () -> (MenuScreens.ScreenConstructor<dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu, NullWorkbenchScreen>) NullWorkbenchScreen::new);
+            ITEM_MODEL_TYPES.register("selected_item", () -> DeepNullSelectedItemModel.Unbaked.MAP_CODEC);
+            ITEM_MODEL_TYPES.register("deep_null", () -> DeepNullItemModel.Unbaked.MAP_CODEC);
+            BLOCK_ENTITY_RENDERERS.register(ModBlockEntities.DEEP_NULL_DOCK.getId().getPath(),
+                    () -> {
+                        BlockEntityRendererProvider<?, ?> provider = (BlockEntityRendererProvider<dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity, DeepNullDockRenderer.RenderState>) DeepNullDockRenderer::new;
+                        return provider;
+                    });
+            BLOCK_ENTITY_RENDERERS.register(ModBlockEntities.NULL_WORKBENCH.getId().getPath(),
+                    () -> {
+                        BlockEntityRendererProvider<?, ?> provider = (BlockEntityRendererProvider<dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity, NullWorkbenchRenderer.RenderState>) NullWorkbenchRenderer::new;
+                        return provider;
+                    });
+        }
+
+        static void register(IEventBus modEventBus) {
+            MENU_SCREENS.register(modEventBus);
+            ITEM_MODEL_TYPES.register(modEventBus);
+            BLOCK_ENTITY_RENDERERS.register(modEventBus);
+        }
     }
 
     private static AbstractContainerScreen<DeepNullMenu> createDeepNullScreen(DeepNullMenu menu, Inventory inventory, Component title) {

@@ -159,7 +159,7 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
                 return new NullWorkbenchMenu(containerId, inventory, workbench);
             }
         };
-        serverPlayer.openMenu(provider, buf -> buf.writeBlockPos(mainPos));
+        dev.deepdaddyttv.deepnullreforged.menu.MenuOpening.open(serverPlayer, provider, buf -> buf.writeBlockPos(mainPos));
         return InteractionResult.CONSUME;
     }
 
