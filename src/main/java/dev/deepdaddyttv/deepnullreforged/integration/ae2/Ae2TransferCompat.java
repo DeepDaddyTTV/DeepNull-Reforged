@@ -31,11 +31,13 @@ public final class Ae2TransferCompat {
     public static @Nullable InteractionResult tryShiftItemTransfer(UseOnContext context, DeepNullInventory inventory) {
         if (context.getLevel().isClientSide) {
             // The client has no grid to open, so it only checks that an ME block answers here.
-            return findAccessor(context) != null || terminalBlock(context) != null || terminalPart(context) != null ? InteractionResult.sidedSuccess(true) : null;
+            return isTransferTarget(context) ? InteractionResult.sidedSuccess(true) : null;
         }
         MEStorage storage = getStorage(context);
         if (storage == null) {
-            return null;
+            // An unpowered ME Chest or an unpowered or channel-less terminal refuses, like AE2 itself; it never
+            // places the Null's block.
+            return isTransferTarget(context) ? InteractionResult.FAIL : null;
         }
 
         IActionSource actionSource = actionSource(context);
@@ -52,11 +54,13 @@ public final class Ae2TransferCompat {
     public static @Nullable InteractionResult tryShiftFluidTransfer(UseOnContext context, DeepNullInventory inventory) {
         if (context.getLevel().isClientSide) {
             // The client has no grid to open, so it only checks that an ME block answers here.
-            return findAccessor(context) != null || terminalBlock(context) != null || terminalPart(context) != null ? InteractionResult.sidedSuccess(true) : null;
+            return isTransferTarget(context) ? InteractionResult.sidedSuccess(true) : null;
         }
         MEStorage storage = getStorage(context);
         if (storage == null) {
-            return null;
+            // An unpowered ME Chest or an unpowered or channel-less terminal refuses, like AE2 itself; it never
+            // places the Null's block.
+            return isTransferTarget(context) ? InteractionResult.FAIL : null;
         }
 
         IActionSource actionSource = actionSource(context);
@@ -79,6 +83,11 @@ public final class Ae2TransferCompat {
      * lookup its storage buses use to reach a subnetwork (ME Interfaces answer it).
      */
     public static @Nullable MEStorage getStorage(UseOnContext context) {
+        // An unpowered ME Chest refuses, like an unpowered terminal; its storage lookup would still take items.
+        if (context.getLevel().getBlockEntity(context.getClickedPos()) instanceof appeng.api.implementations.blockentities.IMEChest chest
+                && !chest.isPowered()) {
+            return null;
+        }
         IStorageMonitorableAccessor accessor = findAccessor(context);
         if (accessor != null) {
             return accessor.getInventory(actionSource(context));
@@ -107,6 +116,14 @@ public final class Ae2TransferCompat {
             return null;
         }
         return ((ITerminalHost) part).getInventory();
+    }
+
+    /**
+     * Whether the clicked block is one the Null transfers with: an ME Interface or anything else answering the
+     * storage lookup, the ME Chest, or a terminal part. Works on the client too, where parts exist but grids don't.
+     */
+    private static boolean isTransferTarget(UseOnContext context) {
+        return findAccessor(context) != null || terminalBlock(context) != null || terminalPart(context) != null;
     }
 
     private static @Nullable ITerminalHost terminalBlock(UseOnContext context) {
