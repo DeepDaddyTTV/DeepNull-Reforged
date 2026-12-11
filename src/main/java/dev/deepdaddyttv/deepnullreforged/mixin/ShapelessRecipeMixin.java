@@ -1,0 +1,41 @@
+package dev.deepdaddyttv.deepnullreforged.mixin;
+
+import dev.deepdaddyttv.deepnullreforged.recipe.DampNullBucketStandIn;
+import net.minecraft.core.NonNullList;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
+import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.common.util.RecipeMatcher;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.util.List;
+
+@Mixin(ShapelessRecipe.class)
+public abstract class ShapelessRecipeMixin {
+    @Shadow
+    @Final
+    private List<Ingredient> ingredients;
+
+    @Inject(method = "matches(Lnet/minecraft/world/item/crafting/CraftingInput;Lnet/minecraft/world/level/Level;)Z", at = @At("RETURN"), cancellable = true)
+    private void deepnullreforged$matchDampNullAsBucket(CraftingInput input, Level level, CallbackInfoReturnable<Boolean> cir) {
+        if (cir.getReturnValueZ() || input.ingredientCount() != ingredients.size()) {
+            return;
+        }
+        // Vanilla's fast path counts item types, which can't see a stand-in, so match ingredient by ingredient instead.
+        List<ItemStack> items = input.items().stream().filter(stack -> !stack.isEmpty()).toList();
+        if (DampNullBucketStandIn.matchWithStandIns(input, () -> RecipeMatcher.findMatches(items, ingredients) != null)) {
+            cir.setReturnValue(true);
+        }
+    }
+
+    public NonNullList<ItemStack> getRemainingItems(CraftingInput input) {
+        return DampNullBucketStandIn.remainders(input, ingredients);
+    }
+}

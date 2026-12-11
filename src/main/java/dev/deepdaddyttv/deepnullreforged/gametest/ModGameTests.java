@@ -38,6 +38,7 @@ public final class ModGameTests {
         registerSuite("refined_storage", RefinedStorageRegressionGameTests.class);
         registerSuite("mekanism", MekanismRegressionGameTests.class);
         registerSuite("theme_layout", ThemeLayoutGameTests.class);
+        registerSuite("dampnull_recipes", DampNullRecipeGameTests.class);
     }
 
     private ModGameTests() {

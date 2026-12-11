@@ -58,6 +58,10 @@ DampNulls can be crafted directly, upgraded from the previous DampNull tier, or 
 
 See JEI or GuideME for the exact tier recipes.
 
+## Using A DampNull As A Bucket
+
+A DampNull can stand in for a filled bucket in crafting recipes. If its selected tank holds at least 1000 mB of a fluid that has a bucket, such as water or lava, put the DampNull in the grid where the recipe wants that bucket. When you take the result, the DampNull comes back with 1000 mB drained instead of an empty bucket. Shift-clicking the result keeps crafting until the tank has less than a full bucket left. Ender-linked DampNulls don't count. Server owners can turn this off with `allowDampNullInRecipes`.
+
 ## Related Pages
 
 - [DeepNulls](DeepNulls)

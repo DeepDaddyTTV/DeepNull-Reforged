@@ -99,6 +99,7 @@ public final class DeepNullConfig {
     private static final ModConfigSpec.BooleanValue SERVER_ENABLE_CHEMICAL_STORAGE;
     private static final ModConfigSpec.IntValue SERVER_DOCK_GENERATOR_BUFFER_SIZE;
     private static final ModConfigSpec.BooleanValue SERVER_NETWORKED_STORAGE_COMPATIBILITY;
+    private static final ModConfigSpec.BooleanValue SERVER_ALLOW_DAMPNULL_IN_RECIPES;
     private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ITEM_CAPACITY_BY_TIER;
     private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_FLUID_CAPACITY_BY_TIER;
     private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ENERGY_CAPACITY_BY_TIER;
@@ -147,6 +148,7 @@ public final class DeepNullConfig {
     private static volatile boolean serverEnableChemicalStorage = true;
     private static volatile int dockGeneratorBufferSize = 64;
     private static volatile boolean networkedStorageCompatibility = true;
+    private static volatile boolean allowDampNullInRecipes = true;
     private static volatile int[] itemCapacityByTier = DEFAULT_ITEM_CAPACITY_BY_TIER.clone();
     private static volatile int[] fluidCapacityByTier = DEFAULT_FLUID_CAPACITY_BY_TIER.clone();
     private static volatile int[] energyCapacityByTier = DEFAULT_ENERGY_CAPACITY_BY_TIER.clone();
@@ -265,6 +267,12 @@ public final class DeepNullConfig {
                         "never listed as available. When false, they see the full stored amount, as in older versions.",
                         "Either way, automation can only take out what the extraction setting allows.")
                 .define("networkedStorageCompatibility", true);
+        SERVER_ALLOW_DAMPNULL_IN_RECIPES = SERVER_BUILDER.comment(
+                        "Let a DampNull stand in for a filled bucket in crafting recipes.",
+                        "When its selected tank holds at least 1000 mB of a fluid that has a bucket, a carried DampNull counts as that",
+                        "bucket in shaped and shapeless crafting recipes, and gives back the DampNull with 1000 mB drained.",
+                        "Turn this off if it conflicts with another mod's recipes.")
+                .define("allowDampNullInRecipes", true);
         SERVER_BUILDER.pop();
 
         SERVER_BUILDER.push("tiers");
@@ -481,6 +489,16 @@ public final class DeepNullConfig {
         return networkedStorageCompatibility;
     }
 
+    /** Whether a DampNull may stand in for a filled bucket in crafting recipes. */
+    public static boolean allowDampNullInRecipes() {
+        return allowDampNullInRecipes;
+    }
+
+    /** For GameTests: switches the option without touching the config file. Not saved. */
+    public static void setAllowDampNullInRecipesForTests(boolean enabled) {
+        allowDampNullInRecipes = enabled;
+    }
+
     /** For GameTests: switches the option without touching the config file. Not saved. */
     public static void setNetworkedStorageCompatibilityForTests(boolean enabled) {
         networkedStorageCompatibility = enabled;
@@ -592,6 +610,7 @@ public final class DeepNullConfig {
         serverEnableChemicalStorage = SERVER_ENABLE_CHEMICAL_STORAGE.getAsBoolean();
         dockGeneratorBufferSize = SERVER_DOCK_GENERATOR_BUFFER_SIZE.getAsInt();
         networkedStorageCompatibility = SERVER_NETWORKED_STORAGE_COMPATIBILITY.getAsBoolean();
+        allowDampNullInRecipes = SERVER_ALLOW_DAMPNULL_IN_RECIPES.getAsBoolean();
         itemCapacityByTier = normalizeIntList(SERVER_ITEM_CAPACITY_BY_TIER.get(), DEFAULT_ITEM_CAPACITY_BY_TIER);
         fluidCapacityByTier = normalizeFluidCapacityByTier(SERVER_FLUID_CAPACITY_BY_TIER.get());
         if (Arrays.equals(fluidCapacityByTier, DEFAULT_FLUID_CAPACITY_BY_TIER)
