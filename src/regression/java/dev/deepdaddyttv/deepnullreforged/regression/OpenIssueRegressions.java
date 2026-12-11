@@ -1214,11 +1214,31 @@ public final class OpenIssueRegressions implements ModInitializer {
         require(items.getStackInSlot(4).isEmpty(), "made a DampNull from a Null that holds items");
         require(((DeepNullItem) items.getStackInSlot(0).getItem()).createHandler(items.getStackInSlot(0)).getStackInSlot(0).getCount() == 32, "the Null lost its items");
         require(!items.getStackInSlot(1).isEmpty(), "the Fluid Upgrade was used");
+        // Upgrades a DampNull can't hold go back into the grid (main f52315e); with no room for them the craft waits.
+        DeepNullUpgradeType[] unsupported = {DeepNullUpgradeType.FILTER, DeepNullUpgradeType.AUTO_FEEDING,
+                DeepNullUpgradeType.AUTO_SMELTING, DeepNullUpgradeType.BASIC_COMPRESSION};
         ItemStack filtered = new ItemStack(ModContent.DEEP_NULLS[2].get());
-        require(DeepNullUpgrades.install(filtered, DeepNullUpgradeType.FILTER), "Filter install failed");
+        for (DeepNullUpgradeType type : unsupported) require(DeepNullUpgrades.install(filtered, type), type + " install failed");
+        require(DeepNullUpgrades.install(filtered, DeepNullUpgradeType.ENDER), "Ender install failed");
         items.setStackInSlot(0, filtered);
+        // Two Fluid Upgrades: one stays in its slot, leaving three free slots for four upgrades.
+        items.setStackInSlot(1, new ItemStack(ModContent.UPGRADES.get("fluid_upgrade").get(), 2));
         tick(bench, 80);
-        require(items.getStackInSlot(4).isEmpty(), "made a DampNull while a Filter Upgrade was installed");
+        require(items.getStackInSlot(4).isEmpty() && items.getStackInSlot(0) == filtered,
+                "crafted with no room in the grid for the handed-back upgrades");
+        items.setStackInSlot(1, new ItemStack(ModContent.UPGRADES.get("fluid_upgrade").get()));
+        tick(bench, 80);
+        ItemStack refunded = items.getStackInSlot(4);
+        require(refunded.getItem() == ModContent.DAMP_NULLS[2].get(), "a Null with a Filter did not craft into a DampNull");
+        require(DeepNullUpgrades.has(refunded, DeepNullUpgradeType.ENDER), "the Ender Upgrade did not carry over");
+        for (DeepNullUpgradeType type : unsupported) {
+            require(!DeepNullUpgrades.has(refunded, type), "the DampNull kept " + type);
+            boolean back = false;
+            for (int slot = 0; slot < 4; slot++) back |= DeepNullUpgrades.typeOf(items.getStackInSlot(slot)) == type;
+            require(back, type + " was not handed back in the grid");
+        }
+        for (int slot = 0; slot < 5; slot++) items.setStackInSlot(slot, ItemStack.EMPTY);
+        items.setStackInSlot(1, new ItemStack(ModContent.UPGRADES.get("fluid_upgrade").get()));
         ItemStack ender = new ItemStack(ModContent.DEEP_NULLS[2].get());
         ender.setHoverName(new net.minecraft.network.chat.TextComponent("Tank"));
         require(DeepNullUpgrades.install(ender, DeepNullUpgradeType.ENDER), "Ender install failed");
