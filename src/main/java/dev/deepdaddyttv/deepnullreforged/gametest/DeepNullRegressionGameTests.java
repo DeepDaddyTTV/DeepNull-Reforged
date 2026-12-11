@@ -1970,6 +1970,50 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public void installed_linked_ender_card_keeps_its_channel(GameTestHelper helper) {
+        BlockPos relativePos = new BlockPos(1, 1, 1);
+        helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
+        BlockPos pos = helper.absolutePos(relativePos);
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(pos);
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.LAPIS));
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.getInventory().clearContent();
+        ItemStack card = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
+        player.setItemInHand(InteractionHand.MAIN_HAND, card);
+        player.setShiftKeyDown(true);
+        try {
+            player.gameMode.useItemOn(player, helper.getLevel(), card, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+        } finally {
+            player.setShiftKeyDown(false);
+        }
+        ItemStack linked = player.getMainHandItem().copy();
+        java.util.UUID channel = EnderUpgradeItem.getChannel(linked);
+        helper.assertTrue(channel != null, "The card is linked");
+
+        // Through the upgrade handler (the upgrade screen).
+        ItemStack screenNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.LAPIS);
+        DeepNullInventory screenInventory = new DeepNullInventory(DeepNullTier.LAPIS, screenNull, helper.getLevel().registryAccess(), null);
+        screenInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), linked.copy());
+        ItemStack installed = new DeepNullInventory(DeepNullTier.LAPIS, screenNull, helper.getLevel().registryAccess(), null)
+                .getUpgradeHandler().getStackInSlot(DeepNullUpgradeType.ENDER.slot());
+        helper.assertValueEqual(EnderUpgradeItem.getChannel(installed), channel, "A card installed from the upgrade screen keeps its channel");
+
+        // Off-hand quick install.
+        ItemStack heldNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.LAPIS);
+        player.setItemInHand(InteractionHand.MAIN_HAND, heldNull);
+        player.setItemInHand(InteractionHand.OFF_HAND, linked.copy());
+        player.gameMode.useItem(player, helper.getLevel(), heldNull, InteractionHand.MAIN_HAND);
+        ItemStack held = player.getMainHandItem();
+        ItemStack offhandInstalled = new DeepNullInventory(DeepNullTier.LAPIS, held, helper.getLevel().registryAccess(), null)
+                .getUpgradeHandler().getStackInSlot(DeepNullUpgradeType.ENDER.slot());
+        helper.assertTrue(!offhandInstalled.isEmpty(), "The off-hand card is installed");
+        helper.assertValueEqual(EnderUpgradeItem.getChannel(offhandInstalled), channel, "A card installed from the off-hand keeps its channel");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public void dock_crouch_click_with_item_in_hand_takes_the_docked_null(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 1, 1);
         helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
