@@ -49,6 +49,22 @@ public class NullControllerBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+            net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult hitResult) {
+        if (level.isClientSide() || !(player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)) {
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        }
+        if (level.getBlockEntity(pos) instanceof NullControllerBlockEntity controller) {
+            if (controller.canUse(player.getUUID())) {
+                ControllerMenu.open(serverPlayer, controller);
+            } else {
+                serverPlayer.sendSystemMessage(net.minecraft.network.chat.Component.translatable("message.deepnullreforged.controller.no_access"), true);
+            }
+        }
+        return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
+    }
+
+    @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof NullControllerBlockEntity controller) {

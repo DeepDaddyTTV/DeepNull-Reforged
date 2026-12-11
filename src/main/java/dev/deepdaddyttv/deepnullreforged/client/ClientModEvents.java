@@ -72,6 +72,7 @@ public final class ClientModEvents {
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.DEEP_NULL_MENU.get(), ClientModEvents::createDeepNullScreen);
         event.register(ModMenus.NULL_WORKBENCH_MENU.get(), NullWorkbenchScreen::new);
+        event.register(ModMenus.NULL_CONTROLLER_MENU.get(), NullControllerScreen::new);
     }
 
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {

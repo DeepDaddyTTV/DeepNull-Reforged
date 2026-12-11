@@ -45,6 +45,7 @@ public final class DeepNullReforged {
 
         modEventBus.addListener(DeepNullPayloads::register);
         modEventBus.addListener(NullWorkbenchPayloads::register);
+        modEventBus.addListener(dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads::register);
         modEventBus.addListener(ModCapabilities::register);
         modEventBus.addListener(DeepNullReforged::commonSetup);
         modEventBus.addListener(DeepNullConfig::onLoad);

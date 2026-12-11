@@ -267,7 +267,7 @@ public final class DeepNullPayloads {
 
         if (menu.getDockPos() != null && player.level().getBlockEntity(menu.getDockPos()) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
             syncDockContentMode(dock, viewMode);
-            DeepNullMenuOpener.openDock(player, dock, viewMode);
+            DeepNullMenuOpener.openDock(player, dock, viewMode, menu.getControllerPos());
         }
     }
 

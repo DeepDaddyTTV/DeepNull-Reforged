@@ -69,10 +69,7 @@ public class NullControllerBlockEntity extends BlockEntity {
     private final ItemStackHandler upgrades = new ItemStackHandler(2) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            if (!(stack.getItem() instanceof ControllerUpgradeItem upgrade)) {
-                return false;
-            }
-            return slot == RANGE_SLOT ? upgrade.isRange() : !upgrade.isRange();
+            return acceptsUpgrade(slot, stack);
         }
 
         @Override
@@ -95,6 +92,14 @@ public class NullControllerBlockEntity extends BlockEntity {
 
     public NullControllerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.NULL_CONTROLLER.get(), pos, state);
+    }
+
+    /** Range upgrades go in the range slot, the Controller Ender upgrade in the other. */
+    public static boolean acceptsUpgrade(int slot, ItemStack stack) {
+        if (!(stack.getItem() instanceof ControllerUpgradeItem upgrade)) {
+            return false;
+        }
+        return slot == RANGE_SLOT ? upgrade.isRange() : !upgrade.isRange();
     }
 
     // ---- owner and access ----
@@ -126,6 +131,21 @@ public class NullControllerBlockEntity extends BlockEntity {
             case MEMBERS -> player.equals(owner) || accessList.contains(player);
             case PRIVATE -> owner == null || player.equals(owner);
         };
+    }
+
+    /**
+     * Whether a player standing by the controller at {@code controllerPos} can still reach the linked dock at
+     * {@code dockPos} through it: near the controller, allowed to use it, and the dock still linked and in range.
+     */
+    public static boolean reaches(net.minecraft.world.entity.player.Player player, BlockPos controllerPos, BlockPos dockPos) {
+        net.minecraft.world.level.Level level = player.level();
+        return level.getBlockEntity(controllerPos) instanceof NullControllerBlockEntity controller
+                && player.distanceToSqr(controllerPos.getCenter()) <= 64.0D
+                && controller.canUse(player.getUUID())
+                && controller.member(dockPos).isPresent()
+                && controller.inRange(dockPos)
+                && level.getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock
+                && controllerPos.equals(dock.getControllerPos());
     }
 
     // ---- range and upgrades ----

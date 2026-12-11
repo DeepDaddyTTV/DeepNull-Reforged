@@ -65,6 +65,8 @@ public class DeepNullMenu extends AbstractContainerMenu {
     private final DeepNullInventory dankInventory;
     private final int inventorySlot;
     private final @Nullable BlockPos dockPos;
+    /** Set when a docked Null was opened through a Null Controller: the player stands at the controller, not the dock. */
+    private @Nullable BlockPos controllerPos;
     private final int storageSlotCount;
     private final int upgradeSlotStartIndex;
     private final int upgradeSlotCount;
@@ -140,6 +142,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 buffer.readBoolean(), ItemStack.OPTIONAL_STREAM_CODEC.decode(buffer),
                 NullLayout.client()
         );
+        this.controllerPos = buffer.isReadable() && buffer.readBoolean() ? buffer.readBlockPos() : null;
     }
 
     private DeepNullMenu(
@@ -260,6 +263,16 @@ public class DeepNullMenu extends AbstractContainerMenu {
 
     public int getInventorySlot() {
         return inventorySlot;
+    }
+
+    public @Nullable BlockPos getControllerPos() {
+        return controllerPos;
+    }
+
+    /** Marks this dock menu as opened through the controller at {@code pos}. */
+    public DeepNullMenu viaController(@Nullable BlockPos pos) {
+        this.controllerPos = pos == null ? null : pos.immutable();
+        return this;
     }
 
     public @Nullable BlockPos getDockPos() {
@@ -820,6 +833,10 @@ public class DeepNullMenu extends AbstractContainerMenu {
             return false;
         }
 
+        if (controllerPos != null) {
+            return dock.hasStoredDeepNull()
+                    && dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity.reaches(player, controllerPos, dockPos);
+        }
         return player.distanceToSqr(dockPos.getCenter()) <= 64.0D && dock.hasStoredDeepNull();
     }
 
