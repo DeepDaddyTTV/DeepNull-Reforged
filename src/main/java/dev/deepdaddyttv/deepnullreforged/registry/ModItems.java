@@ -68,6 +68,14 @@ public final class ModItems {
 
     public static final DeferredItem<Item> DEEP_NULL_DOCK = registerBlockItem("deepnull_dock", ModBlocks.DEEP_NULL_DOCK);
     public static final DeferredItem<Item> NULL_WORKBENCH = registerBlockItem("null_workbench", ModBlocks.NULL_WORKBENCH);
+    public static final DeferredItem<Item> NULL_CONTROLLER = registerBlockItem("null_controller", ModBlocks.NULL_CONTROLLER);
+    public static final java.util.List<DeferredItem<Item>> CONTROLLER_RANGE_UPGRADES = java.util.stream.IntStream
+            .range(0, dev.deepdaddyttv.deepnullreforged.controller.ControllerUpgradeItem.RANGE_TIERS.length)
+            .mapToObj(tier -> registerItem("controller_range_upgrade_" + dev.deepdaddyttv.deepnullreforged.controller.ControllerUpgradeItem.RANGE_TIERS[tier],
+                    properties -> new dev.deepdaddyttv.deepnullreforged.controller.ControllerUpgradeItem(tier, properties)))
+            .toList();
+    public static final DeferredItem<Item> CONTROLLER_ENDER_UPGRADE = registerItem("controller_ender_upgrade",
+            properties -> new dev.deepdaddyttv.deepnullreforged.controller.ControllerUpgradeItem(-1, properties));
 
     private ModItems() {
     }

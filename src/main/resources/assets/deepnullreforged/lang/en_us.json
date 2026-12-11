@@ -294,5 +294,15 @@
   "dn.ui_theme.button": "Theme: %s (click for %s)",
   "dn.ui_theme.legacy": "Legacy",
   "dn.ui_theme.vanilla": "Vanilla",
-  "dn.ui_theme.vanilla_dark": "Vanilla Dark"
+  "dn.ui_theme.vanilla_dark": "Vanilla Dark",
+  "block.deepnullreforged.null_controller": "Null Controller",
+  "item.deepnullreforged.controller_ender_upgrade": "Controller Ender Upgrade",
+  "dn.controller.range_upgrade.desc": "Null Controller range: %s blocks",
+  "dn.controller.ender_upgrade.desc": "Lets a Null Controller list Ender-linked members in any dimension",
+  "item.deepnullreforged.controller_range_upgrade_redstone": "Controller Range Upgrade (Redstone)",
+  "item.deepnullreforged.controller_range_upgrade_lapis": "Controller Range Upgrade (Lapis)",
+  "item.deepnullreforged.controller_range_upgrade_iron": "Controller Range Upgrade (Iron)",
+  "item.deepnullreforged.controller_range_upgrade_gold": "Controller Range Upgrade (Gold)",
+  "item.deepnullreforged.controller_range_upgrade_diamond": "Controller Range Upgrade (Diamond)",
+  "item.deepnullreforged.controller_range_upgrade_emerald": "Controller Range Upgrade (Emerald)"
 }
