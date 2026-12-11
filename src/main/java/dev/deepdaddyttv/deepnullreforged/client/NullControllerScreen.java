@@ -220,8 +220,9 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
 
     private @Nullable Component tooltipAt(int mouseX, int mouseY) {
         int x = leftPos + LIST_X;
-        if (!menu.isOwner() && inside(mouseX, mouseY, leftPos + ACCESS_X, topPos + BAR_Y, ACCESS_WIDTH, BAR_HEIGHT) && renaming == null) {
-            return Component.translatable("screen.deepnullreforged.controller.access.owner_only");
+        if (inside(mouseX, mouseY, leftPos + ACCESS_X, topPos + BAR_Y, ACCESS_WIDTH, BAR_HEIGHT) && renaming == null) {
+            return Component.translatable(menu.isOwner()
+                    ? "screen.deepnullreforged.controller.access.tooltip" : "screen.deepnullreforged.controller.access.owner_only");
         }
         if (renaming == null && inside(mouseX, mouseY, leftPos + LIST_X, topPos + BAR_Y, RESCAN_WIDTH, BAR_HEIGHT)) {
             return Component.translatable("screen.deepnullreforged.controller.rescan.tooltip");

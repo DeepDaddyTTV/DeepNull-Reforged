@@ -50,6 +50,10 @@ repositories {
         url = 'https://maven.creeperhost.net/'
         content { includeGroup 'com.refinedmods.refinedstorage' }
     }
+    maven {
+        url = 'https://maven.ftb.dev/releases'
+        content { includeGroup 'dev.ftb.mods' }
+    }
 }
 
 base {
@@ -136,6 +140,8 @@ dependencies {
     if (includeAe2Runtime.get()) {
         localRuntime "org.appliedenergistics:appliedenergistics2:${ae2_version}"
     }
+    // Null Controller "Members" access counts the owner's FTB team.
+    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${ftb_teams_version}") { transitive = false }
     compileOnly "com.refinedmods.refinedstorage:refinedstorage-common-api:${refinedstorage_version}"
     // ItemResource and FluidResource are not in the API jars.
     compileOnly("com.refinedmods.refinedstorage:refinedstorage-common:${refinedstorage_version}") { transitive = false }
