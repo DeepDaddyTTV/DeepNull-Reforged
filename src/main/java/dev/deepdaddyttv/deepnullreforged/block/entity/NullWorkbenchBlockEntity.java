@@ -27,6 +27,8 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 
 public class NullWorkbenchBlockEntity extends BlockEntity {
     public static final int INPUT_SLOT_START = 0;
@@ -461,17 +463,26 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     private void consumeIngredients(NullWorkbenchRecipes.CraftRecipe recipe) {
-        boolean[] consumed = new boolean[INPUT_SLOT_COUNT];
+        ItemStack[] grid = inputGridCopy();
+        consumeIngredients(recipe, grid);
+        for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
+            items.setStackInSlot(INPUT_SLOT_START + i, grid[i].isEmpty() ? ItemStack.EMPTY : grid[i]);
+        }
+    }
+
+    private static void consumeIngredients(NullWorkbenchRecipes.CraftRecipe recipe, ItemStack[] grid) {
+        boolean[] consumed = new boolean[grid.length];
         for (NullWorkbenchRecipes.IngredientCount ingredient : recipe.ingredients()) {
-            for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
-                if (consumed[slot - INPUT_SLOT_START]) {
+            for (int i = 0; i < grid.length; i++) {
+                if (consumed[i]) {
                     continue;
                 }
-                ItemStack stack = items.getStackInSlot(slot);
-                if (ingredient.matches(stack)) {
-                    stack.shrink(ingredient.stack().getCount());
-                    items.setStackInSlot(slot, stack.isEmpty() ? ItemStack.EMPTY : stack);
-                    consumed[slot - INPUT_SLOT_START] = true;
+                if (ingredient.matches(grid[i])) {
+                    grid[i].shrink(ingredient.stack().getCount());
+                    if (grid[i].isEmpty()) {
+                        grid[i] = ItemStack.EMPTY;
+                    }
+                    consumed[i] = true;
                     break;
                 }
             }
@@ -499,8 +510,9 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
 
     /**
      * Null + Fluid Upgrade makes a DampNull. A DampNull holds no items, so a Null that still holds anything is
-     * refused instead of having its contents wiped. Its installed upgrades move over to the DampNull; if one of
-     * them can't go on a DampNull of that tier, the craft is refused until it is taken out, so nothing is lost.
+     * refused instead of having its contents wiped. Its installed upgrades move over to the DampNull; one that
+     * can't go on a DampNull of that tier is handed back in the input grid. If the grid has no room for it, the
+     * craft waits, so nothing is lost.
      */
     private @Nullable WorkbenchCraft findDampNullCraft(NullWorkbenchRecipes.CraftRecipe recipe) {
         if (level == null) {
@@ -526,17 +538,67 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         DeepNullInventory resultInventory = new DeepNullInventory(dampNullItem.tier(), result, level.registryAccess(), null);
         IItemHandlerModifiable from = sourceInventory.getUpgradeHandler();
         IItemHandlerModifiable to = resultInventory.getUpgradeHandler();
+        List<ItemStack> refunds = new ArrayList<>();
         for (int slot = 0; slot < from.getSlots(); slot++) {
             ItemStack upgrade = from.getStackInSlot(slot);
             if (upgrade.isEmpty()) {
                 continue;
             }
             if (slot >= to.getSlots() || !to.isItemValid(slot, upgrade)) {
-                return null;
+                refunds.add(upgrade.copy());
+                continue;
             }
             to.setStackInSlot(slot, upgrade.copy());
         }
-        return new WorkbenchCraft(result, () -> consumeIngredients(recipe));
+        if (!refunds.isEmpty()) {
+            ItemStack[] grid = inputGridCopy();
+            consumeIngredients(recipe, grid);
+            if (!placeRefunds(grid, refunds)) {
+                return null;
+            }
+        }
+        return new WorkbenchCraft(result, () -> {
+            ItemStack[] grid = inputGridCopy();
+            consumeIngredients(recipe, grid);
+            placeRefunds(grid, refunds);
+            for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
+                items.setStackInSlot(INPUT_SLOT_START + i, grid[i].isEmpty() ? ItemStack.EMPTY : grid[i]);
+            }
+        });
+    }
+
+    private ItemStack[] inputGridCopy() {
+        ItemStack[] grid = new ItemStack[INPUT_SLOT_COUNT];
+        for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
+            grid[i] = items.getStackInSlot(INPUT_SLOT_START + i).copy();
+        }
+        return grid;
+    }
+
+    /** Puts each refund into the grid, stacking onto a matching stack first, then into an empty slot. */
+    private static boolean placeRefunds(ItemStack[] grid, List<ItemStack> refunds) {
+        for (ItemStack refund : refunds) {
+            ItemStack left = refund.copy();
+            for (int i = 0; i < grid.length && !left.isEmpty(); i++) {
+                if (!grid[i].isEmpty() && ItemStack.isSameItemSameComponents(grid[i], left)) {
+                    int move = Math.min(left.getCount(), grid[i].getMaxStackSize() - grid[i].getCount());
+                    if (move > 0) {
+                        grid[i].grow(move);
+                        left.shrink(move);
+                    }
+                }
+            }
+            for (int i = 0; i < grid.length && !left.isEmpty(); i++) {
+                if (grid[i].isEmpty()) {
+                    grid[i] = left;
+                    left = ItemStack.EMPTY;
+                }
+            }
+            if (!left.isEmpty()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public static boolean holdsAnything(DeepNullInventory inventory) {
