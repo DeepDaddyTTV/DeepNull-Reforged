@@ -179,6 +179,16 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         super.init();
         latchedReorderSlot = -1;
         clearShiftQuickMoveState();
+        if (menu.getControllerPos() != null) {
+            // Opened through a Null Controller: a Back button under the panel returns to its list.
+            int backWidth = 60;
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(
+                    Component.translatable("screen.deepnullreforged.controller.back"),
+                    button -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
+                            new dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerBackPayload()))
+                    .bounds(leftPos + (imageWidth - backWidth) / 2, Math.min(height - 16, topPos + imageHeight + 2), backWidth, 14)
+                    .build());
+        }
 
         stoneworksAmountBox = addWidget(new EditBox(
                 font,

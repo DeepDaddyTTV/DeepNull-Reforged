@@ -54,6 +54,7 @@ public final class DeepNullMenuOpener {
             buffer.writeVarInt(deepNullInventory.getEnergyStored());
             buffer.writeBoolean(deepNullInventory.isChargingEnabled());
             ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, new ItemStack(stack.getItem()));
+            buffer.writeBoolean(false);
         });
     }
 
@@ -67,11 +68,23 @@ public final class DeepNullMenuOpener {
     }
 
     public static void openDock(ServerPlayer player, DeepNullDockBlockEntity dock, DeepNullMenu.ViewMode viewMode) {
+        openDock(player, dock, viewMode, null);
+    }
+
+    /** Opens a linked dock's Null from its Null Controller, which may be out of the player's reach. */
+    public static void openDockViaController(ServerPlayer player, DeepNullDockBlockEntity dock, net.minecraft.core.BlockPos controllerPos) {
+        DeepNullInventory inventory = dock.createInventory();
+        openDock(player, dock, inventory == null ? DeepNullMenu.ViewMode.MAIN : preferredView(inventory), controllerPos);
+    }
+
+    public static void openDock(ServerPlayer player, DeepNullDockBlockEntity dock, DeepNullMenu.ViewMode viewMode,
+            @org.jetbrains.annotations.Nullable net.minecraft.core.BlockPos controllerPos) {
         DeepNullTier tier = dock.getTier();
         DeepNullInventory inventory = dock.createInventory();
         DeepNullMenu.ViewMode normalizedView = normalizeView(viewMode, inventory);
         player.openMenu(new SimpleMenuProvider(
-                (containerId, playerInventory, livingPlayer) -> DeepNullMenu.forDock(containerId, playerInventory, dock, normalizedView),
+                (containerId, playerInventory, livingPlayer) -> DeepNullMenu.forDock(containerId, playerInventory, dock, normalizedView)
+                        .viaController(controllerPos),
                 Component.translatable("block." + DeepNullReforged.MODID + ".deepnull_dock")
         ), buffer -> {
             buffer.writeVarInt(DeepNullMenu.SourceType.DOCK.ordinal());
@@ -83,6 +96,10 @@ public final class DeepNullMenuOpener {
             buffer.writeVarInt(inventory == null ? 0 : inventory.getEnergyStored());
             buffer.writeBoolean(inventory != null && inventory.isChargingEnabled());
             ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, new ItemStack(dock.getStoredDeepNull().getItem()));
+            buffer.writeBoolean(controllerPos != null);
+            if (controllerPos != null) {
+                buffer.writeBlockPos(controllerPos);
+            }
         });
     }
 

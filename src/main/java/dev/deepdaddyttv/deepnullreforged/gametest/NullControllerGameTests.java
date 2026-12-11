@@ -1,6 +1,8 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads;
+import dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.Action;
 import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity.LinkResult;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
@@ -136,5 +138,81 @@ public final class NullControllerGameTests {
         helper.assertTrue(controller.activeDocks().isEmpty(), "A broken dock doesn't");
         helper.assertValueEqual(controller.stateOf(controller.getMembers().get(0)), NullControllerBlockEntity.MemberState.LINK_LOST, "It shows as lost");
         helper.succeed();
+    }
+
+    public static void screen_actions_link_rename_prioritise_and_respect_access(GameTestHelper helper) {
+        var controller = controller(helper);
+        var dockA = dock(helper, new BlockPos(3, 1, 1), true);
+        var dockB = dock(helper, new BlockPos(1, 1, 3), true);
+        controller.scan();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5, 1, 2.5)));
+        controller.setOwner(player.getUUID());
+        var menu = new dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu(7, player.getInventory(), controller.getBlockPos(), controller);
+        player.containerMenu = menu;
+
+        var views = dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu.views(controller);
+        helper.assertTrue(views.stream().anyMatch(v -> v.pos().equals(dockA.getBlockPos()) && !v.linked()), "A found dock is listed as not linked");
+
+        act(helper, player, Action.LINK, dockA.getBlockPos(), 0, "");
+        act(helper, player, Action.LINK, dockB.getBlockPos(), 0, "");
+        act(helper, player, Action.PRIORITY, dockB.getBlockPos(), 5000, "");
+        act(helper, player, Action.RENAME, dockA.getBlockPos(), "  Ores  ", "");
+        act(helper, player, Action.EXTRACT, dockA.getBlockPos(), 0, "");
+        helper.assertValueEqual(controller.getMembers().size(), 2, "Both docks linked from the screen");
+        helper.assertValueEqual(controller.member(dockB.getBlockPos()).orElseThrow().priority(), ControllerPayloads.MAX_PRIORITY, "Priority is capped");
+        helper.assertValueEqual(controller.member(dockA.getBlockPos()).orElseThrow().name(), "Ores", "Rename trims spaces");
+        helper.assertFalse(controller.member(dockA.getBlockPos()).orElseThrow().mayExtract(), "The extract switch turns off");
+        views = dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu.views(controller);
+        helper.assertValueEqual(views.get(0).pos(), dockB.getBlockPos(), "Rows list the highest priority first");
+
+        act(helper, player, Action.ACCESS, BlockPos.ZERO, 0, "");
+        helper.assertValueEqual(controller.getAccessMode(), NullControllerBlockEntity.AccessMode.MEMBERS, "The owner cycles access");
+        controller.setOwner(java.util.UUID.randomUUID());
+        helper.assertFalse(menu.stillValid(player), "Someone else's Members controller closes for a player not on the list");
+        helper.assertFalse(ControllerPayloads.handleAction(new ControllerPayloads.ControllerActionPayload(7, Action.UNLINK, dockA.getBlockPos(), 0, ""), player),
+                "Actions are refused without access");
+        helper.assertValueEqual(controller.getMembers().size(), 2, "Nothing was unlinked");
+        controller.setAccessMode(NullControllerBlockEntity.AccessMode.PUBLIC);
+        act(helper, player, Action.ACCESS, BlockPos.ZERO, 0, "");
+        helper.assertValueEqual(controller.getAccessMode(), NullControllerBlockEntity.AccessMode.PUBLIC, "Only the owner changes access");
+        act(helper, player, Action.UNLINK, dockA.getBlockPos(), 0, "");
+        helper.assertValueEqual(controller.getMembers().size(), 1, "A public controller lets anyone unlink");
+        helper.succeed();
+    }
+
+    public static void a_null_opened_through_the_controller_stays_open_away_from_the_dock(GameTestHelper helper) {
+        var controller = controller(helper);
+        controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.RANGE_SLOT, new ItemStack(ModItems.CONTROLLER_RANGE_UPGRADES.get(0).get()));
+        BlockPos farPos = new BlockPos(1, 1, 14);
+        var far = dock(helper, farPos, true);
+        controller.link(far.getBlockPos());
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 1, 2.5)));
+        controller.setOwner(player.getUUID());
+
+        var direct = dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu.forDock(3, player.getInventory(), far);
+        helper.assertFalse(direct.stillValid(player), "Opened directly, a dock 12 blocks away is out of reach");
+        var remote = dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu.forDock(4, player.getInventory(), far).viaController(controller.getBlockPos());
+        helper.assertTrue(remote.stillValid(player), "Through the controller it stays open");
+
+        controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.RANGE_SLOT, ItemStack.EMPTY);
+        helper.assertFalse(remote.stillValid(player), "It closes when the dock drops out of range");
+        controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.RANGE_SLOT, new ItemStack(ModItems.CONTROLLER_RANGE_UPGRADES.get(0).get()));
+        controller.unlink(far.getBlockPos());
+        helper.assertFalse(remote.stillValid(player), "It closes when the dock is unlinked");
+        controller.link(far.getBlockPos());
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 1, 30.5)));
+        helper.assertFalse(remote.stillValid(player), "It closes when the player walks away from the controller");
+        helper.succeed();
+    }
+
+    private static void act(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player, Action action, BlockPos pos, int value, String text) {
+        helper.assertTrue(ControllerPayloads.handleAction(new ControllerPayloads.ControllerActionPayload(7, action, pos, value, text), player),
+                "The controller screen accepts " + action);
+    }
+
+    private static void act(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player, Action action, BlockPos pos, String text, String ignored) {
+        act(helper, player, action, pos, 0, text);
     }
 }
