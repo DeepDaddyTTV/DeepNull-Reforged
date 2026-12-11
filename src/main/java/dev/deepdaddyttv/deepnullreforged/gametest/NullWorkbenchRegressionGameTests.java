@@ -291,7 +291,7 @@ public final class NullWorkbenchRegressionGameTests {
     }
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
-    public void workbench_damp_null_craft_refuses_held_items_and_keeps_upgrades(GameTestHelper helper) {
+    public void workbench_damp_null_craft_refuses_held_items_and_keeps_name(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         int nullSlot = NullWorkbenchBlockEntity.INPUT_SLOT_START;
         int upgradeSlot = NullWorkbenchBlockEntity.INPUT_SLOT_START + 1;
@@ -309,22 +309,6 @@ public final class NullWorkbenchRegressionGameTests {
                 .getStackInSlot(0).getCount(), 32, "The Null keeps its items");
         helper.assertFalse(workbench.getStackInSlot(upgradeSlot).isEmpty(), "The Fluid Upgrade is not used");
 
-        // An upgrade a DampNull can't take is refused too.
-        ItemStack filtered = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
-        DeepNullInventory filteredInventory = new DeepNullInventory(DeepNullTier.IRON, filtered, helper.getLevel().registryAccess(), null);
-        filteredInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), new ItemStack(ModItems.FILTER_UPGRADE.get()));
-        workbench.getItemHandler().setStackInSlot(nullSlot, filtered);
-        DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 80);
-        helper.assertTrue(workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "No DampNull while a Filter Upgrade is installed");
-
-        // The Fluid Upgrade installed in a Null can't go on a DampNull either.
-        ItemStack fluidUpgraded = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
-        new DeepNullInventory(DeepNullTier.IRON, fluidUpgraded, helper.getLevel().registryAccess(), null)
-                .getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FLUID.slot(), new ItemStack(ModItems.FLUID_UPGRADE.get()));
-        workbench.getItemHandler().setStackInSlot(nullSlot, fluidUpgraded);
-        DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 80);
-        helper.assertTrue(workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "No DampNull while a Fluid Upgrade is installed");
-
         // An empty Null with no upgrades makes a DampNull.
         ItemStack named = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
         named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Tank"));
@@ -335,6 +319,76 @@ public final class NullWorkbenchRegressionGameTests {
         helper.assertValueEqual(damp.getHoverName().getString(), "Tank", "The DampNull keeps the Null's name");
         helper.assertTrue(workbench.getStackInSlot(nullSlot).isEmpty(), "The Null is used up");
         helper.assertTrue(workbench.getStackInSlot(upgradeSlot).isEmpty(), "The Fluid Upgrade is used up");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 200)
+    public void workbench_damp_null_craft_hands_back_upgrades_a_damp_null_cannot_hold(GameTestHelper helper) {
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        var grid = workbench.getItemHandler();
+        int start = NullWorkbenchBlockEntity.INPUT_SLOT_START;
+        net.minecraft.world.item.Item[] installed = {
+                ModItems.FILTER_UPGRADE.get(), ModItems.FLUID_UPGRADE.get(), ModItems.AUTO_FEEDING_UPGRADE.get(), ModItems.GAS_UPGRADE.get()
+        };
+        DeepNullUpgradeType[] types = {
+                DeepNullUpgradeType.FILTER, DeepNullUpgradeType.FLUID, DeepNullUpgradeType.AUTO_FEEDING, DeepNullUpgradeType.GAS
+        };
+        ItemStack source = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        DeepNullInventory sourceInventory = new DeepNullInventory(DeepNullTier.IRON, source, helper.getLevel().registryAccess(), null);
+        for (int i = 0; i < installed.length; i++) {
+            sourceInventory.getUpgradeHandler().setStackInSlot(types[i].slot(), new ItemStack(installed[i]));
+        }
+
+        // With the rest of the grid full there's no room to hand the upgrades back, so the craft waits.
+        grid.setStackInSlot(start, source.copy());
+        grid.setStackInSlot(start + 1, new ItemStack(ModItems.FLUID_UPGRADE.get()));
+        grid.setStackInSlot(start + 2, new ItemStack(Items.DIRT, 64));
+        grid.setStackInSlot(start + 3, new ItemStack(Items.STONE, 64));
+        DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 80);
+        helper.assertTrue(workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "No DampNull while the grid can't take the upgrades back");
+        helper.assertTrue(grid.getStackInSlot(start).getItem() == source.getItem(), "The Null stays in the grid");
+        helper.assertValueEqual(new DeepNullInventory(DeepNullTier.IRON, grid.getStackInSlot(start), helper.getLevel().registryAccess(), null)
+                .getUpgradeHandler().getStackInSlot(DeepNullUpgradeType.FILTER.slot()).getItem(), ModItems.FILTER_UPGRADE.get(), "The Null keeps its upgrades");
+
+        // With room, the DampNull is made: upgrades it can hold carry over and the rest come back in the grid.
+        grid.setStackInSlot(start + 2, ItemStack.EMPTY);
+        grid.setStackInSlot(start + 3, ItemStack.EMPTY);
+        DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 80);
+        ItemStack damp = workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT);
+        helper.assertTrue(damp.is(ModItems.IRON_DAMP_NULL.get()), "The Null becomes a DampNull");
+        var dampUpgrades = new DeepNullInventory(DeepNullTier.IRON, damp, helper.getLevel().registryAccess(), null).getUpgradeHandler();
+        var sourceUpgrades = new DeepNullInventory(DeepNullTier.IRON, source, helper.getLevel().registryAccess(), null).getUpgradeHandler();
+        for (net.minecraft.world.item.Item upgrade : installed) {
+            int wasInstalled = 0;
+            for (int slot = 0; slot < sourceUpgrades.getSlots(); slot++) {
+                if (sourceUpgrades.getStackInSlot(slot).is(upgrade)) {
+                    wasInstalled++;
+                }
+            }
+            if (wasInstalled == 0) {
+                continue; // this Null can't hold it here (Gas needs Mekanism)
+            }
+            int onDamp = 0;
+            for (int slot = 0; slot < dampUpgrades.getSlots(); slot++) {
+                if (dampUpgrades.getStackInSlot(slot).is(upgrade)) {
+                    onDamp += dampUpgrades.getStackInSlot(slot).getCount();
+                }
+            }
+            int inGrid = 0;
+            for (int slot = start; slot < start + NullWorkbenchBlockEntity.INPUT_SLOT_COUNT; slot++) {
+                if (grid.getStackInSlot(slot).is(upgrade)) {
+                    inGrid += grid.getStackInSlot(slot).getCount();
+                }
+            }
+            helper.assertValueEqual(onDamp + inGrid, 1, upgrade + " is kept exactly once");
+        }
+        int gridFilters = 0;
+        for (int slot = start; slot < start + NullWorkbenchBlockEntity.INPUT_SLOT_COUNT; slot++) {
+            if (grid.getStackInSlot(slot).is(ModItems.FILTER_UPGRADE.get())) {
+                gridFilters++;
+            }
+        }
+        helper.assertValueEqual(gridFilters, 1, "The Filter Upgrade comes back in the grid");
         helper.succeed();
     }
 
