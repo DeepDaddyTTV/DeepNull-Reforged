@@ -91,6 +91,27 @@ public final class MekanismRegressionGameTests {
         helper.assertValueEqual(refillTarget.amount(0), 800L, "Non-matching chemical should remain in the source handler");
         helper.assertValueEqual(refillTarget.amount(1), 0L, "Matching chemical should be drained from the source handler");
         helper.assertTrue(refillInventory.findMatchingChemicalSlot(storedSecond) < 0, "Non-matching chemicals should not create new stored slots during refill");
+
+        // A DampNull with its empty chemical tank selected fills that tank from a Mekanism tank.
+        DeepNullInventory emptyInventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
+        emptyInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.GAS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.GAS));
+        emptyInventory = new DeepNullInventory(DeepNullTier.REDSTONE, emptyInventory.backingStack(), helper.getLevel().registryAccess(), null);
+        emptyInventory.setSelectedSlot(0);
+        ReflectiveChemicalHandler fullTank = new ReflectiveChemicalHandler(chemicalHandlerClass, chemicalStackClass, 1, 10_000L);
+        fullTank.set(0, firstChemical);
+        helper.assertTrue((Boolean) moveFrom.invoke(null, emptyInventory, fullTank.proxy()), "The selected empty tank fills from the Mekanism tank");
+        helper.assertValueEqual(emptyInventory.getChemicalInSlot(0).amount(), 1_000L, "All 1000 of the chemical went into the selected tank");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void chemical_upgrade_installs_into_every_dampnull_tier(GameTestHelper helper) {
+        for (DeepNullTier tier : DeepNullTier.values()) {
+            net.minecraft.world.item.ItemStack dampNull = DeepNullGameTestSupport.dampNullInventory(helper, tier).backingStack();
+            helper.assertTrue(dev.deepdaddyttv.deepnullreforged.inventory.UpgradeInstall.tryInstall(dampNull,
+                            DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.GAS), helper.getLevel().registryAccess(), false),
+                    "The Chemical Upgrade installs into the " + tier + " DampNull");
+        }
         helper.succeed();
     }
 
