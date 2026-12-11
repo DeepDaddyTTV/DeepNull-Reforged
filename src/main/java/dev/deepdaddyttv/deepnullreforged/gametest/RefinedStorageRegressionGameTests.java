@@ -37,6 +37,36 @@ public final class RefinedStorageRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void refined_storage_grid_without_network_refuses_crouch_click(GameTestHelper helper) {
+        var gridId = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("refinedstorage", "grid");
+        if (!net.minecraft.core.registries.BuiltInRegistries.BLOCK.containsKey(gridId)) {
+            helper.succeed();
+            return;
+        }
+        net.minecraft.core.BlockPos gridPos = new net.minecraft.core.BlockPos(1, 1, 1);
+        helper.setBlock(gridPos, net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(gridId));
+        net.minecraft.core.BlockPos absoluteGridPos = helper.absolutePos(gridPos);
+        ItemStack held = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        DeepNullInventory heldInventory = new DeepNullInventory(DeepNullTier.REDSTONE, held, helper.getLevel().registryAccess(), null);
+        heldInventory.setStackInSlot(0, new ItemStack(COBBLESTONE, 8));
+        heldInventory.setSelectedSlot(0);
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, held);
+        player.setShiftKeyDown(true);
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(absoluteGridPos),
+                net.minecraft.core.Direction.UP, absoluteGridPos, false);
+        try {
+            var result = held.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+            helper.assertValueEqual(result, net.minecraft.world.InteractionResult.FAIL, "A Grid with no network refuses");
+            helper.assertBlockPresent(net.minecraft.world.level.block.Blocks.AIR, gridPos.above());
+        } finally {
+            player.setShiftKeyDown(false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void refined_storage_item_transfer_pushes_and_refills_only_matching_types(GameTestHelper helper) throws ReflectiveOperationException {
         if (!classPresent(STORAGE)) {
             helper.succeed();
