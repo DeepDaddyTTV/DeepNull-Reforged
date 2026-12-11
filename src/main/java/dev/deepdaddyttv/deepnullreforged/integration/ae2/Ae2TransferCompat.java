@@ -110,7 +110,10 @@ public final class Ae2TransferCompat {
             return null;
         }
         if (blockEntity instanceof ITerminalHost chest) {
-            // The ME Chest.
+            // The ME Chest. Unpowered, it refuses like an unpowered terminal; its storage would still take items.
+            if (blockEntity instanceof appeng.api.implementations.blockentities.IMEChest meChest && !meChest.isPowered()) {
+                return null;
+            }
             return chest.getInventory();
         }
         if (blockEntity != null && isInterface(blockEntity)) {
