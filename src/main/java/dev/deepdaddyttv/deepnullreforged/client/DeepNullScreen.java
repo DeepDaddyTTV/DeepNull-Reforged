@@ -328,6 +328,12 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             }
             return true;
         }
+        if (stoneworksAmountBox != null && stoneworksAmountBox.isFocused()
+                && !(stoneworksAmountBox.visible && isWithin(event.x(), event.y(), stoneworksAmountBox.x, stoneworksAmountBox.y,
+                stoneworksAmountBox.getWidth(), stoneworksAmountBox.getHeight()))) {
+            // A click anywhere else lets go of the box, so keys work on the screen again.
+            stoneworksAmountBox.setFocus(false);
+        }
         NullShortcutController.Action chip = shortcutController.handleClick(event.x(), event.y(), event.button(), SHORTCUT_ACTIONS);
         if (chip != null) {
             if (shortcutController.isArmed(chip)) {
@@ -480,6 +486,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return customExtractionBox.keyPressed(event.key(), event.scancode(), event.modifiers()) || passTypingKeyToScreen(event.key(), event.scancode(), event.modifiers());
         }
         if (stoneworksAmountBox != null && stoneworksAmountBox.isFocused()) {
+            if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+                // The amount is saved as it is typed; Enter just lets go of the box.
+                stoneworksAmountBox.setFocus(false);
+                return true;
+            }
             if (stoneworksAmountBox.keyPressed(event.key(), event.scancode(), event.modifiers())) {
                 return true;
             }
