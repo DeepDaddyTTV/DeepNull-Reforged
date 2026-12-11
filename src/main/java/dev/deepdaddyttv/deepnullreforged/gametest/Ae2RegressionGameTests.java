@@ -192,6 +192,53 @@ public final class Ae2RegressionGameTests {
         });
     }
 
+    /** An ME Chest with a cell takes a crouch-click only while powered; unpowered it refuses and places nothing. */
+    public static void crouch_click_on_an_unpowered_me_chest_refuses(GameTestHelper helper) throws ReflectiveOperationException {
+        if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(net.minecraft.resources.Identifier.parse("ae2:chest"))) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 2.0D, 4.5D)));
+        var chest = new net.minecraft.core.BlockPos(2, 1, 2);
+        var cell = chest.east();
+        for (var pos : new net.minecraft.core.BlockPos[]{chest, cell}) {
+            helper.setBlock(pos.below(), net.minecraft.world.level.block.Blocks.STONE);
+            helper.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR);
+            helper.setBlock(pos.south(), net.minecraft.world.level.block.Blocks.AIR);
+        }
+        var chestFloor = helper.absolutePos(chest.below());
+        placeAe2(player, helper, "chest", chestFloor, net.minecraft.core.Direction.UP, net.minecraft.world.phys.Vec3.atCenterOf(chestFloor).add(0, 0.5D, 0));
+        var absChest = helper.absolutePos(chest);
+        Object chestEntity = level.getBlockEntity(absChest);
+        helper.assertTrue(chestEntity != null, "The ME Chest is placed, found " + level.getBlockState(absChest));
+        Object internal = chestEntity.getClass().getMethod("getInternalInventory").invoke(chestEntity);
+        Object left = internal.getClass().getMethod("insertItem", int.class, ItemStack.class, boolean.class)
+                .invoke(internal, 1, new ItemStack(ae2Item("item_storage_cell_1k")), false);
+        helper.assertTrue(((ItemStack) left).isEmpty(), "The 1k cell goes into the ME Chest");
+        var hit = net.minecraft.world.phys.Vec3.atCenterOf(absChest).add(0, 0, 0.5D);
+
+        helper.runAfterDelay(20, () -> {
+            ItemStack unpowered = nullWithCobblestone(helper, 20);
+            var result = crouchClick(player, helper, unpowered, absChest, hit);
+            helper.assertFalse(level.getBlockState(absChest.south()).is(net.minecraft.world.level.block.Blocks.COBBLESTONE), "No cobblestone is placed");
+            helper.assertValueEqual(new DeepNullInventory(DeepNullTier.IRON, unpowered, level.registryAccess(), null).getStackInSlot(0).getCount(), 20,
+                    "An unpowered ME Chest takes nothing (result " + result + ")");
+
+            var cellFloor = helper.absolutePos(cell.below());
+            placeAe2(player, helper, "creative_energy_cell", cellFloor, net.minecraft.core.Direction.UP, net.minecraft.world.phys.Vec3.atCenterOf(cellFloor).add(0, 0.5D, 0));
+            helper.runAfterDelay(40, () -> {
+                ItemStack powered = nullWithCobblestone(helper, 20);
+                var poweredResult = crouchClick(player, helper, powered, absChest, hit);
+                helper.assertValueEqual(new DeepNullInventory(DeepNullTier.IRON, powered, level.registryAccess(), null).getStackInSlot(0).getCount(), 1,
+                        "A powered ME Chest takes 19 and the Null keeps 1 (result " + poweredResult + ")");
+                helper.succeed();
+            });
+        });
+    }
+
     /** A terminal with no power refuses, like AE2 itself: nothing moves and the Null's block isn't placed. */
     public static void crouch_click_on_an_unpowered_terminal_refuses_and_places_nothing(GameTestHelper helper) {
         if (!ae2TerminalsPresent()) {
