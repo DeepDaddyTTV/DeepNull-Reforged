@@ -3,6 +3,9 @@ package dev.deepdaddyttv.deepnullreforged.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
+import dev.deepdaddyttv.deepnullreforged.client.theme.NullTheme;
+import dev.deepdaddyttv.deepnullreforged.client.theme.ThemeSwitch;
+import dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
@@ -49,8 +52,6 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             NullShortcutController.Action.SELECT,
             NullShortcutController.Action.CYCLE
     );
-    private static final int BASE_IMAGE_WIDTH = 202;
-    private static final int ENERGY_IMAGE_WIDTH = 252;
     private static final int INFO_PANEL_WIDTH = 146;
     private static final int INFO_PANEL_PADDING = 6;
     private static final int INFO_PANEL_LINE_HEIGHT = 10;
@@ -115,6 +116,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private static final int EXTRACT_BUTTON_HEIGHT = 13;
 
     private final Identifier backgroundTexture;
+    private final NullTheme theme;
     private final int baseImageWidth;
     private final boolean integratedEnergyGui;
     private int latchedReorderSlot = -1;
@@ -157,11 +159,17 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     public DeepNullScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, imageWidthFor(menu), imageHeightFor(menu));
+        this.theme = ThemeSwitch.themeFor(menu.getLayout());
         this.integratedEnergyGui = menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade();
-        this.baseImageWidth = integratedEnergyGui ? ENERGY_IMAGE_WIDTH : BASE_IMAGE_WIDTH;
+        this.baseImageWidth = menu.getLayout().width(integratedEnergyGui);
         this.backgroundTexture = integratedEnergyGui ? integratedEnergyTexture(menu) : menu.getTier().guiTexture();
-        this.inventoryLabelX = integratedEnergyGui ? INTEGRATED_LAYOUT_LABEL_X : 7;
-        this.inventoryLabelY = this.imageHeight - 103;
+        if (theme.isLegacy()) {
+            this.inventoryLabelX = integratedEnergyGui ? INTEGRATED_LAYOUT_LABEL_X : 7;
+            this.inventoryLabelY = this.imageHeight - 103;
+        } else {
+            this.inventoryLabelX = menu.getLayout().storageX(integratedEnergyGui) - 1;
+            this.inventoryLabelY = this.imageHeight - 94;
+        }
         this.titleLabelX = 7;
         this.titleLabelY = 6;
     }
@@ -182,8 +190,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         ));
         stoneworksAmountBox.setMaxLength(10);
         stoneworksAmountBox.setBordered(false);
-        stoneworksAmountBox.setTextColor(0xFFFFFFFF);
-        stoneworksAmountBox.setTextColorUneditable(0xFFFFFFFF);
+        stoneworksAmountBox.setTextColor(theme.text(0xFFFFFFFF));
+        stoneworksAmountBox.setTextColorUneditable(theme.text(0xFFFFFFFF));
         stoneworksAmountBox.setFilter(value -> value.chars().allMatch(Character::isDigit));
         stoneworksAmountBox.setResponder(this::onStoneworksAmountChanged);
 
@@ -197,8 +205,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         ));
         customExtractionBox.setMaxLength(10);
         customExtractionBox.setBordered(false);
-        customExtractionBox.setTextColor(0xFFFFFFFF);
-        customExtractionBox.setTextColorUneditable(0xFFFFFFFF);
+        customExtractionBox.setTextColor(theme.text(0xFFFFFFFF));
+        customExtractionBox.setTextColorUneditable(theme.text(0xFFFFFFFF));
         customExtractionBox.setFilter(value -> value.chars().allMatch(Character::isDigit));
         customExtractionBox.setResponder(this::onCustomExtractionAmountChanged);
         customExtractionBox.visible = false;
@@ -209,11 +217,22 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, backgroundTexture, leftPos, topPos, 0.0F, 0.0F, baseImageWidth, imageHeight, 256, 256);
-        TitleBarDecoration.coverForTitle(graphics, backgroundTexture, leftPos, topPos,
-                integratedEnergyGui ? TitleBarDecoration.WIDE_X : TitleBarDecoration.STANDARD_X, titleLabelX, drawnTitleWidth());
-        if (integratedEnergyGui) {
-            renderIntegratedEnergyFill(graphics);
+        if (theme.isLegacy()) {
+            graphics.blit(RenderPipelines.GUI_TEXTURED, backgroundTexture, leftPos, topPos, 0.0F, 0.0F, baseImageWidth, imageHeight, 256, 256);
+            TitleBarDecoration.coverForTitle(graphics, backgroundTexture, leftPos, topPos,
+                    integratedEnergyGui ? TitleBarDecoration.WIDE_X : TitleBarDecoration.STANDARD_X, titleLabelX, drawnTitleWidth());
+            if (integratedEnergyGui) {
+                renderIntegratedEnergyFill(graphics);
+            }
+        } else {
+            renderIconButtons(graphics);
+            theme.panel(graphics, leftPos, topPos, baseImageWidth, imageHeight);
+            for (Slot slot : menu.slots) {
+                theme.slot(graphics, leftPos + slot.x, topPos + slot.y);
+            }
+            if (integratedEnergyGui) {
+                ThemedParts.energyColumn(graphics, theme, menu, energyWellBounds());
+            }
         }
 
         highlightSelectedSlot(graphics);
@@ -223,7 +242,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 drawModeMarkers(graphics, slotIndex, leftPos + slot.x, topPos + slot.y);
             }
         }
-        renderIconButtons(graphics);
+        if (theme.isLegacy()) {
+            renderIconButtons(graphics);
+        }
 
         super.extractContents(graphics, mouseX, mouseY, partialTick);
 
@@ -291,8 +312,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        InfoPanelScroll.fittedText(graphics, font, title, titleLabelX, titleLabelY, titleRoom(), 0xFFFFFFFF);
-        graphics.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFFFFFFFF, false);
+        InfoPanelScroll.fittedText(graphics, font, title, titleLabelX, titleLabelY, titleRoom(), theme.titleColor());
+        graphics.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, theme.titleColor(), false);
     }
 
     @Override
@@ -668,7 +689,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         if (!menu.hasEnergyUpgrade()) {
             return;
         }
-        if (mouseX < leftPos || mouseX >= leftPos + ENERGY_TOOLTIP_WIDTH || mouseY < topPos || mouseY >= topPos + imageHeight) {
+        if (theme.isLegacy()) {
+            if (mouseX < leftPos || mouseX >= leftPos + ENERGY_TOOLTIP_WIDTH || mouseY < topPos || mouseY >= topPos + imageHeight) {
+                return;
+            }
+        } else if (!isWithin(energyWellBounds(), mouseX, mouseY)) {
             return;
         }
 
@@ -719,8 +744,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int panelX = area.getX();
         int panelWidth = area.getWidth();
         int panelY = infoPanelY();
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, panelWidth, INFO_TAB_HEIGHT, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
-        InfoPanelScroll.fittedText(graphics, font, infoPanelTitle(), panelX + 14, panelY + 12, panelWidth - 22, 0xFFFFFFFF);
+        ThemedParts.sidePanel(graphics, theme, INFO_TAB_TEXTURE, panelX, panelY, panelWidth);
+        InfoPanelScroll.fittedText(graphics, font, infoPanelTitle(), panelX + 14, panelY + 12, panelWidth - 22, theme.titleColor());
         infoTextScale = InfoPanelScroll.textScale(panelWidth, minecraft.getWindow().getGuiScale());
         try {
             infoScroll.draw(graphics, slot == null || !slot.hasItem() ? -1 : slot.index,
@@ -737,15 +762,15 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int textWidth = InfoPanelScroll.textWidth(panelWidth);
 
         if (slot == null || !slot.hasItem() || !(slot instanceof SlotItemHandler)) {
-            lineY = drawWrapped(graphics, Component.translatable("dn.hover_for_details.desc"), textX, lineY, textWidth, 0xFFC9D0DB);
+            lineY = drawWrapped(graphics, Component.translatable("dn.hover_for_details.desc"), textX, lineY, textWidth, theme.text(0xFFC9D0DB));
             lineY += 4;
-            lineY = drawWrapped(graphics, Component.translatable("dn.alt_click_set.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(graphics, Component.translatable("dn.alt_arrow_move.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(graphics, Component.translatable("dn.middle_click_custom_extract.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(graphics, Component.translatable("dn.ctrl_click_change.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(graphics, Component.translatable("dn.p_click_toggle.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(graphics, Component.translatable("dn.alt_click_set.desc"), textX, lineY, textWidth, theme.text(0xFF99A5B5));
+            lineY = drawWrapped(graphics, Component.translatable("dn.alt_arrow_move.desc"), textX, lineY, textWidth, theme.text(0xFF99A5B5));
+            lineY = drawWrapped(graphics, Component.translatable("dn.middle_click_custom_extract.desc"), textX, lineY, textWidth, theme.text(0xFF99A5B5));
+            lineY = drawWrapped(graphics, Component.translatable("dn.ctrl_click_change.desc"), textX, lineY, textWidth, theme.text(0xFF99A5B5));
+            lineY = drawWrapped(graphics, Component.translatable("dn.p_click_toggle.desc"), textX, lineY, textWidth, theme.text(0xFF99A5B5));
             lineY += 4;
-            return drawWrapped(graphics, Component.translatable("dn.upgrades_hint.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+            return drawWrapped(graphics, Component.translatable("dn.upgrades_hint.desc"), textX, lineY, textWidth, theme.text(0xFF99A5B5));
         }
 
         int storageSlot = slot.index;
@@ -755,13 +780,13 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         textX += 20;
         int besideIconWidth = Math.max(1, textWidth - 16);
         graphics.item(stack.copyWithCount(1), itemX, lineY);
-        lineY = drawWrapped(graphics, Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(storageSlot + 1)), textX, lineY, besideIconWidth, 0xFFE8EDF5);
-        lineY = drawWrapped(graphics, stack.getHoverName(), textX, lineY, besideIconWidth, 0xFFFFFFFF);
+        lineY = drawWrapped(graphics, Component.translatable("dn.slot.desc").append(" ").append(Integer.toString(storageSlot + 1)), textX, lineY, besideIconWidth, theme.text(0xFFE8EDF5));
+        lineY = drawWrapped(graphics, stack.getHoverName(), textX, lineY, besideIconWidth, theme.text(0xFFFFFFFF));
         lineY = Math.max(lineY, itemY + 16) + 4;
-        lineY = drawWrapped(graphics, label("dn.count.desc", countText(stack)), textX - 20, lineY, textWidth, 0xFFE8EDF5);
-        lineY = drawWrapped(graphics, label("dn.extract.desc", menu.getDankInventory().getExtractionTooltip(storageSlot)), textX - 20, lineY, textWidth, 0xFFE8EDF5);
-        lineY = drawWrapped(graphics, label("dn.place.desc", menu.getDankInventory().getPlacementMode(storageSlot).tooltip()), textX - 20, lineY, textWidth, 0xFFE8EDF5);
-        lineY = drawWrapped(graphics, label("dn.tag_matching.desc", tagText(storageSlot)), textX - 20, lineY, textWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(graphics, label("dn.count.desc", countText(stack)), textX - 20, lineY, textWidth, theme.text(0xFFE8EDF5));
+        lineY = drawWrapped(graphics, label("dn.extract.desc", menu.getDankInventory().getExtractionTooltip(storageSlot)), textX - 20, lineY, textWidth, theme.text(0xFFE8EDF5));
+        lineY = drawWrapped(graphics, label("dn.place.desc", menu.getDankInventory().getPlacementMode(storageSlot).tooltip()), textX - 20, lineY, textWidth, theme.text(0xFFE8EDF5));
+        lineY = drawWrapped(graphics, label("dn.tag_matching.desc", tagText(storageSlot)), textX - 20, lineY, textWidth, theme.text(0xFFE8EDF5));
         return renderUpgradeSummary(graphics, panelX, startY + INFO_TAB_HEIGHT - 30 - INFO_PANEL_PADDING, lineY, panelWidth);
     }
 
@@ -911,39 +936,83 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     private void renderIconButtons(GuiGraphicsExtractor graphics) {
-        int x = leftPos + baseImageWidth - 1;
-        renderIconButton(graphics, INFO_BUTTON_TEXTURE, x, topPos + 38, INFO_BUTTON_V);
-        renderIconButton(graphics, menu.getDankInventory().getTransferOutputMode().isLocked() ? LOCK_BUTTON_ON_TEXTURE : LOCK_BUTTON_OFF_TEXTURE, x, topPos + 59, LOCK_BUTTON_V);
-        renderIconButton(graphics, UPGRADE_BUTTON_TEXTURE, x, topPos + 80, UPGRADE_BUTTON_V);
+        int x = railX();
+        boolean locked = menu.getDankInventory().getTransferOutputMode().isLocked();
+        renderIconButton(graphics, INFO_BUTTON_TEXTURE, x, topPos + 38, INFO_BUTTON_V, NullTheme.RailGlyph.INFO);
+        renderIconButton(graphics, locked ? LOCK_BUTTON_ON_TEXTURE : LOCK_BUTTON_OFF_TEXTURE, x, topPos + 59, LOCK_BUTTON_V,
+                locked ? NullTheme.RailGlyph.LOCK_ON : NullTheme.RailGlyph.LOCK_OFF);
+        renderIconButton(graphics, UPGRADE_BUTTON_TEXTURE, x, topPos + 80, UPGRADE_BUTTON_V, NullTheme.RailGlyph.UPGRADE);
         if (menu.hasEnergyUpgrade()) {
+            boolean charging = menu.isChargingEnabledDisplayed();
             renderIconButton(
                     graphics,
-                    menu.isChargingEnabledDisplayed() ? CHARGING_BUTTON_ON_TEXTURE : CHARGING_BUTTON_OFF_TEXTURE,
+                    charging ? CHARGING_BUTTON_ON_TEXTURE : CHARGING_BUTTON_OFF_TEXTURE,
                     x,
                     topPos + 101,
-                    CHARGING_BUTTON_V
+                    CHARGING_BUTTON_V,
+                    charging ? NullTheme.RailGlyph.CHARGING_ON : NullTheme.RailGlyph.CHARGING_OFF
             );
         }
         if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS)) {
-            renderIconButton(graphics, STONEWORKS_BUTTON_TEXTURE, x, stoneworksButtonY(), STONEWORKS_BUTTON_V);
+            renderIconButton(graphics, STONEWORKS_BUTTON_TEXTURE, x, stoneworksButtonY(), STONEWORKS_BUTTON_V, NullTheme.RailGlyph.STONEWORKS);
+        }
+        ThemeSwitch.renderButton(graphics, theme, x, themeButtonY());
+    }
+
+    private void renderIconButton(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int v, NullTheme.RailGlyph glyph) {
+        if (theme.isLegacy()) {
+            graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, TAB_BUTTON_U, v, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
+        } else {
+            theme.railTab(graphics, x, y, glyph);
         }
     }
 
-    private void renderIconButton(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int v) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, TAB_BUTTON_U, v, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
+    private int railX() {
+        return theme.railX(leftPos, baseImageWidth);
+    }
+
+    /** How far the rail reaches past the panel's right edge. */
+    private int railReach() {
+        return theme.isLegacy() ? TAB_BUTTON_WIDTH : railX() + railW() + 1 - leftPos - baseImageWidth;
+    }
+
+    private int railW() {
+        return theme.railWidth();
+    }
+
+    private int railH() {
+        return theme.railHeight();
+    }
+
+    /** The change-theme button sits below the last rail tab. */
+    private int themeButtonY() {
+        if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS)) {
+            return stoneworksButtonY() + 21;
+        }
+        return topPos + (menu.hasEnergyUpgrade() ? 122 : 101);
+    }
+
+    /** The energy well of the vanilla themes, beside the storage grid from its top row to the hotbar. */
+    private Rect2i energyWellBounds() {
+        var layout = menu.getLayout();
+        int top = topPos + layout.storageY() - 1;
+        int bottom = topPos + layout.hotbarY(menu.getTier().rows()) + 17;
+        return new Rect2i(leftPos + 8, top, 18, bottom - top);
     }
 
     private void renderIconButtonTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        int x = leftPos + baseImageWidth - 1;
-        if (isWithin(mouseX, mouseY, x, topPos + 38, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        int x = railX();
+        if (isWithin(mouseX, mouseY, x, themeButtonY(), railW(), railH())) {
+            graphics.setTooltipForNextFrame(font, ThemeSwitch.tooltip(theme), mouseX, mouseY);
+        } else if (isWithin(mouseX, mouseY, x, topPos + 38, railW(), railH())) {
             graphics.setTooltipForNextFrame(font, Component.translatable("dn.info.desc"), mouseX, mouseY);
-        } else if (isWithin(mouseX, mouseY, x, topPos + 59, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        } else if (isWithin(mouseX, mouseY, x, topPos + 59, railW(), railH())) {
             graphics.setTooltipForNextFrame(font, transferLockLabel(), mouseX, mouseY);
-        } else if (isWithin(mouseX, mouseY, x, topPos + 80, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        } else if (isWithin(mouseX, mouseY, x, topPos + 80, railW(), railH())) {
             graphics.setTooltipForNextFrame(font, Component.translatable("dn.upgrades_screen.desc"), mouseX, mouseY);
-        } else if (menu.hasEnergyUpgrade() && isWithin(mouseX, mouseY, x, topPos + 101, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        } else if (menu.hasEnergyUpgrade() && isWithin(mouseX, mouseY, x, topPos + 101, railW(), railH())) {
             graphics.setTooltipForNextFrame(font, chargingLabel(), mouseX, mouseY);
-        } else if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS) && isWithin(mouseX, mouseY, x, stoneworksButtonY(), TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        } else if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS) && isWithin(mouseX, mouseY, x, stoneworksButtonY(), railW(), railH())) {
             graphics.setTooltipForNextFrame(font, Component.translatable("upgrade.stoneworks_upgrade.installed"), mouseX, mouseY);
         }
     }
@@ -952,8 +1021,12 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         if (event.button() != 0) {
             return false;
         }
-        int x = leftPos + baseImageWidth - 1;
-        if (isWithin(event.x(), event.y(), x, topPos + 38, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        int x = railX();
+        if (isWithin(event.x(), event.y(), x, themeButtonY(), railW(), railH())) {
+            ThemeSwitch.cycle(menu);
+            return true;
+        }
+        if (isWithin(event.x(), event.y(), x, topPos + 38, railW(), railH())) {
             infoPanelOpen = !infoPanelOpen;
             infoScroll.reset();
             if (infoPanelOpen) {
@@ -961,21 +1034,21 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             }
             return true;
         }
-        if (isWithin(event.x(), event.y(), x, topPos + 59, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        if (isWithin(event.x(), event.y(), x, topPos + 59, railW(), railH())) {
             toggleTransferOutputMode();
             return true;
         }
-        if (isWithin(event.x(), event.y(), x, topPos + 80, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        if (isWithin(event.x(), event.y(), x, topPos + 80, railW(), railH())) {
             ClientPacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.UPGRADES.ordinal()));
             return true;
         }
-        if (menu.hasEnergyUpgrade() && isWithin(event.x(), event.y(), x, topPos + 101, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        if (menu.hasEnergyUpgrade() && isWithin(event.x(), event.y(), x, topPos + 101, railW(), railH())) {
             boolean next = !menu.isChargingEnabledDisplayed();
             menu.getDankInventory().setChargingEnabled(next);
             ClientPacketDistributor.sendToServer(new DeepNullPayloads.MenuChargingPayload(next));
             return true;
         }
-        if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS) && isWithin(event.x(), event.y(), x, stoneworksButtonY(), TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS) && isWithin(event.x(), event.y(), x, stoneworksButtonY(), railW(), railH())) {
             stoneworksPanelOpen = !stoneworksPanelOpen;
             if (stoneworksPanelOpen) {
                 infoPanelOpen = false;
@@ -990,11 +1063,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     private int infoPanelX() {
-        int rightSide = leftPos + baseImageWidth + TAB_BUTTON_WIDTH + 4;
+        int rightSide = leftPos + baseImageWidth + railReach() + 4;
         if (rightSide + INFO_TAB_WIDTH <= width - 4) {
             return rightSide;
         }
-        return Math.max(4, leftPos - INFO_TAB_WIDTH - TAB_BUTTON_WIDTH - 4);
+        return Math.max(4, leftPos - INFO_TAB_WIDTH - railReach() - 4);
     }
 
     private int infoPanelY() {
@@ -1007,21 +1080,15 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     /** The column of side tabs (Info, Output mode, Upgrades, Charging, Stoneworks) on the screen's right edge. */
     public Rect2i getSideTabArea() {
-        int bottom = topPos + 80 + TAB_BUTTON_HEIGHT;
-        if (menu.hasEnergyUpgrade()) {
-            bottom = topPos + 101 + TAB_BUTTON_HEIGHT;
-        }
-        if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS)) {
-            bottom = stoneworksButtonY() + TAB_BUTTON_HEIGHT;
-        }
-        return new Rect2i(leftPos + baseImageWidth - 1, topPos + 38, TAB_BUTTON_WIDTH, bottom - (topPos + 38));
+        int bottom = themeButtonY() + railH();
+        return new Rect2i(railX(), topPos + 38, railW(), bottom - (topPos + 38));
     }
 
     public Rect2i getInfoPanelArea() {
         if (!infoPanelOpen && !stoneworksPanelOpen) {
             return null;
         }
-        if (infoPanelOpen) return InfoPanelScroll.bounds(width, leftPos, baseImageWidth, infoPanelY(), INFO_TAB_WIDTH, INFO_TAB_HEIGHT, TAB_BUTTON_WIDTH);
+        if (infoPanelOpen) return InfoPanelScroll.bounds(width, leftPos, baseImageWidth, infoPanelY(), INFO_TAB_WIDTH, INFO_TAB_HEIGHT, railReach());
         return new Rect2i(infoPanelX(), infoPanelY(), INFO_TAB_WIDTH, INFO_TAB_HEIGHT);
     }
 
@@ -1034,11 +1101,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int panelY = infoPanelY();
         int textX = panelX + 14;
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
-        InfoPanelScroll.fittedText(graphics, font, Component.translatable("upgrade.stoneworks_upgrade.installed"), textX, panelY + 12, INFO_TAB_WIDTH - 24, 0xFFFFFFFF);
-        graphics.text(font, Component.translatable("dn.stoneworks_amount.desc"), textX, panelY + 30, 0xFFC9D0DB, false);
+        ThemedParts.sidePanel(graphics, theme, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_WIDTH);
+        InfoPanelScroll.fittedText(graphics, font, Component.translatable("upgrade.stoneworks_upgrade.installed"), textX, panelY + 12, INFO_TAB_WIDTH - 24, theme.titleColor());
+        graphics.text(font, Component.translatable("dn.stoneworks_amount.desc"), textX, panelY + 30, theme.text(0xFFC9D0DB), false);
         renderStoneworksAmountEditor(graphics);
-        graphics.text(font, Component.translatable("dn.stoneworks_outputs.desc"), textX, panelY + 64, 0xFFC9D0DB, false);
+        graphics.text(font, Component.translatable("dn.stoneworks_outputs.desc"), textX, panelY + 64, theme.text(0xFFC9D0DB), false);
 
         List<StoneworksMaterial> materials = menu.getVisibleStoneworksMaterials();
         int startX = textX;
@@ -1240,8 +1307,17 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         }
         Rect2i bounds = stoneworksDialogBounds();
         renderDialogue(graphics, bounds, stoneworksAmountBox.isFocused());
-        renderStepButton(graphics, stoneworksMinusButtonBounds(), MINUS_BUTTON_TEXTURE, MINUS_BUTTON_U, MINUS_BUTTON_V);
-        renderStepButton(graphics, stoneworksPlusButtonBounds(), PLUS_BUTTON_TEXTURE, PLUS_BUTTON_U, PLUS_BUTTON_V);
+        if (theme.isLegacy()) {
+            renderStepButton(graphics, stoneworksMinusButtonBounds(), MINUS_BUTTON_TEXTURE, MINUS_BUTTON_U, MINUS_BUTTON_V);
+            renderStepButton(graphics, stoneworksPlusButtonBounds(), PLUS_BUTTON_TEXTURE, PLUS_BUTTON_U, PLUS_BUTTON_V);
+        } else {
+            for (boolean plus : new boolean[]{false, true}) {
+                Rect2i b = plus ? stoneworksPlusButtonBounds() : stoneworksMinusButtonBounds();
+                NullTheme.RailGlyph glyph = plus ? NullTheme.RailGlyph.PLUS : NullTheme.RailGlyph.MINUS;
+                theme.button(graphics, b.getX(), b.getY(), b.getWidth(), b.getHeight(), false, true);
+                theme.glyph(graphics, glyph.sprite(), glyph.width(), glyph.height(), b.getX(), b.getY(), b.getWidth(), b.getHeight());
+            }
+        }
     }
 
     private void renderCustomExtractionEditor(GuiGraphicsExtractor graphics) {
@@ -1250,10 +1326,14 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         }
         Rect2i popup = customExtractionPopupBounds();
         Rect2i dialog = customExtractionDialogBounds();
-        graphics.fill(popup.getX(), popup.getY(), popup.getX() + popup.getWidth(), popup.getY() + popup.getHeight(), 0xF0121820);
-        graphics.outline(popup.getX(), popup.getY(), popup.getWidth(), popup.getHeight(), selectedPaletteColor(0xFF));
+        if (theme.isLegacy()) {
+            graphics.fill(popup.getX(), popup.getY(), popup.getX() + popup.getWidth(), popup.getY() + popup.getHeight(), 0xF0121820);
+            graphics.outline(popup.getX(), popup.getY(), popup.getWidth(), popup.getHeight(), selectedPaletteColor(0xFF));
+        } else {
+            theme.panel(graphics, popup.getX(), popup.getY(), popup.getWidth(), popup.getHeight());
+        }
         Component heading = Component.translatable("dn.custom_extract_limit.desc");
-        graphics.text(font, heading, popup.getX() + 8, popup.getY() + 6, 0xFFFFFFFF, false);
+        graphics.text(font, heading, popup.getX() + 8, popup.getY() + 6, theme.titleColor(), false);
         // Apply All sits on the heading row as a toggle, so it can be found without knowing Ctrl+Middle-click.
         Rect2i applyAllBounds = customExtractionApplyAllBounds();
         graphics.fill(applyAllBounds.getX(), applyAllBounds.getY(), applyAllBounds.getX() + applyAllBounds.getWidth(),
@@ -1263,7 +1343,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         InfoPanelScroll.fittedText(graphics, font, Component.translatable("dn.apply_all.desc"), applyAllBounds.getX() + 4,
                 applyAllBounds.getY() + 2, applyAllBounds.getWidth() - 8, customExtractionApplyAll ? 0xFF9EC7FF : 0xFF8A97A5);
         Component modeLabel = customExtractionMode.tooltip(parseCustomExtractionAmount());
-        InfoPanelScroll.fittedText(graphics, font, modeLabel, popup.getX() + 8, popup.getY() + 17, popup.getWidth() - 32, 0xFFBAC6D4);
+        InfoPanelScroll.fittedText(graphics, font, modeLabel, popup.getX() + 8, popup.getY() + 17, popup.getWidth() - 32, theme.text(0xFFBAC6D4));
 
         Rect2i slider = customExtractionSliderBounds();
         int centerY = slider.getY() + slider.getHeight() / 2;
@@ -1275,16 +1355,29 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int selectedIndex = NullExtractionPresets.indexOf(customExtractionMode, parseCustomExtractionAmount());
         int selectedX = extractionStopX(slider, selectedIndex);
         graphics.fill(selectedX - 3, centerY - 3, selectedX + 4, centerY + 4, selectedPaletteColor(0xFF));
-        graphics.text(font, Component.literal("\uD83D\uDD12"), extractionStopX(slider, NullExtractionPresets.stopCount() - 1) - 3, slider.getY() - 10, 0xFFFFFFFF, false);
+        graphics.text(font, Component.literal("\uD83D\uDD12"), extractionStopX(slider, NullExtractionPresets.stopCount() - 1) - 3, slider.getY() - 10, theme.text(0xFFFFFFFF), false);
 
-        graphics.fill(dialog.getX(), dialog.getY(), dialog.getX() + dialog.getWidth(), dialog.getY() + dialog.getHeight(), 0xFF1B222A);
-        graphics.outline(dialog.getX(), dialog.getY(), dialog.getWidth(), dialog.getHeight(),
-                extractionEditReady && customExtractionBox.isFocused() ? selectedPaletteColor(0xFF) : EXTRACT_TRACK_COLOR);
+        if (theme.isLegacy()) {
+            graphics.fill(dialog.getX(), dialog.getY(), dialog.getX() + dialog.getWidth(), dialog.getY() + dialog.getHeight(), 0xFF1B222A);
+            graphics.outline(dialog.getX(), dialog.getY(), dialog.getWidth(), dialog.getHeight(),
+                    extractionEditReady && customExtractionBox.isFocused() ? selectedPaletteColor(0xFF) : EXTRACT_TRACK_COLOR);
+        } else {
+            theme.well(graphics, dialog.getX(), dialog.getY(), dialog.getWidth(), dialog.getHeight());
+            if (extractionEditReady && customExtractionBox.isFocused()) {
+                graphics.outline(dialog.getX(), dialog.getY(), dialog.getWidth(), dialog.getHeight(), selectedPaletteColor(0xFF));
+            }
+        }
         drawEditorButton(graphics, customExtractionUndoButtonBounds(), Component.translatable("dn.undo.desc"), extractionEditReady);
         drawEditorButton(graphics, customExtractionApplyButtonBounds(), Component.translatable("dn.apply.desc"), extractionEditReady);
     }
 
     private void drawEditorButton(GuiGraphicsExtractor graphics, Rect2i bounds, Component label, boolean active) {
+        if (!theme.isLegacy()) {
+            theme.button(graphics, bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight(), false, active);
+            graphics.text(font, label, bounds.getX() + (bounds.getWidth() - font.width(label)) / 2, bounds.getY() + 3,
+                    active ? 0xFFFFFFFF : 0xFFA0A0A0, true);
+            return;
+        }
         int fill = active ? 0xFF283746 : 0xFF1B222A;
         int color = active ? 0xFFFFFFFF : 0xFF71808F;
         graphics.fill(bounds.getX(), bounds.getY(), bounds.getX() + bounds.getWidth(), bounds.getY() + bounds.getHeight(), fill);
@@ -1293,6 +1386,13 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     private void renderDialogue(GuiGraphicsExtractor graphics, Rect2i bounds, boolean active) {
+        if (!theme.isLegacy()) {
+            theme.well(graphics, bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight());
+            if (active) {
+                graphics.outline(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight(), 0xFFFFFFFF);
+            }
+            return;
+        }
         Identifier texture = active ? DIALOGUE_ACTIVE_TEXTURE : DIALOGUE_INACTIVE_TEXTURE;
         int u = active ? DIALOGUE_ACTIVE_U : DIALOGUE_INACTIVE_U;
         int v = active ? DIALOGUE_ACTIVE_V : DIALOGUE_INACTIVE_V;
@@ -1849,11 +1949,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     private static int imageWidthFor(DeepNullMenu menu) {
-        return menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade() ? ENERGY_IMAGE_WIDTH : BASE_IMAGE_WIDTH;
+        return menu.getLayout().width(menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade());
     }
 
     private static int imageHeightFor(DeepNullMenu menu) {
-        return 141 + Math.max(0, menu.getTier().rows() - 1) * 21;
+        return menu.getLayout().height(menu.getTier().rows());
     }
 
     private static Identifier integratedEnergyTexture(DeepNullMenu menu) {

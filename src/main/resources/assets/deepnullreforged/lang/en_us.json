@@ -288,5 +288,9 @@
   "filter.mode.connections": "Connections",
   "filter.mode.builder": "Builder",
   "message.deepnullreforged.auto_export_on": "Auto-Export: On",
-  "message.deepnullreforged.auto_export_off": "Auto-Export: Off"
+  "message.deepnullreforged.auto_export_off": "Auto-Export: Off",
+  "dn.ui_theme.button": "Theme: %s (click for %s)",
+  "dn.ui_theme.legacy": "Legacy",
+  "dn.ui_theme.vanilla": "Vanilla",
+  "dn.ui_theme.vanilla_dark": "Vanilla Dark"
 }
