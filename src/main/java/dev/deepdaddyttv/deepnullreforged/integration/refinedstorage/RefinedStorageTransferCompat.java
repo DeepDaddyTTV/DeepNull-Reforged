@@ -30,12 +30,15 @@ public final class RefinedStorageTransferCompat {
     }
 
     public static @Nullable InteractionResult tryShiftItemTransfer(UseOnContext context, DeepNullInventory inventory) {
+        if (context.getLevel().isClientSide()) {
+            // The client has no network, so it can't see its storage. Answer for every Grid and Interface so the
+            // client never predicts a block placement that the server won't make.
+            return isTransferTarget(context) ? InteractionResult.SUCCESS : null;
+        }
         INetwork storage = getStorage(context);
         if (storage == null) {
-            return null;
-        }
-        if (context.getLevel().isClientSide()) {
-            return InteractionResult.SUCCESS;
+            // A Grid or Interface without a working network refuses; it never places the Null's block.
+            return isTransferTarget(context) ? InteractionResult.FAIL : null;
         }
         boolean moved = false;
         if (inventory.getTransferDirectionMode().allowsInsert()) {
@@ -48,12 +51,15 @@ public final class RefinedStorageTransferCompat {
     }
 
     public static @Nullable InteractionResult tryShiftFluidTransfer(UseOnContext context, DeepNullInventory inventory) {
+        if (context.getLevel().isClientSide()) {
+            // The client has no network, so it can't see its storage. Answer for every Grid and Interface so the
+            // client never predicts a block placement that the server won't make.
+            return isTransferTarget(context) ? InteractionResult.SUCCESS : null;
+        }
         INetwork storage = getStorage(context);
         if (storage == null) {
-            return null;
-        }
-        if (context.getLevel().isClientSide()) {
-            return InteractionResult.SUCCESS;
+            // A Grid or Interface without a working network refuses; it never places the Null's block.
+            return isTransferTarget(context) ? InteractionResult.FAIL : null;
         }
         boolean moved = false;
         if (inventory.getTransferDirectionMode().allowsInsert()) {
@@ -67,17 +73,37 @@ public final class RefinedStorageTransferCompat {
 
     /** The network the clicked block belongs to, or null when it is not a connected RS block. */
     public static @Nullable INetwork getStorage(UseOnContext context) {
+        INetworkNode node = targetNode(context);
+        if (node == null) {
+            return null;
+        }
+        INetwork network = node.getNetwork();
+        // A Grid or Interface that has no power doesn't talk to the network, like RS itself.
+        return network != null && network.canRun() ? network : null;
+    }
+
+    /** Grids (Grid, Crafting Grid, Pattern Grid, Fluid Grid) and the Interfaces: the blocks the Null transfers with. */
+    private static boolean isTransferTarget(UseOnContext context) {
+        return targetNode(context) != null;
+    }
+
+    private static @Nullable INetworkNode targetNode(UseOnContext context) {
         BlockEntity blockEntity = context.getLevel().getBlockEntity(context.getClickedPos());
         if (!(blockEntity instanceof INetworkNodeProxy<?> proxy)) {
             return null;
         }
-        INetworkNode node = proxy.getNode();
-        // Like AE2's terminals and Interface: only Grids (Grid, Crafting Grid, Pattern Grid, Fluid Grid) and the
-        // Interfaces talk to the network for the player. Cables, the Controller, disk drives and the rest do nothing.
+        INetworkNode node;
+        try {
+            node = proxy.getNode();
+        } catch (RuntimeException e) {
+            return null;
+        }
+        // Like AE2's terminals and Interface: only Grids and the Interfaces talk to the network for the player.
+        // Cables, the Controller, disk drives and the rest do nothing.
         if (!(node instanceof GridNetworkNode) && !(node instanceof InterfaceNetworkNode) && !(node instanceof FluidInterfaceNetworkNode)) {
             return null;
         }
-        return node.getNetwork();
+        return node;
     }
 
     public static boolean moveItemsToStorage(DeepNullInventory inventory, INetwork storage) {
