@@ -110,6 +110,11 @@ public final class ModCapabilities {
                 (controller, side) -> controller.getFluidHandler()
         );
         event.registerBlockEntity(
+                Capabilities.Energy.BLOCK,
+                ModBlockEntities.NULL_CONTROLLER.get(),
+                (controller, side) -> controller.getEnergyHandler()
+        );
+        event.registerBlockEntity(
                 Capabilities.Fluid.BLOCK,
                 ModBlockEntities.DEEP_NULL_DOCK.get(),
                 ModCapabilities::createDockEntityFluidHandler

@@ -89,6 +89,8 @@ public class NullControllerBlockEntity extends BlockEntity {
     private List<ControllerResourceHandler.Part<FluidResource>> fluidParts = List.of();
     private final ResourceHandler<ItemResource> itemHandler = new ControllerResourceHandler<>(() -> { refreshParts(); return itemParts; });
     private final ResourceHandler<FluidResource> fluidHandler = new ControllerResourceHandler<>(() -> { refreshParts(); return fluidParts; });
+    private List<ControllerEnergyHandler.Part> energyParts = List.of();
+    private final ControllerEnergyHandler energyHandler = new ControllerEnergyHandler(() -> { refreshParts(); return energyParts; });
 
     public NullControllerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.NULL_CONTROLLER.get(), pos, state);
@@ -317,6 +319,7 @@ public class NullControllerBlockEntity extends BlockEntity {
         partsTick = now;
         List<ControllerResourceHandler.Part<ItemResource>> items = new ArrayList<>();
         List<ControllerResourceHandler.Part<FluidResource>> fluids = new ArrayList<>();
+        List<ControllerEnergyHandler.Part> energy = new ArrayList<>();
         for (DeepNullDockBlockEntity dock : activeDocks()) {
             boolean mayExtract = member(dock.getBlockPos()).map(Member::mayExtract).orElse(false);
             items.add(new ControllerResourceHandler.Part<>(dock.getTransferItemHandler(null), mayExtract));
@@ -324,14 +327,21 @@ public class NullControllerBlockEntity extends BlockEntity {
             if (fluid != null) {
                 fluids.add(new ControllerResourceHandler.Part<>(fluid, mayExtract));
             }
+            var dockEnergy = dock.getTransferEnergyHandler(null);
+            if (dockEnergy != null) {
+                energy.add(new ControllerEnergyHandler.Part(dockEnergy, mayExtract));
+            }
         }
         itemParts = items;
         fluidParts = fluids;
+        energyParts = energy;
     }
 
     public ResourceHandler<ItemResource> getItemHandler() { return itemHandler; }
 
     public ResourceHandler<FluidResource> getFluidHandler() { return fluidHandler; }
+
+    public net.neoforged.neoforge.transfer.energy.EnergyHandler getEnergyHandler() { return energyHandler; }
 
     // ---- saving ----
 

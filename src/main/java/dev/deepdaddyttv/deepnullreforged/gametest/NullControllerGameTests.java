@@ -237,4 +237,41 @@ public final class NullControllerGameTests {
         helper.assertValueEqual(placed.getRange(), 48, "The placed controller has the Gold range");
         helper.succeed();
     }
+
+    public static void controller_energy_sums_members_and_only_drains_where_allowed(GameTestHelper helper) {
+        var controller = controller(helper);
+        var a = dock(helper, new BlockPos(3, 1, 1), false);
+        var b = dock(helper, new BlockPos(1, 1, 3), false);
+        dock(helper, new BlockPos(3, 1, 3), true); // no Energy upgrade: not part of energy
+        for (var dock : new DeepNullDockBlockEntity[]{a, b}) {
+            dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.DIAMOND));
+            dock.createInventory().getUpgradeHandler().setStackInSlot(
+                    dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType.ENERGY.slot(),
+                    DeepNullGameTestSupport.upgradeStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType.ENERGY));
+        }
+        a.createInventory().receiveEnergy(1000, false);
+        b.createInventory().receiveEnergy(300, false);
+        controller.link(a.getBlockPos());
+        controller.link(b.getBlockPos());
+        controller.link(helper.absolutePos(new BlockPos(3, 1, 3)));
+        controller.setMayExtract(a.getBlockPos(), false);
+
+        var energy = helper.getLevel().getCapability(Capabilities.Energy.BLOCK, helper.absolutePos(CONTROLLER), null);
+        helper.assertTrue(energy != null, "The controller exposes energy");
+        helper.assertValueEqual(energy.getAmountAsLong(), 1300L, "Stored energy is the sum of the members");
+        int taken;
+        try (var tx = Transaction.openRoot()) {
+            taken = energy.extract(5000, tx);
+            tx.commit();
+        }
+        helper.assertTrue(taken > 0 && taken <= 300, "Only the member that allows it gives energy, got " + taken);
+        helper.assertValueEqual(a.createInventory().getEnergyStored(), 1000, "The locked member keeps its energy");
+        int given;
+        try (var tx = Transaction.openRoot()) {
+            given = energy.insert(200, tx);
+            tx.commit();
+        }
+        helper.assertTrue(given > 0, "Energy can be pushed in");
+        helper.succeed();
+    }
 }
