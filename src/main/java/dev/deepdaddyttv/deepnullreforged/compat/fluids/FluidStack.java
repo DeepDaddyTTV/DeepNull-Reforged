@@ -39,8 +39,8 @@ public final class FluidStack {
     private int amount;
 
     public FluidStack(Fluid fluid, int amount) {
-        this.fluid = fluid instanceof net.minecraft.world.level.material.FlowingFluid flowing
-                ? flowing.getSource(false).getType() : fluid == null ? Fluids.EMPTY : fluid;
+        // Minecraft 26.4 has one fluid for source and flowing states.
+        this.fluid = fluid == null ? Fluids.EMPTY : fluid;
         this.amount = Math.max(0, amount);
     }
 

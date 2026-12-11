@@ -10,7 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
@@ -78,8 +78,11 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     }
 
     @Override
-    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+    public void extractContents(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
+        graphics.blit(GuiPipeline.TEXTURED, backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
         TitleBarDecoration.coverForTitle(graphics, backgroundTexture, leftPos, topPos,
                 integratedEnergyGui ? TitleBarDecoration.WIDE_X : TitleBarDecoration.STANDARD_X, titleLabelX,
                 font.width(ClientUiText.upgradeScreenTitle(menu.getDankInventory().isFluidOnly())));
@@ -102,17 +105,22 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
             }
         }
 
-        super.extractContents(graphics, mouseX, mouseY, partialTick);
+        super.extractContents(graphics);
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         graphics.text(font, ClientUiText.upgradeScreenTitle(menu.getDankInventory().isFluidOnly()), titleLabelX, titleLabelY, 0xFFFFFFFF, false);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
+        super.extractRenderState(graphics);
         renderUnlinkOption(graphics, mouseX, mouseY);
         renderUpgradeTooltip(graphics, mouseX, mouseY);
         renderEnergyTooltip(graphics, mouseX, mouseY);
@@ -160,7 +168,7 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
             return true;
         }
         // Right-clicking the Ender Upgrade slot of a Null on a channel opens the Unlink option.
-        if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT && hoveredSlot instanceof DeepNullMenu.UpgradeSlot upgradeSlot
+        if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT && SlotWidgets.slot(getHoveredSlot()) instanceof DeepNullMenu.UpgradeSlot upgradeSlot
                 && upgradeSlot.getUpgradeType() == DeepNullUpgradeType.ENDER
                 && menu.getCarried().isEmpty()
                 && menu.getDankInventory().isOnEnderChannel()) {
@@ -174,7 +182,7 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     }
 
     private void renderUpgradePreview(GuiGraphicsExtractor graphics, DeepNullUpgradeType type, Slot slot, int overlayColor) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, iconTexture(type), leftPos + slot.x, topPos + slot.y, 0.0F, 0.0F, 16, 16, 16, 16);
+        graphics.blit(GuiPipeline.TEXTURED, iconTexture(type), leftPos + slot.x, topPos + slot.y, 0.0F, 0.0F, 16, 16, 16, 16);
         graphics.fill(
                 leftPos + slot.x,
                 topPos + slot.y,
@@ -232,9 +240,9 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         boolean hasFilter = menu.hasUpgrade(DeepNullUpgradeType.FILTER);
         boolean hasAutoSmelt = menu.hasUpgrade(DeepNullUpgradeType.AUTO_SMELTING);
 
-        filterButton.visible = hasFilter;
+        filterButton.setVisible(hasFilter);
         filterButton.active = hasFilter;
-        autoSmeltButton.visible = hasAutoSmelt;
+        autoSmeltButton.setVisible(hasAutoSmelt);
         autoSmeltButton.active = hasAutoSmelt;
 
         if (hasFilter && hasAutoSmelt) {
@@ -259,7 +267,7 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     private static final int UPGRADE_HINT_WIDTH = 200;
 
     private void renderUpgradeTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        Slot hovered = hoveredSlot;
+        Slot hovered = SlotWidgets.slot(getHoveredSlot());
         if (!(hovered instanceof DeepNullMenu.UpgradeSlot) || hovered.hasItem()) {
             return;
         }
@@ -288,7 +296,7 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         int fillHeight = Math.max(1, Math.round(imageHeight * Math.min(1.0F, menu.getDisplayedEnergyStored() / (float) menu.getDisplayedEnergyCapacity())));
         int drawY = topPos + (imageHeight - fillHeight);
         int sourceY = imageHeight - fillHeight;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, ENERGY_FILL_TEXTURE, leftPos, drawY, 0.0F, sourceY, imageWidth, fillHeight, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, ENERGY_FILL_TEXTURE, leftPos, drawY, 0.0F, sourceY, imageWidth, fillHeight, 256, 256);
     }
 
     private void renderEnergyTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {

@@ -920,7 +920,7 @@ public class DeepNullItem extends Item {
         // replaceable, such as tall grass, snow layers or modded fluid blocks, instead of placing next to it.
         BlockState clickedState = level.getBlockState(clickedPos);
         boolean fillsClickedBlock = clickedState.getBlock() instanceof net.minecraft.world.level.block.LiquidBlockContainer container
-                && container.canPlaceLiquid(player, level, clickedPos, clickedState, placeAmount.getFluid());
+                && container.canPlaceLiquid(player, level, clickedPos, clickedState, placeAmount.getFluid().defaultFluidState());
         BlockPos targetPos = fillsClickedBlock ? clickedPos : clickedPos.relative(side);
         if (FluidUtil.tryPlaceFluid(player, level, context.getHand(), targetPos, sourceHandler, placeAmount)) {
             return successForSide(level.isClientSide());
@@ -1160,10 +1160,6 @@ public class DeepNullItem extends Item {
         }
         FluidStack contained = FluidUtil.getFluidContained(picked).orElse(FluidStack.EMPTY);
         // Fabric's FluidStorage.ITEM already covers every BucketItem, so no bucket fallback is needed here.
-        if (!contained.isEmpty() && contained.getFluid() instanceof net.minecraft.world.level.material.FlowingFluid flowing
-                && contained.getFluid() != flowing.getSource()) {
-            contained = new FluidStack(flowing.getSource(), contained.getAmount());
-        }
         return contained;
     }
 

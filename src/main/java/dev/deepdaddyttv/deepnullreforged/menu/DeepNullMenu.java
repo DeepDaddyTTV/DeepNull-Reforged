@@ -1174,7 +1174,11 @@ public class DeepNullMenu extends AbstractContainerMenu {
         if (sourceType == SourceType.ITEM && slotIndex == inventorySlot) {
             return new LockedPlayerSlot(inventory, slotIndex, x, y);
         }
-        return new Slot(inventory, slotIndex, x, y);
+        return new Slot(inventory, slotIndex, x, y, playerSection(slotIndex));
+    }
+
+    static Slot.Section playerSection(int slotIndex) {
+        return slotIndex < 9 ? Slot.Section.HOTBAR : Slot.Section.INVENTORY;
     }
 
     private boolean isStorageSlot(int slot) {
@@ -1360,7 +1364,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
 
     private static final class LockedPlayerSlot extends Slot {
         private LockedPlayerSlot(Inventory container, int slot, int x, int y) {
-            super(container, slot, x, y);
+            super(container, slot, x, y, playerSection(slot));
         }
 
         @Override
@@ -1387,7 +1391,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
 
     public static final class FluidStorageSlot extends Slot {
         private FluidStorageSlot(SimpleContainer container, int slot, int xPosition, int yPosition) {
-            super(container, slot, xPosition, yPosition);
+            super(container, slot, xPosition, yPosition, Slot.Section.CONTAINER);
         }
 
         @Override

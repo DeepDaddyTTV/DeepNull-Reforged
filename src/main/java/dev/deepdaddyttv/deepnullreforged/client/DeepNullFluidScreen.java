@@ -18,7 +18,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import dev.deepdaddyttv.deepnullreforged.client.render.StoredFluidVisual;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
@@ -137,14 +137,17 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     @Override
-    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+    public void extractContents(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
+        graphics.blit(GuiPipeline.TEXTURED, backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
         TitleBarDecoration.coverForTitle(graphics, backgroundTexture, leftPos, topPos, TitleBarDecoration.STANDARD_X,
                 titleLabelX, Math.min(font.width(title), titleRoom()));
         renderSelectedTank(graphics);
         renderTankContents(graphics);
         renderTankActionContents(graphics);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, tankOverlayTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, tankOverlayTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
         hoveredTankIndex = getTankIndexAt(mouseX, mouseY);
         if (hoveredTankIndex >= 0) {
             Rect2i bounds = tankBounds(hoveredTankIndex);
@@ -152,7 +155,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         }
         renderSideButtons(graphics);
 
-        super.extractContents(graphics, mouseX, mouseY, partialTick);
+        super.extractContents(graphics);
 
         if (infoPanelOpen) {
             graphics.nextStratum();
@@ -194,7 +197,9 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         InfoPanelScroll.fittedText(graphics, font, title, titleLabelX, titleLabelY, titleRoom(), 0xFFFFFFFF);
     }
 
@@ -204,8 +209,11 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
+        super.extractRenderState(graphics);
         renderTankTooltip(graphics, mouseX, mouseY);
         renderSideButtonTooltip(graphics, mouseX, mouseY);
         shortcutController.renderTooltip(graphics, font, mouseX, mouseY, SHORTCUT_ACTIONS);
@@ -641,7 +649,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         }
         for (int offsetY = 0; offsetY < fillHeight; offsetY += 16) {
             int drawHeight = Math.min(16, fillHeight - offsetY);
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, visual.sprite(), drawX, drawY + offsetY, tankWidth, drawHeight, visual.tint());
+            graphics.blitSprite(GuiPipeline.TEXTURED, visual.sprite(), drawX, drawY + offsetY, tankWidth, drawHeight, visual.tint());
         }
     }
 
@@ -674,7 +682,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         }
         for (int offsetY = 0; offsetY < fillHeight; offsetY += 16) {
             int drawHeight = Math.min(16, fillHeight - offsetY);
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, drawX, drawY + offsetY, tankWidth, drawHeight, color);
+            graphics.blitSprite(GuiPipeline.TEXTURED, sprite, drawX, drawY + offsetY, tankWidth, drawHeight, color);
         }
     }
 
@@ -715,9 +723,9 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     private void renderSideButtons(GuiGraphicsExtractor graphics) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INFO_BUTTON_TEXTURE, infoButtonX(), topPos + 38, TAB_BUTTON_U, INFO_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, INFO_BUTTON_TEXTURE, infoButtonX(), topPos + 38, TAB_BUTTON_U, INFO_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
         graphics.blit(
-                RenderPipelines.GUI_TEXTURED,
+                GuiPipeline.TEXTURED,
                 menu.getDankInventory().getTransferOutputMode().isLocked() ? LOCK_BUTTON_ON_TEXTURE : LOCK_BUTTON_OFF_TEXTURE,
                 infoButtonX(),
                 topPos + 59,
@@ -728,9 +736,9 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
                 256,
                 256
         );
-        graphics.blit(RenderPipelines.GUI_TEXTURED, UPGRADE_BUTTON_TEXTURE, infoButtonX(), topPos + 80, TAB_BUTTON_U, UPGRADE_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, UPGRADE_BUTTON_TEXTURE, infoButtonX(), topPos + 80, TAB_BUTTON_U, UPGRADE_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
         if (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR)) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, STONE_BUTTON_TEXTURE, infoButtonX(), topPos + 101, TAB_BUTTON_U, STONE_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
+            graphics.blit(GuiPipeline.TEXTURED, STONE_BUTTON_TEXTURE, infoButtonX(), topPos + 101, TAB_BUTTON_U, STONE_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
         }
     }
 
@@ -763,7 +771,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         int panelWidth = area.getWidth();
         int panelY = topPos + 4;
         int tankIndex = getContextTankIndex();
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, panelWidth, INFO_TAB_HEIGHT, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, panelWidth, INFO_TAB_HEIGHT, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
         InfoPanelScroll.fittedText(graphics, font, infoPanelTitle(), panelX + 14, panelY + 12, panelWidth - 22, 0xFFFFFFFF);
         infoTextScale = InfoPanelScroll.textScale(panelWidth, minecraft.getWindow().getGuiScale());
         try {
@@ -807,7 +815,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         int textX = panelX + 14;
         int lineY = panelY + 12;
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
         graphics.text(font, Component.translatable("upgrade.stone_generator_upgrade.installed"), textX, lineY, 0xFFFFFFFF, false);
         graphics.text(font, Component.translatable("dn.stone_generator_select.desc"), textX, panelY + STONE_PANEL_LABEL_Y, 0xFFC9D0DB, false);
 
@@ -903,6 +911,36 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
 
     private int getTankIndexAt(double mouseX, double mouseY) {
         return tankHitboxes.indexAt(mouseX - leftPos, mouseY - topPos);
+    }
+
+    @Override
+    protected void updateSlotWidgets() {
+        List<net.minecraft.client.gui.components.inventory.SlotWidget> widgets = new ArrayList<>();
+        for (net.minecraft.world.inventory.Slot slot : menu.slots) {
+            widgets.add(slot instanceof DeepNullMenu.FluidStorageSlot
+                    ? new TankSlotWidget(slot)
+                    : new net.minecraft.client.gui.components.inventory.SlotWidget(slot, minecraft, imageWidth, leftPos, topPos,
+                            net.minecraft.client.gui.components.inventory.SlotWidget.defaultTooltip(minecraft)));
+        }
+        setSlotWidgets(widgets);
+    }
+
+    /** A fluid slot answers for its whole tank window, so clicks anywhere on the tank reach it. */
+    private final class TankSlotWidget extends net.minecraft.client.gui.components.inventory.SlotWidget {
+        private TankSlotWidget(net.minecraft.world.inventory.Slot slot) {
+            super(slot, DeepNullFluidScreen.this.minecraft, imageWidth, leftPos, topPos,
+                    net.minecraft.client.gui.components.inventory.SlotWidget.defaultTooltip(DeepNullFluidScreen.this.minecraft));
+        }
+
+        @Override
+        public boolean isMouseOver(double mouseX, double mouseY) {
+            Rect2i tank = tankHitboxes.forSlot(slot().x, slot().y);
+            if (tank == null) {
+                return super.isMouseOver(mouseX, mouseY);
+            }
+            return isActive() && TankHitboxes.contains(tank, mouseX - leftPos, mouseY - topPos)
+                    && DeepNullFluidScreen.this.minecraft.getLastInputType().isMouse();
+        }
     }
 
     @Override

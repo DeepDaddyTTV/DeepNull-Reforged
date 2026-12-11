@@ -3,7 +3,7 @@ package dev.deepdaddyttv.deepnullreforged.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 import java.io.InputStream;
@@ -45,7 +45,7 @@ final class TitleBarDecoration {
         if (!titleCrosses(decorationX, titleX, titleWidth)) {
             return;
         }
-        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, left + decorationX, top + Y, PLAIN_X, Y, WIDTH, HEIGHT, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, texture, left + decorationX, top + Y, PLAIN_X, Y, WIDTH, HEIGHT, 256, 256);
         // The base line brightens along its length, so it is drawn as a blend of the colours either side.
         int[] ends = LINE_ENDS.computeIfAbsent(texture + "@" + decorationX, key -> readLineEnds(texture, decorationX));
         for (int column = 0; column < WIDTH; column++) {

@@ -13,7 +13,10 @@ import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import dev.deepdaddyttv.deepnullreforged.registry.ModMenus;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.MenuScreens;
@@ -52,8 +55,11 @@ public final class ClientModEvents {
 
         DeepNullItemRendering.initialize();
 
-        MenuScreens.register(ModMenus.DEEP_NULL_MENU.get(), ClientModEvents::createDeepNullScreen);
-        MenuScreens.register(ModMenus.NULL_WORKBENCH_MENU.get(), NullWorkbenchScreen::new);
+        // Minecraft 26.4 keeps menu screens and block entity renderers in client registries.
+        MenuScreens.ScreenConstructor<DeepNullMenu, AbstractContainerScreen<DeepNullMenu>> deepNullScreen = ClientModEvents::createDeepNullScreen;
+        MenuScreens.ScreenConstructor<dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu, NullWorkbenchScreen> workbenchScreen = NullWorkbenchScreen::new;
+        Registry.register(BuiltInClientRegistries.MENU_SCREEN, BuiltInRegistries.MENU.getKey(ModMenus.DEEP_NULL_MENU.get()), deepNullScreen);
+        Registry.register(BuiltInClientRegistries.MENU_SCREEN, BuiltInRegistries.MENU.getKey(ModMenus.NULL_WORKBENCH_MENU.get()), workbenchScreen);
 
         KeyMappingHelper.registerKeyMapping(NEXT_ITEM);
         KeyMappingHelper.registerKeyMapping(PREVIOUS_ITEM);
@@ -73,8 +79,10 @@ public final class ClientModEvents {
         KeyMappingHelper.registerKeyMapping(NULL_SHORTCUT_SELECT);
         KeyMappingHelper.registerKeyMapping(NULL_SHORTCUT_CYCLE);
 
-        BlockEntityRendererRegistry.register(ModBlockEntities.DEEP_NULL_DOCK.get(), DeepNullDockRenderer::new);
-        BlockEntityRendererRegistry.register(ModBlockEntities.NULL_WORKBENCH.get(), NullWorkbenchRenderer::new);
+        BlockEntityRendererProvider<dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity, DeepNullDockRenderer.RenderState> dockRenderer = DeepNullDockRenderer::new;
+        BlockEntityRendererProvider<dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity, NullWorkbenchRenderer.RenderState> workbenchRenderer = NullWorkbenchRenderer::new;
+        Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(ModBlockEntities.DEEP_NULL_DOCK.get()), dockRenderer);
+        Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(ModBlockEntities.NULL_WORKBENCH.get()), workbenchRenderer);
     }
 
     private static AbstractContainerScreen<DeepNullMenu> createDeepNullScreen(DeepNullMenu menu, Inventory inventory, Component title) {
