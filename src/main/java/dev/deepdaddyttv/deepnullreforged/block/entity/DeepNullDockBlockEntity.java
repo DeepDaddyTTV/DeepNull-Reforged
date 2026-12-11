@@ -212,6 +212,14 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         }
         this.generatorBuffer = state.generatorBuffer().copy();
         this.autoExportEnabled = state.autoExportEnabled();
+        // The stack is restored in place, so the caches keyed on it would still match. Their in-memory contents
+        // are from inside the rolled-back transfer; drop them so the next read loads the restored data.
+        // Keeping them lost the items a rolled-back hopper or pipe transfer had taken.
+        cachedInventory = null;
+        cachedStack = null;
+        cachedData = null;
+        energyCacheStack = null;
+        energyCacheData = null;
         setChangedAndSync(false);
     }
 
