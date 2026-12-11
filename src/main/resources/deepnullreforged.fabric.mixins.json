@@ -8,9 +8,9 @@
   ],
   "client": [
     "client.AbstractContainerScreenMixin",
+    "client.GuiMixin",
     "client.MinecraftMixin",
-    "client.MouseHandlerMixin",
-    "client.WindowAccessor"
+    "client.MouseHandlerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

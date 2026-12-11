@@ -32,7 +32,7 @@ public final class NullWorkbenchRegressionGameTests {
         var pos = helper.absolutePos(WORKBENCH_POS);
         player.teleportTo(pos.getX() + 3.0, pos.getY(), pos.getZ() + 3.0);
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ModItems.NULL_WORKBENCH.get()));
-        var hit = new net.minecraft.world.phys.BlockHitResult(pos.getCenter(), net.minecraft.core.Direction.UP, pos, false);
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), net.minecraft.core.Direction.UP, pos, false);
         var context = new net.minecraft.world.item.context.BlockPlaceContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, player.getMainHandItem(), hit);
         ((net.minecraft.world.item.BlockItem) ModItems.NULL_WORKBENCH.get()).place(context);
         var state = helper.getLevel().getBlockState(pos);
@@ -454,7 +454,7 @@ public final class NullWorkbenchRegressionGameTests {
         player.getInventory().setItem(0, new ItemStack(Items.REDSTONE, 16));
         player.getInventory().setItem(1, new ItemStack(Items.COAL_BLOCK, 10));
         player.getInventory().setItem(2, new ItemStack(Items.GLASS_PANE, 1));
-        player.getInventory().setItem(3, new ItemStack(Items.RED_DYE, 1));
+        player.getInventory().setItem(3, new ItemStack(Items.DYE.red(), 1));
 
         helper.assertTrue(NullWorkbenchTransferSupport.canTransfer(menu, player, recipe), "Workbench JEI transfer support should detect available player ingredients");
         helper.assertTrue(NullWorkbenchTransferSupport.executeTransfer(menu, player, recipe), "Workbench JEI transfer support should move items into the workbench");
@@ -494,12 +494,12 @@ public final class NullWorkbenchRegressionGameTests {
 
     private static Item tierDye(DeepNullTier tier) {
         return switch (tier) {
-            case REDSTONE -> Items.RED_DYE;
-            case LAPIS -> Items.BLUE_DYE;
-            case IRON -> Items.WHITE_DYE;
-            case GOLD -> Items.YELLOW_DYE;
-            case DIAMOND -> Items.CYAN_DYE;
-            case EMERALD -> Items.GREEN_DYE;
+            case REDSTONE -> Items.DYE.red();
+            case LAPIS -> Items.DYE.blue();
+            case IRON -> Items.DYE.white();
+            case GOLD -> Items.DYE.yellow();
+            case DIAMOND -> Items.DYE.cyan();
+            case EMERALD -> Items.DYE.green();
             case CREATIVE -> throw new IllegalArgumentException("Creative tier has no crafting recipe");
         };
     }

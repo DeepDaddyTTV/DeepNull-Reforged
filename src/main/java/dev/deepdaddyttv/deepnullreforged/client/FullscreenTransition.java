@@ -16,7 +16,7 @@ final class FullscreenTransition {
         var window = client.getWindow();
         if (!window.isFullscreen()) {
             fullscreen = false;
-            var target = client.getMainRenderTarget();
+            var target = client.gameRenderer.mainRenderTarget();
             previousWidth = target.width == window.getWidth() ? target.width : 0;
             previousHeight = target.height == window.getHeight() ? target.height : 0;
             return;
@@ -31,7 +31,7 @@ final class FullscreenTransition {
         if (GLFW.glfwGetWindowMonitor(handle) == 0L) return;
         int[] width = {0}, height = {0};
         GLFW.glfwGetFramebufferSize(handle, width, height);
-        var target = client.getMainRenderTarget();
+        var target = client.gameRenderer.mainRenderTarget();
         if (ticks == 10) {
             DeepNullReforged.LOGGER.info("Fullscreen transition: windowed {}x{}, native {}x{}, Minecraft {}x{}, target {}x{}",
                     previousWidth, previousHeight, width[0], height[0], window.getWidth(), window.getHeight(), target.width, target.height);
@@ -40,8 +40,8 @@ final class FullscreenTransition {
         ticks = 40;
         window.setWidth(width[0]);
         window.setHeight(height[0]);
-        ((dev.deepdaddyttv.deepnullreforged.fabric.mixin.client.WindowAccessor) (Object) window).deepnullreforged$setResized(true); // Recreate render targets on the normal render pass, not inside this tick.
-        client.resizeGui();
+        // Flags the window surface for reconfiguration on the next frame and resizes the GUI.
+        client.framebufferSizeChanged();
         DeepNullReforged.LOGGER.info("Recovered stale windowed framebuffer after fullscreen switch: {}x{}", width[0], height[0]);
     }
 

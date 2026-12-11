@@ -638,6 +638,10 @@ public final class CraftingTransferRegressionGameTests implements CustomTestMeth
         public <C extends AbstractContainerMenu> void addUniversalRecipeTransferHandler(IUniversalRecipeTransferHandler<C> recipeTransferHandler) {
         }
 
+        @Override
+        public void addRecipeTransferListener(mezz.jei.api.recipe.transfer.IRecipeTransferListener listener) {
+        }
+
         @SuppressWarnings("unchecked")
         private static <T> T proxy(Class<T> type) {
             return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) -> null);

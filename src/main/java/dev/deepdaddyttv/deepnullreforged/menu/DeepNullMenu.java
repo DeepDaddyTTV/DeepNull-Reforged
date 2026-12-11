@@ -879,7 +879,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
             return false;
         }
 
-        return player.distanceToSqr(dockPos.getCenter()) <= 64.0D && dock.hasStoredDeepNull();
+        return player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(dockPos)) <= 64.0D && dock.hasStoredDeepNull();
     }
 
     @Override
