@@ -29,12 +29,15 @@ public final class RefinedStorageTransferCompat {
     }
 
     public static @Nullable InteractionResult tryShiftItemTransfer(UseOnContext context, DeepNullInventory inventory) {
+        if (context.getLevel().isClientSide()) {
+            // The client has no network, so it can't see its storage. Answer for every Grid and Interface so the
+            // client never predicts a block placement that the server won't make.
+            return isTransferTarget(context) ? InteractionResult.SUCCESS : null;
+        }
         StorageNetworkComponent storage = getStorage(context);
         if (storage == null) {
-            return null;
-        }
-        if (context.getLevel().isClientSide()) {
-            return InteractionResult.SUCCESS;
+            // A Grid or Interface without a working network refuses; it never places the Null's block.
+            return isTransferTarget(context) ? InteractionResult.FAIL : null;
         }
         Actor actor = actor(context);
         boolean moved = false;
@@ -48,12 +51,15 @@ public final class RefinedStorageTransferCompat {
     }
 
     public static @Nullable InteractionResult tryShiftFluidTransfer(UseOnContext context, DeepNullInventory inventory) {
+        if (context.getLevel().isClientSide()) {
+            // The client has no network, so it can't see its storage. Answer for every Grid and Interface so the
+            // client never predicts a block placement that the server won't make.
+            return isTransferTarget(context) ? InteractionResult.SUCCESS : null;
+        }
         StorageNetworkComponent storage = getStorage(context);
         if (storage == null) {
-            return null;
-        }
-        if (context.getLevel().isClientSide()) {
-            return InteractionResult.SUCCESS;
+            // A Grid or Interface without a working network refuses; it never places the Null's block.
+            return isTransferTarget(context) ? InteractionResult.FAIL : null;
         }
         Actor actor = actor(context);
         boolean moved = false;
@@ -64,6 +70,12 @@ public final class RefinedStorageTransferCompat {
             moved = refillStoredFluidTypes(inventory, storage, actor);
         }
         return moved ? InteractionResult.SUCCESS_SERVER : InteractionResult.FAIL;
+    }
+
+    /** Grids (Grid, Crafting Grid, Pattern Grid) and the Interface: the blocks the Null transfers with. */
+    private static boolean isTransferTarget(UseOnContext context) {
+        var blockEntity = context.getLevel().getBlockEntity(context.getClickedPos());
+        return blockEntity instanceof AbstractGridBlockEntity || blockEntity instanceof InterfaceBlockEntity;
     }
 
     /** The storage of the network the clicked block belongs to, or null when it is not a connected RS block. */
