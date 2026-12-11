@@ -10,6 +10,9 @@ import appeng.api.parts.IPart;
 import appeng.api.parts.IPartHost;
 import appeng.api.storage.ITerminalHost;
 import appeng.api.storage.MEStorage;
+import appeng.api.implementations.blockentities.IMEChest;
+import appeng.blockentity.misc.InterfaceBlockEntity;
+import appeng.parts.misc.InterfacePart;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.minecraft.world.InteractionResult;
@@ -31,13 +34,17 @@ public final class Ae2TransferCompat {
     }
 
     public static @Nullable InteractionResult tryShiftItemTransfer(UseOnContext context, DeepNullInventory inventory) {
+        if (context.getLevel().isClientSide) {
+            // The client has no grid, so it can't see the network's storage. Answer for every transfer target so
+            // the client never predicts a block placement that the server won't make.
+            return isTransferTarget(context) ? InteractionResult.SUCCESS : null;
+        }
         IActionSource actionSource = actionSource(context);
         MEStorage storage = getStorage(context, actionSource);
         if (storage == null) {
-            return null;
-        }
-        if (context.getLevel().isClientSide) {
-            return InteractionResult.SUCCESS;
+            // An unpowered or channel-less terminal or ME Chest refuses, like AE2 itself; it never places the
+            // Null's block.
+            return isTransferTarget(context) ? InteractionResult.FAIL : null;
         }
 
         boolean moved = false;
@@ -51,13 +58,17 @@ public final class Ae2TransferCompat {
     }
 
     public static @Nullable InteractionResult tryShiftFluidTransfer(UseOnContext context, DeepNullInventory inventory) {
+        if (context.getLevel().isClientSide) {
+            // The client has no grid, so it can't see the network's storage. Answer for every transfer target so
+            // the client never predicts a block placement that the server won't make.
+            return isTransferTarget(context) ? InteractionResult.SUCCESS : null;
+        }
         IActionSource actionSource = actionSource(context);
         MEStorage storage = getStorage(context, actionSource);
         if (storage == null) {
-            return null;
-        }
-        if (context.getLevel().isClientSide) {
-            return InteractionResult.SUCCESS;
+            // An unpowered or channel-less terminal or ME Chest refuses, like AE2 itself; it never places the
+            // Null's block.
+            return isTransferTarget(context) ? InteractionResult.FAIL : null;
         }
 
         boolean moved = false;
@@ -75,6 +86,10 @@ public final class Ae2TransferCompat {
     }
 
     public static @Nullable MEStorage getStorage(UseOnContext context, IActionSource actionSource) {
+        // An unpowered ME Chest refuses, like an unpowered terminal; its storage accessor would still take items.
+        if (context.getLevel().getBlockEntity(context.getClickedPos()) instanceof IMEChest chest && !chest.isPowered()) {
+            return null;
+        }
         IStorageMonitorableAccessor accessor = IStorageMonitorableAccessor.SIDED.find(
                 context.getLevel(), context.getClickedPos(), context.getClickedFace());
         MEStorage storage = accessor == null ? null : accessor.getInventory(actionSource);
@@ -82,6 +97,36 @@ public final class Ae2TransferCompat {
             storage = getNetworkStorage(context);
         }
         return storage;
+    }
+
+    /**
+     * Whether the clicked block is one the Null transfers with: the ME Chest, a terminal part, an ME Interface (block
+     * or part) or anything with an ME storage accessor. Works on the client too, where parts exist but grids don't.
+     */
+    private static boolean isTransferTarget(UseOnContext context) {
+        var level = context.getLevel();
+        var pos = context.getClickedPos();
+        var blockEntity = level.getBlockEntity(pos);
+        if (blockEntity == null) {
+            return false;
+        }
+        if (blockEntity instanceof ITerminalHost && !(blockEntity instanceof IPartHost)) {
+            return true;
+        }
+        if (blockEntity instanceof InterfaceBlockEntity) {
+            return true;
+        }
+        if (blockEntity instanceof IPartHost host) {
+            IPart part = host.selectPartWorld(context.getClickLocation()).part;
+            if (part == null) {
+                part = host.getPart(context.getClickedFace());
+            }
+            return part instanceof ITerminalHost || part instanceof InterfacePart;
+        }
+        if (level.isClientSide) {
+            return false;
+        }
+        return IStorageMonitorableAccessor.SIDED.find(level, pos, context.getClickedFace()) != null;
     }
 
     /**
