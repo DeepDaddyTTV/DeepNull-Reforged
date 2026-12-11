@@ -988,6 +988,27 @@ public final class DeepNullRegressionGameTests {
         });
     }
 
+    // 4.3.1 bug check (Fabric 26.1 lost items): 19 cobblestone on Keep 1 end as 18 in the chest and 1 in the dock.
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    public static void hopper_from_a_dock_into_a_chest_loses_nothing(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 3, 1);
+        BlockPos hopperPos = new BlockPos(1, 2, 1);
+        BlockPos chestPos = new BlockPos(1, 1, 1);
+        helper.setBlock(chestPos, Blocks.CHEST);
+        helper.setBlock(hopperPos, Blocks.HOPPER);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 19));
+        helper.succeedWhen(() -> {
+            var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(chestPos);
+            var hopper = (net.minecraft.world.level.block.entity.HopperBlockEntity) helper.getBlockEntity(hopperPos);
+            GameTestAsserts.assertValueEqual(helper, chest.countItem(Items.COBBLESTONE), 18, "18 cobblestone reach the chest");
+            GameTestAsserts.assertValueEqual(helper, hopper.countItem(Items.COBBLESTONE), 0, "Nothing is left in the hopper");
+            GameTestAsserts.assertValueEqual(helper, dock.createInventory().getStackInSlot(0).getCount(), 1, "Keep 1 leaves one in the dock");
+        });
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void dock_fluid_capability_side_queries_share_live_state(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
