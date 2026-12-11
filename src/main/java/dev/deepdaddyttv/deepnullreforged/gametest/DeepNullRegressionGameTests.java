@@ -506,7 +506,7 @@ public final class DeepNullRegressionGameTests {
         ItemStack filled = new ItemStack(bucket, 8);
         if (bucket == Items.WATER_BUCKET) filled.set(DataComponents.MAX_STACK_SIZE, 64);
         menu.setCarried(filled);
-        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        menu.clicked(0, 1, ContainerInput.PICKUP, player);
         helper.assertValueEqual(menu.getCarried().getCount(), 7, "Leave seven filled buckets on cursor");
         helper.assertTrue(menu.getCarried().is(bucket), "Cursor retains the filled bucket type");
         helper.assertValueEqual(player.getInventory().countItem(Items.BUCKET), 1, "Return one empty bucket");
@@ -514,7 +514,7 @@ public final class DeepNullRegressionGameTests {
         var deposited = menu.getDankInventory().getFluidInSlot(0);
         menu.getDankInventory().fillFluid(0, deposited.copyWithAmount(menu.getDankInventory().getFluidCapacity() - 1001), false);
         int before = menu.getDankInventory().getFluidInSlot(0).getAmount();
-        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        menu.clicked(0, 1, ContainerInput.PICKUP, player);
         helper.assertValueEqual(menu.getDankInventory().getFluidInSlot(0).getAmount(), before, "A bucket cannot be partially emptied");
         helper.assertValueEqual(menu.getCarried().getCount(), 7, "Rejected transfer retains filled buckets");
         menu.getDankInventory().drainFluid(deposited.copyWithAmount(before), false);
@@ -524,6 +524,68 @@ public final class DeepNullRegressionGameTests {
         helper.assertValueEqual(player.getInventory().getItem(9).getCount(), 6, "Shift-click consumes one filled bucket");
         helper.assertValueEqual(player.getInventory().countItem(Items.BUCKET), 2, "Shift-click returns one empty bucket");
         helper.assertValueEqual(menu.getDankInventory().getFluidInSlot(0).getAmount(), 1000, "Shift-click deposits one bucket");
+    }
+
+    public static void dampnull_tank_left_click_fills_the_held_container(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().setItem(0, DeepNullGameTestSupport.dampNullStack(DeepNullTier.GOLD));
+        var menu = DeepNullMenu.forItem(42, player.getInventory(), 0, DeepNullTier.GOLD, DeepNullMenu.ViewMode.FLUID);
+        var tanks = menu.getDankInventory();
+        tanks.fillFluid(0, new FluidStack(Fluids.WATER, 2500), false);
+
+        // A stack of empty buckets: one is filled and handed back, the rest stay on the cursor.
+        menu.setCarried(new ItemStack(Items.BUCKET, 3));
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        helper.assertValueEqual(menu.getCarried().getCount(), 2, "Two empty buckets stay on the cursor");
+        helper.assertTrue(menu.getCarried().is(Items.BUCKET), "Cursor still holds empty buckets");
+        helper.assertValueEqual(player.getInventory().countItem(Items.WATER_BUCKET), 1, "The filled bucket goes to the inventory");
+        helper.assertValueEqual(tanks.getFluidInSlot(0).getAmount(), 1500, "1000 mB leaves the tank");
+
+        // A single bucket is replaced on the cursor.
+        menu.setCarried(new ItemStack(Items.BUCKET));
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().is(Items.WATER_BUCKET), "A single bucket is filled in place");
+        helper.assertValueEqual(tanks.getFluidInSlot(0).getAmount(), 500, "Another 1000 mB leaves the tank");
+
+        // Not enough for a bucket: nothing happens.
+        menu.setCarried(new ItemStack(Items.BUCKET));
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().is(Items.BUCKET), "A partial bucket is never filled");
+        helper.assertValueEqual(tanks.getFluidInSlot(0).getAmount(), 500, "A partial tank keeps its fluid");
+
+        // Empty tank: nothing happens.
+        menu.clicked(1, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().is(Items.BUCKET), "An empty tank fills nothing");
+
+        // Left-click with a filled bucket does not pour it in.
+        menu.setCarried(new ItemStack(Items.LAVA_BUCKET));
+        menu.clicked(1, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().is(Items.LAVA_BUCKET), "Left-click never empties the held container");
+        helper.assertTrue(tanks.getFluidInSlot(1).isEmpty(), "Left-click never inserts fluid");
+
+        // Right-click pours it in.
+        menu.clicked(1, 1, ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().is(Items.BUCKET), "Right-click empties the held bucket");
+        helper.assertValueEqual(tanks.getFluidInSlot(1).getAmount(), 1000, "Right-click inserts the fluid");
+        helper.assertTrue(tanks.getFluidInSlot(1).getFluid() == Fluids.LAVA, "Right-click inserts lava");
+        helper.succeed();
+    }
+
+    public static void dampnull_tank_left_click_fills_another_dampnull(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().setItem(0, DeepNullGameTestSupport.dampNullStack(DeepNullTier.GOLD));
+        var menu = DeepNullMenu.forItem(43, player.getInventory(), 0, DeepNullTier.GOLD, DeepNullMenu.ViewMode.FLUID);
+        var tanks = menu.getDankInventory();
+        tanks.fillFluid(0, new FluidStack(Fluids.WATER, 5000), false);
+
+        ItemStack target = DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON);
+        menu.setCarried(target);
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        var carried = menu.getCarried();
+        var inner = new DeepNullInventory(DeepNullTier.IRON, carried, helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(inner.getFluidInSlot(0).getAmount(), 5000, "The held DampNull takes the whole tank");
+        helper.assertTrue(tanks.getFluidInSlot(0).isEmpty(), "The source tank is emptied");
+        helper.succeed();
     }
 
     public static void storage_bus_probe_rollback_preserves_stock_and_slot_settings(GameTestHelper helper) {

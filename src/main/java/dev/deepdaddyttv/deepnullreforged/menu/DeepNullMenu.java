@@ -957,13 +957,16 @@ public class DeepNullMenu extends AbstractContainerMenu {
         if (isFluidStorageView() && clickType == ContainerInput.PICKUP && slotId >= 0 && slotId < storageSlotCount) {
             ItemStack carried = getCarried();
             if (!carried.isEmpty()) {
-                FluidDeposit deposit = tryStoreFluidFromContainer(carried, slotId, false);
-                if (deposit != null) {
-                    setCarried(deposit.remaining());
-                    deposit.returnOverflow(player);
+                // Left-click fills the held container from the tank; right-click pours the container into it.
+                FluidDeposit result = button == 0
+                        ? tryFillContainerFromTank(carried, slotId)
+                        : button == 1 ? tryStoreFluidFromContainer(carried, slotId, false) : null;
+                if (result != null) {
+                    setCarried(result.remaining());
+                    result.returnOverflow(player);
                     broadcastChanges();
-                    return;
                 }
+                return;
             }
         }
         if (!isFluidStorageView()
@@ -1240,6 +1243,50 @@ public class DeepNullMenu extends AbstractContainerMenu {
             dankInventory.setSelectedSlot(targetSlot);
         }
         ItemStack result = rawBucket ? new ItemStack(Items.BUCKET) : itemHandler.getContainer();
+        return stack.getCount() == 1 ? new FluidDeposit(result, ItemStack.EMPTY)
+                : new FluidDeposit(stack.copyWithCount(stack.getCount() - 1), result);
+    }
+
+    /**
+     * Fills one of the held containers from {@code tank}. An empty bucket takes 1000 mB if the tank holds that much of a
+     * fluid that has a bucket; any other fluid container takes as much as it can hold. Returns null when nothing moved.
+     */
+    private @Nullable FluidDeposit tryFillContainerFromTank(ItemStack stack, int tank) {
+        if (!dankInventory.supportsFluidStorage() || stack.isEmpty() || tank < 0 || tank >= dankInventory.getFluidSlotCount()) {
+            return null;
+        }
+        FluidStack inTank = dankInventory.getFluidInSlot(tank);
+        if (inTank.isEmpty()) {
+            return null;
+        }
+        ItemStack working = stack.copyWithCount(1);
+        ItemStack result;
+        if (working.is(Items.BUCKET)) {
+            ItemStack filledBucket = new ItemStack(inTank.getFluid().getBucket());
+            if (filledBucket.isEmpty() || filledBucket.is(Items.BUCKET) || !inTank.getComponentsPatch().isEmpty()) {
+                return null;
+            }
+            FluidStack drained = dankInventory.drainFluid(tank, FluidType.BUCKET_VOLUME, true);
+            if (drained.getAmount() != FluidType.BUCKET_VOLUME) {
+                return null;
+            }
+            dankInventory.drainFluid(tank, FluidType.BUCKET_VOLUME, false);
+            result = filledBucket;
+        } else {
+            IFluidHandlerItem itemHandler = FluidUtil.getFluidHandler(working).orElse(null);
+            if (itemHandler == null) {
+                return null;
+            }
+            DeepNullFluidHandler source = new DeepNullFluidHandler(dankInventory, ItemStack.EMPTY, tank);
+            FluidStack moved = FluidUtil.tryFluidTransfer(itemHandler, source, Integer.MAX_VALUE, true);
+            if (moved.isEmpty()) {
+                return null;
+            }
+            result = itemHandler.getContainer();
+        }
+        if (dankInventory.getSelectedSlot() != tank) {
+            dankInventory.setSelectedSlot(tank);
+        }
         return stack.getCount() == 1 ? new FluidDeposit(result, ItemStack.EMPTY)
                 : new FluidDeposit(stack.copyWithCount(stack.getCount() - 1), result);
     }

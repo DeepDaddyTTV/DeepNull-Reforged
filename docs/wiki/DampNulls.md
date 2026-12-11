@@ -24,7 +24,8 @@ DampNulls are the fluid-storage half of the mod. They store fluids by tank, can 
 
 - Shift-right-click the air, or right-click a docked DampNull, to open the tank screen.
 - Left-click a tank to select it. The selected tank is the one the DampNull places from.
-- Click a tank while holding a bucket or other filled container to pour it into that tank. You get the empty containers back.
+- Right-click a tank while holding a bucket or other filled container to pour it into that tank. You get the empty container back.
+- Left-click a tank while holding an empty bucket or other fluid container to fill it from that tank. A bucket needs a full 1000 mB; other containers take as much as they hold. With a stack, one container is filled at a time and goes to your inventory.
 - The shortcut rail has Swap, Merge, Clear and Select. Clearing a tank asks you to confirm first. See [Controls, JEI, and Automation](Controls-JEI-and-Automation).
 
 ## Tier Breakdown
