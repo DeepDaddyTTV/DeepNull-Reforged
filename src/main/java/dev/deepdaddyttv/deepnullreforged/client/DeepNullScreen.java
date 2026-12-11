@@ -1137,6 +1137,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         List<Component> tooltip = new ArrayList<>();
         tooltip.add(displayStack.isEmpty() ? Component.literal(material.name()) : displayStack.getHoverName());
         tooltip.add(Component.translatable(menu.isStoneworksMonitoring(material) ? "dn.monitoring_on.desc" : "dn.monitoring_off.desc"));
+        if (material == StoneworksMaterial.GLASS && !menu.hasUpgrade(DeepNullUpgradeType.AUTO_SMELTING)) {
+            tooltip.add(Component.translatable("dn.stoneworks_glass_needs_smelting.desc").withStyle(ChatFormatting.GRAY));
+        }
         graphics.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);
     }
 
