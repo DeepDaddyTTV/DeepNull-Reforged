@@ -182,6 +182,46 @@ public final class Ae2RegressionGameTests {
         });
     }
 
+    /** A terminal with no power refuses, like AE2 itself: nothing moves and the Null's block isn't placed. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void crouch_click_on_an_unpowered_terminal_refuses_and_places_nothing(GameTestHelper helper) {
+        if (!net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(new net.minecraft.resources.ResourceLocation("ae2", "terminal"))) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 2.0D, 4.5D)));
+        var cable = new net.minecraft.core.BlockPos(2, 1, 2);
+        helper.setBlock(cable.below(), net.minecraft.world.level.block.Blocks.STONE);
+        helper.setBlock(cable, net.minecraft.world.level.block.Blocks.AIR);
+        helper.setBlock(cable.south(), net.minecraft.world.level.block.Blocks.AIR);
+        var floor = helper.absolutePos(cable.below());
+        useItemOn(player, helper, new ItemStack(ae2Item("fluix_glass_cable")), floor, net.minecraft.core.Direction.UP,
+                net.minecraft.world.phys.Vec3.atCenterOf(floor).add(0, 0.5D, 0));
+        var absCable = helper.absolutePos(cable);
+        useItemOn(player, helper, new ItemStack(ae2Item("terminal")), absCable, net.minecraft.core.Direction.SOUTH,
+                net.minecraft.world.phys.Vec3.atCenterOf(absCable).add(0, 0, 0.19D));
+        helper.runAfterDelay(20, () -> {
+            ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+            DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.IRON, nullStack, level.registryAccess(), null);
+            inventory.setStackInSlot(0, new ItemStack(COBBLESTONE, 20));
+            inventory.setSelectedSlot(0);
+            player.setShiftKeyDown(true);
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, nullStack);
+            var result = player.gameMode.useItemOn(player, level, nullStack, net.minecraft.world.InteractionHand.MAIN_HAND,
+                    new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(absCable).add(0, 0, 0.45D),
+                            net.minecraft.core.Direction.SOUTH, absCable, false));
+            player.setShiftKeyDown(false);
+            GameTestAsserts.assertFalse(helper, level.getBlockState(absCable.south()).is(net.minecraft.world.level.block.Blocks.COBBLESTONE),
+                    "An unpowered terminal must not get the Null's block placed in front of it (result " + result + ")");
+            var after = new DeepNullInventory(DeepNullTier.IRON, nullStack, level.registryAccess(), null);
+            GameTestAsserts.assertValueEqual(helper, after.getStackInSlot(0).getCount(), 20, "Nothing leaves the Null (result " + result + ")");
+            helper.succeed();
+        });
+    }
+
     /** A full network: controller, drive with a 1k cell, cable and terminal. Crouch-click on the terminal stores 19 and keeps 1. */
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 300)
     public static void crouch_click_on_a_controller_network_terminal_stores_the_items(GameTestHelper helper) {
