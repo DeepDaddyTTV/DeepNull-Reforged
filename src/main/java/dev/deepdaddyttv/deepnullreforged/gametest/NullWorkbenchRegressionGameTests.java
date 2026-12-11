@@ -388,8 +388,7 @@ public final class NullWorkbenchRegressionGameTests {
         // The queue is saved with the block.
         var saved = workbench.saveWithoutMetadata(helper.getLevel().registryAccess());
         NullWorkbenchBlockEntity reloaded = new NullWorkbenchBlockEntity(workbench.getBlockPos(), workbench.getBlockState());
-        reloaded.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
-                net.minecraft.util.ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+        reloaded.loadWithComponents(saved, helper.getLevel().registryAccess());
         helper.assertValueEqual(reloaded.getQueuedOutputCount(), 1, "The queue survives a save and load");
 
         // Breaking the Workbench drops the queued upgrade too.
