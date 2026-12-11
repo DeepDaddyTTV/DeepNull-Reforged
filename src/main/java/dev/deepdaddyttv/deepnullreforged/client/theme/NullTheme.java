@@ -205,6 +205,15 @@ public final class NullTheme {
     }
 
     public void button(GuiGraphicsExtractor graphics, int x, int y, int width, int height, boolean hovered, boolean active) {
+        if (isLegacy() && (width < 16 || height < 13)) {
+            // Too small for the thick legacy frame: a dark rim, flat face and an inner shadow, in the same greys.
+            int face = !active ? 0xFF2A2A2A : hovered ? 0xFF5A5A5A : 0xFF434343;
+            graphics.fill(x, y, x + width, y + height, 0xFF151515);
+            graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, face);
+            graphics.fill(x + 1, y + height - 2, x + width - 1, y + height - 1, 0xFF2B2B2B);
+            graphics.fill(x + width - 2, y + 2, x + width - 1, y + height - 1, 0xFF2B2B2B);
+            return;
+        }
         blit(graphics, !active ? "button_disabled" : hovered ? "button_highlighted" : "button", x, y, width, height);
     }
 
