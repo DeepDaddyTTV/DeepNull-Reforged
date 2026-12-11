@@ -60,6 +60,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private CustomData cachedData;
     private DeepNullInventory cachedInventory;
     private BlockCapabilityCache<?, ?> @Nullable [] energyTargets;
+    private BlockCapabilityCache<?, ?> @Nullable [] itemTargets;
+    /** Auto-Export pushes stored items every this many ticks... */
+    public static final int ITEM_PUSH_INTERVAL = 10;
+    /** ...and at most this many items into each neighbour per push. */
+    public static final int ITEM_PUSH_PER_SIDE = 64;
     private @Nullable ItemStack energyCacheStack;
     private @Nullable CustomData energyCacheData;
     private int cachedEnergy;
@@ -279,6 +284,10 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
         if (dock.autoExportEnabled && DeepNullInventory.peekHasAnyUpgrade(storedDeepNull, DeepNullUpgradeType.ENERGY, DeepNullUpgradeType.DEEP_ENERGY)) {
             dock.pushEnergy(level, pos);
+        }
+
+        if (!fluidOnly && dock.autoExportEnabled && level.getGameTime() % ITEM_PUSH_INTERVAL == Math.floorMod(pos.hashCode(), ITEM_PUSH_INTERVAL)) {
+            dock.pushItems(level, pos);
         }
 
         if (!fluidOnly) {
@@ -507,6 +516,43 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
         }
         return pushEnergyTo(targets);
+    }
+
+    /**
+     * Auto-Export for items: pushes the docked Null's stored items into the inventories around the dock, up to
+     * {@link #ITEM_PUSH_PER_SIDE} items per side. It takes through the dock's own automation view, so each slot's
+     * extraction setting (Keep 1 and the rest) holds, and an Ender-linked Null moves its channel's real stock. Other
+     * docks are skipped so two docks never pass items back and forth.
+     *
+     * @return the items moved
+     */
+    public int pushItems(Level level, BlockPos pos) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return 0;
+        }
+        if (itemTargets == null) {
+            itemTargets = new BlockCapabilityCache[Direction.values().length];
+            for (Direction direction : Direction.values()) {
+                itemTargets[direction.ordinal()] = BlockCapabilityCache.create(
+                        Capabilities.Item.BLOCK, serverLevel, pos.relative(direction), direction.getOpposite());
+            }
+        }
+        int moved = 0;
+        for (Direction direction : Direction.values()) {
+            @SuppressWarnings("unchecked")
+            ResourceHandler<ItemResource> target =
+                    ((BlockCapabilityCache<ResourceHandler<ItemResource>, Direction>) itemTargets[direction.ordinal()]).getCapability();
+            if (target == null || level.getBlockEntity(pos.relative(direction)) instanceof DeepNullDockBlockEntity) {
+                continue;
+            }
+            try (Transaction transfer = Transaction.openRoot()) {
+                int sent = net.neoforged.neoforge.transfer.ResourceHandlerUtil.moveStacking(
+                        transferItemHandler, target, resource -> true, ITEM_PUSH_PER_SIDE, transfer);
+                transfer.commit();
+                moved += sent;
+            }
+        }
+        return moved;
     }
 
     /**
