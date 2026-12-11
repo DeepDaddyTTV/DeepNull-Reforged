@@ -1858,11 +1858,35 @@ public final class OpenIssueRegressions implements IDataProvider {
         require(items.getStackInSlot(4).isEmpty(), "made a DampNull from a Null that holds items");
         require(((DeepNullItem) items.getStackInSlot(0).getItem()).createHandler(items.getStackInSlot(0)).getStackInSlot(0).getCount() == 32, "the Null lost its items");
         require(!items.getStackInSlot(1).isEmpty(), "the Fluid Upgrade was used");
+        // Upgrades a DampNull can't hold go back into the grid, and the ones it can hold carry over.
         ItemStack filtered = new ItemStack(ModContent.DEEP_NULLS[2].get());
-        require(DeepNullUpgrades.install(filtered, DeepNullUpgradeType.FILTER), "Filter install failed");
+        DeepNullTier dampTier = ((dev.deepdaddyttv.deepnullreforged.item.DampNullItem) ModContent.DAMP_NULLS[2].get()).getTier();
+        java.util.List<DeepNullUpgradeType> refused = new java.util.ArrayList<>();
+        for (DeepNullUpgradeType type : new DeepNullUpgradeType[]{DeepNullUpgradeType.FILTER, DeepNullUpgradeType.FLUID, DeepNullUpgradeType.AUTO_FEEDING}) {
+            require(!DeepNullUpgrades.supports(dampTier, true, type) && DeepNullUpgrades.install(filtered, type), type + " is DampNull-safe or would not install");
+            refused.add(type);
+        }
+        require(DeepNullUpgrades.install(filtered, DeepNullUpgradeType.ENDER), "Ender install beside the Filter failed");
+        // Anything else in the grid means no recipe matches, so the Null and its upgrades stay put.
         items.setStackInSlot(0, filtered);
+        items.setStackInSlot(2, new ItemStack(Items.DIRT, 64));
         tick(bench, 80);
-        require(items.getStackInSlot(4).isEmpty(), "made a DampNull while a Filter Upgrade was installed");
+        require(items.getStackInSlot(4).isEmpty() && items.getStackInSlot(0) == filtered && DeepNullUpgrades.has(filtered, DeepNullUpgradeType.FILTER),
+                "crafted with another item in the grid, or the Null lost its upgrades");
+        items.setStackInSlot(2, ItemStack.EMPTY);
+        tick(bench, 80);
+        ItemStack refunded = items.getStackInSlot(4);
+        require(refunded.getItem() == ModContent.DAMP_NULLS[2].get() && DeepNullUpgrades.has(refunded, DeepNullUpgradeType.ENDER),
+                "a Null with DampNull-unsafe upgrades made no DampNull, or lost its Ender Upgrade");
+        for (DeepNullUpgradeType type : refused) {
+            require(!DeepNullUpgrades.has(refunded, type), type + " went onto the DampNull");
+            int back = 0;
+            for (int slot = 0; slot < 4; slot++) if (DeepNullUpgrades.typeOf(items.getStackInSlot(slot)) == type) back += items.getStackInSlot(slot).getCount();
+            require(back == 1, type + " was not handed back in the grid exactly once");
+        }
+        for (int slot = 0; slot < 4; slot++) items.setStackInSlot(slot, ItemStack.EMPTY);
+        items.setStackInSlot(4, ItemStack.EMPTY);
+        items.setStackInSlot(1, new ItemStack(ModContent.UPGRADES.get("fluid_upgrade").get()));
         ItemStack ender = new ItemStack(ModContent.DEEP_NULLS[2].get());
         ender.setHoverName(new net.minecraft.util.text.StringTextComponent("Tank"));
         require(DeepNullUpgrades.install(ender, DeepNullUpgradeType.ENDER), "Ender install failed");

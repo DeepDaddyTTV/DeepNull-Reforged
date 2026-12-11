@@ -339,7 +339,14 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
             blank.shrink(1);
             items.setStackInSlot(enderBlank, blank.isEmpty() ? ItemStack.EMPTY : blank);
         } else {
-            consumeIngredients(recipe);
+            // Upgrades a DampNull can't hold go back into the grid; dampNullResult already checked they fit.
+            java.util.List<ItemStack> refunds = recipe.result().getItem() instanceof DampNullItem ? dampNullRefunds(recipe) : java.util.Collections.<ItemStack>emptyList();
+            ItemStack[] grid = inputGridCopy();
+            consumeIngredients(recipe, grid);
+            placeRefunds(grid, refunds);
+            for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
+                items.setStackInSlot(INPUT_SLOT_START + i, grid[i].isEmpty() ? ItemStack.EMPTY : grid[i]);
+            }
         }
         ItemStack output = items.getStackInSlot(OUTPUT_SLOT);
         if (output.isEmpty()) {
@@ -437,21 +444,49 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
         return ItemStack.isSame(first, second) && ItemStack.tagMatches(first, second);
     }
 
-    private void consumeIngredients(NullWorkbenchRecipes.CraftRecipe recipe) {
-        boolean[] consumed = new boolean[INPUT_SLOT_COUNT];
+    private static void consumeIngredients(NullWorkbenchRecipes.CraftRecipe recipe, ItemStack[] grid) {
+        boolean[] consumed = new boolean[grid.length];
         for (NullWorkbenchRecipes.IngredientCount ingredient : recipe.ingredients()) {
-            for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
-                if (consumed[slot - INPUT_SLOT_START]) continue;
-                ItemStack stack = items.getStackInSlot(slot);
-                if (ingredient.matches(stack)) {
-                    ItemStack remaining = stack.copy();
-                    remaining.shrink(ingredient.stack().getCount());
-                    items.setStackInSlot(slot, remaining.isEmpty() ? ItemStack.EMPTY : remaining);
-                    consumed[slot - INPUT_SLOT_START] = true;
+            for (int i = 0; i < grid.length; i++) {
+                if (consumed[i]) continue;
+                if (ingredient.matches(grid[i])) {
+                    grid[i].shrink(ingredient.stack().getCount());
+                    if (grid[i].isEmpty()) grid[i] = ItemStack.EMPTY;
+                    consumed[i] = true;
                     break;
                 }
             }
         }
+    }
+
+    private ItemStack[] inputGridCopy() {
+        ItemStack[] grid = new ItemStack[INPUT_SLOT_COUNT];
+        for (int i = 0; i < INPUT_SLOT_COUNT; i++) grid[i] = items.getStackInSlot(INPUT_SLOT_START + i).copy();
+        return grid;
+    }
+
+    /** Puts each refund into the grid, stacking onto a matching stack first, then into an empty slot. */
+    private static boolean placeRefunds(ItemStack[] grid, java.util.List<ItemStack> refunds) {
+        for (ItemStack refund : refunds) {
+            ItemStack left = refund.copy();
+            for (int i = 0; i < grid.length && !left.isEmpty(); i++) {
+                if (!grid[i].isEmpty() && ItemStack.isSame(grid[i], left) && ItemStack.tagMatches(grid[i], left)) {
+                    int move = Math.min(left.getCount(), grid[i].getMaxStackSize() - grid[i].getCount());
+                    if (move > 0) {
+                        grid[i].grow(move);
+                        left.shrink(move);
+                    }
+                }
+            }
+            for (int i = 0; i < grid.length && !left.isEmpty(); i++) {
+                if (grid[i].isEmpty()) {
+                    grid[i] = left;
+                    left = ItemStack.EMPTY;
+                }
+            }
+            if (!left.isEmpty()) return false;
+        }
+        return true;
     }
 
     /** The stack a recipe makes now, or null while the craft must wait. */
@@ -495,8 +530,9 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
 
     /**
      * Null + Fluid Upgrade makes a DampNull (main line). A DampNull holds no items, so a Null that still holds any
-     * is refused instead of having them wiped. Its installed upgrades move over to the
-     * DampNull; if one of them can't go on a DampNull of that tier, the craft waits until it is taken out.
+     * is refused instead of having them wiped. Its installed upgrades move over to the DampNull; one that can't go
+     * on a DampNull of that tier is handed back in the input grid. If the grid has no room for it, the craft waits,
+     * so nothing is lost.
      */
     @Nullable
     private ItemStack dampNullResult(NullWorkbenchRecipes.CraftRecipe recipe) {
@@ -516,11 +552,38 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
         ItemStack result = recipe.result().copy();
         DeepNullTier tier = ((DampNullItem) result.getItem()).getTier();
         for (DeepNullUpgradeType type : DeepNullUpgradeType.values()) {
-            if (!DeepNullUpgrades.has(source, type)) continue;
-            if (!DeepNullUpgrades.supports(tier, true, type) || !DeepNullData.addUpgrade(result, type.itemId())) return null;
+            if (!DeepNullUpgrades.has(source, type) || !DeepNullUpgrades.supports(tier, true, type)) continue;
+            if (!DeepNullData.addUpgrade(result, type.itemId())) return null;
+        }
+        java.util.List<ItemStack> refunds = dampNullRefunds(recipe);
+        if (!refunds.isEmpty()) {
+            ItemStack[] grid = inputGridCopy();
+            consumeIngredients(recipe, grid);
+            if (!placeRefunds(grid, refunds)) return null;
         }
         if (source.hasCustomHoverName()) result.setHoverName(source.getHoverName());
         return result;
+    }
+
+    /** The upgrade items on the grid's Null that a DampNull of the recipe's tier can't hold. */
+    private java.util.List<ItemStack> dampNullRefunds(NullWorkbenchRecipes.CraftRecipe recipe) {
+        java.util.List<ItemStack> refunds = new java.util.ArrayList<>();
+        ItemStack source = ItemStack.EMPTY;
+        for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
+            ItemStack stack = items.getStackInSlot(slot);
+            if (stack.getItem() instanceof DeepNullItem) {
+                source = stack;
+                break;
+            }
+        }
+        if (source.isEmpty()) return refunds;
+        DeepNullTier tier = ((DampNullItem) recipe.result().getItem()).getTier();
+        for (DeepNullUpgradeType type : DeepNullUpgradeType.values()) {
+            if (!DeepNullUpgrades.has(source, type) || DeepNullUpgrades.supports(tier, true, type)) continue;
+            ItemStack item = DeepNullUpgrades.itemFor(source, type);
+            if (!item.isEmpty()) refunds.add(item);
+        }
+        return refunds;
     }
 
     @Nullable
