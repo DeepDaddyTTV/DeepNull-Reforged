@@ -98,6 +98,57 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void rolled_back_dock_extraction_loses_no_items(GameTestHelper helper) {
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.getLevel().setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get().defaultBlockState(), 3);
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(pos);
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.EMERALD);
+        inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 19));
+        dock.setStoredDeepNull(inventory.backingStack());
+        var storage = net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(helper.getLevel(), pos, Direction.DOWN);
+        var cobblestone = net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(Items.COBBLESTONE);
+
+        // Hoppers try a move and roll it back when the target is full; then a later move commits.
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertValueEqual((int) storage.extract(cobblestone, 5, transaction), 5, "The trial extract takes 5");
+        }
+        long taken;
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            taken = storage.extract(cobblestone, 1, transaction);
+            transaction.commit();
+        }
+        helper.assertValueEqual((int) taken, 1, "The committed extract takes 1");
+        int left = new DeepNullInventory(DeepNullTier.EMERALD, dock.getStoredDeepNull(), helper.getLevel().registryAccess(), null)
+                .getStackInSlot(0).getCount();
+        helper.assertValueEqual(left, 18, "Only the committed item leaves the docked Null");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 600)
+    public static void hopper_drains_a_docked_null_into_a_chest_without_loss(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 3, 1);
+        BlockPos hopperPos = dockPos.below();
+        BlockPos chestPos = hopperPos.below();
+        helper.setBlock(chestPos, Blocks.CHEST);
+        helper.setBlock(hopperPos, Blocks.HOPPER.defaultBlockState().setValue(net.minecraft.world.level.block.HopperBlock.FACING, Direction.DOWN));
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.EMERALD);
+        inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 19));
+        dock.setStoredDeepNull(inventory.backingStack());
+        helper.succeedWhen(() -> {
+            var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(chestPos));
+            var hopper = (net.minecraft.world.level.block.entity.HopperBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(hopperPos));
+            int inChest = chest.countItem(Items.COBBLESTONE);
+            int inHopper = hopper.countItem(Items.COBBLESTONE);
+            int inDock = new DeepNullInventory(DeepNullTier.EMERALD, dock.getStoredDeepNull(), helper.getLevel().registryAccess(), null)
+                    .getStackInSlot(0).getCount();
+            helper.assertValueEqual(inChest + inHopper + inDock, 19, "No cobblestone is lost (chest " + inChest + ", hopper " + inHopper + ", dock " + inDock + ")");
+            helper.assertValueEqual(inChest, 18, "The hopper moves everything but the kept 1 into the chest");
+        });
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void world_bucket_pickups_fill_matching_tanks(GameTestHelper helper) throws Exception {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         var stack = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
