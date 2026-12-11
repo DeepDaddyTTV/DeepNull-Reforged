@@ -46,6 +46,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     private static final String CRAFT_DURATION_TAG = "CraftDuration";
     private static final String SYNC_PROGRESS_TAG = "SyncProgress";
     private static final String SYNC_ACTION_TAG = "SyncAction";
+    private static final String OUTPUT_QUEUE_TAG = "OutputQueue";
 
     private final ItemStackHandler items = new ItemStackHandler(10) {
         @Override
@@ -89,6 +90,8 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
 
     private int craftProgress;
     private int craftDuration = CRAFT_DURATION;
+    /** Items waiting to come out of the Craft output slot one by one, after the crafted item is taken. */
+    private final List<ItemStack> outputQueue = new ArrayList<>();
     private int syncProgress;
     private int ticksUntilMirrorRefresh;
     private SyncAction syncAction = SyncAction.NONE;
@@ -119,6 +122,11 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
 
     public IItemHandler getAutomationHandler() {
         return automationHandler;
+    }
+
+    /** How many items are still waiting to come out of the Craft output slot. */
+    public int getQueuedOutputCount() {
+        return outputQueue.size();
     }
 
     public int getCraftProgress() {
@@ -282,6 +290,9 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         output.putInt(CRAFT_DURATION_TAG, craftDuration);
         output.putInt(SYNC_PROGRESS_TAG, syncProgress);
         output.putInt(SYNC_ACTION_TAG, syncAction.ordinal());
+        if (!outputQueue.isEmpty()) {
+            output.store(OUTPUT_QUEUE_TAG, ItemStack.CODEC.listOf(), List.copyOf(outputQueue));
+        }
     }
 
     @Override
@@ -292,6 +303,8 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         craftDuration = input.getIntOr(CRAFT_DURATION_TAG, CRAFT_DURATION);
         syncProgress = input.getIntOr(SYNC_PROGRESS_TAG, 0);
         syncAction = SyncAction.byId(input.getIntOr(SYNC_ACTION_TAG, SyncAction.NONE.ordinal()));
+        outputQueue.clear();
+        input.read(OUTPUT_QUEUE_TAG, ItemStack.CODEC.listOf()).ifPresent(queued -> queued.forEach(stack -> outputQueue.add(stack.copy())));
     }
 
     @Override
@@ -315,10 +328,27 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack.copy());
             }
         }
+        for (ItemStack queued : outputQueue) {
+            Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), queued.copy());
+        }
+        outputQueue.clear();
     }
 
     private void tickCrafting() {
         if (level == null || level.isClientSide()) {
+            return;
+        }
+
+        // Queued items come out of the output slot one at a time, and no new craft starts until they're all out.
+        if (!outputQueue.isEmpty()) {
+            if (items.getStackInSlot(OUTPUT_SLOT).isEmpty()) {
+                items.setStackInSlot(OUTPUT_SLOT, outputQueue.removeFirst());
+                setChangedAndSync();
+            }
+            if (craftProgress != 0) {
+                craftProgress = 0;
+                setChangedAndSync();
+            }
             return;
         }
 
@@ -511,8 +541,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     /**
      * Null + Fluid Upgrade makes a DampNull. A DampNull holds no items, so a Null that still holds anything is
      * refused instead of having its contents wiped. Its installed upgrades move over to the DampNull; one that
-     * can't go on a DampNull of that tier is handed back in the input grid. If the grid has no room for it, the
-     * craft waits, so nothing is lost.
+     * can't go on a DampNull of that tier comes out of the output slot after the DampNull is taken.
      */
     private @Nullable WorkbenchCraft findDampNullCraft(NullWorkbenchRecipes.CraftRecipe recipe) {
         if (level == null) {
@@ -550,19 +579,11 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             }
             to.setStackInSlot(slot, upgrade.copy());
         }
-        if (!refunds.isEmpty()) {
-            ItemStack[] grid = inputGridCopy();
-            consumeIngredients(recipe, grid);
-            if (!placeRefunds(grid, refunds)) {
-                return null;
-            }
-        }
         return new WorkbenchCraft(result, () -> {
-            ItemStack[] grid = inputGridCopy();
-            consumeIngredients(recipe, grid);
-            placeRefunds(grid, refunds);
-            for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
-                items.setStackInSlot(INPUT_SLOT_START + i, grid[i].isEmpty() ? ItemStack.EMPTY : grid[i]);
+            consumeIngredients(recipe);
+            // Upgrades the DampNull can't hold come out of the output slot after it, one at a time.
+            for (ItemStack refund : refunds) {
+                outputQueue.add(refund.copy());
             }
         });
     }
@@ -573,32 +594,6 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             grid[i] = items.getStackInSlot(INPUT_SLOT_START + i).copy();
         }
         return grid;
-    }
-
-    /** Puts each refund into the grid, stacking onto a matching stack first, then into an empty slot. */
-    private static boolean placeRefunds(ItemStack[] grid, List<ItemStack> refunds) {
-        for (ItemStack refund : refunds) {
-            ItemStack left = refund.copy();
-            for (int i = 0; i < grid.length && !left.isEmpty(); i++) {
-                if (!grid[i].isEmpty() && ItemStack.isSameItemSameComponents(grid[i], left)) {
-                    int move = Math.min(left.getCount(), grid[i].getMaxStackSize() - grid[i].getCount());
-                    if (move > 0) {
-                        grid[i].grow(move);
-                        left.shrink(move);
-                    }
-                }
-            }
-            for (int i = 0; i < grid.length && !left.isEmpty(); i++) {
-                if (grid[i].isEmpty()) {
-                    grid[i] = left;
-                    left = ItemStack.EMPTY;
-                }
-            }
-            if (!left.isEmpty()) {
-                return false;
-            }
-        }
-        return true;
     }
 
     public static boolean holdsAnything(DeepNullInventory inventory) {
