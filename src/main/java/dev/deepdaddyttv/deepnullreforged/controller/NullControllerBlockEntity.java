@@ -400,10 +400,34 @@ public class NullControllerBlockEntity extends BlockEntity {
                 dock.setControllerPos(null);
             }
         }
+        // Upgrades stay inside the dropped controller (loot table copies minecraft:container).
+    }
+
+    @Override
+    protected void collectImplicitComponents(net.minecraft.core.component.DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        List<ItemStack> stacks = new ArrayList<>();
         for (int slot = 0; slot < upgrades.getSlots(); slot++) {
-            ItemStack stack = upgrades.getStackInSlot(slot);
-            if (!stack.isEmpty()) {
-                net.minecraft.world.Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack.copy());
+            stacks.add(upgrades.getStackInSlot(slot).copy());
+        }
+        if (stacks.stream().anyMatch(stack -> !stack.isEmpty())) {
+            components.set(net.minecraft.core.component.DataComponents.CONTAINER,
+                    net.minecraft.world.item.component.ItemContainerContents.fromItems(stacks));
+        }
+    }
+
+    @Override
+    protected void applyImplicitComponents(net.minecraft.core.component.DataComponentGetter components) {
+        super.applyImplicitComponents(components);
+        var contents = components.get(net.minecraft.core.component.DataComponents.CONTAINER);
+        if (contents == null) {
+            return;
+        }
+        net.minecraft.core.NonNullList<ItemStack> stacks = net.minecraft.core.NonNullList.withSize(upgrades.getSlots(), ItemStack.EMPTY);
+        contents.copyInto(stacks);
+        for (int slot = 0; slot < stacks.size(); slot++) {
+            if (acceptsUpgrade(slot, stacks.get(slot))) {
+                upgrades.setStackInSlot(slot, stacks.get(slot).copyWithCount(1));
             }
         }
     }

@@ -215,4 +215,26 @@ public final class NullControllerGameTests {
     private static void act(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player, Action action, BlockPos pos, String text, String ignored) {
         act(helper, player, action, pos, 0, text);
     }
+
+    public static void a_broken_controller_keeps_its_upgrades(GameTestHelper helper) {
+        var controller = controller(helper);
+        var range = new ItemStack(ModItems.CONTROLLER_RANGE_UPGRADES.get(3).get());
+        controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.RANGE_SLOT, range.copy());
+        controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.ENDER_SLOT, new ItemStack(ModItems.CONTROLLER_ENDER_UPGRADE.get()));
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(CONTROLLER);
+        var drops = net.minecraft.world.level.block.Block.getDrops(level.getBlockState(pos), level, pos, controller, null, new ItemStack(Items.DIAMOND_PICKAXE));
+        helper.assertValueEqual(drops.size(), 1, "Only the controller drops");
+        ItemStack dropped = drops.get(0);
+        helper.assertTrue(dropped.is(ModItems.NULL_CONTROLLER.get()), "It drops itself");
+
+        BlockPos second = new BlockPos(3, 1, 3);
+        helper.setBlock(second, ModBlocks.NULL_CONTROLLER.get());
+        var placed = (NullControllerBlockEntity) level.getBlockEntity(helper.absolutePos(second));
+        placed.applyComponentsFromItemStack(dropped);
+        helper.assertTrue(ItemStack.isSameItem(placed.getUpgrades().getStackInSlot(NullControllerBlockEntity.RANGE_SLOT), range), "The range upgrade comes back");
+        helper.assertTrue(placed.getUpgrades().getStackInSlot(NullControllerBlockEntity.ENDER_SLOT).is(ModItems.CONTROLLER_ENDER_UPGRADE.get()), "The Ender upgrade comes back");
+        helper.assertValueEqual(placed.getRange(), 48, "The placed controller has the Gold range");
+        helper.succeed();
+    }
 }
