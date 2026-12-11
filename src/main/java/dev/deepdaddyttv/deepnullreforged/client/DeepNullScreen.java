@@ -40,6 +40,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import java.util.Set;
 import java.util.HashMap;
 import java.util.Map;
@@ -135,6 +136,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private final Set<Integer> shiftQuickMovedSlots = new HashSet<>();
     private boolean infoPanelOpen;
     private boolean stoneworksPanelOpen;
+    private boolean fuzzyPanelOpen;
+    private int fuzzySlot = -1;
+    private static final Identifier FUZZY_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_fuzzy_button.png");
     private EditBox stoneworksAmountBox;
     private EditBox customExtractionBox;
     private boolean tertiaryClickCaptured;
@@ -261,6 +265,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         if (infoPanelOpen) {
             graphics.nextStratum();
             renderInfoPanel(graphics);
+        } else if (fuzzyPanelOpen && menu.hasUpgrade(DeepNullUpgradeType.FUZZY)) {
+            graphics.nextStratum();
+            renderFuzzyPanel(graphics, mouseX, mouseY);
         } else if (stoneworksPanelOpen) {
             graphics.nextStratum();
             renderStoneworksPanel(graphics);
@@ -387,6 +394,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             clearPendingClear();
         }
         if (handleIconButtonClick(event)) {
+            return true;
+        }
+        if (fuzzyPanelOpen && handleFuzzyPanelClick(event)) {
             return true;
         }
         if (stoneworksPanelOpen && handleStoneworksAmountClick(event)) {
@@ -943,6 +953,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             case SPONGE -> new ItemStack(ModItems.SPONGE_UPGRADE.get());
             case GAS -> new ItemStack(ModItems.GAS_UPGRADE.get());
             case ENDER -> new ItemStack(ModItems.ENDER_UPGRADE.get());
+            case FUZZY -> new ItemStack(ModItems.FUZZY_UPGRADE.get());
         };
     }
 
@@ -966,6 +977,14 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         }
         if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS)) {
             renderIconButton(graphics, STONEWORKS_BUTTON_TEXTURE, x, stoneworksButtonY(), STONEWORKS_BUTTON_V, NullTheme.RailGlyph.STONEWORKS);
+        }
+        if (menu.hasUpgrade(DeepNullUpgradeType.FUZZY)) {
+            if (theme.isLegacy()) {
+                graphics.blit(RenderPipelines.GUI_TEXTURED, FUZZY_BUTTON_TEXTURE, x, fuzzyButtonY(), 0.0F, 0.0F,
+                        NullTheme.LEGACY_RAIL_WIDTH, NullTheme.LEGACY_RAIL_HEIGHT, NullTheme.LEGACY_RAIL_WIDTH, NullTheme.LEGACY_RAIL_HEIGHT);
+            } else {
+                theme.railTab(graphics, x, fuzzyButtonY(), NullTheme.RailGlyph.FUZZY);
+            }
         }
         ThemeSwitch.renderButton(graphics, theme, x, themeButtonY());
     }
@@ -997,6 +1016,14 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     /** The change-theme button sits below the last rail tab. */
     private int themeButtonY() {
+        if (menu.hasUpgrade(DeepNullUpgradeType.FUZZY)) {
+            return fuzzyButtonY() + 21;
+        }
+        return fuzzyButtonY();
+    }
+
+    /** The Fuzzy tab follows Stoneworks, or takes its place. */
+    private int fuzzyButtonY() {
         if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS)) {
             return stoneworksButtonY() + 21;
         }
@@ -1025,6 +1052,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             graphics.setTooltipForNextFrame(font, chargingLabel(), mouseX, mouseY);
         } else if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS) && isWithin(mouseX, mouseY, x, stoneworksButtonY(), railW(), railH())) {
             graphics.setTooltipForNextFrame(font, Component.translatable("upgrade.stoneworks_upgrade.installed"), mouseX, mouseY);
+        } else if (menu.hasUpgrade(DeepNullUpgradeType.FUZZY) && isWithin(mouseX, mouseY, x, fuzzyButtonY(), railW(), railH())) {
+            graphics.setTooltipForNextFrame(font, Component.translatable("upgrade.fuzzy_upgrade.installed"), mouseX, mouseY);
         }
     }
 
@@ -1042,6 +1071,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             infoScroll.reset();
             if (infoPanelOpen) {
                 stoneworksPanelOpen = false;
+                fuzzyPanelOpen = false;
             }
             return true;
         }
@@ -1059,10 +1089,24 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             ClientPacketDistributor.sendToServer(new DeepNullPayloads.MenuChargingPayload(next));
             return true;
         }
+        if (menu.hasUpgrade(DeepNullUpgradeType.FUZZY) && isWithin(event.x(), event.y(), x, fuzzyButtonY(), railW(), railH())) {
+            fuzzyPanelOpen = !fuzzyPanelOpen;
+            if (fuzzyPanelOpen) {
+                infoPanelOpen = false;
+                stoneworksPanelOpen = false;
+                if (stoneworksAmountBox != null) {
+                    stoneworksAmountBox.setFocused(false);
+                }
+                updateStoneworksAmountBox();
+                fuzzySlot = firstFuzzySlot();
+            }
+            return true;
+        }
         if (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS) && isWithin(event.x(), event.y(), x, stoneworksButtonY(), railW(), railH())) {
             stoneworksPanelOpen = !stoneworksPanelOpen;
             if (stoneworksPanelOpen) {
                 infoPanelOpen = false;
+                fuzzyPanelOpen = false;
                 syncStoneworksAmountBox();
             } else if (stoneworksAmountBox != null) {
                 stoneworksAmountBox.setFocused(false);
@@ -1096,7 +1140,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     public Rect2i getInfoPanelArea() {
-        if (!infoPanelOpen && !stoneworksPanelOpen) {
+        if (!infoPanelOpen && !stoneworksPanelOpen && !(fuzzyPanelOpen && menu.hasUpgrade(DeepNullUpgradeType.FUZZY))) {
             return null;
         }
         if (infoPanelOpen) return InfoPanelScroll.bounds(width, leftPos, baseImageWidth, infoPanelY(), INFO_TAB_WIDTH, INFO_TAB_HEIGHT, railReach());
@@ -1105,6 +1149,142 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     public Rect2i getShortcutRailArea() {
         return shortcutController.railArea(leftPos, topPos, baseImageWidth, imageHeight, SHORTCUT_ACTIONS, getInfoPanelArea());
+    }
+
+    // ---- Fuzzy panel ----
+
+    private static final int FUZZY_TEXT_WIDTH = INFO_TAB_WIDTH - 28;
+    private static final int FUZZY_SELECT_Y = 28;
+    private static final int FUZZY_COMPONENTS_Y = 50;
+    private static final int FUZZY_TAG_Y = 102;
+    private static final int FUZZY_BUTTON_HEIGHT = 14;
+
+    private int firstFuzzySlot() {
+        DeepNullInventory inventory = menu.getDankInventory();
+        int selected = inventory.getSelectedSlot();
+        if (selected >= 0 && selected < inventory.getSlots() && !inventory.getStackInSlot(selected).isEmpty()) {
+            return selected;
+        }
+        return nextFuzzySlot(-1, true);
+    }
+
+    private int nextFuzzySlot(int from, boolean forward) {
+        DeepNullInventory inventory = menu.getDankInventory();
+        int slots = inventory.getSlots();
+        for (int step = 1; step <= slots; step++) {
+            int slot = Math.floorMod(from + (forward ? step : -step), slots);
+            if (!inventory.getStackInSlot(slot).isEmpty()) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+
+    private boolean fuzzySlotValid() {
+        DeepNullInventory inventory = menu.getDankInventory();
+        return fuzzySlot >= 0 && fuzzySlot < inventory.getSlots() && !inventory.getStackInSlot(fuzzySlot).isEmpty();
+    }
+
+    private void renderFuzzyPanel(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        int panelX = infoPanelX();
+        int panelY = infoPanelY();
+        int textX = panelX + 14;
+        ThemedParts.sidePanel(graphics, theme, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_WIDTH);
+        graphics.text(font, Component.translatable("dn.fuzzy.title"), textX, panelY + 12, theme.titleColor(), false);
+        if (!fuzzySlotValid()) {
+            fuzzySlot = firstFuzzySlot();
+        }
+        if (!fuzzySlotValid()) {
+            drawWrapped(graphics, Component.translatable("dn.fuzzy.no_slot"), textX, panelY + 30, theme.text(0xFFC9D0DB));
+            return;
+        }
+        DeepNullInventory inventory = menu.getDankInventory();
+        int selectY = panelY + FUZZY_SELECT_Y;
+        fuzzyButton(graphics, mouseX, mouseY, textX, selectY + 2, 12, "<");
+        graphics.item(inventory.getStackInSlot(fuzzySlot), textX + 16, selectY);
+        graphics.text(font, Component.translatable("dn.fuzzy.slot", fuzzySlot + 1), textX + 36, selectY + 5, theme.bodyColor(), false);
+        fuzzyButton(graphics, mouseX, mouseY, textX + FUZZY_TEXT_WIDTH - 12, selectY + 2, 12, ">");
+
+        boolean ignore = inventory.isFuzzyIgnoringComponents(fuzzySlot);
+        Component componentsLabel = Component.translatable("dn.fuzzy.components",
+                Component.translatable(ignore ? "dn.fuzzy.components.ignore" : "dn.fuzzy.components.exact"));
+        fuzzyButton(graphics, mouseX, mouseY, textX, panelY + FUZZY_COMPONENTS_Y, FUZZY_TEXT_WIDTH, componentsLabel.getString());
+        drawWrapped(graphics, Component.translatable(ignore ? "dn.fuzzy.components.help.ignore" : "dn.fuzzy.components.help.exact"),
+                textX, panelY + FUZZY_COMPONENTS_Y + 17, theme.text(0xFFC9D0DB));
+
+        String tag = inventory.getFuzzyTag(fuzzySlot);
+        String tagText = tag.isEmpty() ? Component.translatable("dn.fuzzy.tag.none").getString()
+                : "#" + (tag.startsWith("minecraft:") ? tag.substring("minecraft:".length()) : tag);
+        String tagLabel = font.plainSubstrByWidth(Component.translatable("dn.fuzzy.tag", tagText).getString(), FUZZY_TEXT_WIDTH - 6);
+        fuzzyButton(graphics, mouseX, mouseY, textX, panelY + FUZZY_TAG_Y, FUZZY_TEXT_WIDTH, tagLabel);
+        drawWrapped(graphics, Component.translatable(tag.isEmpty() ? "dn.fuzzy.tag.help.none" : "dn.fuzzy.tag.help.set"),
+                textX, panelY + FUZZY_TAG_Y + 17, theme.text(0xFFC9D0DB));
+        if (isWithin(mouseX, mouseY, textX, panelY + FUZZY_TAG_Y, FUZZY_TEXT_WIDTH, FUZZY_BUTTON_HEIGHT)) {
+            graphics.setTooltipForNextFrame(font, font.split(Component.translatable("dn.fuzzy.tag.tooltip", tag.isEmpty() ? "-" : tag), 180), mouseX, mouseY);
+        } else if (isWithin(mouseX, mouseY, textX, panelY + FUZZY_COMPONENTS_Y, FUZZY_TEXT_WIDTH, FUZZY_BUTTON_HEIGHT)) {
+            graphics.setTooltipForNextFrame(font, font.split(Component.translatable("dn.fuzzy.components.tooltip"), 180), mouseX, mouseY);
+        }
+    }
+
+    private void fuzzyButton(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int width, String label) {
+        boolean hovered = isWithin(mouseX, mouseY, x, y, width, FUZZY_BUTTON_HEIGHT);
+        NullTheme drawTheme = theme.isLegacy() ? NullTheme.VANILLA_DARK : theme;
+        drawTheme.button(graphics, x, y, width, FUZZY_BUTTON_HEIGHT, hovered, true);
+        graphics.text(font, label, x + (width - font.width(label)) / 2, y + 3, drawTheme.bodyColor(), false);
+    }
+
+    private void drawWrapped(GuiGraphicsExtractor graphics, Component text, int x, int y, int color) {
+        int lineY = y;
+        for (net.minecraft.util.FormattedCharSequence line : font.split(text, FUZZY_TEXT_WIDTH)) {
+            graphics.text(font, line, x, lineY, color, false);
+            lineY += font.lineHeight;
+        }
+    }
+
+    private boolean handleFuzzyPanelClick(MouseButtonEvent event) {
+        if (!menu.hasUpgrade(DeepNullUpgradeType.FUZZY) || !isWithin(event.x(), event.y(), infoPanelX(), infoPanelY(), INFO_TAB_WIDTH, INFO_TAB_HEIGHT)) {
+            return false;
+        }
+        if (!fuzzySlotValid()) {
+            return true;
+        }
+        DeepNullInventory inventory = menu.getDankInventory();
+        int textX = infoPanelX() + 14;
+        int panelY = infoPanelY();
+        int selectY = panelY + FUZZY_SELECT_Y + 2;
+        boolean right = event.button() == 1;
+        if (isWithin(event.x(), event.y(), textX, selectY, 12, FUZZY_BUTTON_HEIGHT)) {
+            fuzzySlot = nextFuzzySlot(fuzzySlot, false);
+            return true;
+        }
+        if (isWithin(event.x(), event.y(), textX + FUZZY_TEXT_WIDTH - 12, selectY, 12, FUZZY_BUTTON_HEIGHT)) {
+            fuzzySlot = nextFuzzySlot(fuzzySlot, true);
+            return true;
+        }
+        boolean ignore = inventory.isFuzzyIgnoringComponents(fuzzySlot);
+        String tag = inventory.getFuzzyTag(fuzzySlot);
+        if (isWithin(event.x(), event.y(), textX, panelY + FUZZY_COMPONENTS_Y, FUZZY_TEXT_WIDTH, FUZZY_BUTTON_HEIGHT)) {
+            sendFuzzy(!ignore, tag);
+            return true;
+        }
+        if (isWithin(event.x(), event.y(), textX, panelY + FUZZY_TAG_Y, FUZZY_TEXT_WIDTH, FUZZY_BUTTON_HEIGHT)) {
+            List<String> choices = inventory.fuzzyTagChoices(fuzzySlot);
+            String next = "";
+            if (!event.hasShiftDown() && !choices.isEmpty()) {
+                // Positions: -1 is "none", then each tag. Left-click goes forward, right-click back.
+                int index = choices.indexOf(tag);
+                int position = Math.floorMod(index + 1 + (right ? -1 : 1), choices.size() + 1) - 1;
+                next = position < 0 ? "" : choices.get(position);
+            }
+            sendFuzzy(ignore, next);
+            return true;
+        }
+        return true;
+    }
+
+    private void sendFuzzy(boolean ignoreComponents, String tag) {
+        menu.getDankInventory().setFuzzySettings(fuzzySlot, ignoreComponents, tag);
+        ClientPacketDistributor.sendToServer(new DeepNullPayloads.MenuFuzzyPayload(fuzzySlot, ignoreComponents, tag));
     }
 
     private void renderStoneworksPanel(GuiGraphicsExtractor graphics) {

@@ -40,6 +40,7 @@ public final class ModGameTests {
         registerSuite("theme_layout", ThemeLayoutGameTests.class);
         registerSuite("dampnull_recipes", DampNullRecipeGameTests.class);
         registerSuite("null_controller", NullControllerGameTests.class);
+        registerSuite("fuzzy_upgrade", FuzzyUpgradeGameTests.class);
     }
 
     private ModGameTests() {

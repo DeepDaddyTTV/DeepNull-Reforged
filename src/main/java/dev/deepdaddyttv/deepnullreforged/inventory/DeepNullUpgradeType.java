@@ -14,7 +14,8 @@ public enum DeepNullUpgradeType {
     SPONGE(10, "sponge_upgrade"),
     GAS(11, "gas_upgrade"),
     STONEWORKS(12, "stoneworks_upgrade"),
-    ENDER(13, "ender_upgrade");
+    ENDER(13, "ender_upgrade"),
+    FUZZY(14, "fuzzy_upgrade");
 
     private final int slot;
     private final String itemId;
@@ -69,6 +70,7 @@ public enum DeepNullUpgradeType {
             case ADVANCED_COMPRESSION -> tier.supportsAdvancedCompressionUpgrade();
             case STONEWORKS -> tier.supportsStoneworksUpgrade();
             case ENDER -> true;
+            case FUZZY -> true;
             case STONE_GENERATOR -> false;
             case OBSIDIAN_GENERATOR -> false;
             case SPONGE -> false;

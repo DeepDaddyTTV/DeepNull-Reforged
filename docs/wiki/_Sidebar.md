@@ -17,6 +17,7 @@
   - [Obsidian Generator](Obsidian-Generator)
   - [Sponge Upgrade](Sponge-Upgrade)
   - [Chemical Upgrade](Chemical-Upgrade)
+  - [Fuzzy Upgrade](Fuzzy-Upgrade)
   - [Ender Upgrade](Ender-Upgrade)
 - [Items](Items)
   - [Docking Station](Docking-Station)

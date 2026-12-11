@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "deepnullreforged:filter",
+    "deepnullreforged:upgrade_core",
+    "#minecraft:wool"
+  ],
+  "result": {
+    "id": "deepnullreforged:fuzzy_upgrade",
+    "count": 1
+  }
+}

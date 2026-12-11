@@ -23,6 +23,7 @@ The last two follow the Upgrades screen's rules. An upgrade the Null can't take,
 - [Basic Compression Upgrade](Basic-Compression-Upgrade)
 - [Advanced Compression Upgrade](Advanced-Compression-Upgrade)
 - [Stoneworks Upgrade](Stoneworks-Upgrade)
+- [Fuzzy Upgrade](Fuzzy-Upgrade) (4.4.0)
 - [Ender Upgrade](Ender-Upgrade)
 
 ## DampNull Upgrades

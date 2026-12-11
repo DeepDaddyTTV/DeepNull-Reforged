@@ -181,6 +181,13 @@ public final class DeepNullPayloads {
                         handleMenuCustomExtraction(payload, player);
                     }
                 }));
+        registrar.playToServer(MenuFuzzyPayload.TYPE, MenuFuzzyPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof DeepNullMenu menu
+                            && menu.setFuzzySettings(payload.slot(), payload.ignoreComponents(), payload.tag())) {
+                        menu.broadcastChanges();
+                    }
+                }));
         registrar.playToServer(MenuStoneworksTogglePayload.TYPE, MenuStoneworksTogglePayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player) {
@@ -1142,6 +1149,20 @@ public final class DeepNullPayloads {
                         MenuCustomExtractionPayload::applyAll,
                         MenuCustomExtractionPayload::new
                 );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record MenuFuzzyPayload(int slot, boolean ignoreComponents, String tag) implements CustomPacketPayload {
+        public static final Type<MenuFuzzyPayload> TYPE = payloadType("menu_fuzzy");
+        public static final StreamCodec<RegistryFriendlyByteBuf, MenuFuzzyPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, MenuFuzzyPayload::slot,
+                ByteBufCodecs.BOOL, MenuFuzzyPayload::ignoreComponents,
+                ByteBufCodecs.stringUtf8(256), MenuFuzzyPayload::tag,
+                MenuFuzzyPayload::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
