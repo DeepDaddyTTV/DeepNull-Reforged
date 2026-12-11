@@ -43,7 +43,7 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     private static final int UNLINK_HEIGHT = 14;
 
     public DeepNullUpgradeScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
-        super(menu, playerInventory, title, imageWidthFor(menu), menu.getLayout().height(1));
+        super(menu, playerInventory, title, imageWidthFor(menu), menu.getLayout().height(menu.getUpgradeRows()));
         this.theme = ThemeSwitch.themeFor(menu.getLayout());
         this.integratedEnergyGui = menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade();
         this.backgroundTexture = integratedEnergyGui ? ENERGY_BACKGROUND_TEXTURE : BACKGROUND_TEXTURE;
@@ -84,7 +84,7 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (theme.isLegacy()) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+            blitRows(graphics, backgroundTexture, topPos, topPos + imageHeight);
             TitleBarDecoration.coverForTitle(graphics, backgroundTexture, leftPos, topPos,
                     integratedEnergyGui ? TitleBarDecoration.WIDE_X : TitleBarDecoration.STANDARD_X, titleLabelX,
                     font.width(ClientUiText.upgradeScreenTitle(menu.getDankInventory().isFluidOnly())));
@@ -126,7 +126,7 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
 
     private Rect2i energyWellBounds() {
         int top = topPos + menu.getLayout().storageY() - 1;
-        int bottom = topPos + menu.getLayout().hotbarY(1) + 17;
+        int bottom = topPos + menu.getLayout().hotbarY(menu.getUpgradeRows()) + 17;
         return new Rect2i(leftPos + 8, top, 18, bottom - top);
     }
 
@@ -220,6 +220,7 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
             case SPONGE -> "sponge_upgrade_placeholder";
             case GAS -> "gas_upgrade_placeholder";
             case ENDER -> "ender_upgrade_placeholder";
+            case FUZZY -> "fuzzy_upgrade_placeholder";
         };
         Identifier widgetTexture = DeepNullReforged.id("textures/gui/widgets/" + placeholderName + ".png");
         if (Minecraft.getInstance().getResourceManager().getResource(widgetTexture).isPresent()) {
@@ -240,6 +241,7 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
             case SPONGE -> "sponge_upgrade";
             case GAS -> "gas_upgrade";
             case ENDER -> "ender_upgrade";
+            case FUZZY -> "fuzzy_upgrade";
         };
         return DeepNullReforged.id("textures/item/" + itemIconName + ".png");
     }
@@ -308,8 +310,36 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         }
         int fillHeight = Math.max(1, Math.round(imageHeight * Math.min(1.0F, menu.getDisplayedEnergyStored() / (float) menu.getDisplayedEnergyCapacity())));
         int drawY = topPos + (imageHeight - fillHeight);
-        int sourceY = imageHeight - fillHeight;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, ENERGY_FILL_TEXTURE, leftPos, drawY, 0.0F, sourceY, imageWidth, fillHeight, 256, 256);
+        blitRows(graphics, ENERGY_FILL_TEXTURE, drawY, topPos + imageHeight);
+    }
+
+    /**
+     * Draws a one-row legacy texture at this screen's height: the upgrade row is repeated once per extra row, and
+     * everything below it moves down. Only the part between {@code fromY} and {@code toY} (screen coordinates) is drawn.
+     */
+    private void blitRows(GuiGraphicsExtractor graphics, Identifier texture, int fromY, int toY) {
+        int pitch = menu.getLayout().pitch();
+        int rowTop = menu.getLayout().storageY() - 1;
+        int split = rowTop + pitch;
+        int extra = (menu.getUpgradeRows() - 1) * pitch;
+        // Above and including the first row.
+        blitSlice(graphics, texture, 0, 0, split, fromY, toY);
+        // Repeated rows.
+        for (int row = 1; row < menu.getUpgradeRows(); row++) {
+            blitSlice(graphics, texture, split + (row - 1) * pitch, rowTop, pitch, fromY, toY);
+        }
+        // The rest, moved down.
+        blitSlice(graphics, texture, split + extra, split, imageHeight - extra - split, fromY, toY);
+    }
+
+    private void blitSlice(GuiGraphicsExtractor graphics, Identifier texture, int destY, int sourceY, int height, int fromY, int toY) {
+        int top = Math.max(topPos + destY, fromY);
+        int bottom = Math.min(topPos + destY + height, toY);
+        if (bottom <= top) {
+            return;
+        }
+        int offset = top - (topPos + destY);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, leftPos, top, 0.0F, sourceY + offset, imageWidth, bottom - top, 256, 256);
     }
 
     private void renderEnergyTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {

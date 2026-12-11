@@ -693,6 +693,15 @@ public class DeepNullMenu extends AbstractContainerMenu {
         return dankInventory.isStoneworksMonitoring(material);
     }
 
+    /** Changes one slot's Fuzzy settings; needs the Fuzzy upgrade. */
+    public boolean setFuzzySettings(int slot, boolean ignoreComponents, String tag) {
+        if (dankInventory.isFluidOnly() || !dankInventory.hasFuzzyUpgrade() || slot < 0 || slot >= dankInventory.getSlots()) {
+            return false;
+        }
+        dankInventory.setFuzzySettings(slot, ignoreComponents, tag);
+        return true;
+    }
+
     public boolean toggleStoneworksMonitoring(StoneworksMaterial material) {
         if (!dankInventory.hasStoneworksUpgrade()) {
             return false;
@@ -1098,7 +1107,8 @@ public class DeepNullMenu extends AbstractContainerMenu {
         int leftPadding = storageLeftPadding();
         for (int visibleIndex = 0; visibleIndex < visibleUpgradeTypes.size(); visibleIndex++) {
             DeepNullUpgradeType type = visibleUpgradeTypes.get(visibleIndex);
-            addSlot(new UpgradeSlot(dankInventory, type, leftPadding + visibleIndex * layout.pitch(), layout.storageY()));
+            addSlot(new UpgradeSlot(dankInventory, type, leftPadding + (visibleIndex % 9) * layout.pitch(),
+                    layout.storageY() + (visibleIndex / 9) * layout.pitch()));
         }
         return visibleUpgradeTypes.size();
     }
@@ -1155,6 +1165,11 @@ public class DeepNullMenu extends AbstractContainerMenu {
             }
         }
         return mask;
+    }
+
+    /** Upgrade slots wrap after nine, so a Null with more than nine kinds of upgrade gets a second row. */
+    public int getUpgradeRows() {
+        return Math.max(1, (visibleUpgradeTypes.size() + 8) / 9);
     }
 
     private List<DeepNullUpgradeType> resolveVisibleUpgradeTypes() {
@@ -1341,7 +1356,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
     private int viewModeRows() {
         return switch (viewMode) {
             case MAIN -> tier.rows();
-            case UPGRADES -> 1;
+            case UPGRADES -> getUpgradeRows();
             case FILTER, AUTO_SMELT_FILTER -> 3;
             case FLUID -> tier.rows();
         };

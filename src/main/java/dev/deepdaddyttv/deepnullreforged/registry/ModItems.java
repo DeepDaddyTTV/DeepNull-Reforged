@@ -65,6 +65,7 @@ public final class ModItems {
     public static final DeferredItem<Item> SPONGE_UPGRADE = registerUpgrade(DeepNullUpgradeType.SPONGE);
     public static final DeferredItem<Item> GAS_UPGRADE = registerUpgrade(DeepNullUpgradeType.GAS);
     public static final DeferredItem<Item> ENDER_UPGRADE = registerUpgrade(DeepNullUpgradeType.ENDER);
+    public static final DeferredItem<Item> FUZZY_UPGRADE = registerUpgrade(DeepNullUpgradeType.FUZZY);
 
     public static final DeferredItem<Item> DEEP_NULL_DOCK = registerBlockItem("deepnull_dock", ModBlocks.DEEP_NULL_DOCK);
     public static final DeferredItem<Item> NULL_WORKBENCH = registerBlockItem("null_workbench", ModBlocks.NULL_WORKBENCH);

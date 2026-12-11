@@ -204,6 +204,7 @@ public final class NullTheme {
         STONEWORKS("stoneworks", 8, 10),
         STONE_GENERATOR("stone_generator", 8, 8),
         THEME("theme", 8, 8),
+        FUZZY("fuzzy", 8, 8),
         PLUS("plus", 10, 9),
         MINUS("minus", 10, 3);
 
