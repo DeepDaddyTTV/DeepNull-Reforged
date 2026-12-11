@@ -817,9 +817,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         if (menu.getDankInventory().supportsLocking() && menu.getDankInventory().isLocked()) {
             return Component.translatable("dn.infinite.desc");
         }
-        return Component.literal(DeepNullConfig.showFullDeepNullCounts()
-                ? DeepNullCountFormatter.formatExact(stack.getCount())
-                : DeepNullCountFormatter.formatCompact(stack.getCount()));
+        // The Info panel always gives the exact count; slot icons are the compact ones.
+        return Component.literal(DeepNullCountFormatter.formatExact(stack.getCount()));
     }
 
     private Component tagText(int slotIndex) {
@@ -840,7 +839,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         if (menu.getDankInventory().supportsLocking() && menu.getDankInventory().isLocked()) {
             return "inf";
         }
-        return DeepNullConfig.showFullDeepNullCounts()
+        // Holding Shift shows exact counts on the slots too.
+        return DeepNullConfig.showFullDeepNullCounts() || isShiftDown()
                 ? DeepNullCountFormatter.formatExact(stack.getCount())
                 : DeepNullCountFormatter.formatCompact(stack.getCount());
     }
@@ -853,8 +853,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 return;
             }
         }
-        float scale = overlay.length() <= 3 ? 0.75F : 0.6F;
         int textWidth = font.width(overlay);
+        // Long exact counts (128,000) shrink further so they stay inside the slot.
+        float scale = Math.min(overlay.length() <= 3 ? 0.75F : 0.6F, 16.0F / Math.max(1, textWidth));
         int drawX = slot.x + 16 - Math.round(textWidth * scale) - 1;
         int drawY = slot.y + 16 - Math.round(font.lineHeight * scale);
         graphics.pose().pushMatrix();
