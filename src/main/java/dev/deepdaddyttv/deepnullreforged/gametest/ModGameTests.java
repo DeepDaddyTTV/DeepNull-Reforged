@@ -37,6 +37,7 @@ public final class ModGameTests {
         registerSuite("ae2", Ae2RegressionGameTests.class);
         registerSuite("refined_storage", RefinedStorageRegressionGameTests.class);
         registerSuite("mekanism", MekanismRegressionGameTests.class);
+        registerSuite("theme_layout", ThemeLayoutGameTests.class);
     }
 
     private ModGameTests() {

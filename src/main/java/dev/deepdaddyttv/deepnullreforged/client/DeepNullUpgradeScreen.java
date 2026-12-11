@@ -20,18 +20,21 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import java.util.ArrayList;
 import java.util.List;
 
+import dev.deepdaddyttv.deepnullreforged.client.theme.NullTheme;
+import dev.deepdaddyttv.deepnullreforged.client.theme.ThemeSwitch;
+import dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts;
+import net.minecraft.client.renderer.Rect2i;
+
 public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu> {
     private static final Identifier BACKGROUND_TEXTURE = DeepNullReforged.id("textures/gui/deepnull_upgrade.png");
     private static final Identifier ENERGY_BACKGROUND_TEXTURE = DeepNullReforged.id("textures/gui/deepnull_upgrade_energy.png");
     private static final Identifier ENERGY_FILL_TEXTURE = DeepNullReforged.id("textures/gui/deepnull_upgrade_energy_fill.png");
-    private static final int BASE_IMAGE_WIDTH = 202;
-    private static final int ENERGY_IMAGE_WIDTH = 252;
-    private static final int IMAGE_HEIGHT = 141;
     private static final int ENERGY_LABEL_X = 57;
     private static final int ENERGY_TOOLTIP_WIDTH = 50;
 
     private final boolean integratedEnergyGui;
     private final Identifier backgroundTexture;
+    private final NullTheme theme;
     private Button filterButton;
     private Button autoSmeltButton;
     // The Unlink option opened by right-clicking the Ender Upgrade slot; null when closed.
@@ -40,7 +43,8 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     private static final int UNLINK_HEIGHT = 14;
 
     public DeepNullUpgradeScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
-        super(menu, playerInventory, title, imageWidthFor(menu), IMAGE_HEIGHT);
+        super(menu, playerInventory, title, imageWidthFor(menu), menu.getLayout().height(1));
+        this.theme = ThemeSwitch.themeFor(menu.getLayout());
         this.integratedEnergyGui = menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade();
         this.backgroundTexture = integratedEnergyGui ? ENERGY_BACKGROUND_TEXTURE : BACKGROUND_TEXTURE;
         this.inventoryLabelX = integratedEnergyGui ? ENERGY_LABEL_X : 7;
@@ -60,12 +64,12 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
 
         filterButton = addRenderableWidget(Button.builder(Component.translatable("dn.configure_filter.desc"), button ->
                         ClientPacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.FILTER.ordinal())))
-                .bounds(leftPos + 55, topPos - 20, 146, 18)
+                .bounds(leftPos + 55, topPos - 20, headerButtonWidth(), 18)
                 .build());
 
         autoSmeltButton = addRenderableWidget(Button.builder(Component.translatable("dn.configure_auto_smelt.desc"), button ->
                         ClientPacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.AUTO_SMELT_FILTER.ordinal())))
-                .bounds(leftPos + 55, topPos - 20, 146, 18)
+                .bounds(leftPos + 55, topPos - 20, headerButtonWidth(), 18)
                 .build());
 
         layoutConfigButtons();
@@ -79,11 +83,21 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
 
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
-        TitleBarDecoration.coverForTitle(graphics, backgroundTexture, leftPos, topPos,
-                integratedEnergyGui ? TitleBarDecoration.WIDE_X : TitleBarDecoration.STANDARD_X, titleLabelX,
-                font.width(ClientUiText.upgradeScreenTitle(menu.getDankInventory().isFluidOnly())));
-        renderEnergyFill(graphics);
+        if (theme.isLegacy()) {
+            graphics.blit(RenderPipelines.GUI_TEXTURED, backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+            TitleBarDecoration.coverForTitle(graphics, backgroundTexture, leftPos, topPos,
+                    integratedEnergyGui ? TitleBarDecoration.WIDE_X : TitleBarDecoration.STANDARD_X, titleLabelX,
+                    font.width(ClientUiText.upgradeScreenTitle(menu.getDankInventory().isFluidOnly())));
+            renderEnergyFill(graphics);
+        } else {
+            theme.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
+            for (Slot slot : menu.slots) {
+                theme.slot(graphics, leftPos + slot.x, topPos + slot.y);
+            }
+            if (integratedEnergyGui) {
+                ThemedParts.energyColumn(graphics, theme, menu, energyWellBounds());
+            }
+        }
 
         for (int visibleIndex = 0; visibleIndex < menu.getUpgradeSlotCount(); visibleIndex++) {
             Slot upgradeSlot = menu.slots.get(menu.getUpgradeSlotStartIndex() + visibleIndex);
@@ -107,7 +121,13 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        graphics.text(font, ClientUiText.upgradeScreenTitle(menu.getDankInventory().isFluidOnly()), titleLabelX, titleLabelY, 0xFFFFFFFF, false);
+        graphics.text(font, ClientUiText.upgradeScreenTitle(menu.getDankInventory().isFluidOnly()), titleLabelX, titleLabelY, theme.titleColor(), false);
+    }
+
+    private Rect2i energyWellBounds() {
+        int top = topPos + menu.getLayout().storageY() - 1;
+        int bottom = topPos + menu.getLayout().hotbarY(1) + 17;
+        return new Rect2i(leftPos + 8, top, 18, bottom - top);
     }
 
     @Override
@@ -238,21 +258,22 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         autoSmeltButton.active = hasAutoSmelt;
 
         if (hasFilter && hasAutoSmelt) {
+            int half = (headerButtonWidth() - 4) / 2;
             filterButton.setPosition(leftPos + 55, topPos - 20);
-            filterButton.setWidth(71);
-            autoSmeltButton.setPosition(leftPos + 130, topPos - 20);
-            autoSmeltButton.setWidth(71);
+            filterButton.setWidth(half);
+            autoSmeltButton.setPosition(leftPos + 59 + half, topPos - 20);
+            autoSmeltButton.setWidth(half);
             return;
         }
 
         if (hasFilter) {
             filterButton.setPosition(leftPos + 55, topPos - 20);
-            filterButton.setWidth(146);
+            filterButton.setWidth(headerButtonWidth());
         }
 
         if (hasAutoSmelt) {
             autoSmeltButton.setPosition(leftPos + 55, topPos - 20);
-            autoSmeltButton.setWidth(146);
+            autoSmeltButton.setWidth(headerButtonWidth());
         }
     }
 
@@ -297,7 +318,12 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         }
         int x = leftPos;
         int y = topPos;
-        if (mouseX < x || mouseX >= x + ENERGY_TOOLTIP_WIDTH || mouseY < y || mouseY >= y + imageHeight) {
+        if (!theme.isLegacy()) {
+            Rect2i well = energyWellBounds();
+            if (!isWithin(mouseX, mouseY, well.getX(), well.getY(), well.getWidth(), well.getHeight())) {
+                return;
+            }
+        } else if (mouseX < x || mouseX >= x + ENERGY_TOOLTIP_WIDTH || mouseY < y || mouseY >= y + imageHeight) {
             return;
         }
         graphics.setComponentTooltipForNextFrame(
@@ -316,6 +342,11 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     }
 
     private static int imageWidthFor(DeepNullMenu menu) {
-        return menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade() ? ENERGY_IMAGE_WIDTH : BASE_IMAGE_WIDTH;
+        return menu.getLayout().width(menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade());
+    }
+
+    /** Width of the buttons above the screen beside Back: the legacy width, or the panel's width in the vanilla themes. */
+    private int headerButtonWidth() {
+        return ThemeSwitch.themeFor(menu.getLayout()).isLegacy() ? 146 : imageWidth - 56;
     }
 }

@@ -314,9 +314,20 @@ public final class DeepNullConfig {
         return clientUiTheme;
     }
 
-    /** The theme screens are drawn with. 4.3.0 draws LEGACY whatever is chosen. */
+    /** The theme screens are drawn with. */
     public static UiTheme getRenderedUiTheme() {
-        return UiTheme.LEGACY;
+        return clientUiTheme;
+    }
+
+    /** Saves a new theme choice to the client config. It applies to screens opened after this call. */
+    public static void setUiTheme(UiTheme theme) {
+        clientUiTheme = theme;
+        try {
+            CLIENT_UI_THEME.set(theme);
+            CLIENT_UI_THEME.save();
+        } catch (RuntimeException ignored) {
+            // The client config is not loaded (tests, dedicated server); the in-memory choice still applies.
+        }
     }
 
     public static void onReload(ModConfigEvent.Reloading event) {

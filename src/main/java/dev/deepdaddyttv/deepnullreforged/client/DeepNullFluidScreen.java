@@ -22,6 +22,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import dev.deepdaddyttv.deepnullreforged.client.render.StoredFluidVisual;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.util.ARGB;
@@ -40,6 +41,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+
+import dev.deepdaddyttv.deepnullreforged.client.theme.NullTheme;
+import dev.deepdaddyttv.deepnullreforged.client.theme.ThemeSwitch;
+import dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts;
 
 public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> implements StorageActionResultListener {
     private static final List<NullShortcutController.Action> SHORTCUT_ACTIONS = List.of(
@@ -85,6 +90,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     private static final Map<Identifier, List<Rect2i>> TANK_WINDOW_CACHE = new ConcurrentHashMap<>();
 
     private final Identifier backgroundTexture;
+    private final NullTheme theme;
     private final Identifier tankOverlayTexture;
     private final List<Rect2i> tankWindows;
     private final TankHitboxes tankHitboxes;
@@ -105,14 +111,17 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     private TankContents pendingClearContents = TankContents.EMPTY;
 
     public DeepNullFluidScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
-        super(menu, playerInventory, title, BASE_IMAGE_WIDTH, imageHeightFor(menu));
-        this.inventoryLabelX = 7;
-        this.inventoryLabelY = this.imageHeight - 103;
+        super(menu, playerInventory, title, menu.getLayout().width(false), imageHeightFor(menu));
+        this.theme = ThemeSwitch.themeFor(menu.getLayout());
+        this.inventoryLabelX = theme.isLegacy() ? 7 : menu.getLayout().storageX() - 1;
+        this.inventoryLabelY = this.imageHeight - (theme.isLegacy() ? 103 : 94);
         this.titleLabelX = 7;
         this.titleLabelY = 6;
         this.backgroundTexture = DeepNullReforged.id("textures/gui/dampnullscreen" + menu.getTier().ordinalId() + ".png");
         this.tankOverlayTexture = DeepNullReforged.id("textures/gui/dampnullscreen" + menu.getTier().ordinalId() + "_tank.png");
-        this.tankWindows = resolveTankWindows(backgroundTexture, menu.getStorageSlotCount());
+        this.tankWindows = theme.isLegacy()
+                ? resolveTankWindows(backgroundTexture, menu.getStorageSlotCount())
+                : themedTankWindows(menu);
         this.tankHitboxes = new TankHitboxes(tankWindows);
         for (int i = 0; i < tankWindows.size(); i++) {
             var slot = menu.getSlot(i);
@@ -138,19 +147,42 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
 
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
-        TitleBarDecoration.coverForTitle(graphics, backgroundTexture, leftPos, topPos, TitleBarDecoration.STANDARD_X,
-                titleLabelX, Math.min(font.width(title), titleRoom()));
+        if (theme.isLegacy()) {
+            graphics.blit(RenderPipelines.GUI_TEXTURED, backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+            TitleBarDecoration.coverForTitle(graphics, backgroundTexture, leftPos, topPos, TitleBarDecoration.STANDARD_X,
+                    titleLabelX, Math.min(font.width(title), titleRoom()));
+        } else {
+            renderSideButtons(graphics);
+            theme.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
+            for (int index = menu.getStorageSlotCount(); index < menu.slots.size(); index++) {
+                Slot slot = menu.slots.get(index);
+                theme.slot(graphics, leftPos + slot.x, topPos + slot.y);
+            }
+            for (int tank = 0; tank < tankWindows.size(); tank++) {
+                Rect2i bounds = tankBounds(tank);
+                theme.blit(graphics, "tank_back", bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight());
+            }
+        }
         renderSelectedTank(graphics);
         renderTankContents(graphics);
         renderTankActionContents(graphics);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, tankOverlayTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        if (theme.isLegacy()) {
+            graphics.blit(RenderPipelines.GUI_TEXTURED, tankOverlayTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        } else {
+            for (int tank = 0; tank < tankWindows.size(); tank++) {
+                Rect2i bounds = tankBounds(tank);
+                theme.blit(graphics, "tank_gauge", bounds.getX(), bounds.getY() + 1, bounds.getWidth(), bounds.getHeight() - 2);
+                theme.blit(graphics, "tank_glass", bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight());
+            }
+        }
         hoveredTankIndex = getTankIndexAt(mouseX, mouseY);
         if (hoveredTankIndex >= 0) {
             Rect2i bounds = tankBounds(hoveredTankIndex);
             graphics.fill(bounds.getX(), bounds.getY(), bounds.getX() + bounds.getWidth(), bounds.getY() + bounds.getHeight(), 0x40FFFFFF);
         }
-        renderSideButtons(graphics);
+        if (theme.isLegacy()) {
+            renderSideButtons(graphics);
+        }
 
         super.extractContents(graphics, mouseX, mouseY, partialTick);
 
@@ -195,7 +227,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        InfoPanelScroll.fittedText(graphics, font, title, titleLabelX, titleLabelY, titleRoom(), 0xFFFFFFFF);
+        InfoPanelScroll.fittedText(graphics, font, title, titleLabelX, titleLabelY, titleRoom(), theme.titleColor());
     }
 
     private int titleRoom() {
@@ -241,7 +273,11 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         if (pendingClearTank >= 0 && tankIndex != pendingClearTank) {
             clearPendingClear();
         }
-        if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), topPos + 38, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), themeButtonY(), theme.railWidth(), theme.railHeight())) {
+            ThemeSwitch.cycle(menu);
+            return true;
+        }
+        if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), topPos + 38, theme.railWidth(), theme.railHeight())) {
             cancelAllPendingActions();
             infoPanelOpen = !infoPanelOpen;
             infoScroll.reset();
@@ -250,19 +286,19 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             }
             return true;
         }
-        if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), topPos + 59, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), topPos + 59, theme.railWidth(), theme.railHeight())) {
             cancelAllPendingActions();
             toggleTransferOutputMode();
             return true;
         }
-        if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), topPos + 80, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        if (ClientModEvents.isPrimaryGuiButton(event.button()) && isWithin(event.x(), event.y(), infoButtonX(), topPos + 80, theme.railWidth(), theme.railHeight())) {
             cancelAllPendingActions();
             ClientPacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.UPGRADES.ordinal()));
             return true;
         }
         if (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR)
                 && ClientModEvents.isPrimaryGuiButton(event.button())
-                && isWithin(event.x(), event.y(), infoButtonX(), topPos + 101, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+                && isWithin(event.x(), event.y(), infoButtonX(), topPos + 101, theme.railWidth(), theme.railHeight())) {
             cancelAllPendingActions();
             stonePanelOpen = !stonePanelOpen;
             if (stonePanelOpen) {
@@ -642,10 +678,12 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     private Rect2i visibleFillWindow(Rect2i tankWindow) {
-        int x = tankWindow.getX() + TANK_FILL_INSET_X;
-        int y = tankWindow.getY() + TANK_FILL_INSET_Y;
-        int width = Math.max(1, tankWindow.getWidth() - (TANK_FILL_INSET_X * 2));
-        int height = Math.max(1, tankWindow.getHeight() - (TANK_FILL_INSET_Y * 2));
+        int insetX = theme.isLegacy() ? TANK_FILL_INSET_X : 1;
+        int insetY = theme.isLegacy() ? TANK_FILL_INSET_Y : 1;
+        int x = tankWindow.getX() + insetX;
+        int y = tankWindow.getY() + insetY;
+        int width = Math.max(1, tankWindow.getWidth() - (insetX * 2));
+        int height = Math.max(1, tankWindow.getHeight() - (insetY * 2));
         return new Rect2i(x, y, width, height);
     }
 
@@ -711,6 +749,19 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     private void renderSideButtons(GuiGraphicsExtractor graphics) {
+        if (!theme.isLegacy()) {
+            int x = infoButtonX();
+            theme.railTab(graphics, x, topPos + 38, NullTheme.RailGlyph.INFO);
+            theme.railTab(graphics, x, topPos + 59, menu.getDankInventory().getTransferOutputMode().isLocked()
+                    ? NullTheme.RailGlyph.LOCK_ON : NullTheme.RailGlyph.LOCK_OFF);
+            theme.railTab(graphics, x, topPos + 80, NullTheme.RailGlyph.UPGRADE);
+            if (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR)) {
+                theme.railTab(graphics, x, topPos + 101, NullTheme.RailGlyph.STONE_GENERATOR);
+            }
+            ThemeSwitch.renderButton(graphics, theme, x, themeButtonY());
+            return;
+        }
+        ThemeSwitch.renderButton(graphics, theme, infoButtonX(), themeButtonY());
         graphics.blit(RenderPipelines.GUI_TEXTURED, INFO_BUTTON_TEXTURE, infoButtonX(), topPos + 38, TAB_BUTTON_U, INFO_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
         graphics.blit(
                 RenderPipelines.GUI_TEXTURED,
@@ -731,14 +782,16 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     private void renderSideButtonTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        if (isWithin(mouseX, mouseY, infoButtonX(), topPos + 38, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        if (isWithin(mouseX, mouseY, infoButtonX(), themeButtonY(), theme.railWidth(), theme.railHeight())) {
+            graphics.setTooltipForNextFrame(font, ThemeSwitch.tooltip(theme), mouseX, mouseY);
+        } else if (isWithin(mouseX, mouseY, infoButtonX(), topPos + 38, theme.railWidth(), theme.railHeight())) {
             graphics.setTooltipForNextFrame(font, Component.translatable("dn.info.desc"), mouseX, mouseY);
-        } else if (isWithin(mouseX, mouseY, infoButtonX(), topPos + 59, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        } else if (isWithin(mouseX, mouseY, infoButtonX(), topPos + 59, theme.railWidth(), theme.railHeight())) {
             graphics.setTooltipForNextFrame(font, transferLockLabel(), mouseX, mouseY);
-        } else if (isWithin(mouseX, mouseY, infoButtonX(), topPos + 80, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+        } else if (isWithin(mouseX, mouseY, infoButtonX(), topPos + 80, theme.railWidth(), theme.railHeight())) {
             graphics.setTooltipForNextFrame(font, Component.translatable("dn.upgrades_screen.desc"), mouseX, mouseY);
         } else if (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR)
-                && isWithin(mouseX, mouseY, infoButtonX(), topPos + 101, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)) {
+                && isWithin(mouseX, mouseY, infoButtonX(), topPos + 101, theme.railWidth(), theme.railHeight())) {
             graphics.setTooltipForNextFrame(font, Component.translatable("upgrade.stone_generator_upgrade.installed"), mouseX, mouseY);
         }
     }
@@ -759,8 +812,8 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         int panelWidth = area.getWidth();
         int panelY = topPos + 4;
         int tankIndex = getContextTankIndex();
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, panelWidth, INFO_TAB_HEIGHT, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
-        InfoPanelScroll.fittedText(graphics, font, infoPanelTitle(), panelX + 14, panelY + 12, panelWidth - 22, 0xFFFFFFFF);
+        ThemedParts.sidePanel(graphics, theme, INFO_TAB_TEXTURE, panelX, panelY, panelWidth);
+        InfoPanelScroll.fittedText(graphics, font, infoPanelTitle(), panelX + 14, panelY + 12, panelWidth - 22, theme.titleColor());
         infoTextScale = InfoPanelScroll.textScale(panelWidth, minecraft.getWindow().getGuiScale());
         try {
             infoScroll.draw(graphics, tankIndex, panelX + INFO_PANEL_PADDING, panelY + 30, panelX + panelWidth - INFO_PANEL_PADDING,
@@ -781,20 +834,20 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
                 : StoredChemical.EMPTY;
 
         if (fluidStack.isEmpty() && chemicalStack.isEmpty()) {
-            lineY = drawWrapped(graphics, Component.translatable("dn.fluid_hover_for_details.desc"), textX, lineY, textWidth, 0xFFC9D0DB);
+            lineY = drawWrapped(graphics, Component.translatable("dn.fluid_hover_for_details.desc"), textX, lineY, textWidth, theme.text(0xFFC9D0DB));
             lineY += 4;
-            lineY = drawWrapped(graphics, Component.translatable("dn.left_click_select_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            lineY = drawWrapped(graphics, Component.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-            return drawWrapped(graphics, Component.translatable(chemicalTransferHintKey()), textX, lineY, textWidth, 0xFF99A5B5);
+            lineY = drawWrapped(graphics, Component.translatable("dn.left_click_select_tank.desc"), textX, lineY, textWidth, theme.text(0xFF99A5B5));
+            lineY = drawWrapped(graphics, Component.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, theme.text(0xFF99A5B5));
+            return drawWrapped(graphics, Component.translatable(chemicalTransferHintKey()), textX, lineY, textWidth, theme.text(0xFF99A5B5));
         }
 
-        lineY = drawWrapped(graphics, fluidStack.isEmpty() ? chemicalStack.getHoverName() : fluidStack.getHoverName(), textX, lineY, textWidth, 0xFFFFFFFF);
+        lineY = drawWrapped(graphics, fluidStack.isEmpty() ? chemicalStack.getHoverName() : fluidStack.getHoverName(), textX, lineY, textWidth, theme.text(0xFFFFFFFF));
         lineY += 4;
-        lineY = drawWrapped(graphics, Component.translatable("dn.amount.desc").append(": ").append(Component.literal(fluidAmountText(fluidStack, chemicalStack))), textX, lineY, textWidth, 0xFFE8EDF5);
-        lineY = drawWrapped(graphics, Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText())), textX, lineY, textWidth, 0xFFE8EDF5);
+        lineY = drawWrapped(graphics, Component.translatable("dn.amount.desc").append(": ").append(Component.literal(fluidAmountText(fluidStack, chemicalStack))), textX, lineY, textWidth, theme.text(0xFFE8EDF5));
+        lineY = drawWrapped(graphics, Component.translatable("dn.capacity.desc").append(": ").append(Component.literal(fluidCapacityText())), textX, lineY, textWidth, theme.text(0xFFE8EDF5));
         lineY += 4;
-        lineY = drawWrapped(graphics, Component.translatable("dn.left_click_select_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
-        return drawWrapped(graphics, Component.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, 0xFF99A5B5);
+        lineY = drawWrapped(graphics, Component.translatable("dn.left_click_select_tank.desc"), textX, lineY, textWidth, theme.text(0xFF99A5B5));
+        return drawWrapped(graphics, Component.translatable("dn.shift_click_clear_tank.desc"), textX, lineY, textWidth, theme.text(0xFF99A5B5));
     }
 
     private void renderStoneGeneratorPanel(GuiGraphicsExtractor graphics) {
@@ -803,9 +856,9 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         int textX = panelX + 14;
         int lineY = panelY + 12;
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_U, INFO_TAB_V, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, 256, 256);
-        graphics.text(font, Component.translatable("upgrade.stone_generator_upgrade.installed"), textX, lineY, 0xFFFFFFFF, false);
-        graphics.text(font, Component.translatable("dn.stone_generator_select.desc"), textX, panelY + STONE_PANEL_LABEL_Y, 0xFFC9D0DB, false);
+        ThemedParts.sidePanel(graphics, theme, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_WIDTH);
+        graphics.text(font, Component.translatable("upgrade.stone_generator_upgrade.installed"), textX, lineY, theme.titleColor(), false);
+        graphics.text(font, Component.translatable("dn.stone_generator_select.desc"), textX, panelY + STONE_PANEL_LABEL_Y, theme.text(0xFFC9D0DB), false);
 
         StoneGeneratorVariant selected = menu.getStoneGeneratorVariant();
         int startX = textX;
@@ -821,7 +874,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         }
 
         int detailY = startY + 54;
-        drawWrapped(graphics, Component.translatable("dn.stone_generator_rate.desc", menu.getDankInventory().getStoneGenerationRate()), textX, detailY, INFO_PANEL_WIDTH - 24, 0xFFE8EDF5);
+        drawWrapped(graphics, Component.translatable("dn.stone_generator_rate.desc", menu.getDankInventory().getStoneGenerationRate()), textX, detailY, INFO_PANEL_WIDTH - 24, theme.text(0xFFE8EDF5));
     }
 
     private Component infoPanelTitle() {
@@ -854,27 +907,55 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     private int infoButtonX() {
-        return leftPos + imageWidth - 1;
+        return theme.railX(leftPos, imageWidth);
+    }
+
+    /** How far the rail reaches past the panel's right edge. */
+    private int railReach() {
+        return theme.isLegacy() ? TAB_BUTTON_WIDTH : infoButtonX() + theme.railWidth() + 1 - leftPos - imageWidth;
+    }
+
+    private int themeButtonY() {
+        return topPos + (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR) ? 122 : 101);
     }
 
     private int infoPanelX() {
-        int rightSide = leftPos + imageWidth + TAB_BUTTON_WIDTH + 4;
+        int rightSide = leftPos + imageWidth + railReach() + 4;
         if (rightSide + INFO_TAB_WIDTH <= width - 4) {
             return rightSide;
         }
-        return Math.max(4, leftPos - INFO_TAB_WIDTH - TAB_BUTTON_WIDTH - 4);
+        return Math.max(4, leftPos - INFO_TAB_WIDTH - railReach() - 4);
     }
 
     /** The column of side tabs on the screen's right edge. */
     public Rect2i getSideTabArea() {
-        return new Rect2i(infoButtonX(), topPos + 38, TAB_BUTTON_WIDTH, 101 + TAB_BUTTON_HEIGHT - 38);
+        return new Rect2i(infoButtonX(), topPos + 38, theme.railWidth(), themeButtonY() + theme.railHeight() - (topPos + 38));
+    }
+
+    /**
+     * Tank rectangles for the vanilla themes: 18 px wide columns touching like slots, filling the same height as an
+     * item grid of the tier's rows. Up to nine tanks make one row; more are split into equal rows.
+     */
+    private static List<Rect2i> themedTankWindows(DeepNullMenu menu) {
+        var layout = menu.getLayout();
+        int count = menu.getStorageSlotCount();
+        int tankRows = Math.max(1, (count + 8) / 9);
+        int areaHeight = layout.pitch() * menu.getTier().rows();
+        int tankHeight = areaHeight / tankRows;
+        ArrayList<Rect2i> windows = new ArrayList<>(count);
+        for (int tank = 0; tank < count; tank++) {
+            int x = layout.storageX() - 1 + (tank % 9) * layout.pitch();
+            int y = layout.storageY() - 1 + (tank / 9) * tankHeight;
+            windows.add(new Rect2i(x, y, layout.pitch(), tankHeight));
+        }
+        return List.copyOf(windows);
     }
 
     public Rect2i getInfoPanelArea() {
         if (!infoPanelOpen && !stonePanelOpen) {
             return null;
         }
-        if (infoPanelOpen) return InfoPanelScroll.bounds(width, leftPos, imageWidth, topPos + 4, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, TAB_BUTTON_WIDTH);
+        if (infoPanelOpen) return InfoPanelScroll.bounds(width, leftPos, imageWidth, topPos + 4, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, railReach());
         return new Rect2i(infoPanelX(), topPos + 4, INFO_TAB_WIDTH, INFO_TAB_HEIGHT);
     }
 
@@ -1124,7 +1205,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     private static int imageHeightFor(DeepNullMenu menu) {
-        return 141 + Math.max(0, menu.getTier().rows() - 1) * 21;
+        return menu.getLayout().height(menu.getTier().rows());
     }
 
     private boolean isShiftDown() {

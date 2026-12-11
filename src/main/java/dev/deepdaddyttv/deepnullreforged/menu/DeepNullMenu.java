@@ -44,9 +44,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class DeepNullMenu extends AbstractContainerMenu {
-    private static final int SLOT_SPACING = 21;
-    private static final int TOP_PADDING = 19;
-    private static final int LEFT_PADDING = 9;
 
     public enum SourceType {
         ITEM,
@@ -63,6 +60,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
 
     private final SourceType sourceType;
     private final ViewMode viewMode;
+    private final NullLayout layout;
     private final DeepNullTier tier;
     private final DeepNullInventory dankInventory;
     private final int inventorySlot;
@@ -139,7 +137,8 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 buffer.readBlockPos(),
                 buffer.readVarInt(),
                 buffer.readVarInt(),
-                buffer.readBoolean(), ItemStack.OPTIONAL_STREAM_CODEC.decode(buffer)
+                buffer.readBoolean(), ItemStack.OPTIONAL_STREAM_CODEC.decode(buffer),
+                NullLayout.client()
         );
     }
 
@@ -156,7 +155,26 @@ public class DeepNullMenu extends AbstractContainerMenu {
             int syncedEnergyStored,
             boolean syncedChargingEnabled, ItemStack expectedItem
     ) {
+        this(containerId, playerInventory, sourceType, viewMode, tier, inventory, inventorySlot, dockPos, syncedUpgradeMask,
+                syncedEnergyStored, syncedChargingEnabled, expectedItem, NullLayout.LEGACY);
+    }
+
+    private DeepNullMenu(
+            int containerId,
+            Inventory playerInventory,
+            SourceType sourceType,
+            ViewMode viewMode,
+            DeepNullTier tier,
+            @Nullable DeepNullInventory inventory,
+            int inventorySlot,
+            @Nullable BlockPos dockPos,
+            int syncedUpgradeMask,
+            int syncedEnergyStored,
+            boolean syncedChargingEnabled, ItemStack expectedItem,
+            NullLayout layout
+    ) {
         super(ModMenus.DEEP_NULL_MENU.get(), containerId);
+        this.layout = layout;
         this.sourceType = sourceType;
         this.viewMode = viewMode;
         this.tier = tier;
@@ -1045,9 +1063,9 @@ public class DeepNullMenu extends AbstractContainerMenu {
             int row = slotIndex / 9;
             int column = slotIndex % 9;
             if (isFluidStorageView()) {
-                addSlot(new FluidStorageSlot(fluidSlotContainer, slotIndex, leftPadding + column * SLOT_SPACING, topPadding + row * SLOT_SPACING));
+                addSlot(new FluidStorageSlot(fluidSlotContainer, slotIndex, leftPadding + column * layout.pitch(), topPadding + row * layout.pitch()));
             } else {
-                addSlot(new StorageSlot(dankInventory, slotIndex, leftPadding + column * SLOT_SPACING, topPadding + row * SLOT_SPACING));
+                addSlot(new StorageSlot(dankInventory, slotIndex, leftPadding + column * layout.pitch(), topPadding + row * layout.pitch()));
             }
         }
         return slotCount;
@@ -1060,7 +1078,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
         int leftPadding = storageLeftPadding();
         for (int visibleIndex = 0; visibleIndex < visibleUpgradeTypes.size(); visibleIndex++) {
             DeepNullUpgradeType type = visibleUpgradeTypes.get(visibleIndex);
-            addSlot(new UpgradeSlot(dankInventory, type, leftPadding + visibleIndex * SLOT_SPACING, TOP_PADDING));
+            addSlot(new UpgradeSlot(dankInventory, type, leftPadding + visibleIndex * layout.pitch(), layout.storageY()));
         }
         return visibleUpgradeTypes.size();
     }
@@ -1071,13 +1089,13 @@ public class DeepNullMenu extends AbstractContainerMenu {
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
                 int index = column + row * 9 + 9;
-                addSlot(createPlayerSlot(playerInventory, index, leftPadding + column * SLOT_SPACING, startY + row * SLOT_SPACING));
+                addSlot(createPlayerSlot(playerInventory, index, leftPadding + column * layout.pitch(), startY + row * layout.pitch()));
             }
         }
 
         int hotbarY = hotbarY(rows);
         for (int column = 0; column < 9; column++) {
-            addSlot(createPlayerSlot(playerInventory, column, leftPadding + column * SLOT_SPACING, hotbarY));
+            addSlot(createPlayerSlot(playerInventory, column, leftPadding + column * layout.pitch(), hotbarY));
         }
     }
 
@@ -1131,23 +1149,28 @@ public class DeepNullMenu extends AbstractContainerMenu {
     }
 
     private int storageLeftPadding() {
-        return usesIntegratedEnergyLayout() ? 59 : LEFT_PADDING;
+        return layout.storageX(usesIntegratedEnergyLayout());
     }
 
     private int storageTopPadding() {
-        return TOP_PADDING;
+        return layout.storageY();
     }
 
     private int playerInventoryLeftPadding() {
-        return usesIntegratedEnergyLayout() ? 59 : LEFT_PADDING;
+        return layout.storageX(usesIntegratedEnergyLayout());
     }
 
     private int playerInventoryStartY(int rows) {
-        return 28 + rows * SLOT_SPACING;
+        return layout.inventoryY(rows);
     }
 
     private int hotbarY(int rows) {
-        return 95 + rows * SLOT_SPACING;
+        return layout.hotbarY(rows);
+    }
+
+    /** Where this menu's slots sit; the screen draws its background to match. */
+    public NullLayout getLayout() {
+        return layout;
     }
 
     private int firstEmptyFilterSlot() {

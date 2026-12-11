@@ -21,6 +21,9 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
+import dev.deepdaddyttv.deepnullreforged.client.theme.NullTheme;
+import net.minecraft.world.inventory.Slot;
+
 public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMenu> {
     private static final Identifier CRAFT_TEXTURE = DeepNullReforged.id("textures/gui/null_workbench_crafting_gui.png");
     private static final Identifier SYNC_TEXTURE = DeepNullReforged.id("textures/gui/null_workbench_sync_gui.png");
@@ -99,6 +102,18 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     private static final int SYNC_RESTORE_BUTTON_WIDTH = 64;
     private static final int SYNC_RESTORE_BUTTON_HEIGHT = 20;
 
+    /** The craft tab's branch lines, as {x, y, width, height} in screen space, matching the legacy art. */
+    private static final int[][] CRAFT_LINES = {
+            {61, 94, 4, 21}, {82, 94, 4, 21}, {103, 94, 4, 21}, {124, 94, 4, 21},
+            {61, 115, 130, 4}, {187, 100, 4, 15}, {185, 96, 8, 4}, {187, 93, 4, 3}};
+    private static final int SYNC_ARROW_X = 103;
+    private static final int SYNC_ARROW_Y = 60;
+    private static final int STYLE_ARROW_X = 123;
+    private static final int STYLE_ARROW_Y = 29;
+    private static final int ARROW_BOX_WIDTH = 46;
+    private static final int ARROW_BOX_HEIGHT = 23;
+
+    private final NullTheme theme = NullTheme.current();
     private WorkbenchTab activeTab = WorkbenchTab.CRAFT;
     private StyleTarget selectedStyleTarget = StyleTarget.FRAME;
     private Button backupButton;
@@ -128,15 +143,15 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         frameColorBox.setMaxLength(7);
         frameColorBox.setFilter(value -> value.isEmpty() || value.matches("#?[0-9a-fA-F]{0,6}"));
         frameColorBox.setBordered(false);
-        frameColorBox.setTextColor(0xFFFFFFFF);
-        frameColorBox.setTextColorUneditable(0xFFFFFFFF);
+        frameColorBox.setTextColor(theme.text(0xFFFFFFFF));
+        frameColorBox.setTextColorUneditable(theme.text(0xFFFFFFFF));
 
         glassColorBox = addRenderableWidget(new EditBox(font, leftPos + STYLE_GLASS_BOX_X + 1, topPos + STYLE_GLASS_BOX_Y + 1, STYLE_BOX_WIDTH, STYLE_BOX_HEIGHT, Component.translatable("container.deepnullreforged.null_workbench.glass_color")));
         glassColorBox.setMaxLength(7);
         glassColorBox.setFilter(value -> value.isEmpty() || value.matches("#?[0-9a-fA-F]{0,6}"));
         glassColorBox.setBordered(false);
-        glassColorBox.setTextColor(0xFFFFFFFF);
-        glassColorBox.setTextColorUneditable(0xFFFFFFFF);
+        glassColorBox.setTextColor(theme.text(0xFFFFFFFF));
+        glassColorBox.setTextColorUneditable(theme.text(0xFFFFFFFF));
 
         backupButton = addRenderableWidget(Button.builder(Component.translatable("container.deepnullreforged.null_workbench.backup"), button -> {
             if (minecraft != null && minecraft.gameMode != null) {
@@ -172,19 +187,30 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
 
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        renderTabs(graphics);
-
-        Identifier background = switch (activeTab) {
-            case CRAFT -> CRAFT_TEXTURE;
-            case SYNC -> SYNC_TEXTURE;
-            case STYLE -> STYLE_TEXTURE;
-        };
-        graphics.blit(RenderPipelines.GUI_TEXTURED, background, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        if (theme.isLegacy()) {
+            renderTabs(graphics);
+            Identifier background = switch (activeTab) {
+                case CRAFT -> CRAFT_TEXTURE;
+                case SYNC -> SYNC_TEXTURE;
+                case STYLE -> STYLE_TEXTURE;
+            };
+            graphics.blit(RenderPipelines.GUI_TEXTURED, background, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        } else {
+            renderThemedBackground(graphics);
+        }
 
         if (activeTab == WorkbenchTab.CRAFT) {
-            renderCraftProgress(graphics);
+            if (theme.isLegacy()) {
+                renderCraftProgress(graphics);
+            } else {
+                renderThemedCraftLines(graphics);
+            }
         } else if (activeTab == WorkbenchTab.SYNC) {
-            renderSyncProgress(graphics);
+            if (theme.isLegacy()) {
+                renderSyncProgress(graphics);
+            } else {
+                renderThemedArrow(graphics, SYNC_ARROW_X, SYNC_ARROW_Y, menu.getSyncProgress() / (float) Math.max(1, menu.getSyncDuration()));
+            }
             renderLargeSlotItem(graphics, menu.getNullStack(), leftPos + NULL_SLOT_X, topPos + NULL_SLOT_Y);
             renderLargeSlotItem(graphics, menu.getSynchronizerStack(), leftPos + SYNC_SLOT_X, topPos + SYNC_SLOT_Y);
             renderLargeSlotFrame(graphics, leftPos + PREVIEW_LEFT_X, topPos + PREVIEW_LEFT_Y);
@@ -215,9 +241,20 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        graphics.text(font, title, titleLabelX, titleLabelY, 0xFFFFFFFF, false);
+        graphics.text(font, title, titleLabelX, titleLabelY, theme.titleColor(), false);
         if (activeTab != WorkbenchTab.STYLE) {
-            graphics.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFFFFFFFF, false);
+            graphics.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, theme.titleColor(), false);
+        }
+        if (!theme.isLegacy()) {
+            renderThemedTabLabels(graphics);
+            if (activeTab == WorkbenchTab.STYLE) {
+                graphics.text(font, "Style", STYLE_PICKER_X, STYLE_PICKER_Y - 10, theme.mutedColor(), false);
+                graphics.text(font, "S/V", STYLE_HUE_X + STYLE_HUE_WIDTH - font.width("S/V"), STYLE_PICKER_Y - 10, theme.mutedColor(), false);
+                graphics.text(font, "Frame", STYLE_FRAME_BOX_X - 1, STYLE_FRAME_BOX_Y - 12, theme.mutedColor(), false);
+                graphics.text(font, "Glass", STYLE_GLASS_BOX_X - 1, STYLE_GLASS_BOX_Y - 12, theme.mutedColor(), false);
+                drawCentered(graphics, "Apply", styleButtonBounds(true));
+                drawCentered(graphics, "Reset", styleButtonBounds(false));
+            }
         }
     }
 
@@ -326,6 +363,126 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         draggingStylePicker = false;
         draggingHueStrip = false;
         return super.mouseReleased(event);
+    }
+
+    // ---- vanilla themes: the same layout drawn from theme sprites ----
+
+    private void renderThemedBackground(GuiGraphicsExtractor graphics) {
+        for (int index = 0; index < 3; index++) {
+            if (index != activeTab.ordinal()) {
+                theme.blit(graphics, "panel", tabX(index), tabY(), TAB_WIDTH, TAB_HEIGHT + 4, 0xFFB8B8B8);
+            }
+        }
+        theme.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
+        // The active tab is drawn over the panel's top edge so the two read as one piece.
+        theme.panel(graphics, tabX(activeTab.ordinal()), tabY(), TAB_WIDTH, TAB_HEIGHT + 4);
+        graphics.fill(tabX(activeTab.ordinal()) + 3, topPos, tabX(activeTab.ordinal()) + TAB_WIDTH - 3, topPos + 4, panelFillColor());
+        for (Slot slot : menu.slots) {
+            if (slot.isActive() && slot.x > -100) {
+                theme.slot(graphics, leftPos + slot.x, topPos + slot.y);
+            }
+        }
+        switch (activeTab) {
+            case CRAFT -> {
+            }
+            case SYNC -> {
+                largeSlotWell(graphics, NULL_SLOT_X, NULL_SLOT_Y);
+                largeSlotWell(graphics, SYNC_SLOT_X, SYNC_SLOT_Y);
+                largeSlotWell(graphics, PREVIEW_LEFT_X, PREVIEW_LEFT_Y);
+                largeSlotWell(graphics, PREVIEW_RIGHT_X, PREVIEW_RIGHT_Y);
+            }
+            case STYLE -> {
+                largeSlotWell(graphics, STYLE_NULL_SLOT_X, STYLE_NULL_SLOT_Y);
+                largeSlotWell(graphics, STYLE_MODIFIER_SLOT_X, STYLE_MODIFIER_SLOT_Y);
+                largeSlotWell(graphics, STYLE_OUTPUT_PREVIEW_X, STYLE_OUTPUT_PREVIEW_Y);
+                renderThemedArrow(graphics, STYLE_ARROW_X, STYLE_ARROW_Y, 0.0F);
+                int px = leftPos + STYLE_PICKER_X;
+                int py = topPos + STYLE_PICKER_Y;
+                graphics.fill(px - 1, py - 1, px + STYLE_PICKER_SIZE + 1, py + STYLE_PICKER_SIZE + 1, 0xFFFFFFFF);
+                graphics.fill(px, py, px + STYLE_PICKER_SIZE, py + STYLE_PICKER_SIZE, 0xFF000000);
+                renderHueStrip(graphics);
+                theme.well(graphics, leftPos + STYLE_FRAME_BOX_X - 2, topPos + STYLE_FRAME_BOX_Y - 2, STYLE_BOX_WIDTH + 4, STYLE_BOX_HEIGHT + 3);
+                theme.well(graphics, leftPos + STYLE_GLASS_BOX_X - 2, topPos + STYLE_GLASS_BOX_Y - 2, STYLE_BOX_WIDTH + 4, STYLE_BOX_HEIGHT + 3);
+                boolean enabled = hasStyledNull();
+                for (boolean apply : new boolean[]{true, false}) {
+                    int[] b = styleButtonBounds(apply);
+                    theme.button(graphics, leftPos + b[0], topPos + b[1], b[2], b[3], false, enabled);
+                }
+            }
+        }
+    }
+
+    private int panelFillColor() {
+        return theme.isDark() ? 0xFF4F4F4F : 0xFFC6C6C6;
+    }
+
+    /** Apply / Reset as {x, y, width, height} relative to the panel, the same area that takes the click. */
+    private int[] styleButtonBounds(boolean apply) {
+        return apply
+                ? new int[]{STYLE_APPLY_BUTTON_X - STYLE_CLICK_PADDING, STYLE_APPLY_BUTTON_Y - STYLE_CLICK_PADDING,
+                STYLE_APPLY_BUTTON_WIDTH + STYLE_CLICK_PADDING * 2, STYLE_APPLY_BUTTON_HEIGHT + STYLE_CLICK_PADDING * 2}
+                : new int[]{STYLE_RESET_BUTTON_X - STYLE_CLICK_PADDING, STYLE_RESET_BUTTON_Y - STYLE_CLICK_PADDING,
+                STYLE_RESET_BUTTON_WIDTH + STYLE_CLICK_PADDING * 2, STYLE_RESET_BUTTON_HEIGHT + STYLE_CLICK_PADDING * 2};
+    }
+
+    private void drawCentered(GuiGraphicsExtractor graphics, String text, int[] bounds) {
+        int color = hasStyledNull() ? 0xFFFFFFFF : 0xFFA0A0A0;
+        graphics.text(font, text, bounds[0] + (bounds[2] - font.width(text)) / 2, bounds[1] + (bounds[3] - 8) / 2, color, true);
+    }
+
+    private void renderThemedTabLabels(GuiGraphicsExtractor graphics) {
+        String[] keys = {"craft", "sync", "style"};
+        for (int index = 0; index < 3; index++) {
+            Component label = Component.translatable("container.deepnullreforged.null_workbench." + keys[index]);
+            int x = tabX(index) - leftPos + (TAB_WIDTH - font.width(label)) / 2;
+            int y = tabY() - topPos + 4;
+            graphics.text(font, label, x, y, index == activeTab.ordinal() ? theme.titleColor() : theme.mutedColor(), false);
+        }
+    }
+
+    private void largeSlotWell(GuiGraphicsExtractor graphics, int x, int y) {
+        theme.blit(graphics, "slot_large", leftPos + x + LARGE_SLOT_HITBOX_X_OFFSET, topPos + y + LARGE_SLOT_HITBOX_Y_OFFSET, SLOT_SIZE, SLOT_SIZE);
+    }
+
+    private void renderThemedCraftLines(GuiGraphicsExtractor graphics) {
+        int base = theme.isDark() ? 0xFF2A2A2A : 0xFF555555;
+        int done = theme.isDark() ? 0xFFAAAAAA : 0xFFFFFFFF;
+        int filled = Math.round(CRAFT_PROGRESS_WIDTH * (menu.getCraftProgress() / (float) Math.max(1, menu.getCraftDuration())));
+        int doneRight = CRAFT_PROGRESS_X + filled;
+        for (int[] line : CRAFT_LINES) {
+            int x = leftPos + line[0];
+            int y = topPos + line[1];
+            graphics.fill(x, y, x + line[2], y + line[3], base);
+            int right = Math.min(line[0] + line[2], doneRight);
+            if (filled > 0 && right > line[0]) {
+                graphics.fill(x, y, leftPos + right, y + line[3], done);
+            }
+        }
+    }
+
+    private void renderThemedArrow(GuiGraphicsExtractor graphics, int boxX, int boxY, float progress) {
+        int x = leftPos + boxX + (ARROW_BOX_WIDTH - 22) / 2;
+        int y = topPos + boxY + (ARROW_BOX_HEIGHT - 15) / 2;
+        // The arrow fills from the left as the job runs: the waiting part is drawn dimmed, the done part at full strength.
+        int filled = Math.round(22 * Math.min(1.0F, Math.max(0.0F, progress)));
+        theme.blit(graphics, "arrow", x, y, 22, 15, filled > 0 ? 0xFF8C8C8C : 0xFFFFFFFF);
+        if (filled > 0) {
+            graphics.enableScissor(x, y, x + filled, y + 15);
+            theme.blit(graphics, "arrow", x, y, 22, 15);
+            graphics.disableScissor();
+        }
+    }
+
+    private void renderHueStrip(GuiGraphicsExtractor graphics) {
+        int x = leftPos + STYLE_HUE_X;
+        int y = topPos + STYLE_HUE_Y;
+        int[] stops = {0xFFFF0000, 0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF, 0xFF0000FF, 0xFFFF00FF, 0xFFFF0000};
+        graphics.fill(x - 1, y - 1, x + STYLE_HUE_WIDTH + 1, y + STYLE_HUE_HEIGHT + 1, 0xFFFFFFFF);
+        for (int segment = 0; segment < 6; segment++) {
+            int top = y + segment * STYLE_HUE_HEIGHT / 6;
+            int bottom = y + (segment + 1) * STYLE_HUE_HEIGHT / 6;
+            graphics.fillGradient(x, top, x + STYLE_HUE_WIDTH, bottom, stops[segment], stops[segment + 1]);
+        }
     }
 
     private void renderTabs(GuiGraphicsExtractor graphics) {
