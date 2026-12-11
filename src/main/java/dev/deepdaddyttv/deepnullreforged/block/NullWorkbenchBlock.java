@@ -133,6 +133,9 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
                         ItemStack stack = workbench.getItemHandler().getStackInSlot(slot);
                         if (!stack.isEmpty()) Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack.copy());
                     }
+                    for (ItemStack queued : workbench.takeQueuedOutput()) {
+                        Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), queued.copy());
+                    }
                 }
             }
             BlockPos mainPos = resolveMainPos(state, pos);
