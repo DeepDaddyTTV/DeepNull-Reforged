@@ -115,6 +115,58 @@ public final class MekanismRegressionGameTests {
         helper.succeed();
     }
 
+    /** In game: crouch-right-click a Mekanism chemical tank with an empty DampNull fills its selected tank. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void crouch_click_on_a_mekanism_chemical_tank_fills_an_empty_dampnull(GameTestHelper helper) {
+        if (!ModList.get().isLoaded("mekanism")) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 2.0D, 4.5D)));
+        var floorRel = new net.minecraft.core.BlockPos(2, 0, 2);
+        helper.setBlock(floorRel, net.minecraft.world.level.block.Blocks.STONE);
+        helper.setBlock(floorRel.above(), net.minecraft.world.level.block.Blocks.AIR);
+        helper.setBlock(floorRel.above(2), net.minecraft.world.level.block.Blocks.AIR);
+        var floor = helper.absolutePos(floorRel);
+        helper.setBlock(floorRel.above(), net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mekanism", "ultimate_chemical_tank")));
+        var tankPos = floor.above();
+        var handler = level.getCapability(mekanism.common.capabilities.Capabilities.CHEMICAL.block(), tankPos, null);
+        helper.assertTrue(handler != null, "The chemical tank is placed, found " + level.getBlockState(tankPos));
+        var hydrogen = new mekanism.api.chemical.ChemicalStack(mekanism.common.registries.MekanismChemicals.HYDROGEN, 64_000L);
+        StringBuilder sides = new StringBuilder();
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+            var sided = level.getCapability(mekanism.common.capabilities.Capabilities.CHEMICAL.block(), tankPos, side);
+            if (sided != null && sided.insertChemical(hydrogen, mekanism.api.Action.SIMULATE).getAmount() < hydrogen.getAmount()) {
+                sided.insertChemical(hydrogen, mekanism.api.Action.EXECUTE);
+                sides.append(side).append(' ');
+                break;
+            }
+        }
+        if (level.getBlockEntity(tankPos) instanceof mekanism.common.tile.TileEntityChemicalTank tile) {
+            if (tile.getChemicalTank().isEmpty()) {
+                tile.getChemicalTank().setStack(hydrogen.copy());
+            }
+            helper.assertValueEqual(tile.getChemicalTank().getStack().getAmount(), 64_000L, "The tank holds 64,000 mB of hydrogen (filled via " + sides + ")");
+        }
+
+        var dampNull = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.GOLD).backingStack();
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.inventory.UpgradeInstall.tryInstall(dampNull,
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.GAS), level.registryAccess(), false), "Chemical Upgrade installed");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, dampNull);
+        player.setShiftKeyDown(true);
+        var result = player.gameMode.useItemOn(player, level, dampNull, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(tankPos).add(0, 0, 0.5D), net.minecraft.core.Direction.SOUTH, tankPos, false));
+        player.setShiftKeyDown(false);
+        var after = new DeepNullInventory(DeepNullTier.GOLD, player.getMainHandItem(), level.registryAccess(), null);
+        helper.assertTrue(after.getChemicalInSlot(0).amount() > 0,
+                "The empty DampNull's selected tank fills with hydrogen (result " + result + ", selected " + after.getSelectedSlot() + ")");
+        helper.succeed();
+    }
+
     private static final class ReflectiveChemicalHandler implements InvocationHandler {
         private final List<Object> contents;
         private final long capacity;
