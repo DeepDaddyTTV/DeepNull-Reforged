@@ -23,7 +23,7 @@ public final class DeepNullClientPayloadHandler {
         if (minecraft.player == null || minecraft.player.containerMenu.containerId != payload.containerId()) {
             return;
         }
-        if (minecraft.screen instanceof StorageActionResultListener listener) {
+        if (minecraft.gui.screen() instanceof StorageActionResultListener listener) {
             listener.deepNullReforged$handleStorageActionResult(payload);
         }
     }
@@ -41,7 +41,7 @@ public final class DeepNullClientPayloadHandler {
         if (minecraft.player == null || minecraft.player.containerMenu.containerId != payload.containerId()) {
             return;
         }
-        if (minecraft.screen instanceof ExtractionEditResultListener listener) {
+        if (minecraft.gui.screen() instanceof ExtractionEditResultListener listener) {
             listener.deepNullReforged$handleExtractionEditResult(payload);
         }
     }

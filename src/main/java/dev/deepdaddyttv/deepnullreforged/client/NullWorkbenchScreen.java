@@ -103,8 +103,8 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     private StyleTarget selectedStyleTarget = StyleTarget.FRAME;
     private Button backupButton;
     private Button restoreButton;
-    private EditBox frameColorBox;
-    private EditBox glassColorBox;
+    private FilteredEditBox frameColorBox;
+    private FilteredEditBox glassColorBox;
     private boolean draggingStylePicker;
     private boolean draggingHueStrip;
     private ItemStack styleSourceSnapshot = ItemStack.EMPTY;
@@ -124,14 +124,14 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         // so move it down as far as the window allows.
         topPos = Math.max(topPos, Math.min(TAB_Y_OFFSET, height - imageHeight));
 
-        frameColorBox = addRenderableWidget(new EditBox(font, leftPos + STYLE_FRAME_BOX_X + 1, topPos + STYLE_FRAME_BOX_Y + 1, STYLE_BOX_WIDTH, STYLE_BOX_HEIGHT, Component.translatable("container.deepnullreforged.null_workbench.frame_color")));
+        frameColorBox = addRenderableWidget(new FilteredEditBox(font, leftPos + STYLE_FRAME_BOX_X + 1, topPos + STYLE_FRAME_BOX_Y + 1, STYLE_BOX_WIDTH, STYLE_BOX_HEIGHT, Component.translatable("container.deepnullreforged.null_workbench.frame_color")));
         frameColorBox.setMaxLength(7);
         frameColorBox.setFilter(value -> value.isEmpty() || value.matches("#?[0-9a-fA-F]{0,6}"));
         frameColorBox.setBordered(false);
         frameColorBox.setTextColor(0xFFFFFFFF);
         frameColorBox.setTextColorUneditable(0xFFFFFFFF);
 
-        glassColorBox = addRenderableWidget(new EditBox(font, leftPos + STYLE_GLASS_BOX_X + 1, topPos + STYLE_GLASS_BOX_Y + 1, STYLE_BOX_WIDTH, STYLE_BOX_HEIGHT, Component.translatable("container.deepnullreforged.null_workbench.glass_color")));
+        glassColorBox = addRenderableWidget(new FilteredEditBox(font, leftPos + STYLE_GLASS_BOX_X + 1, topPos + STYLE_GLASS_BOX_Y + 1, STYLE_BOX_WIDTH, STYLE_BOX_HEIGHT, Component.translatable("container.deepnullreforged.null_workbench.glass_color")));
         glassColorBox.setMaxLength(7);
         glassColorBox.setFilter(value -> value.isEmpty() || value.matches("#?[0-9a-fA-F]{0,6}"));
         glassColorBox.setBordered(false);

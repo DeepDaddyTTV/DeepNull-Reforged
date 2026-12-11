@@ -71,7 +71,7 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
         super.containerTick();
         boolean shouldUseIntegrated = menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade();
         if (shouldUseIntegrated != integratedEnergyGui) {
-            Minecraft.getInstance().setScreen(new DeepNullFilterScreen(menu, playerInventory, title));
+            Minecraft.getInstance().gui.setScreen(new DeepNullFilterScreen(menu, playerInventory, title));
             return;
         }
         if (isAutoSmeltView() ? !menu.hasUpgrade(DeepNullUpgradeType.AUTO_SMELTING) : !menu.hasUpgrade(DeepNullUpgradeType.FILTER)) {
