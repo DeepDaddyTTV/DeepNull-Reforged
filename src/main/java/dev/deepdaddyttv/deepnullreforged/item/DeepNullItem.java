@@ -234,7 +234,7 @@ public class DeepNullItem extends Item {
         } else if (!ItemStack.isSameItemSameComponents(selectedStack, workingCopy)) {
             inventory.extractItem(selectedSlot, 1, false);
             if (!workingCopy.isEmpty()) {
-                player.getInventory().placeItemBackInInventory(workingCopy);
+                player.getInventory().placeItemBackInInventory(workingCopy, net.minecraft.util.Prediction.SERVER_ONLY);
             }
         }
         return result;
@@ -585,7 +585,7 @@ public class DeepNullItem extends Item {
         if (!resultStack.isEmpty()) {
             ItemStack remainder = inventory.insertIntoFirstAvailableSlot(resultStack, false);
             if (!remainder.isEmpty()) {
-                player.getInventory().placeItemBackInInventory(remainder);
+                player.getInventory().placeItemBackInInventory(remainder, net.minecraft.util.Prediction.SERVER_ONLY);
             }
         }
     }

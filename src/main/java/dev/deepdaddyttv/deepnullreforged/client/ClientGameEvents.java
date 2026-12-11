@@ -40,7 +40,6 @@ public final class ClientGameEvents {
     }
 
     private static void onClientTick(Minecraft minecraft) {
-        FullscreenTransition.tick(minecraft);
         Player player = minecraft.player;
         if (player == null) {
             DeepNullHudState.clear();
@@ -218,7 +217,7 @@ public final class ClientGameEvents {
                 || !ClientModEvents.isTertiaryGuiButton(button)) return false;
         double x = mc.mouseHandler.getScaledXPos(mc.getWindow());
         double y = mc.mouseHandler.getScaledYPos(mc.getWindow());
-        return action == org.lwjgl.glfw.GLFW.GLFW_PRESS
+        return action == com.mojang.blaze3d.platform.InputConstants.PRESS
                 ? screen.captureTertiaryClick(x, y) : screen.releaseTertiaryClick();
     }
 

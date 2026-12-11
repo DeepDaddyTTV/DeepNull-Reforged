@@ -275,7 +275,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             return;
         }
         if (player != null) {
-            player.getInventory().placeItemBackInInventory(stack);
+            player.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
         } else {
             net.minecraft.world.Containers.dropItemStack(level, worldPosition.getX() + 0.5D, worldPosition.getY() + 1.0D,
                     worldPosition.getZ() + 0.5D, stack);

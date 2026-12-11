@@ -506,7 +506,7 @@ public final class CraftingTransferRegressionGameTests implements CustomTestMeth
             ItemStack stack = menu.getCraftSlots().getItem(i).copy();
             snapshot.add(stack);
             if (!stack.isEmpty()) {
-                player.getInventory().placeItemBackInInventory(stack.copy());
+                player.getInventory().placeItemBackInInventory(stack.copy(), net.minecraft.util.Prediction.SERVER_ONLY);
                 menu.getCraftSlots().setItem(i, ItemStack.EMPTY);
             }
         }
@@ -542,7 +542,7 @@ public final class CraftingTransferRegressionGameTests implements CustomTestMeth
             ItemStack stack = grid.getItem(i).copy();
             snapshot.add(stack);
             if (!stack.isEmpty()) {
-                player.getInventory().placeItemBackInInventory(stack.copy());
+                player.getInventory().placeItemBackInInventory(stack.copy(), net.minecraft.util.Prediction.SERVER_ONLY);
                 grid.setItem(i, ItemStack.EMPTY);
             }
         }

@@ -1006,7 +1006,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 ItemStack dropped = slot.remove(button == 0 ? 1 : slot.getItem().getMaxStackSize());
                 if (!dropped.isEmpty()) {
                     slot.onTake(player, dropped);
-                    player.drop(dropped, true);
+                    player.drop(dropped, true, net.minecraft.util.Prediction.SERVER_ONLY);
                     broadcastChanges();
                 }
             }
@@ -1117,7 +1117,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
             return;
         }
 
-        player.drop(thrown, true);
+        player.drop(thrown, true, net.minecraft.util.Prediction.SERVER_ONLY);
         player.handleCreativeModeItemDrop(thrown);
         slot.setChanged();
         broadcastChanges();
@@ -1260,7 +1260,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
     private record FluidDeposit(ItemStack remaining, ItemStack overflow) {
         void returnOverflow(Player player) {
             if (!overflow.isEmpty() && !player.getInventory().add(overflow) && !player.level().isClientSide()) {
-                player.drop(overflow, false);
+                player.drop(overflow, false, net.minecraft.util.Prediction.SERVER_ONLY);
             }
         }
     }

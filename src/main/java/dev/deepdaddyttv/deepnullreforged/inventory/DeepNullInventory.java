@@ -3539,7 +3539,7 @@ public class DeepNullInventory extends ItemStackHandler {
             }
             if (player != null) {
                 if (!player.getInventory().add(stack)) {
-                    player.drop(stack, false);
+                    player.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY);
                 }
             } else if (dock != null && dock.getLevel() != null) {
                 ItemEntity entity = new ItemEntity(dock.getLevel(), dock.getBlockPos().getX() + 0.5D,

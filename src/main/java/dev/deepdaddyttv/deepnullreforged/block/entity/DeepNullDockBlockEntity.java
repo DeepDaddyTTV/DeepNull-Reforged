@@ -180,12 +180,15 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     static void restoreComponentsInPlace(ItemStack target, ItemStack snapshot) {
         net.minecraft.core.component.DataComponentPatch wanted = snapshot.getComponentsPatch();
         java.util.Set<net.minecraft.core.component.DataComponentType<?>> wantedTypes = new java.util.HashSet<>();
-        for (var entry : wanted.entrySet()) {
-            wantedTypes.add(entry.getKey());
-        }
+        // 26.3 dropped DataComponentPatch#entrySet; split() lists the set and removed types instead.
+        net.minecraft.core.component.DataComponentPatch.SplitResult wantedSplit = wanted.split();
+        wantedTypes.addAll(wantedSplit.added().keySet());
+        wantedTypes.addAll(wantedSplit.removed());
         net.minecraft.core.component.DataComponentMap prototype = target.getPrototype();
-        for (var entry : target.getComponentsPatch().entrySet()) {
-            net.minecraft.core.component.DataComponentType type = entry.getKey();
+        net.minecraft.core.component.DataComponentPatch.SplitResult targetSplit = target.getComponentsPatch().split();
+        java.util.Set<net.minecraft.core.component.DataComponentType<?>> targetTypes = new java.util.HashSet<>(targetSplit.added().keySet());
+        targetTypes.addAll(targetSplit.removed());
+        for (net.minecraft.core.component.DataComponentType type : targetTypes) {
             if (wantedTypes.contains(type)) {
                 continue;
             }

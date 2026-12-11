@@ -68,7 +68,7 @@ public final class DeepNullDockRenderer implements BlockEntityRenderer<DeepNullD
         poseStack.mulPose(facingPose(state.facing));
         poseStack.translate(0.0D, -0.02D, 0.0D);
         // Turns around the dock's own axis, like a globe.
-        poseStack.mulPose(Axis.YP.rotationDegrees(state.rotation));
+        poseStack.rotate(Axis.YP.rotationDegrees(state.rotation));
         poseStack.scale(0.5F, 0.5F, 0.5F);
         state.item.submit(poseStack, submitNodeCollector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
         poseStack.popPose();

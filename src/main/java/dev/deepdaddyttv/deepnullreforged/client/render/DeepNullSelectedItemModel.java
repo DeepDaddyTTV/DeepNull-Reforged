@@ -192,9 +192,9 @@ public final class DeepNullSelectedItemModel implements ItemModel {
             float scale
     ) {
         poseStack.translate(translateX, translateY, translateZ);
-        poseStack.mulPose(Axis.XP.rotationDegrees(rotationX));
-        poseStack.mulPose(Axis.YP.rotationDegrees(rotationY));
-        poseStack.mulPose(Axis.ZP.rotationDegrees(rotationZ));
+        poseStack.rotate(Axis.XP.rotationDegrees(rotationX));
+        poseStack.rotate(Axis.YP.rotationDegrees(rotationY));
+        poseStack.rotate(Axis.ZP.rotationDegrees(rotationZ));
         poseStack.scale(scale, scale, scale);
         poseStack.translate(-0.5F, -0.5F, -0.5F);
     }
@@ -260,7 +260,7 @@ public final class DeepNullSelectedItemModel implements ItemModel {
         Axis rotationAxis = customRendered
                 ? Axis.of(new Vector3f(1.0F, Math.max(rotation, 1.0F), 1.0F))
                 : Axis.of(new Vector3f(1.0F, 1.0F, 1.0F));
-        poseStack.mulPose(rotationAxis.rotationDegrees(rotation));
+        poseStack.rotate(rotationAxis.rotationDegrees(rotation));
 
         if (blockLike) {
             poseStack.translate(-0.5D, -0.5D, -0.5D);
@@ -275,7 +275,7 @@ public final class DeepNullSelectedItemModel implements ItemModel {
     }
 
     private static void applyContainedFluidSpin(PoseStack poseStack, float rotation) {
-        poseStack.mulPose(Axis.YP.rotationDegrees(rotation));
+        poseStack.rotate(Axis.YP.rotationDegrees(rotation));
     }
 
     private static boolean hasSpecialRenderer(ItemStackRenderState.LayerRenderState[] layers, int startLayer, int endLayer) {

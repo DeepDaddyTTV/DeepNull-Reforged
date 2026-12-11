@@ -481,7 +481,7 @@ public final class DeepNullCraftingTransferSupport {
 
             ItemStack remaining = returnStackToDeepNulls(player, extracted, preferredInventorySlots);
             if (!remaining.isEmpty()) {
-                player.getInventory().placeItemBackInInventory(remaining);
+                player.getInventory().placeItemBackInInventory(remaining, net.minecraft.util.Prediction.SERVER_ONLY);
             }
             changed = true;
         }
@@ -503,7 +503,7 @@ public final class DeepNullCraftingTransferSupport {
 
         ItemStack remaining = returnStackToDeepNulls(player, stack, preferredInventorySlots);
         if (!remaining.isEmpty()) {
-            player.getInventory().placeItemBackInInventory(remaining);
+            player.getInventory().placeItemBackInInventory(remaining, net.minecraft.util.Prediction.SERVER_ONLY);
         }
     }
 
