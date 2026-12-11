@@ -1784,6 +1784,28 @@ public final class DeepNullRegressionGameTests {
         });
     }
 
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    public static void hopper_drains_a_docked_null_into_a_chest_without_losing_items(GameTestHelper helper) {
+        BlockPos chestPos = new BlockPos(1, 1, 1);
+        BlockPos hopperPos = new BlockPos(1, 2, 1);
+        BlockPos dockPos = new BlockPos(1, 3, 1);
+        helper.setBlock(chestPos, Blocks.CHEST);
+        helper.setBlock(hopperPos, Blocks.HOPPER);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 19));
+
+        helper.runAfterDelay(300, () -> {
+            var chest = (net.minecraft.world.Container) helper.getBlockEntity(chestPos);
+            var hopper = (net.minecraft.world.Container) helper.getBlockEntity(hopperPos);
+            helper.assertValueEqual(chest.countItem(Items.COBBLESTONE), 18, "The chest gets all but the kept cobblestone");
+            helper.assertValueEqual(hopper.countItem(Items.COBBLESTONE), 0, "The hopper passed everything on");
+            helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 1, "Keep 1 leaves one in the dock");
+            helper.succeed();
+        });
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void upgrade_slot_mapping_matches_visible_placeholder_order(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
