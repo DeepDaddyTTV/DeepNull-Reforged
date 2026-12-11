@@ -4,6 +4,7 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.client.DeepNullFluidScreen;
 import dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen;
+import dev.deepdaddyttv.deepnullreforged.client.NullWorkbenchScreen;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoneGeneratorVariant;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
@@ -114,6 +115,18 @@ public final class DeepNullJeiPlugin implements IModPlugin {
                 return area == null
                         ? List.of(screen.getShortcutRailArea(), screen.getSideTabArea())
                         : List.of(area, screen.getShortcutRailArea(), screen.getSideTabArea());
+            }
+        });
+        // Hovering the Craft tab's progress bar offers JEI's "Show Recipes", like a furnace arrow.
+        registration.addGuiContainerHandler(NullWorkbenchScreen.class, new mezz.jei.api.gui.handlers.IGuiContainerHandler<>() {
+            @Override
+            public java.util.Collection<mezz.jei.api.gui.handlers.IGuiClickableArea> getGuiClickableAreas(NullWorkbenchScreen screen, double guiMouseX, double guiMouseY) {
+                if (!screen.isCraftTabOpen()) {
+                    return List.of();
+                }
+                Rect2i bar = NullWorkbenchScreen.craftProgressArea();
+                return List.of(mezz.jei.api.gui.handlers.IGuiClickableArea.createBasic(
+                        bar.getX(), bar.getY(), bar.getWidth(), bar.getHeight(), NullWorkbenchRecipeCategory.RECIPE_TYPE));
             }
         });
     }

@@ -7,6 +7,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
 import dev.deepdaddyttv.deepnullreforged.network.NullWorkbenchPayloads;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -284,6 +285,15 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
             }
         }
         return null;
+    }
+
+    /** The Craft tab's progress bar, relative to the screen's corner; JEI shows recipes when it is clicked. */
+    public static Rect2i craftProgressArea() {
+        return new Rect2i(CRAFT_PROGRESS_X, CRAFT_PROGRESS_Y, CRAFT_PROGRESS_WIDTH, CRAFT_PROGRESS_HEIGHT);
+    }
+
+    public boolean isCraftTabOpen() {
+        return activeTab == WorkbenchTab.CRAFT;
     }
 
     @Override
