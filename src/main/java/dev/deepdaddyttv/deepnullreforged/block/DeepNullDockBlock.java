@@ -46,7 +46,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.common.ItemAbility;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.FluidInstance;
 import dev.deepdaddyttv.deepnullreforged.capability.legacy.FluidUtil;
 import dev.deepdaddyttv.deepnullreforged.capability.legacy.IFluidHandlerItem;
 import org.jetbrains.annotations.Nullable;
@@ -275,7 +275,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
                 : FluidUtil.getFluidContained(working).orElseGet(() -> firstFluidIn(itemHandler));
         boolean rawBucket = false;
         if (contained.isEmpty() && working.getItem() instanceof BucketItem bucketItem && bucketItem.content != Fluids.EMPTY) {
-            contained = new FluidStack(bucketItem.content, FluidType.BUCKET_VOLUME);
+            contained = new FluidStack(bucketItem.content, FluidInstance.BUCKET_VOLUME);
             rawBucket = true;
         }
 
@@ -317,7 +317,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
 
         DeepNullFluidHandler sourceHandler = new DeepNullFluidHandler(inventory, ItemStack.EMPTY, sourceSlot);
         FluidStack selectedFluid = inventory.getFluidInSlot(sourceSlot);
-        FluidStack transferred = FluidUtil.tryFluidTransfer(itemHandler, sourceHandler, Math.min(selectedFluid.getAmount(), FluidType.BUCKET_VOLUME), !simulate);
+        FluidStack transferred = FluidUtil.tryFluidTransfer(itemHandler, sourceHandler, Math.min(selectedFluid.getAmount(), FluidInstance.BUCKET_VOLUME), !simulate);
         if (transferred.isEmpty()) {
             return null;
         }

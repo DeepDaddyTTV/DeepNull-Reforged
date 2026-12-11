@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.FluidInstance;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -37,12 +37,12 @@ public final class BucketPickupFluidHandler implements IFluidHandler {
     @Override
     public FluidStack getFluidInTank(int tank) {
         FluidState state = level.getFluidState(pos);
-        return state.isSource() ? new FluidStack(state.getType(), FluidType.BUCKET_VOLUME) : FluidStack.EMPTY;
+        return state.isSource() ? new FluidStack(state.getType(), FluidInstance.BUCKET_VOLUME) : FluidStack.EMPTY;
     }
 
     @Override
     public int getTankCapacity(int tank) {
-        return FluidType.BUCKET_VOLUME;
+        return FluidInstance.BUCKET_VOLUME;
     }
 
     @Override
@@ -67,7 +67,7 @@ public final class BucketPickupFluidHandler implements IFluidHandler {
     @Override
     public FluidStack drain(int maxDrain, FluidAction action) {
         FluidStack available = getFluidInTank(0);
-        if (available.isEmpty() || maxDrain < FluidType.BUCKET_VOLUME) {
+        if (available.isEmpty() || maxDrain < FluidInstance.BUCKET_VOLUME) {
             return FluidStack.EMPTY;
         }
         if (action.simulate()) {
@@ -75,7 +75,7 @@ public final class BucketPickupFluidHandler implements IFluidHandler {
         }
         ItemStack picked = pickup.pickupBlock(player, level, pos, level.getBlockState(pos));
         if (picked.getItem() instanceof BucketItem bucket && bucket.content != Fluids.EMPTY) {
-            return new FluidStack(bucket.content, FluidType.BUCKET_VOLUME);
+            return new FluidStack(bucket.content, FluidInstance.BUCKET_VOLUME);
         }
         return FluidStack.EMPTY;
     }

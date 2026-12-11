@@ -7,7 +7,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.FluidInstance;
 
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -417,26 +417,26 @@ public final class Ae2RegressionGameTests {
         Method aeFluidKeyOf = aeFluidKeyClass.getMethod("of", FluidStack.class);
 
         DeepNullInventory pushInventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
-        pushInventory.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME * 2), false);
-        pushInventory.fillFluid(new FluidStack(Fluids.LAVA, FluidType.BUCKET_VOLUME), false);
+        pushInventory.fillFluid(new FluidStack(Fluids.WATER, FluidInstance.BUCKET_VOLUME * 2), false);
+        pushInventory.fillFluid(new FluidStack(Fluids.LAVA, FluidInstance.BUCKET_VOLUME), false);
 
         ReflectiveMeStorage pushStorage = new ReflectiveMeStorage(meStorageClass, actionableClass, actionSourceClass);
         Method moveFluidsTo = ae2TransferClass.getMethod("moveFluidsToStorage", DeepNullInventory.class, meStorageClass, actionSourceClass);
         helper.assertTrue((Boolean) moveFluidsTo.invoke(null, pushInventory, pushStorage.proxy(), actionSource), "AE2 fluid push should move stored fluids into ME storage");
-        helper.assertValueEqual(pushStorage.amount(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME))), (long) FluidType.BUCKET_VOLUME * 2, "AE2 storage should receive water");
-        helper.assertValueEqual(pushStorage.amount(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.LAVA, FluidType.BUCKET_VOLUME))), (long) FluidType.BUCKET_VOLUME, "AE2 storage should receive lava");
+        helper.assertValueEqual(pushStorage.amount(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.WATER, FluidInstance.BUCKET_VOLUME))), (long) FluidInstance.BUCKET_VOLUME * 2, "AE2 storage should receive water");
+        helper.assertValueEqual(pushStorage.amount(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.LAVA, FluidInstance.BUCKET_VOLUME))), (long) FluidInstance.BUCKET_VOLUME, "AE2 storage should receive lava");
 
         DeepNullInventory refillInventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
-        refillInventory.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+        refillInventory.fillFluid(new FluidStack(Fluids.WATER, FluidInstance.BUCKET_VOLUME), false);
 
         ReflectiveMeStorage refillStorage = new ReflectiveMeStorage(meStorageClass, actionableClass, actionSourceClass);
-        refillStorage.put(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME)), FluidType.BUCKET_VOLUME * 3L);
-        refillStorage.put(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.LAVA, FluidType.BUCKET_VOLUME)), FluidType.BUCKET_VOLUME * 4L);
+        refillStorage.put(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.WATER, FluidInstance.BUCKET_VOLUME)), FluidInstance.BUCKET_VOLUME * 3L);
+        refillStorage.put(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.LAVA, FluidInstance.BUCKET_VOLUME)), FluidInstance.BUCKET_VOLUME * 4L);
 
         Method moveFluidsFrom = ae2TransferClass.getMethod("moveFluidsFromStorage", DeepNullInventory.class, meStorageClass, actionSourceClass);
         helper.assertTrue((Boolean) moveFluidsFrom.invoke(null, refillInventory, refillStorage.proxy(), actionSource), "AE2 refill should pull matching stored fluids");
-        helper.assertValueEqual(refillInventory.getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME * 4, "Matching stored fluids should be refilled from AE2");
-        helper.assertValueEqual(refillStorage.amount(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.LAVA, FluidType.BUCKET_VOLUME))), FluidType.BUCKET_VOLUME * 4L, "Non-matching AE2 fluids should remain in storage");
+        helper.assertValueEqual(refillInventory.getFluidInSlot(0).getAmount(), FluidInstance.BUCKET_VOLUME * 4, "Matching stored fluids should be refilled from AE2");
+        helper.assertValueEqual(refillStorage.amount(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.LAVA, FluidInstance.BUCKET_VOLUME))), FluidInstance.BUCKET_VOLUME * 4L, "Non-matching AE2 fluids should remain in storage");
         helper.succeed();
     }
 

@@ -4,7 +4,7 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -32,7 +32,7 @@ public final class DeepNullEnergyWidget {
 
         int x = leftPos + X_OFFSET;
         int y = topPos + Y_OFFSET;
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, FRAME_TEXTURE, x, y, 0.0F, 0.0F, FRAME_WIDTH, FRAME_HEIGHT, FRAME_WIDTH, FRAME_HEIGHT);
+        guiGraphics.blit(GuiPipeline.TEXTURED, FRAME_TEXTURE, x, y, 0.0F, 0.0F, FRAME_WIDTH, FRAME_HEIGHT, FRAME_WIDTH, FRAME_HEIGHT);
 
         int capacity = menu.getDisplayedEnergyCapacity();
         int stored = menu.getDisplayedEnergyStored();
@@ -44,7 +44,7 @@ public final class DeepNullEnergyWidget {
         int drawX = x + INNER_X_OFFSET;
         int drawY = y + INNER_Y_OFFSET + (FILL_HEIGHT - fillHeight);
         int sourceY = FILL_HEIGHT - fillHeight;
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, FILL_TEXTURE, drawX, drawY, 0.0F, sourceY, FILL_WIDTH, fillHeight, FILL_WIDTH, FILL_HEIGHT);
+        guiGraphics.blit(GuiPipeline.TEXTURED, FILL_TEXTURE, drawX, drawY, 0.0F, sourceY, FILL_WIDTH, fillHeight, FILL_WIDTH, FILL_HEIGHT);
     }
 
     public static void renderTooltip(GuiGraphicsExtractor guiGraphics, Font font, DeepNullMenu menu, int leftPos, int topPos, int mouseX, int mouseY) {

@@ -49,7 +49,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import dev.deepdaddyttv.deepnullreforged.capability.legacy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.FluidInstance;
 import org.jetbrains.annotations.Nullable;
 import dev.deepdaddyttv.deepnullreforged.capability.legacy.FluidUtil;
 import dev.deepdaddyttv.deepnullreforged.capability.legacy.IFluidHandler;
@@ -911,13 +911,13 @@ public class DeepNullItem extends Item {
         }
 
         DeepNullFluidHandler sourceHandler = new DeepNullFluidHandler(inventory, context.getItemInHand(), selectedSlot);
-        FluidStack placeAmount = selectedFluid.copyWithAmount(Math.min(selectedFluid.getAmount(), FluidType.BUCKET_VOLUME));
+        FluidStack placeAmount = selectedFluid.copyWithAmount(Math.min(selectedFluid.getAmount(), FluidInstance.BUCKET_VOLUME));
         // Place like a vanilla bucket: into the clicked block only when it can hold the fluid (a waterloggable
         // block), otherwise on the clicked face. Trying the clicked block first replaced any block that counts as
         // replaceable, such as tall grass, snow layers or modded fluid blocks, instead of placing next to it.
         BlockState clickedState = level.getBlockState(clickedPos);
         boolean fillsClickedBlock = clickedState.getBlock() instanceof net.minecraft.world.level.block.LiquidBlockContainer container
-                && container.canPlaceLiquid(player, level, clickedPos, clickedState, placeAmount.getFluid());
+                && container.canPlaceLiquid(player, level, clickedPos, clickedState, placeAmount.getFluid().defaultFluidState());
         BlockPos targetPos = fillsClickedBlock ? clickedPos : clickedPos.relative(side);
         if (FluidUtil.tryPlaceFluid(player, level, context.getHand(), targetPos, sourceHandler, placeAmount)) {
             return successForSide(level.isClientSide());
@@ -1053,7 +1053,7 @@ public class DeepNullItem extends Item {
             return null;
         }
 
-        FluidStack available = targetHandler.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.SIMULATE);
+        FluidStack available = targetHandler.drain(FluidInstance.BUCKET_VOLUME, IFluidHandler.FluidAction.SIMULATE);
         if (available.isEmpty()) {
             available = firstFluid(targetHandler);
         }
@@ -1061,7 +1061,7 @@ public class DeepNullItem extends Item {
             return null;
         }
 
-        int transferAmount = Math.min(FluidType.BUCKET_VOLUME, available.getAmount());
+        int transferAmount = Math.min(FluidInstance.BUCKET_VOLUME, available.getAmount());
         int targetSlot = inventory.findFluidInsertSlot(available);
         if (targetSlot < 0) {
             return null;
@@ -1141,11 +1141,7 @@ public class DeepNullItem extends Item {
         }
         FluidStack contained = FluidUtil.getFluidContained(picked).orElse(FluidStack.EMPTY);
         if (contained.isEmpty() && picked.getItem() instanceof net.minecraft.world.item.BucketItem bucket && bucket.content != Fluids.EMPTY) {
-            contained = new FluidStack(bucket.content, FluidType.BUCKET_VOLUME);
-        }
-        if (!contained.isEmpty() && contained.getFluid() instanceof net.minecraft.world.level.material.FlowingFluid flowing
-                && contained.getFluid() != flowing.getSource()) {
-            contained = new FluidStack(flowing.getSource(), contained.getAmount());
+            contained = new FluidStack(bucket.content, FluidInstance.BUCKET_VOLUME);
         }
         return contained;
     }
