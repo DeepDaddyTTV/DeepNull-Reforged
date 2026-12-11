@@ -22,6 +22,7 @@
   - [Docking Station](Docking-Station)
   - [Null Workbench](Null-Workbench)
   - [Synchronizer](Synchronizer)
+  - [Null Controller](Null-Controller)
   - [Filter Item](Filter-Item)
   - [Upgrade Core](Upgrade-Core)
   - [Ender Upgrade Core](Ender-Upgrade-Core)
