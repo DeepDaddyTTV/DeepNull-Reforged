@@ -881,6 +881,30 @@ public final class DeepNullRegressionGameTests {
         });
     }
 
+    // A hopper drains 19 cobblestone from a Keep 1 docked Null into a chest: 18 arrive, 1 stays, nothing is lost.
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 600)
+    public static void hopper_drains_a_docked_null_into_a_chest_without_loss(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 3, 1);
+        BlockPos hopperPos = dockPos.below();
+        BlockPos chestPos = hopperPos.below();
+        helper.setBlock(chestPos, Blocks.CHEST);
+        helper.setBlock(hopperPos, Blocks.HOPPER.defaultBlockState().setValue(net.minecraft.world.level.block.HopperBlock.FACING, net.minecraft.core.Direction.DOWN));
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 19));
+        helper.succeedWhen(() -> {
+            var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(chestPos);
+            var hopper = (net.minecraft.world.level.block.entity.HopperBlockEntity) helper.getBlockEntity(hopperPos);
+            int inChest = chest.countItem(Items.COBBLESTONE);
+            int inHopper = hopper.countItem(Items.COBBLESTONE);
+            int inDock = dock.createInventory().getStackInSlot(0).getCount();
+            DeepNullGameTestSupport.assertValueEqual(helper, inChest + inHopper + inDock, 19,
+                    "No cobblestone is lost (chest " + inChest + ", hopper " + inHopper + ", dock " + inDock + ")");
+            DeepNullGameTestSupport.assertValueEqual(helper, inChest, 18, "The hopper moves everything but the kept 1 into the chest");
+        });
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void dock_fluid_capability_side_queries_share_live_state(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
