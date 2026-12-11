@@ -537,7 +537,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER || keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 stoneworksAmountBox.setFocus(false);
                 syncStoneworksAmountBox();
-                return true;
+                // Enter lets go of the box; Escape also closes the screen (main line).
+                return keyCode != GLFW.GLFW_KEY_ESCAPE || super.keyPressed(keyCode, scanCode, modifiers);
             }
             // The box keeps every other key, so typing never closes the screen or swaps hotbar items.
             stoneworksAmountBox.keyPressed(keyCode, scanCode, modifiers);
@@ -1019,7 +1020,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
 
     private boolean handleStoneworksPanelClick(double mouseX, double mouseY, int button) {
         if (!isWithin(infoPanelBounds(), mouseX, mouseY)) return false;
-        if (button != 0) return true;
+        if (button != 0) {
+            // Any click away from the box lets go of it, so keys work on the screen again.
+            stoneworksAmountBox.setFocus(false);
+            return true;
+        }
         if (isWithin(stoneworksMinusButtonBounds(), mouseX, mouseY)) {
             adjustStoneworksAmount(-stoneworksStep());
             stoneworksAmountBox.setFocus(true);
