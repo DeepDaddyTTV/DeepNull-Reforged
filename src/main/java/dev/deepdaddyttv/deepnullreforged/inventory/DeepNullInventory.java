@@ -325,6 +325,12 @@ public class DeepNullInventory extends ItemStackHandler {
         return new ListTag();
     }
 
+    /** Whether this Null's contents live in an Ender channel or mirror rather than in the stack itself. */
+    public static boolean isEnderLinked(ItemStack stack) {
+        CompoundTag root = getRootTagView(stack);
+        return root != null && isEnderMirrorLinked(root);
+    }
+
     private static boolean isEnderMirrorLinked(CompoundTag root) {
         ItemStack enderUpgrade = peekItemEntry(root.getListOrEmpty(UPGRADES_TAG), DeepNullUpgradeType.ENDER.slot());
         return root.contains(ENDER_CHANNEL_TAG) || (!enderUpgrade.isEmpty() && EnderUpgradeItem.isLinked(enderUpgrade));
