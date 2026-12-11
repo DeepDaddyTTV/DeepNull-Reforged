@@ -466,6 +466,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return customExtractionBox.keyPressed(event) || passTypingKeyToScreen(event);
         }
         if (stoneworksAmountBox != null && stoneworksAmountBox.isFocused()) {
+            if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+                // The amount is saved as it is typed; Enter just lets go of the box.
+                stoneworksAmountBox.setFocused(false);
+                return true;
+            }
             if (stoneworksAmountBox.keyPressed(event)) {
                 return true;
             }
@@ -1321,6 +1326,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             stoneworksAmountBox.setFocused(true);
             return stoneworksAmountBox.mouseClicked(event, false);
         }
+        // A click anywhere else lets go of the box, so keys work on the screen again.
+        stoneworksAmountBox.setFocused(false);
         return false;
     }
 
