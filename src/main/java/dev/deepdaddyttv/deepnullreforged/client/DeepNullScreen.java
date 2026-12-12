@@ -334,6 +334,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     @Override
     protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (clearConfirm.isOpen()) {
+            // The Clear prompt is modal: no slot tooltip is drawn over it.
+            return;
+        }
         if (customExtractionBox != null && customExtractionBox.visible && isWithin(customExtractionPopupBounds(), mouseX, mouseY)) {
             return;
         }
@@ -343,6 +347,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        if (clearConfirm.isOpen()) {
+            return;
+        }
         if (integratedEnergyGui) {
             renderIntegratedCreativeEnergyTooltip(graphics, mouseX, mouseY);
         }
@@ -364,6 +371,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             }
             return true;
         }
+        if (customExtractionBox != null && customExtractionBox.visible && isWithin(customExtractionEditorBounds(), event.x(), event.y())) {
+            // The Extract Limit dialog sits over the slots: every click on it, with any button, stays with it.
+            handleCustomExtractionEditorClick(event);
+            return true;
+        }
         Rect2i popup = getInfoPanelArea();
         NullShortcutController.Action chip = popup != null && isWithin(popup, event.x(), event.y())
                 ? null : shortcutController.handleClick(event.x(), event.y(), event.button(), SHORTCUT_ACTIONS);
@@ -382,12 +394,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return true;
         }
         if (customExtractionBox != null && customExtractionBox.visible) {
-            if (handleCustomExtractionEditorClick(event)) {
-                return true;
-            }
-            if (!isWithin(customExtractionEditorBounds(), event.x(), event.y())) {
-                closeCustomExtractionEditor(true);
-            }
+            closeCustomExtractionEditor(true);
         }
 
         Slot slot = findSlotAt(event.x(), event.y());
@@ -470,6 +477,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return true;
         }
         clearShiftQuickMoveState();
+        if (customExtractionBox != null && customExtractionBox.visible && isWithin(customExtractionEditorBounds(), event.x(), event.y())) {
+            return true;
+        }
         if (ClientModEvents.isTertiaryGuiButton(event.button()) && releaseTertiaryClick()) {
             return true;
         }
