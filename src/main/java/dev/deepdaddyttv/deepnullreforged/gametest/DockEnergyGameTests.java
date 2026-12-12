@@ -23,9 +23,9 @@ public final class DockEnergyGameTests {
     }
 
     /** A plain energy receiver with a fixed capacity. */
-    private static final class Receiver implements IEnergyStorage {
+    private static class Receiver implements IEnergyStorage {
         private final int capacity;
-        private int stored;
+        int stored;
 
         Receiver(int capacity) {
             this.capacity = capacity;
@@ -112,6 +112,39 @@ public final class DockEnergyGameTests {
         int before = dock.createInventory().getEnergyStored();
         helper.assertTrue(energy.extractEnergy(rate, false) > 0, "A machine draws energy");
         helper.assertTrue(dock.createInventory().getEnergyStored() < before, "The energy left the Null");
+        helper.succeed();
+    }
+
+    /** A battery that sends its energy to its neighbours, like a Powah cell, keeps what an Auto-Export dock sends. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void auto_export_dock_takes_no_energy_back_from_a_battery(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        var dock = energyDock(helper, pos, 0);
+        int rate = dock.createInventory().getEnergyTransferRate();
+        dock.createInventory().receiveEnergy(rate, false);
+        dock.setAutoExportEnabled(true);
+        IEnergyStorage dockEnergy = dock.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ENERGY, null).orElse(null);
+        helper.assertTrue(dockEnergy != null, "The dock exposes energy");
+        int start = dock.createInventory().getEnergyStored();
+
+        Receiver battery = new Receiver(Integer.MAX_VALUE) {
+            @Override
+            public int receiveEnergy(int amount, boolean simulate) {
+                int accepted = super.receiveEnergy(amount, simulate);
+                if (!simulate) {
+                    // Like a Powah cell's tick: offer everything it holds to the neighbouring dock.
+                    stored -= dockEnergy.receiveEnergy(stored, false);
+                }
+                return accepted;
+            }
+        };
+        int sent = dock.pushEnergyTo(List.of(battery));
+        helper.assertTrue(sent > 0, "The dock sends energy");
+        DeepNullGameTestSupport.assertValueEqual(helper, battery.stored, sent, "The battery keeps what it was sent");
+        DeepNullGameTestSupport.assertValueEqual(helper, dock.createInventory().getEnergyStored(), start - sent, "Nothing comes back into the Null");
+
+        dock.setAutoExportEnabled(false);
+        helper.assertTrue(dockEnergy.receiveEnergy(10, true) > 0, "With Auto-Export off the dock takes energy in again");
         helper.succeed();
     }
 
