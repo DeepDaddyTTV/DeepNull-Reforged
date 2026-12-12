@@ -297,6 +297,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     @Override
     protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (clearConfirm.isOpen()) {
+            // The Clear prompt is modal: no slot tooltip is drawn over it.
+            return;
+        }
         if (customExtractionBox != null && customExtractionBox.visible && isWithin(customExtractionPopupBounds(), mouseX, mouseY)) {
             return;
         }
@@ -306,6 +310,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        if (clearConfirm.isOpen()) {
+            return;
+        }
         if (integratedEnergyGui) {
             renderIntegratedCreativeEnergyTooltip(graphics, mouseX, mouseY);
         }
