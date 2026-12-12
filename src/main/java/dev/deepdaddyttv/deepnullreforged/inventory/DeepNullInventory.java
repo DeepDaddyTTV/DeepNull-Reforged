@@ -2237,6 +2237,15 @@ public class DeepNullInventory extends ItemStackHandler {
         return insertPreparedIntoFirstAvailableSlot(stack, simulate);
     }
 
+    private boolean hasStoredMatch(ItemStack stack) {
+        for (int slot = 0; slot < getSlots(); slot++) {
+            if (!getStackInSlot(slot).isEmpty() && matchesIncoming(slot, stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public ItemStack insertReturnedCraftingStack(ItemStack stack, boolean simulate) {
         if (fluidOnly || stack.isEmpty() || stack.getItem() instanceof DeepNullItem) {
             return stack;
@@ -2288,6 +2297,11 @@ public class DeepNullInventory extends ItemStackHandler {
         ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, true);
         if (transformedRemainder != null) {
             return transformedRemainder;
+        }
+        // An item that already has a slot stays in it: when that slot is full the overflow is voided
+        // (voidFullItemsOnPickup) or left for the player's inventory, and never starts a second slot.
+        if (hasStoredMatch(stack)) {
+            return insertIntoExistingSlotsOnly(stack, simulate);
         }
         return insertPreparedIntoFirstAvailableSlot(stack, simulate);
     }
