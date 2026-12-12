@@ -121,8 +121,9 @@ public final class MekanismTransferCompat {
                 }
 
                 StoredChemical stored = MekanismCompat.fromGasStack(available);
-                // The matching tank, or the selected tank when it is empty, so an empty chemical tank can be filled.
-                int targetSlot = inventory.findChemicalRefillSlot(stored);
+                // The tank that holds this gas; a new gas goes into the selected tank when it is empty, or else the
+                // first empty tank, so a second gas can be taken in once the first tank is used.
+                int targetSlot = inventory.findChemicalInsertSlot(stored);
                 if (targetSlot < 0) {
                     continue;
                 }
