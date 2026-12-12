@@ -140,6 +140,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "workbench/both halves lead automation to the main half", this::workbenchHalvesResolveMain);
         check(failures, "dampnull pickup/a full tank voids its fluid, never starts a second tank", this::dampNullPickupVoidsFullTank);
         check(failures, "dock/hopper pulls with rolled-back moves lose nothing (19 cobble, Keep 1 -> 18 out, 1 kept)", this::dockHopperRollbackKeepsItems);
+        check(failures, "pickup/with a Filter, a full slot's overflow is voided or carried, never a second slot", this::pickupFilteredOverflowNeverStartsSlot);
         check(failures, "client lookup/DampNull and Shift-transfer storage lookups on a client world count as no storage", this::clientSidedLookup);
         check(failures, "pickup dupe/nearly full Null without voiding gives only the rest, via the real playerTouch", this::pickupNearlyFullNoVoid);
         check(failures, "rei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
@@ -1669,6 +1670,47 @@ public final class OpenIssueRegressions implements ModInitializer {
                 if (stack.getItem() == Items.COBBLESTONE) carried += stack.getCount();
             }
             require(carried == 8, "the inventory got " + carried + " cobblestone instead of the 8 that did not fit");
+        } finally {
+            setConfig("serverVoidFullItemsOnPickup", voiding);
+        }
+    }
+
+    private void pickupFilteredOverflowNeverStartsSlot() {
+        Object voiding = staticField("serverVoidFullItemsOnPickup");
+        try {
+            for (boolean voidOn : new boolean[]{false, true}) {
+                setConfig("serverVoidFullItemsOnPickup", voidOn);
+                Player player = player();
+                Level world = mock(Level.class);
+                player.level = world;
+                net.minecraft.world.item.crafting.RecipeManager recipes = mock(net.minecraft.world.item.crafting.RecipeManager.class);
+                when(world.getRecipeManager()).thenReturn(recipes);
+                when(recipes.getRecipeFor(any(), any(), eq(world))).thenReturn(java.util.Optional.empty());
+                ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[3].get());
+                require(DeepNullUpgrades.install(bag, DeepNullUpgradeType.FILTER), "Filter install failed");
+                dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.setMode(bag, false, dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.BLACKLIST);
+                player.inventory.setItem(0, bag);
+                DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+                int limit = handler.getSlotLimit(0);
+                handler.insertItem(0, new ItemStack(Items.EMERALD_BLOCK, limit - 2), false);
+                ItemEntity first = new ItemEntity(world, 0.5D, 0.5D, 0.5D, new ItemStack(Items.EMERALD_BLOCK, 5));
+                first.setNoPickUpDelay();
+                first.playerTouch(player);
+                ItemEntity second = new ItemEntity(world, 0.5D, 0.5D, 0.5D, new ItemStack(Items.EMERALD_BLOCK, 3));
+                second.setNoPickUpDelay();
+                second.playerTouch(player);
+                DeepNullItemHandler after = ((DeepNullItem) bag.getItem()).createHandler(bag);
+                require(after.getStackInSlot(0).getCount() == limit, "the slot did not fill to its limit (void " + voidOn + ")");
+                for (int slot = 1; slot < after.getSlots(); slot++) {
+                    require(after.getStackInSlot(slot).isEmpty(), "filtered pickup overflow started slot " + slot + " (void " + voidOn + ")");
+                }
+                int carried = 0;
+                for (int slot = 1; slot < player.inventory.getContainerSize(); slot++) {
+                    ItemStack stack = player.inventory.getItem(slot);
+                    if (stack.getItem() == Items.EMERALD_BLOCK) carried += stack.getCount();
+                }
+                require(carried == (voidOn ? 0 : 6), "the inventory got " + carried + " emerald blocks (void " + voidOn + ")");
+            }
         } finally {
             setConfig("serverVoidFullItemsOnPickup", voiding);
         }
