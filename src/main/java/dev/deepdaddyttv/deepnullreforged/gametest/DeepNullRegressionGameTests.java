@@ -1998,19 +1998,18 @@ public final class DeepNullRegressionGameTests {
         inventory.setExtractionMode(0, ItemExtractionMode.KEEP_ALL);
         menu.clicked(0, 1, ContainerInput.THROW, player);
         helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 500_000, "KEEP_ALL must prevent Ctrl+Q extraction");
-        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D), Items.CLAY), 0, "KEEP_ALL must not create dropped items");
 
         inventory.setExtractionMode(0, ItemExtractionMode.KEEP_1);
         menu.clicked(0, 1, ContainerInput.THROW, player);
-        List<ItemEntity> drops = helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D);
         helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 499_936, "Ctrl+Q must remove at most one normal stack");
-        helper.assertValueEqual(droppedItemCount(drops, Items.CLAY), 64, "Ctrl+Q must drop exactly one normal stack");
-        helper.assertValueEqual(drops.stream().filter(entity -> entity.getItem().is(Items.CLAY)).count(), 1L, "Ctrl+Q must create at most one clay item entity");
 
         menu.clicked(0, 0, ContainerInput.THROW, player);
         helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 499_935, "Q must remove exactly one stored item");
-        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D), Items.CLAY), 65, "Q must add exactly one dropped item");
-        helper.succeed();
+
+        // KEEP_ALL drops nothing, Ctrl+Q one stack of 64 and Q one item: two clay entities holding 65.
+        helper.startSequence()
+                .thenWaitUntil(() -> assertThrownDrops(helper, player, Items.CLAY, 65, 2, "Ctrl+Q must drop one normal stack and Q one item"))
+                .thenSucceed();
     }
 
     public static void docked_and_ender_linked_storage_throw_is_bounded(GameTestHelper helper) {
@@ -2035,8 +2034,6 @@ public final class DeepNullRegressionGameTests {
         DeepNullMenu dockMenu = DeepNullMenu.forDock(1, player.getInventory(), dock);
         dockMenu.clicked(0, 1, ContainerInput.THROW, player);
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 499_936, "Docked Ctrl+Q must be bounded");
-        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Docked Ctrl+Q must drop one normal stack");
-        helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D).forEach(ItemEntity::discard);
 
         ItemStack heldNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
         player.getInventory().setItem(0, heldNull);
@@ -2048,8 +2045,11 @@ public final class DeepNullRegressionGameTests {
         DeepNullMenu linkedMenu = DeepNullMenu.forItem(2, player.getInventory(), 0, DeepNullTier.EMERALD);
         linkedMenu.clicked(0, 1, ContainerInput.THROW, player);
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 499_872, "Ender-linked Ctrl+Q must remove only one normal stack from the dock");
-        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Ender-linked Ctrl+Q must create one bounded drop");
-        helper.succeed();
+
+        // One bounded stack of 64 from the dock screen and one from the Ender-linked screen.
+        helper.startSequence()
+                .thenWaitUntil(() -> assertThrownDrops(helper, player, Items.CLAY, 128, 2, "Docked and Ender-linked Ctrl+Q must each drop one normal stack"))
+                .thenSucceed();
     }
 
     public static void dampnull_fluid_transfers_preserve_rejected_and_partial_contents(GameTestHelper helper) {
@@ -2193,6 +2193,18 @@ public final class DeepNullRegressionGameTests {
                 Block.getDrops(state, helper.getLevel(), pos, blockEntity).stream().anyMatch(stack -> ItemStack.isSameItemSameComponents(stack, expectedDrop)),
                 expectedDrop.getHoverName().getString() + " should drop itself when broken"
         );
+    }
+
+    /**
+     * Counts the items this test's player threw. A new item entity can take a tick or more to show up in
+     * entity lookups when tests run side by side, so callers wait for this inside a sequence instead of
+     * counting straight after the throw. Matching on the thrower keeps neighbouring tests' drops out.
+     */
+    private static void assertThrownDrops(GameTestHelper helper, ServerPlayer player, Item item, int expectedCount, int expectedEntities, String message) {
+        List<ItemEntity> drops = helper.getLevel().getEntities(EntityType.ITEM, helper.getBounds().inflate(8.0D),
+                entity -> entity.isAlive() && entity.getOwner() == player && entity.getItem().is(item));
+        helper.assertValueEqual(droppedItemCount(drops, item), expectedCount, message);
+        helper.assertValueEqual(drops.size(), expectedEntities, message + " (item entities)");
     }
 
     private static int droppedItemCount(List<ItemEntity> drops, Item item) {

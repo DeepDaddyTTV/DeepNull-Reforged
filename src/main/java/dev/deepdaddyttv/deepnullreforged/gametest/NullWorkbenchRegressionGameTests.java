@@ -116,13 +116,15 @@ public final class NullWorkbenchRegressionGameTests {
             player.gameMode.destroyBlock(helper.absolutePos(breakMain ? mainPos : extensionPos));
             helper.assertBlockNotPresent(ModBlocks.NULL_WORKBENCH.get(), mainPos);
             helper.assertBlockNotPresent(ModBlocks.NULL_WORKBENCH.get(), extensionPos);
-            var area = new net.minecraft.world.phys.AABB(helper.absolutePos(BlockPos.ZERO)).inflate(8.0D);
+            // Stay near this test's own blocks and only touch Workbench drops: tests run side by side, and a
+            // wide sweep that discards every item entity can remove another test's drops.
+            var area = new net.minecraft.world.phys.AABB(helper.absolutePos(base)).inflate(3.0D);
             int dropped = 0;
             for (var entity : helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area)) {
                 if (entity.getItem().is(ModItems.NULL_WORKBENCH.get())) {
                     dropped += entity.getItem().getCount();
+                    entity.discard();
                 }
-                entity.discard();
             }
             helper.assertValueEqual(dropped, 1, "Breaking the " + (breakMain ? "main" : "second") + " half drops one Workbench");
         }
