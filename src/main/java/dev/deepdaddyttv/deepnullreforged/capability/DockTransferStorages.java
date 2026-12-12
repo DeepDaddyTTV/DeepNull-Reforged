@@ -346,9 +346,16 @@ public final class DockTransferStorages {
         }
 
         @Override
+        public boolean supportsInsertion() {
+            return !dock.isAutoExportEnabled();
+        }
+
+        @Override
         public long insert(long maxAmount, TransactionContext transaction) {
             DeepNullInventory inventory = inventory();
-            if (inventory == null || maxAmount <= 0) {
+            // While the dock pushes (Auto-Export), it takes no energy in: a battery that sends to its neighbours
+            // (a Powah cell) would hand every bit straight back, and neither would ever fill.
+            if (inventory == null || maxAmount <= 0 || dock.isAutoExportEnabled()) {
                 return 0;
             }
             int accepted = inventory.receiveEnergy(clampInt(maxAmount), true);
