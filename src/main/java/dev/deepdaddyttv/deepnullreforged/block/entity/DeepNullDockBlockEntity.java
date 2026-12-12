@@ -99,7 +99,10 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             this::snapshotState,
             this::restoreState,
             // Machines may always draw energy from a docked Null; Auto-Export only turns on the dock's own push.
-            () -> true
+            () -> true,
+            // While the dock pushes, it takes no energy in: a battery that sends to its neighbours (a Powah cell)
+            // would hand every bit straight back, and neither would ever fill.
+            () -> !isAutoExportEnabled()
     );
 
     public DeepNullDockBlockEntity(BlockPos pos, BlockState blockState) {
