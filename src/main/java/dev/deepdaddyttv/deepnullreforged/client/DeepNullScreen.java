@@ -334,6 +334,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             }
             return true;
         }
+        if (customExtractionBox != null && customExtractionBox.visible && isWithin(customExtractionEditorBounds(), event.x(), event.y())) {
+            // The Extract Limit dialog sits over the slots: every click on it, with any button, stays with it.
+            handleCustomExtractionEditorClick(event);
+            return true;
+        }
         NullShortcutController.Action chip = shortcutController.handleClick(event.x(), event.y(), event.button(), SHORTCUT_ACTIONS);
         if (chip != null) {
             if (shortcutController.isArmed(chip)) {
@@ -350,12 +355,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return true;
         }
         if (customExtractionBox != null && customExtractionBox.visible) {
-            if (handleCustomExtractionEditorClick(event)) {
-                return true;
-            }
-            if (!isWithin(customExtractionEditorBounds(), event.x(), event.y())) {
-                closeCustomExtractionEditor(true);
-            }
+            closeCustomExtractionEditor(true);
         }
 
         Slot slot = findSlotAt(event.x(), event.y());
@@ -423,6 +423,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return true;
         }
         clearShiftQuickMoveState();
+        if (customExtractionBox != null && customExtractionBox.visible && isWithin(customExtractionEditorBounds(), event.x(), event.y())) {
+            return true;
+        }
         if (ClientModEvents.isTertiaryGuiButton(event.button()) && releaseTertiaryClick()) {
             return true;
         }
