@@ -203,14 +203,16 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
                 this::hasPendingAction
         );
         guiGraphics.pose().popPose();
+        if (clearConfirm.isOpen()) {
+            // The prompt is modal: no slot, tank or button tooltips are drawn over it.
+            clearConfirm.layout(font, leftPos, topPos, imageWidth, imageHeight);
+            clearConfirm.render(guiGraphics, font, mouseX, mouseY);
+            return;
+        }
         renderTooltip(guiGraphics, mouseX, mouseY);
         renderOutputModeButtonTooltip(guiGraphics, mouseX, mouseY);
         renderTankTooltip(guiGraphics, mouseX, mouseY);
         shortcutController.renderTooltip(guiGraphics, font, mouseX, mouseY, SHORTCUT_ACTIONS);
-        if (clearConfirm.isOpen()) {
-            clearConfirm.layout(font, leftPos, topPos, imageWidth, imageHeight);
-            clearConfirm.render(guiGraphics, font, mouseX, mouseY);
-        }
     }
 
     private void confirmPendingClear() {
