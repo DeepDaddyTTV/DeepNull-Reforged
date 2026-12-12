@@ -53,9 +53,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Mekanism has no Minecraft 26.1 build yet. AE2 26.1 needs NeoForge 26.1.2.
-          - name: ae2
-            gradle_args: "-Pminecraft_version=26.1.2 -Pneo_version=26.1.2.130 -Pae2_version=26.1.13-beta -Pguideme_version=26.1.17-beta -PincludeJeiRuntime=false -PincludeMekanismRuntime=false -PincludeAe2Runtime=true"
+          # Mekanism has no Minecraft 26.1 build yet. AE2 26.1 and Refined Storage 3.x need NeoForge 26.1.2.
+          - name: ae2-rs
+            gradle_args: "-Pminecraft_version=26.1.2 -Pneo_version=26.1.2.130 -Pae2_version=26.1.13-beta -Pguideme_version=26.1.17-beta -PincludeJeiRuntime=false -PincludeMekanismRuntime=false -PincludeAe2Runtime=true -PincludeRefinedStorageRuntime=true"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
