@@ -2229,7 +2229,21 @@ public class DeepNullInventory extends ItemStackHandler {
         if (transformedRemainder != null) {
             return transformedRemainder;
         }
+        // An item that already has a slot stays in it: when that slot is full the overflow is voided
+        // (voidFullItemsOnPickup) or left for the player's inventory, and never starts a second slot.
+        if (hasStoredMatch(stack)) {
+            return insertIntoExistingSlotsOnly(stack, simulate);
+        }
         return insertPreparedIntoFirstAvailableSlot(stack, simulate);
+    }
+
+    private boolean hasStoredMatch(ItemStack stack) {
+        for (int slot = 0; slot < getSlots(); slot++) {
+            if (!getStackInSlot(slot).isEmpty() && matchesIncoming(slot, stack)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean shouldVoidOverflowingPickup(ItemStack stack) {
