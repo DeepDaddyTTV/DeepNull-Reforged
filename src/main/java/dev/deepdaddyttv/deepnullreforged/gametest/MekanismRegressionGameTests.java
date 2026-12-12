@@ -170,6 +170,44 @@ public final class MekanismRegressionGameTests {
         helper.succeed();
     }
 
+    /** In game: a docked Null with Auto-Export on charges a Mekanism energy cube touching the dock. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void auto_export_dock_charges_a_mekanism_energy_cube(GameTestHelper helper) {
+        if (!ModList.get().isLoaded("mekanism")) {
+            helper.succeed();
+            return;
+        }
+        var dockRel = new net.minecraft.core.BlockPos(1, 1, 1);
+        var cubeRel = dockRel.east();
+        helper.setBlock(dockRel, dev.deepdaddyttv.deepnullreforged.registry.ModBlocks.DEEP_NULL_DOCK.get());
+        helper.setBlock(cubeRel, net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mekanism", "basic_energy_cube")));
+        var dock = (dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockRel));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.DIAMOND));
+        dock.createInventory().getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENERGY.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENERGY));
+        dock.createInventory().receiveEnergy(100_000, false);
+        int start = dock.createInventory().getEnergyStored();
+        helper.assertTrue(start > 0, "The docked Null starts charged");
+        dock.setAutoExportEnabled(true);
+        // A cube placed by setBlock (or /setblock) has every side set to NONE; a placed one takes energy on all
+        // sides but the front. Set that up, since a GameTest player can't place Mekanism blocks.
+        if (helper.getLevel().getBlockEntity(helper.absolutePos(cubeRel)) instanceof mekanism.common.tile.TileEntityEnergyCube tile) {
+            var info = tile.getConfig().getConfig(mekanism.common.lib.transmitter.TransmissionType.ENERGY);
+            for (mekanism.api.RelativeSide side : mekanism.api.RelativeSide.values()) {
+                info.setDataType(side == mekanism.api.RelativeSide.FRONT ? mekanism.common.tile.component.config.DataType.OUTPUT
+                        : mekanism.common.tile.component.config.DataType.INPUT, side);
+            }
+            helper.getLevel().invalidateCapabilities(helper.absolutePos(cubeRel));
+        }
+        helper.runAfterDelay(60, () -> {
+            var cube = helper.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK, helper.absolutePos(cubeRel), net.minecraft.core.Direction.WEST);
+            helper.assertTrue(cube != null, "The cube takes energy from the dock's side");
+            helper.assertTrue(cube.getEnergyStored() > 0, "The cube charged from the dock (cube " + cube.getEnergyStored()
+                    + " FE, Null " + dock.createInventory().getEnergyStored() + " of " + start + " FE)");
+            helper.succeed();
+        });
+    }
+
     private static final class ReflectiveChemicalHandler implements InvocationHandler {
         private final List<Object> contents;
         private final long capacity;
