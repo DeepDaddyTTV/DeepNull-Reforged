@@ -88,9 +88,12 @@ public final class MekanismRegressionGameTests {
         Method moveFrom = MekanismTransferCompat.class.getMethod("moveChemicalsFromTarget", DeepNullInventory.class, chemicalHandlerClass);
         helper.assertTrue((Boolean) moveFrom.invoke(null, refillInventory, refillTarget.proxy()), "Mekanism refill should pull matching stored chemicals");
         helper.assertValueEqual(refillInventory.getChemicalInSlot(0).amount(), 1_100L, "Matching chemical should be refilled into the DampNull");
-        helper.assertValueEqual(refillTarget.amount(0), 800L, "Non-matching chemical should remain in the source handler");
         helper.assertValueEqual(refillTarget.amount(1), 0L, "Matching chemical should be drained from the source handler");
-        helper.assertTrue(refillInventory.findMatchingChemicalSlot(storedSecond) < 0, "Non-matching chemicals should not create new stored slots during refill");
+        // A second chemical goes into the next empty tank, so the DampNull keeps taking gas once its first tank is used.
+        int secondSlot = refillInventory.findMatchingChemicalSlot(storedSecond);
+        helper.assertTrue(secondSlot > 0, "The second chemical goes into another tank, found slot " + secondSlot);
+        helper.assertValueEqual(refillInventory.getChemicalInSlot(secondSlot).amount(), 800L, "All of the second chemical was taken");
+        helper.assertValueEqual(refillTarget.amount(0), 0L, "The second chemical is drained from the source handler");
 
         // A DampNull with its empty chemical tank selected fills that tank from a Mekanism tank.
         DeepNullInventory emptyInventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
