@@ -117,7 +117,9 @@ public final class Ae2TransferCompat {
             }
             return part != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(part.getPartItem().asItem()).getPath().endsWith("interface");
         }
-        if (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).getPath().endsWith("interface")) {
+        // Only AE2's own Interface: other mods (Refined Storage) also have a block named "interface".
+        var blockId = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock());
+        if ("ae2".equals(blockId.getNamespace()) && blockId.getPath().endsWith("interface")) {
             return true;
         }
         if (level.isClientSide) {
