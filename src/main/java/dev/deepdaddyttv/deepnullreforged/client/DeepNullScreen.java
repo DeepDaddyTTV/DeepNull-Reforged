@@ -387,7 +387,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             }
         }
         if (customExtractionBox != null && customExtractionBox.visible) {
+            // A click outside only closes the dialog; it doesn't also pick up or move what it lands on.
             closeCustomExtractionEditor(true);
+            return true;
         }
         Slot slot = getSlotUnderMouse();
         if (pendingClearSlot >= 0 && (slot == null || slot.index != pendingClearSlot)) {
