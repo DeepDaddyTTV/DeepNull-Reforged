@@ -432,6 +432,89 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public void pickup_overflow_with_a_filter_and_void_off_goes_to_the_inventory(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        player.getInventory().setItem(0, deepNullStack);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.EMERALD, deepNullStack, helper.getLevel().registryAccess(), null);
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER));
+        inventory = new DeepNullInventory(DeepNullTier.EMERALD, deepNullStack, helper.getLevel().registryAccess(), null);
+        inventory.setFilterMode(DeepNullFilterMode.BLACKLIST);
+        int limit = inventory.getSlotLimit(0);
+        inventory.setStackInSlot(0, new ItemStack(Items.EMERALD_BLOCK, limit - 2));
+
+        boolean voidBefore = DeepNullConfig.voidFullItemsOnPickup();
+        DeepNullConfig.setVoidFullItemsOnPickupForTests(false);
+        int carried;
+        try {
+            ItemEntity first = atTestPos(helper, 1.5D, 1.5D, 1.5D, new ItemStack(Items.EMERALD_BLOCK, 5));
+            first.setNoPickUpDelay();
+            helper.getLevel().addFreshEntity(first);
+            first.playerTouch(player);
+            ItemEntity second = atTestPos(helper, 1.5D, 1.5D, 1.5D, new ItemStack(Items.EMERALD_BLOCK, 3));
+            second.setNoPickUpDelay();
+            helper.getLevel().addFreshEntity(second);
+            second.playerTouch(player);
+        } finally {
+            DeepNullConfig.setVoidFullItemsOnPickupForTests(voidBefore);
+        }
+        var after = new DeepNullInventory(DeepNullTier.EMERALD, deepNullStack, helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(after.getStackInSlot(0).getCount(), limit, "The slot fills to its limit");
+        carried = 0;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (stack.is(Items.EMERALD_BLOCK)) carried += stack.getCount();
+        }
+        int elsewhere = 0;
+        for (int slot = 1; slot < after.getSlots(); slot++) {
+            if (after.getStackInSlot(slot).is(Items.EMERALD_BLOCK)) elsewhere += after.getStackInSlot(slot).getCount();
+        }
+        helper.assertValueEqual(elsewhere, 0, "The overflow never starts a second Null slot");
+        helper.assertValueEqual(carried, 6, "The 3 + 3 that didn't fit go to the inventory, nothing is voided");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public void pickup_overflow_with_a_filter_and_void_on_is_voided(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        player.getInventory().setItem(0, deepNullStack);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.EMERALD, deepNullStack, helper.getLevel().registryAccess(), null);
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER));
+        inventory = new DeepNullInventory(DeepNullTier.EMERALD, deepNullStack, helper.getLevel().registryAccess(), null);
+        inventory.setFilterMode(DeepNullFilterMode.BLACKLIST);
+        int limit = inventory.getSlotLimit(0);
+        inventory.setStackInSlot(0, new ItemStack(Items.EMERALD_BLOCK, limit - 2));
+
+        boolean voidBefore = DeepNullConfig.voidFullItemsOnPickup();
+        DeepNullConfig.setVoidFullItemsOnPickupForTests(true);
+        ItemEntity pickup = atTestPos(helper, 1.5D, 1.5D, 1.5D, new ItemStack(Items.EMERALD_BLOCK, 5));
+        try {
+            pickup.setNoPickUpDelay();
+            helper.getLevel().addFreshEntity(pickup);
+            pickup.playerTouch(player);
+        } finally {
+            DeepNullConfig.setVoidFullItemsOnPickupForTests(voidBefore);
+        }
+        var after = new DeepNullInventory(DeepNullTier.EMERALD, deepNullStack, helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(after.getStackInSlot(0).getCount(), limit, "The slot fills to its limit");
+        for (int slot = 1; slot < after.getSlots(); slot++) {
+            helper.assertTrue(after.getStackInSlot(slot).isEmpty(), "The overflow never starts a second Null slot (slot " + slot + ")");
+        }
+        int carried = 0;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            if (player.getInventory().getItem(slot).is(Items.EMERALD_BLOCK)) carried += player.getInventory().getItem(slot).getCount();
+        }
+        helper.assertValueEqual(carried, 0, "The 3 that didn't fit are voided, not carried");
+        helper.assertTrue(pickup.isRemoved(), "Nothing is left on the ground");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public void visible_item_capability_round_trip_preserves_large_stored_counts(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
