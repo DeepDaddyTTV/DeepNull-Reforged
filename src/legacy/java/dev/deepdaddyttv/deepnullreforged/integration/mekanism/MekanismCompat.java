@@ -64,7 +64,7 @@ final class MekanismCompat {
         if (target == null || target.getTanks() <= 0) return -1;
         boolean moved = direction.allowsInsert() && gasesToTarget(storage, target, mode);
         if (!moved && direction.allowsExtract() && DeepNullUpgrades.has(nullStack, DeepNullUpgradeType.GAS)) {
-            moved = gasesFromTargetMatching(storage, target);
+            moved = gasesFromTargetMatching(storage, target, nullStack);
         }
         return moved ? 1 : 0;
     }
@@ -91,14 +91,19 @@ final class MekanismCompat {
         return movedAny;
     }
 
-    /** Pulls gases the DampNull already holds out of the target. */
-    static boolean gasesFromTargetMatching(DampNullFluidHandler storage, IGasHandler target) {
+    /**
+     * Pulls gases out of the target. A gas the DampNull already holds tops up its tank; a new gas goes into the
+     * selected tank when it is empty, or else the first empty tank, so a second gas can come in once the first tank
+     * is used. A gas never spreads into a second tank.
+     */
+    static boolean gasesFromTargetMatching(DampNullFluidHandler storage, IGasHandler target, ItemStack nullStack) {
         boolean movedAny = false;
         for (int tank = 0; tank < target.getTanks(); tank++) {
             GasStack available = target.getChemicalInTank(tank);
             if (available.isEmpty()) continue;
             String id = available.getTypeRegistryName().toString();
             int into = existingTank(storage, id);
+            if (into < 0) into = newGasTank(storage, nullStack);
             if (into < 0) continue;
             long room = storage.fillGas(into, id, available.getAmount(), false);
             if (room <= 0) continue;
@@ -109,6 +114,20 @@ final class MekanismCompat {
             if (inserted > 0) movedAny = true;
         }
         return movedAny;
+    }
+
+    /** The selected tank when it is empty, else the first empty tank, else -1. */
+    static int newGasTank(DampNullFluidHandler storage, ItemStack nullStack) {
+        net.minecraft.nbt.CompoundNBT tag = nullStack.getTag();
+        int selected = tag != null && tag.contains(dev.deepdaddyttv.deepnullreforged.item.DeepNullItem.SELECTED_SLOT_TAG)
+                ? tag.getInt(dev.deepdaddyttv.deepnullreforged.item.DeepNullItem.SELECTED_SLOT_TAG) : -1;
+        if (selected >= 0 && selected < storage.getTanks() && storage.getFluidInTank(selected).isEmpty() && storage.gasIn(selected) == null) {
+            return selected;
+        }
+        for (int tank = 0; tank < storage.getTanks(); tank++) {
+            if (storage.getFluidInTank(tank).isEmpty() && storage.gasIn(tank) == null) return tank;
+        }
+        return -1;
     }
 
     private static int existingTank(DampNullFluidHandler storage, String id) {

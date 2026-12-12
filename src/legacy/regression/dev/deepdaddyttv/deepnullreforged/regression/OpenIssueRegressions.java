@@ -139,6 +139,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "bucket upgrade/stored buckets and fluid containers count as usable buckets, milk does not", this::bucketUpgradeTargets);
         check(failures, "chemical upgrade/DampNull tanks hold a fluid or a Mekanism gas, never both, and gases save, swap, drain and clear", this::dampNullGasTanks);
         check(failures, "pickup/a nearly full Null with voiding off takes what fits and the inventory gets only the rest (no dupe)", this::pickupNoDupe);
+        check(failures, "pickup/with a Filter, a full slot's overflow never starts a second slot: voided when voiding is on, carried when off", this::pickupFilterOverflowNeverStartsSecondSlot);
         check(failures, "dampnull pickup/a source is only removed when its fluid is stored, flowing pickups store the source, refusals put the block back", this::dampNullSourcePickup);
         check(failures, "dampnull pickup/aiming at a source the tanks refuse places nothing", this::dampNullRefusedSourcePlacesNothing);
         check(failures, "dampnull place/clicking a block fills the aimed flowing water, not along a source-only ray", this::dampNullPlacesIntoAimedFlowingWater);
@@ -452,6 +453,43 @@ public final class OpenIssueRegressions implements IDataProvider {
         require(carried == 8, "the inventory got " + carried + " cobblestone, expected the 8 that didn't fit");
         require(pickup.removed, "the item entity stayed on the ground");
     }
+    private void pickupFilterOverflowNeverStartsSecondSlot() {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.start();
+        Object voidBefore = staticField("serverVoidFullItemsOnPickup");
+        try {
+            for (boolean voiding : new boolean[]{false, true}) {
+                PlayerEntity player = player();
+                World world = mock(World.class);
+                player.level = world;
+                ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[2].get());
+                require(DeepNullUpgrades.install(bag, DeepNullUpgradeType.FILTER), "Filter install failed");
+                dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.setMode(bag, false, dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.BLACKLIST);
+                player.inventory.setItem(0, bag);
+                DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+                int limit = handler.getSlotLimit(0);
+                handler.insertItem(0, new ItemStack(Items.EMERALD_BLOCK, limit - 2), false);
+                setConfig("serverVoidFullItemsOnPickup", voiding);
+                ItemEntity pickup = new ItemEntity(world, 0.0D, 0.0D, 0.0D, new ItemStack(Items.EMERALD_BLOCK, 5));
+                pickup.setNoPickUpDelay();
+                pickup.playerTouch(player);
+                DeepNullItemHandler after = ((DeepNullItem) bag.getItem()).createHandler(bag);
+                require(after.getStackInSlot(0).getCount() == limit, "the slot did not fill to its limit (void " + voiding + ")");
+                for (int slot = 1; slot < after.getSlots(); slot++) {
+                    require(after.getStackInSlot(slot).isEmpty(), "the overflow started a second Null slot (void " + voiding + ", slot " + slot + ")");
+                }
+                int carried = 0;
+                for (int slot = 0; slot < player.inventory.getContainerSize(); slot++) {
+                    ItemStack stack = player.inventory.getItem(slot);
+                    if (stack.getItem() == Items.EMERALD_BLOCK) carried += stack.getCount();
+                }
+                require(carried == (voiding ? 0 : 3), "the inventory got " + carried + " emerald blocks with voiding " + (voiding ? "on" : "off"));
+                require(pickup.removed, "the item entity stayed on the ground (void " + voiding + ")");
+            }
+        } finally {
+            setConfig("serverVoidFullItemsOnPickup", voidBefore);
+        }
+    }
+
     private static Object staticField(String name) {
         try { Field f = DeepNullConfig.class.getDeclaredField(name); f.setAccessible(true); return f.get(null); }
         catch (ReflectiveOperationException e) { throw new AssertionError(e); }
