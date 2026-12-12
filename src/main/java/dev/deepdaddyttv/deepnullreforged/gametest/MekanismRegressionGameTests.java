@@ -120,9 +120,12 @@ public final class MekanismRegressionGameTests {
 
             GameTestAsserts.assertTrue(helper, MekanismTransferCompat.moveChemicalsFromTarget(refillInventory, refillTarget), "Mekanism refill should pull matching stored chemicals");
             GameTestAsserts.assertValueEqual(helper, refillInventory.getChemicalInSlot(0).amount(), 1_100L, "Matching chemical should be refilled into the DampNull");
-            GameTestAsserts.assertValueEqual(helper, refillTarget.getChemicalInTank(0).getAmount(), 800L, "Non-matching chemical should remain in the source handler");
             GameTestAsserts.assertValueEqual(helper, refillTarget.getChemicalInTank(1).getAmount(), 0L, "Matching chemical should be drained from the source handler");
-            GameTestAsserts.assertTrue(helper, refillInventory.findMatchingChemicalSlot(storedSecond) < 0, "Non-matching chemicals should not create new stored slots during refill");
+            // A second gas goes into the next empty tank, so the DampNull keeps taking gas once its first tank is used.
+            int secondSlot = refillInventory.findMatchingChemicalSlot(storedSecond);
+            GameTestAsserts.assertTrue(helper, secondSlot > 0, "The second gas goes into another tank, found slot " + secondSlot);
+            GameTestAsserts.assertValueEqual(helper, refillInventory.getChemicalInSlot(secondSlot).amount(), 800L, "All of the second gas was taken");
+            GameTestAsserts.assertValueEqual(helper, refillTarget.getChemicalInTank(0).getAmount(), 0L, "The second gas is drained from the source handler");
 
             // A DampNull with its empty gas tank selected fills that tank from a Mekanism tank.
             DeepNullInventory emptyInventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
