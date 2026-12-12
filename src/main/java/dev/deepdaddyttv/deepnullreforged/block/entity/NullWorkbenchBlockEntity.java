@@ -27,6 +27,8 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 
 public class NullWorkbenchBlockEntity extends BlockEntity {
     public static final int INPUT_SLOT_START = 0;
@@ -44,6 +46,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     private static final String CRAFT_DURATION_TAG = "CraftDuration";
     private static final String SYNC_PROGRESS_TAG = "SyncProgress";
     private static final String SYNC_ACTION_TAG = "SyncAction";
+    private static final String OUTPUT_QUEUE_TAG = "OutputQueue";
 
     private final ItemStackHandler items = new ItemStackHandler(10) {
         @Override
@@ -87,6 +90,8 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
 
     private int craftProgress;
     private int craftDuration = CRAFT_DURATION;
+    /** Items waiting to come out of the Craft output slot one by one, after the crafted item is taken. */
+    private final List<ItemStack> outputQueue = new ArrayList<>();
     private int syncProgress;
     private int ticksUntilMirrorRefresh;
     private SyncAction syncAction = SyncAction.NONE;
@@ -117,6 +122,11 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
 
     public IItemHandler getAutomationHandler() {
         return automationHandler;
+    }
+
+    /** How many items are still waiting to come out of the Craft output slot. */
+    public int getQueuedOutputCount() {
+        return outputQueue.size();
     }
 
     public int getCraftProgress() {
@@ -314,6 +324,9 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         output.putInt(CRAFT_DURATION_TAG, craftDuration);
         output.putInt(SYNC_PROGRESS_TAG, syncProgress);
         output.putInt(SYNC_ACTION_TAG, syncAction.ordinal());
+        if (!outputQueue.isEmpty()) {
+            output.store(OUTPUT_QUEUE_TAG, ItemStack.CODEC.listOf(), List.copyOf(outputQueue));
+        }
     }
 
     @Override
@@ -324,6 +337,8 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         craftDuration = input.getIntOr(CRAFT_DURATION_TAG, CRAFT_DURATION);
         syncProgress = input.getIntOr(SYNC_PROGRESS_TAG, 0);
         syncAction = SyncAction.byId(input.getIntOr(SYNC_ACTION_TAG, SyncAction.NONE.ordinal()));
+        outputQueue.clear();
+        input.read(OUTPUT_QUEUE_TAG, ItemStack.CODEC.listOf()).ifPresent(queued -> queued.forEach(stack -> outputQueue.add(stack.copy())));
     }
 
     @Override
@@ -347,10 +362,27 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack.copy());
             }
         }
+        for (ItemStack queued : outputQueue) {
+            Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), queued.copy());
+        }
+        outputQueue.clear();
     }
 
     private void tickCrafting() {
         if (level == null || level.isClientSide()) {
+            return;
+        }
+
+        // Queued items come out of the output slot one at a time, and no new craft starts until they're all out.
+        if (!outputQueue.isEmpty()) {
+            if (items.getStackInSlot(OUTPUT_SLOT).isEmpty()) {
+                items.setStackInSlot(OUTPUT_SLOT, outputQueue.removeFirst());
+                setChangedAndSync();
+            }
+            if (craftProgress != 0) {
+                craftProgress = 0;
+                setChangedAndSync();
+            }
             return;
         }
 
@@ -510,17 +542,26 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     private void consumeIngredients(NullWorkbenchRecipes.CraftRecipe recipe) {
-        boolean[] consumed = new boolean[INPUT_SLOT_COUNT];
+        ItemStack[] grid = inputGridCopy();
+        consumeIngredients(recipe, grid);
+        for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
+            items.setStackInSlot(INPUT_SLOT_START + i, grid[i].isEmpty() ? ItemStack.EMPTY : grid[i]);
+        }
+    }
+
+    private static void consumeIngredients(NullWorkbenchRecipes.CraftRecipe recipe, ItemStack[] grid) {
+        boolean[] consumed = new boolean[grid.length];
         for (NullWorkbenchRecipes.IngredientCount ingredient : recipe.ingredients()) {
-            for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
-                if (consumed[slot - INPUT_SLOT_START]) {
+            for (int i = 0; i < grid.length; i++) {
+                if (consumed[i]) {
                     continue;
                 }
-                ItemStack stack = items.getStackInSlot(slot);
-                if (ingredient.matches(stack)) {
-                    stack.shrink(ingredient.stack().getCount());
-                    items.setStackInSlot(slot, stack.isEmpty() ? ItemStack.EMPTY : stack);
-                    consumed[slot - INPUT_SLOT_START] = true;
+                if (ingredient.matches(grid[i])) {
+                    grid[i].shrink(ingredient.stack().getCount());
+                    if (grid[i].isEmpty()) {
+                        grid[i] = ItemStack.EMPTY;
+                    }
+                    consumed[i] = true;
                     break;
                 }
             }
@@ -544,8 +585,8 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
 
     /**
      * Null + Fluid Upgrade makes a DampNull. A DampNull holds no items, so a Null that still holds anything is
-     * refused instead of having its contents wiped. Its installed upgrades move over to the DampNull; if one of
-     * them can't go on a DampNull of that tier, the craft is refused until it is taken out, so nothing is lost.
+     * refused instead of having its contents wiped. Its installed upgrades move over to the DampNull; one that
+     * can't go on a DampNull of that tier comes out of the output slot after the DampNull is taken.
      */
     private @Nullable WorkbenchCraft findDampNullCraft(NullWorkbenchRecipes.CraftRecipe recipe) {
         if (level == null) {
@@ -571,17 +612,33 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         DeepNullInventory resultInventory = new DeepNullInventory(dampNullItem.tier(), result, level.registryAccess(), null);
         IItemHandlerModifiable from = sourceInventory.getUpgradeHandler();
         IItemHandlerModifiable to = resultInventory.getUpgradeHandler();
+        List<ItemStack> refunds = new ArrayList<>();
         for (int slot = 0; slot < from.getSlots(); slot++) {
             ItemStack upgrade = from.getStackInSlot(slot);
             if (upgrade.isEmpty()) {
                 continue;
             }
             if (slot >= to.getSlots() || !to.isItemValid(slot, upgrade)) {
-                return null;
+                refunds.add(upgrade.copy());
+                continue;
             }
             to.setStackInSlot(slot, upgrade.copy());
         }
-        return new WorkbenchCraft(result, () -> consumeIngredients(recipe));
+        return new WorkbenchCraft(result, () -> {
+            consumeIngredients(recipe);
+            // Upgrades the DampNull can't hold come out of the output slot after it, one at a time.
+            for (ItemStack refund : refunds) {
+                outputQueue.add(refund.copy());
+            }
+        });
+    }
+
+    private ItemStack[] inputGridCopy() {
+        ItemStack[] grid = new ItemStack[INPUT_SLOT_COUNT];
+        for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
+            grid[i] = items.getStackInSlot(INPUT_SLOT_START + i).copy();
+        }
+        return grid;
     }
 
     public static boolean holdsAnything(DeepNullInventory inventory) {

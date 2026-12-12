@@ -9,26 +9,6 @@ def includeAe2Runtime = providers.gradleProperty("includeAe2Runtime").map(Boolea
 def includeMekanismRuntime = providers.gradleProperty("includeMekanismRuntime").map(Boolean.&parseBoolean).orElse(false)
 // Refined Storage 3.x needs NeoForge 26.1.2.22 or newer, so its runtime only loads once neo_version is raised to match.
 def includeRefinedStorageRuntime = providers.gradleProperty("includeRefinedStorageRuntime").map(Boolean.&parseBoolean).orElse(false)
-def neoGameTestClasses = providers.provider {
-    def ngExecuteDir = gradle.gradleUserHomeDir.toPath().resolve("caches/ng_execute")
-    if (!java.nio.file.Files.isDirectory(ngExecuteDir)) {
-        return []
-    }
-
-    def suffix = java.nio.file.Path.of("net", "minecraft", "gametest", "framework", "FunctionGameTestInstance.class")
-    def matches = []
-    java.nio.file.Files.find(ngExecuteDir, 8, { path, attrs ->
-        attrs.isRegularFile() && path.endsWith(suffix)
-    } as java.util.function.BiPredicate).forEach { path ->
-        def classesDir = path
-        for (int i = 0; i < suffix.nameCount; i++) {
-            classesDir = classesDir.parent
-        }
-        matches.add(classesDir.toFile())
-    }
-    return matches.unique()
-}
-
 tasks.named('wrapper', Wrapper).configure {
     // Define wrapper values here so as to not have to always do so when updating gradlew.properties.
     // Switching this to Wrapper.DistributionType.ALL will download the full gradle sources that comes with
@@ -129,7 +109,6 @@ dependencies {
     // And its provides the option to then use net.minecraft as the group, and one of; client, server or joined as the module name, plus the game version as version.
     // For all intends and purposes: You can treat this dependency as if it is a normal library you would use.
     implementation "net.neoforged:neoforge:${neo_version}"
-    compileOnly(files(neoGameTestClasses))
     compileOnly "mezz.jei:jei-${jei_minecraft_version}-common-api:${jei_version}"
     compileOnly "mezz.jei:jei-${jei_minecraft_version}-neoforge-api:${jei_version}"
     if (includeJeiRuntime.get()) {
