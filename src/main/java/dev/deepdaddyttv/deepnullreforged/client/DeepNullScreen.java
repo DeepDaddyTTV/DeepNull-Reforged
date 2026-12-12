@@ -356,6 +356,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         }
         if (customExtractionBox != null && customExtractionBox.visible) {
             closeCustomExtractionEditor(true);
+            // A click outside only closes the editor; it doesn't also pick up or move what it lands on.
+            return true;
         }
 
         Slot slot = findSlotAt(event.x(), event.y());
