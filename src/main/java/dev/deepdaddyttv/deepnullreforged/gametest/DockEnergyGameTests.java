@@ -21,9 +21,9 @@ public final class DockEnergyGameTests {
     }
 
     /** A plain energy receiver with a fixed capacity, honouring transactions. */
-    private static final class Receiver extends SnapshotParticipant<Integer> implements EnergyStorage {
+    private static class Receiver extends SnapshotParticipant<Integer> implements EnergyStorage {
         private final int capacity;
-        private int stored;
+        int stored;
 
         Receiver(int capacity) {
             this.capacity = capacity;
@@ -202,5 +202,39 @@ public final class DockEnergyGameTests {
             stack.set(dev.deepdaddyttv.deepnullreforged.compat.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Benchmark stack " + slot));
             inventory.setStackInSlot(slot, stack);
         }
+    }
+
+    /** A battery that sends its energy to its neighbours, like a Powah cell, keeps what an Auto-Export dock sends. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void auto_export_dock_takes_no_energy_back_from_a_battery(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        var dock = energyDock(helper, pos, 0);
+        int rate = dock.createInventory().getEnergyTransferRate();
+        dock.createInventory().receiveEnergy(rate, false);
+        dock.setAutoExportEnabled(true);
+        EnergyStorage dockEnergy = EnergyStorage.SIDED.find(helper.getLevel(), helper.absolutePos(pos), null);
+        helper.assertTrue(dockEnergy != null, "The dock exposes energy");
+        int start = dock.createInventory().getEnergyStored();
+
+        Receiver battery = new Receiver(Integer.MAX_VALUE) {
+            @Override
+            public long insert(long amount, TransactionContext tx) {
+                long accepted = super.insert(amount, tx);
+                // Like a Powah cell's tick: offer everything it holds to the neighbouring dock.
+                stored -= (int) dockEnergy.insert(stored, tx);
+                return accepted;
+            }
+        };
+        int sent = dock.pushEnergyTo(List.of(battery));
+        helper.assertTrue(sent > 0, "The dock sends energy");
+        helper.assertTrue(battery.stored == sent, "The battery keeps what it was sent (" + battery.stored + " of " + sent + ")");
+        int now = dock.createInventory().getEnergyStored();
+        helper.assertTrue(now == start - sent, "Nothing comes back into the Null (" + now + ", expected " + (start - sent) + ")");
+
+        dock.setAutoExportEnabled(false);
+        try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertTrue(dockEnergy.insert(10, tx) > 0, "With Auto-Export off the dock takes energy in again");
+        }
+        helper.succeed();
     }
 }
