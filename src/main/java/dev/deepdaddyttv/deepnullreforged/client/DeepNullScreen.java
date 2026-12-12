@@ -398,7 +398,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return true;
         }
         if ((fuzzyPanelOpen || stoneworksPanelOpen) && ClientModEvents.isPrimaryGuiButton(event.button())
-                && isWithin(event.x(), event.y(), popupCloseX(), popupCloseY(), ThemedParts.CLOSE_SIZE, ThemedParts.CLOSE_SIZE)) {
+                && isWithin(event.x(), event.y(), popupCloseX(), popupCloseY(), ThemedParts.closeSize(theme), ThemedParts.closeSize(theme))) {
             fuzzyPanelOpen = false;
             if (stoneworksPanelOpen) {
                 stoneworksPanelOpen = false;
@@ -1262,7 +1262,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     /** Close box in the top-right corner of the Fuzzy and Stoneworks popups. */
     private int popupCloseX() {
-        return infoPanelX() + INFO_TAB_WIDTH - ThemedParts.CLOSE_SIZE - 8;
+        return infoPanelX() + INFO_TAB_WIDTH - ThemedParts.closeSize(theme) - 8;
     }
 
     private int popupCloseY() {
@@ -1271,7 +1271,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     private void renderPopupClose(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         ThemedParts.closeButton(graphics, theme, popupCloseX(), popupCloseY(),
-                isWithin(mouseX, mouseY, popupCloseX(), popupCloseY(), ThemedParts.CLOSE_SIZE, ThemedParts.CLOSE_SIZE));
+                isWithin(mouseX, mouseY, popupCloseX(), popupCloseY(), ThemedParts.closeSize(theme), ThemedParts.closeSize(theme)));
     }
 
     private void drawWrapped(GuiGraphicsExtractor graphics, Component text, int x, int y, int color) {
