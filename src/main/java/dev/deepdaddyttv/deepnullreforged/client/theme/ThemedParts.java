@@ -91,15 +91,22 @@ public final class ThemedParts {
         graphics.text(font, text, x + (width - font.width(text) + 1) / 2, y + (height - (theme.isLegacy() ? 8 : 7)) / 2, theme.buttonTextColor(active), shadow);
     }
 
-    public static final int CLOSE_SIZE = 9;
+    /** Close box size: Legacy's box has a rim and a right/bottom shadow, so it is one pixel bigger to centre the X. */
+    public static int closeSize(NullTheme theme) {
+        return theme.isLegacy() ? 12 : 11;
+    }
 
-    /** A small close box with an X, for side popups. {@code x, y} is its top-left corner. */
+    /** A small close box with a 5x5 X centred on its face, for side popups. {@code x, y} is its top-left corner. */
     public static void closeButton(GuiGraphicsExtractor graphics, NullTheme theme, int x, int y, boolean hovered) {
-        theme.button(graphics, x, y, CLOSE_SIZE, CLOSE_SIZE, hovered, true);
+        int size = closeSize(theme);
+        theme.button(graphics, x, y, size, size, hovered, true);
         int color = hovered ? 0xFFFF6B6B : theme.buttonTextColor(true);
+        int face = theme.isLegacy() ? size - 3 : size;
+        int gx = x + (theme.isLegacy() ? 1 : 0) + (face - 5) / 2;
+        int gy = y + (theme.isLegacy() ? 1 : 0) + (face - 5) / 2;
         for (int i = 0; i < 5; i++) {
-            graphics.fill(x + 2 + i, y + 2 + i, x + 3 + i, y + 3 + i, color);
-            graphics.fill(x + 6 - i, y + 2 + i, x + 7 - i, y + 3 + i, color);
+            graphics.fill(gx + i, gy + i, gx + i + 1, gy + i + 1, color);
+            graphics.fill(gx + 4 - i, gy + i, gx + 5 - i, gy + i + 1, color);
         }
     }
 }

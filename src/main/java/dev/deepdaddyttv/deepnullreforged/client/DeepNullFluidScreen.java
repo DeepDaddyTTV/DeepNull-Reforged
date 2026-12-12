@@ -323,7 +323,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         }
 
         if (stonePanelOpen && ClientModEvents.isPrimaryGuiButton(event.button())
-                && isWithin(event.x(), event.y(), infoPanelX() + INFO_TAB_WIDTH - ThemedParts.CLOSE_SIZE - 8, topPos + 4 + 11, ThemedParts.CLOSE_SIZE, ThemedParts.CLOSE_SIZE)) {
+                && isWithin(event.x(), event.y(), infoPanelX() + INFO_TAB_WIDTH - ThemedParts.closeSize(theme) - 8, topPos + 4 + 11, ThemedParts.closeSize(theme), ThemedParts.closeSize(theme))) {
             stonePanelOpen = false;
             return true;
         }
@@ -878,9 +878,9 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
 
         ThemedParts.sidePanel(graphics, theme, INFO_TAB_TEXTURE, panelX, panelY, INFO_TAB_WIDTH);
         graphics.text(font, Component.translatable("dn.stone_generator.title"), textX, lineY, theme.titleColor(), false);
-        int closeX = panelX + INFO_TAB_WIDTH - ThemedParts.CLOSE_SIZE - 8;
+        int closeX = panelX + INFO_TAB_WIDTH - ThemedParts.closeSize(theme) - 8;
         ThemedParts.closeButton(graphics, theme, closeX, panelY + 11,
-                isWithin(mouseX, mouseY, closeX, panelY + 11, ThemedParts.CLOSE_SIZE, ThemedParts.CLOSE_SIZE));
+                isWithin(mouseX, mouseY, closeX, panelY + 11, ThemedParts.closeSize(theme), ThemedParts.closeSize(theme)));
         graphics.text(font, Component.translatable("dn.stone_generator_select.desc"), textX, panelY + STONE_PANEL_LABEL_Y, theme.text(0xFFC9D0DB), false);
 
         StoneGeneratorVariant selected = menu.getStoneGeneratorVariant();
