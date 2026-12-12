@@ -366,16 +366,17 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         if (shortcutController.consumedLastClick()) {
             return true;
         }
+        if (isOverOpenExtractionEditor(event.x(), event.y())) {
+            // The editor sits on top of the slots: a click anywhere on it, even its empty body, stays with it and
+            // never reaches the slot underneath.
+            handleCustomExtractionEditorClick(event);
+            return true;
+        }
         if (ClientModEvents.isTertiaryGuiButton(event.button()) && captureTertiaryClick(event.x(), event.y())) {
             return true;
         }
         if (customExtractionBox != null && customExtractionBox.visible) {
-            if (handleCustomExtractionEditorClick(event)) {
-                return true;
-            }
-            if (!isWithin(customExtractionEditorBounds(), event.x(), event.y())) {
-                closeCustomExtractionEditor(true);
-            }
+            closeCustomExtractionEditor(true);
         }
 
         Slot slot = findSlotAt(event.x(), event.y());
@@ -430,6 +431,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             setExtractionSliderFromMouse(event.x());
             return true;
         }
+        if (isOverOpenExtractionEditor(event.x(), event.y())) {
+            return true;
+        }
         if (shiftQuickMoveDragging && event.button() == shiftQuickMoveButton && isShiftDown() && menu.getCarried().isEmpty()) {
             Slot hovered = findSlotAt(event.x(), event.y());
             if (canShiftQuickMoveSlot(hovered) && shiftQuickMovedSlots.add(hovered.index)) {
@@ -454,7 +458,16 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         if (ClientModEvents.isTertiaryGuiButton(event.button()) && releaseTertiaryClick()) {
             return true;
         }
+        if (isOverOpenExtractionEditor(event.x(), event.y())) {
+            return true;
+        }
         return super.mouseReleased(event.x(), event.y(), event.button());
+    }
+
+    /** True while the Extract Limit editor is open and the point is on it. */
+    private boolean isOverOpenExtractionEditor(double mouseX, double mouseY) {
+        return customExtractionBox != null && customExtractionBox.visible
+                && isWithin(customExtractionEditorBounds(), mouseX, mouseY);
     }
 
     @Override
