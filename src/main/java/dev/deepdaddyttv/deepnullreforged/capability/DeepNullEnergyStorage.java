@@ -10,6 +10,7 @@ import java.util.function.Supplier;
 public final class DeepNullEnergyStorage implements IEnergyStorage {
     private final Supplier<@Nullable DeepNullInventory> inventorySupplier;
     private final BooleanSupplier canExtract;
+    private final BooleanSupplier canReceive;
 
     public DeepNullEnergyStorage(DeepNullInventory inventory) {
         this(() -> inventory);
@@ -20,14 +21,19 @@ public final class DeepNullEnergyStorage implements IEnergyStorage {
     }
 
     public DeepNullEnergyStorage(Supplier<@Nullable DeepNullInventory> inventorySupplier, BooleanSupplier canExtract) {
+        this(inventorySupplier, canExtract, () -> true);
+    }
+
+    public DeepNullEnergyStorage(Supplier<@Nullable DeepNullInventory> inventorySupplier, BooleanSupplier canExtract, BooleanSupplier canReceive) {
         this.inventorySupplier = inventorySupplier;
         this.canExtract = canExtract;
+        this.canReceive = canReceive;
     }
 
     @Override
     public int receiveEnergy(int maxReceive, boolean simulate) {
         DeepNullInventory inventory = currentInventory();
-        if (inventory == null) {
+        if (inventory == null || !canReceive.getAsBoolean()) {
             return 0;
         }
         return inventory.receiveEnergy(maxReceive, simulate);
@@ -66,7 +72,7 @@ public final class DeepNullEnergyStorage implements IEnergyStorage {
     @Override
     public boolean canReceive() {
         DeepNullInventory inventory = currentInventory();
-        if (inventory == null) {
+        if (inventory == null || !canReceive.getAsBoolean()) {
             return false;
         }
         return inventory.hasEnergyUpgrade() && inventory.getEnergyTransferRate() > 0;
