@@ -16,7 +16,7 @@ The Null Workbench is the dedicated block for special Null crafting, Synchronize
 - Sync uses the two large slots on the left for input and the two large slots on the right for output
 - Copy and restore both take 3 seconds and return the Null plus Synchronizer on the right side
 - Workbench DeepNull recipes use the tier item, coal blocks, glass, and matching dye
-- Workbench DampNull recipes use a same-tier DeepNull and a Bucket Upgrade. The DeepNull must be empty: a Null that holds anything is refused, so nothing is lost. Its custom name carries over. Installed upgrades carry over too, but if one of them can't go on a DampNull (a Filter Upgrade, for example), the craft is refused until you take it out
+- Workbench DampNull recipes use a same-tier DeepNull and a Bucket Upgrade. The DeepNull must be empty: a Null that holds anything is refused, so nothing is lost. Its custom name carries over. Installed upgrades carry over too. Any that can't go on a DampNull (a Filter Upgrade, for example) come out of the output slot one at a time after you take the DampNull. A Linked Ender Upgrade comes back still on its channel. Breaking the Workbench drops anything still waiting
 
 ## Crafting
 
