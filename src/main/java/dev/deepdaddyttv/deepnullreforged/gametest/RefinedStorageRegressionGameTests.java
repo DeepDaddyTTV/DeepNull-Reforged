@@ -36,6 +36,60 @@ public final class RefinedStorageRegressionGameTests {
     private RefinedStorageRegressionGameTests() {
     }
 
+    /** Crouch-right-click with a Null on a Grid and on an Interface of a real network moves its items in. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void crouch_click_on_a_real_grid_or_interface_moves_items(GameTestHelper helper) {
+        if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(rs("interface"))) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(3.5D, 2.0D, 4.5D)));
+        String[] blocks = {"creative_controller", "creative_storage_block", "grid", "interface"};
+        for (int x = 0; x < blocks.length; x++) {
+            var pos = new net.minecraft.core.BlockPos(1 + x, 1, 2);
+            helper.setBlock(pos.below(), net.minecraft.world.level.block.Blocks.STONE);
+            helper.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR);
+            helper.setBlock(pos.south(), net.minecraft.world.level.block.Blocks.AIR);
+            var floor = helper.absolutePos(pos.below());
+            ItemStack stack = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rs(blocks[x])));
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+            player.gameMode.useItemOn(player, level, stack, net.minecraft.world.InteractionHand.MAIN_HAND,
+                    new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(floor).add(0, 0.5D, 0),
+                            net.minecraft.core.Direction.UP, floor, false));
+            if (level.getBlockEntity(helper.absolutePos(pos)) == null) {
+                // The storage block's item refuses a player without a profile here; set it directly.
+                helper.setBlock(pos, net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(rs(blocks[x])));
+            }
+            helper.assertTrue(level.getBlockEntity(helper.absolutePos(pos)) != null, blocks[x] + " is placed, found " + level.getBlockState(helper.absolutePos(pos)));
+        }
+        helper.runAfterDelay(40, () -> {
+            for (int x = 2; x < blocks.length; x++) {
+                var target = helper.absolutePos(new net.minecraft.core.BlockPos(1 + x, 1, 2));
+                ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+                DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.IRON, nullStack, level.registryAccess(), null);
+                inventory.setStackInSlot(0, new ItemStack(COBBLESTONE, 20));
+                inventory.setSelectedSlot(0);
+                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, nullStack);
+                player.setShiftKeyDown(true);
+                player.gameMode.useItemOn(player, level, nullStack, net.minecraft.world.InteractionHand.MAIN_HAND,
+                        new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(target).add(0, 0, 0.5D),
+                                net.minecraft.core.Direction.SOUTH, target, false));
+                player.setShiftKeyDown(false);
+                helper.assertFalse(level.getBlockState(target.south()).is(net.minecraft.world.level.block.Blocks.COBBLESTONE), "No cobblestone is placed at the " + blocks[x]);
+                DeepNullGameTestSupport.assertValueEqual(helper, new DeepNullInventory(DeepNullTier.IRON, player.getMainHandItem(), level.registryAccess(), null).getStackInSlot(0).getCount(), 1,
+                        "The " + blocks[x] + " takes 19 and the Null keeps 1");
+            }
+            helper.succeed();
+        });
+    }
+
+    private static net.minecraft.resources.ResourceLocation rs(String path) {
+        return new net.minecraft.resources.ResourceLocation("refinedstorage", path);
+    }
+
     /** A Grid without a network refuses a crouch-click; it never gets the Null's block placed in front of it. */
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void crouch_click_on_a_grid_without_a_network_refuses_and_places_nothing(GameTestHelper helper) {
