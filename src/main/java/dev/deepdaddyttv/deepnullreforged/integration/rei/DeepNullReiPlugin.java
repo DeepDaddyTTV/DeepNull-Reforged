@@ -22,6 +22,21 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class DeepNullReiPlugin implements REIClientPlugin {
     @Override
+    public void registerExclusionZones(me.shedaniel.rei.api.client.registry.screen.ExclusionZones zones) {
+        // REI keeps its item list clear of the shortcut rail, side tabs and Info panel, wherever the rail sits.
+        zones.register(dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen.class,
+                screen -> rectangles(screen.getOverlayExclusionAreas()));
+        zones.register(dev.deepdaddyttv.deepnullreforged.client.DeepNullFluidScreen.class,
+                screen -> rectangles(screen.getOverlayExclusionAreas()));
+    }
+
+    private static java.util.List<me.shedaniel.math.Rectangle> rectangles(java.util.List<net.minecraft.client.renderer.Rect2i> areas) {
+        return areas.stream()
+                .map(area -> new me.shedaniel.math.Rectangle(area.getX(), area.getY(), area.getWidth(), area.getHeight()))
+                .toList();
+    }
+
+    @Override
     public void registerTransferHandlers(TransferHandlerRegistry registry) {
         if (DeepNullConfig.enableJeiCraftingTransfer()) {
             registry.register(new CraftingHandler());
