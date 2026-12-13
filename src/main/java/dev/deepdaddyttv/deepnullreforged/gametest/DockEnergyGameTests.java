@@ -128,7 +128,7 @@ public final class DockEnergyGameTests {
         int rate = dock.createInventory().getEnergyTransferRate();
         dock.createInventory().receiveEnergy(rate, false);
         dock.setAutoExportEnabled(true);
-        IEnergyStorage dockEnergy = dock.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ENERGY, null).resolve().orElse(null);
+        IEnergyStorage dockEnergy = dock.getCapability(net.minecraftforge.energy.CapabilityEnergy.ENERGY, null).resolve().orElse(null);
         GameTestAsserts.assertTrue(helper, dockEnergy != null, "The dock exposes energy");
         int start = dock.createInventory().getEnergyStored();
 
@@ -149,7 +149,7 @@ public final class DockEnergyGameTests {
         GameTestAsserts.assertValueEqual(helper, dock.createInventory().getEnergyStored(), start - sent, "Nothing comes back into the Null");
 
         dock.setAutoExportEnabled(false);
-        IEnergyStorage dockEnergyOff = dock.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ENERGY, null).resolve().orElse(null);
+        IEnergyStorage dockEnergyOff = dock.getCapability(net.minecraftforge.energy.CapabilityEnergy.ENERGY, null).resolve().orElse(null);
         GameTestAsserts.assertTrue(helper, dockEnergyOff.receiveEnergy(10, true) > 0, "With Auto-Export off the dock takes energy in again");
         helper.succeed();
     }
