@@ -127,7 +127,12 @@ final class DeepNullEmiCraftingHandler<T extends AbstractContainerMenu> implemen
         if (recipe.getCategory() != VanillaEmiRecipeCategories.CRAFTING) {
             return null;
         }
-        Object backing = recipe.getBackingRecipe();
+        // EMI 1.0.x has no getBackingRecipe(), so find the recipe by its id, which every EMI version has.
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level == null || recipe.getId() == null) {
+            return null;
+        }
+        Object backing = level.getRecipeManager().byKey(recipe.getId()).orElse(null);
         return backing instanceof CraftingRecipe craftingRecipe ? RecipeHolder.of(craftingRecipe) : null;
     }
 }
