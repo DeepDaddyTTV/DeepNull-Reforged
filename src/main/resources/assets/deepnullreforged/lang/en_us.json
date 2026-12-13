@@ -189,7 +189,7 @@
   "dn.shortcut_legend.clear.tooltip": "Permanently void a slot or tank. Asks you to confirm first.",
   "dn.shortcut_legend.select.tooltip": "Choose the active item or tank without moving its contents.",
   "dn.shortcut_legend.cycle.tooltip": "Cycle the extraction limit forward with left click or wheel up, and backward with right click or wheel down.",
-  "dn.shortcut_anchor.tooltip": "Move the shortcut rail: Left, Top, Right, or Gap. This setting lasts for this screen session.",
+  "dn.shortcut_anchor.tooltip": "Move the shortcut rail: Left, Top, Right, or Gap. The rail stays where you put it.",
   "dn.stoneworks_outputs.desc": "Monitored Outputs",
   "dn.monitoring_on.desc": "Monitoring enabled",
   "dn.monitoring_off.desc": "Monitoring disabled",
