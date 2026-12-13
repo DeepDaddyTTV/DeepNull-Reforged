@@ -6,13 +6,16 @@ import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import java.lang.reflect.Method;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -22,6 +25,7 @@ import org.jetbrains.annotations.Nullable;
 public final class Ae2PlacementPreview {
     private static @Nullable Method partPreview;
     private static @Nullable Method facadePreview;
+    private static final ResourceLocation PHASE = new ResourceLocation("deepnullreforged", "ae2_placement_preview");
     private static boolean failed;
     private static @Nullable ItemStack cachedNull;
     private static @Nullable CompoundTag cachedTag;
@@ -31,11 +35,13 @@ public final class Ae2PlacementPreview {
     }
 
     public static void register() {
-        WorldRenderEvents.BLOCK_OUTLINE.register((context, outline) -> {
-            if (!(Minecraft.getInstance().hitResult instanceof BlockHitResult hit)) {
-                return true;
+        // AE2 draws its own outline on cables and part hosts and stops the outline events there, so this listener
+        // runs in a phase before everyone else's to still be reached.
+        WorldRenderEvents.BEFORE_BLOCK_OUTLINE.addPhaseOrdering(PHASE, Event.DEFAULT_PHASE);
+        WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register(PHASE, (context, hitResult) -> {
+            if (hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+                render(context.matrixStack(), context.consumers(), context.camera(), hit);
             }
-            render(context.matrixStack(), context.consumers(), context.camera(), hit);
             // Never replaces the normal outline; the preview is drawn on top of it.
             return true;
         });
