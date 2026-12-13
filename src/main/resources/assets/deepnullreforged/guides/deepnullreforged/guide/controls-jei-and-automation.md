@@ -45,7 +45,7 @@ There are two ways to use a shortcut:
 - **Hold** its key and click slots. The shortcut ends when you let go of the key.
 - **Arm** it by clicking its chip. It stays on until you click the chip again or press `Esc`. `Esc` also cancels anything half-done.
 
-The rail starts at the **Top** of the screen. The small arrow button at the end of the rail moves it to the Left, Top, Right or Gap position. That choice lasts until you close the screen.
+The rail starts at the **Top** of the screen. The small arrow button at the end of the rail moves it to the Left, Top, Right or Gap position. Every Null screen remembers that choice, also after a restart (the `shortcutRailPosition` client option).
 
 ### Swap
 
