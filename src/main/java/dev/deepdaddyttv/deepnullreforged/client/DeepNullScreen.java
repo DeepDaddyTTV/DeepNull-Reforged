@@ -400,7 +400,9 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
                 return true;
             }
             if (!isWithin(customExtractionEditorBounds(), mouseX, mouseY)) {
+                // A click outside only closes the dialog; it doesn't also pick up or move what it lands on.
                 closeCustomExtractionEditor(true);
+                return true;
             }
         }
         Slot slot = getSlotUnderMouse();
