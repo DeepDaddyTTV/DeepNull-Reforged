@@ -23,6 +23,7 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `animateDockedNulls` | Enables the dock hover and spin render animation. |
 | `showFullDeepNullCounts` | Shows full stored numbers in the DeepNull GUI instead of compact `1.9K` / `2M` style values. |
 | `uiTheme` | Look of the DeepNull screens: `LEGACY`, `VANILLA` or `VANILLA_DARK`. This version draws `LEGACY` only and keeps your choice for the themes coming later. New installs start on `VANILLA`; installs updated from an earlier version start on `LEGACY`. |
+| `shortcutRailPosition` | Where the shortcut key rail sits: `top`, `left`, `right` or `gap`. The arrow at the end of the rail moves it, and every screen remembers the choice. |
 
 ## Common Defaults
 
