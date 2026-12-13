@@ -51,6 +51,9 @@ public final class ClientModEvents {
         initialized = true;
 
         DeepNullItemRendering.initialize();
+        if (net.neoforged.fml.ModList.get().isLoaded("ae2")) {
+            dev.deepdaddyttv.deepnullreforged.integration.ae2.Ae2PlacementPreview.register();
+        }
 
         MenuScreens.register(ModMenus.DEEP_NULL_MENU.get(), ClientModEvents::createDeepNullScreen);
         MenuScreens.register(ModMenus.NULL_WORKBENCH_MENU.get(), NullWorkbenchScreen::new);
