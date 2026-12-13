@@ -43,6 +43,12 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private static final String AUTO_EXPORT_TAG = "AutoExport";
     private static final int EMPTY_DOCK_SLOT = 0;
     private static final int GENERATOR_BUFFER_SLOT = 0;
+    /** Auto-Export moves stored contents every this many ticks. */
+    public static final int AUTO_EXPORT_INTERVAL = 10;
+    /** Most items Auto-Export moves out of a docked DeepNull per cycle, across all sides. */
+    public static final int AUTO_EXPORT_ITEMS_PER_CYCLE = 64;
+    /** Most fluid, in mB, Auto-Export moves out of a docked DampNull per cycle, across all sides. */
+    public static final int AUTO_EXPORT_FLUID_PER_CYCLE = 1000;
 
     private ItemStack storedDeepNull = ItemStack.EMPTY;
     private ItemStack generatorBuffer = ItemStack.EMPTY;
@@ -216,6 +222,14 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
         if (dock.autoExportEnabled && DeepNullInventory.peekHasAnyUpgrade(storedDeepNull, DeepNullUpgradeType.ENERGY, DeepNullUpgradeType.DEEP_ENERGY)) {
             dock.pushEnergy(level, pos);
+        }
+
+        if (dock.autoExportEnabled && level.getGameTime() % AUTO_EXPORT_INTERVAL == 0L) {
+            if (fluidOnly) {
+                dock.pushStoredFluids(level, pos);
+            } else {
+                dock.pushStoredItems(level, pos);
+            }
         }
 
         if (!fluidOnly) {
@@ -489,6 +503,125 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     private boolean isCreativeNull() {
         return storedDeepNull.getItem() instanceof DeepNullItem item && item.tier().creative();
+    }
+
+    /**
+     * With Auto-Export on, moves the docked DeepNull's items into touching inventories, up to
+     * {@link #AUTO_EXPORT_ITEMS_PER_CYCLE} per cycle. It goes through the same handler as hoppers and pipes, so each
+     * slot's extraction setting and keep amount are respected. Other Docking Stations are skipped, so two docks never
+     * trade items back and forth.
+     *
+     * @return the number of items moved
+     */
+    public int pushStoredItems(Level level, BlockPos pos) {
+        DeepNullInventory inventory = automationInventory();
+        if (inventory == null || inventory.isFluidOnly()) {
+            return 0;
+        }
+        IItemHandler source = automationHandler;
+        int moved = 0;
+        for (Direction direction : Direction.values()) {
+            if (moved >= AUTO_EXPORT_ITEMS_PER_CYCLE) {
+                break;
+            }
+            IItemHandler target = neighbourHandler(level, pos, direction, Capabilities.ItemHandler.BLOCK);
+            if (target == null) {
+                continue;
+            }
+            for (int slot = 0; slot < source.getSlots() && moved < AUTO_EXPORT_ITEMS_PER_CYCLE; slot++) {
+                ItemStack offer = source.extractItem(slot, AUTO_EXPORT_ITEMS_PER_CYCLE - moved, true);
+                if (offer.isEmpty()) {
+                    continue;
+                }
+                int accepted = offer.getCount() - ItemHandlerHelper.insertItem(target, offer.copy(), true).getCount();
+                if (accepted <= 0) {
+                    continue;
+                }
+                ItemStack taken = source.extractItem(slot, accepted, false);
+                if (taken.isEmpty()) {
+                    continue;
+                }
+                ItemStack rest = ItemHandlerHelper.insertItem(target, taken.copy(), false);
+                if (!rest.isEmpty()) {
+                    // The target took less than it promised: put the rest back where it came from.
+                    DeepNullInventory current = createInventory();
+                    ItemStack left = current == null ? rest : current.insertItem(slot, rest, false);
+                    if (!left.isEmpty() && level instanceof ServerLevel) {
+                        net.minecraft.world.Containers.dropItemStack(level, pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D, left);
+                    }
+                }
+                moved += taken.getCount() - rest.getCount();
+            }
+        }
+        return moved;
+    }
+
+    /**
+     * With Auto-Export on, moves the docked DampNull's fluids into touching tanks, up to
+     * {@link #AUTO_EXPORT_FLUID_PER_CYCLE} mB per cycle. A DampNull with a generator upgrade keeps its fluids, since
+     * it needs them to generate; its output is pushed instead. Other Docking Stations are skipped.
+     *
+     * @return the fluid moved, in mB
+     */
+    public int pushStoredFluids(Level level, BlockPos pos) {
+        DeepNullInventory inventory = createInventory();
+        if (inventory == null || !inventory.isFluidOnly() || hasGeneratorUpgrade(inventory)) {
+            return 0;
+        }
+        net.minecraftforge.fluids.capability.IFluidHandler source = getCapability(Capabilities.FluidHandler.BLOCK, null).resolve().orElse(null);
+        if (source == null) {
+            return 0;
+        }
+        int moved = 0;
+        for (Direction direction : Direction.values()) {
+            if (moved >= AUTO_EXPORT_FLUID_PER_CYCLE) {
+                break;
+            }
+            net.minecraftforge.fluids.capability.IFluidHandler target = neighbourHandler(level, pos, direction, Capabilities.FluidHandler.BLOCK);
+            if (target == null) {
+                continue;
+            }
+            for (int tank = 0; tank < source.getTanks() && moved < AUTO_EXPORT_FLUID_PER_CYCLE; tank++) {
+                FluidStack stored = source.getFluidInTank(tank);
+                if (stored.isEmpty()) {
+                    continue;
+                }
+                FluidStack offer = source.drain(new FluidStack(stored, Math.min(stored.getAmount(), AUTO_EXPORT_FLUID_PER_CYCLE - moved)),
+                        net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE);
+                if (offer.isEmpty()) {
+                    continue;
+                }
+                int accepted = target.fill(offer, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE);
+                if (accepted <= 0) {
+                    continue;
+                }
+                FluidStack drained = source.drain(new FluidStack(offer, accepted), net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+                if (drained.isEmpty()) {
+                    continue;
+                }
+                int filled = target.fill(drained, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+                if (filled < drained.getAmount()) {
+                    // The target took less than it promised: put the rest back.
+                    source.fill(new FluidStack(drained, drained.getAmount() - filled), net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+                }
+                moved += filled;
+            }
+        }
+        return moved;
+    }
+
+    /** The capability of the block touching this side, or null for nothing, a non-container or another dock. */
+    private static <T> @Nullable T neighbourHandler(Level level, BlockPos pos, Direction direction, net.minecraftforge.common.capabilities.Capability<T> capability) {
+        BlockPos targetPos = pos.relative(direction);
+        if (!level.isLoaded(targetPos)) {
+            return null;
+        }
+        BlockEntity neighbour = level.getBlockEntity(targetPos);
+        if (neighbour == null || neighbour instanceof DeepNullDockBlockEntity) {
+            return null;
+        }
+        T handler = neighbour.getCapability(capability, direction.getOpposite()).resolve().orElse(null);
+        return handler != null ? handler : neighbour.getCapability(capability, null).resolve().orElse(null);
     }
 
     private void pushGeneratorBuffer(Level level, BlockPos pos) {

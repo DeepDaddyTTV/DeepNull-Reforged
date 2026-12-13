@@ -216,4 +216,69 @@ public final class AutomationTransferGameTests {
         DeepNullGameTestSupport.assertValueEqual(helper, water(after), BUCKET * 2, "No second water tank was started");
         helper.succeed();
     }
+
+    /** Auto-Export on: the dock pushes its items into a touching chest, leaving each slot's keep amount behind. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void auto_export_pushes_stored_items_into_a_touching_chest(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 1, 1);
+        BlockPos chestPos = dockPos.east();
+        helper.setBlock(chestPos, Blocks.CHEST);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getBlockEntity(dockPos);
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        DeepNullInventory docked = dock.createInventory();
+        docked.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 19));
+        docked.setStackInSlot(1, new ItemStack(Items.DIRT, 100));
+        docked.setStackInSlot(2, new ItemStack(Items.SAND, 5));
+        docked.setExtractionMode(2, ItemExtractionMode.KEEP_ALL);
+        dock.setAutoExportEnabled(true);
+        helper.succeedWhen(() -> {
+            var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(chestPos);
+            DeepNullInventory after = dock.createInventory();
+            DeepNullGameTestSupport.assertValueEqual(helper, chest.countItem(Items.COBBLESTONE), 18, "18 cobblestone reach the chest");
+            DeepNullGameTestSupport.assertValueEqual(helper, chest.countItem(Items.DIRT), 99, "99 dirt reach the chest");
+            DeepNullGameTestSupport.assertValueEqual(helper, chest.countItem(Items.SAND), 0, "A Keep All slot pushes nothing");
+            DeepNullGameTestSupport.assertValueEqual(helper, after.getStackInSlot(0).getCount(), 1, "Keep 1 leaves one cobblestone");
+            DeepNullGameTestSupport.assertValueEqual(helper, after.getStackInSlot(1).getCount(), 1, "Keep 1 leaves one dirt");
+            DeepNullGameTestSupport.assertValueEqual(helper, after.getStackInSlot(2).getCount(), 5, "The sand stays");
+        });
+    }
+
+    /** Auto-Export off: the dock pushes nothing on its own. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void auto_export_off_pushes_no_items(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 1, 1);
+        BlockPos chestPos = dockPos.east();
+        helper.setBlock(chestPos, Blocks.CHEST);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getBlockEntity(dockPos);
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 19));
+        helper.runAfterDelay(40, () -> {
+            var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(chestPos);
+            DeepNullGameTestSupport.assertValueEqual(helper, chest.countItem(Items.COBBLESTONE), 0, "Nothing is pushed with Auto-Export off");
+            DeepNullGameTestSupport.assertValueEqual(helper, dock.createInventory().getStackInSlot(0).getCount(), 19, "The Null keeps its items");
+            helper.succeed();
+        });
+    }
+
+    /** Two docks side by side with Auto-Export on never trade items. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void auto_export_skips_neighbouring_docks(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 1, 1);
+        BlockPos otherPos = dockPos.east();
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        helper.setBlock(otherPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getBlockEntity(dockPos);
+        var other = (DeepNullDockBlockEntity) helper.getBlockEntity(otherPos);
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        other.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 19));
+        dock.setAutoExportEnabled(true);
+        helper.runAfterDelay(40, () -> {
+            DeepNullGameTestSupport.assertValueEqual(helper, dock.createInventory().getStackInSlot(0).getCount(), 19, "The dock keeps its items");
+            helper.assertTrue(other.createInventory().getStackInSlot(0).isEmpty(), "The other dock gets nothing");
+            helper.succeed();
+        });
+    }
 }
