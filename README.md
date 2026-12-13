@@ -100,7 +100,7 @@ Tier notes:
   - fluid transfer
   - energy transfer through Team Reborn Energy
 - Hoppers, pipes and storage buses can put things in and take things out, but only take what each slot's extraction setting allows.
-- Auto-Export makes the dock push energy and generator output into touching blocks on its own.
+- Auto-Export makes the dock push stored items or fluids, energy and generator output into touching blocks on its own.
 
 ### Upgrades
 

@@ -32,8 +32,7 @@ The outline around a docked Null covers its spin but leaves the corners open, so
 
 ## Notes
 
-- Auto-Export is the dock pushing out on its own: energy into touching blocks, and a generator DampNull's output into touching inventories. It is off by default and doesn't affect what other blocks can pull. Shift-right-click the Docking Station with an empty hand to toggle it
-- Auto-Export doesn't push stored items yet. To move items out of a docked Null, put a hopper, pipe or storage bus on the dock. Pushing items is planned for a later update
+- Auto-Export is the dock pushing out on its own: stored items into touching inventories (up to a stack per block every 8 ticks, leaving what each slot keeps), a DampNull's fluids into touching tanks (a bucket per block), energy into touching blocks, and a generator DampNull's output into touching inventories. Other Docking Stations are skipped. It is off by default and doesn't affect what other blocks can pull. Shift-right-click the Docking Station with an empty hand to toggle it
 - Shift-right-click with an upgrade in hand to install it in the docked Null. An upgrade the Null can't take, or one whose slot is already filled, does nothing and stays in your hand
 - Shift-right-click with any other item in hand to retrieve the docked DeepNull or DampNull
 - The dock's screen leaves each slot's extraction limit behind, the same as a Null in your hand
