@@ -62,7 +62,7 @@ public final class Ae2PlacementPreview {
             showPartPlacementPreview.invoke(null, player, event.getPoseStack(), event.getMultiBufferSource(),
                     event.getCamera(), target, part);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            DeepNullReforged.LOGGER.debug("AE2 placement preview for a held DeepNull is off: {}", e.toString());
+            DeepNullReforged.LOGGER.warn("AE2 placement preview for a held DeepNull is off: {}", e.toString());
             showPartPlacementPreview = null;
             resolved = true;
         }
@@ -111,7 +111,7 @@ public final class Ae2PlacementPreview {
                 }
                 showPartPlacementPreview = show;
             } catch (ReflectiveOperationException | RuntimeException e) {
-                DeepNullReforged.LOGGER.debug("AE2 placement preview for a held DeepNull is unavailable: {}", e.toString());
+                DeepNullReforged.LOGGER.warn("AE2 placement preview for a held DeepNull is unavailable: {}", e.toString());
                 showPartPlacementPreview = null;
             }
         }

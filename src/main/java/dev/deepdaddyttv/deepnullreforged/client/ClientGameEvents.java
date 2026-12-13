@@ -30,8 +30,11 @@ import dev.deepdaddyttv.deepnullreforged.compat.PacketDistributor;
 public final class ClientGameEvents {
     private static final boolean AE2_LOADED = net.minecraftforge.fml.ModList.get().isLoaded("ae2");
 
-    /** With AE2, a held DeepNull whose selected item is an AE2 part shows AE2's placement preview for it. */
-    @SubscribeEvent
+    /**
+     * With AE2, a held DeepNull whose selected item is an AE2 part shows AE2's placement preview for it. Runs before
+     * AE2's own outline handler and even after it is canceled, since AE2 cancels the event over cables and parts.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGH, receiveCanceled = true)
     public static void onRenderHighlight(net.minecraftforge.client.event.RenderHighlightEvent.Block event) {
         if (AE2_LOADED) {
             dev.deepdaddyttv.deepnullreforged.integration.ae2.Ae2PlacementPreview.onRenderHighlight(event);
