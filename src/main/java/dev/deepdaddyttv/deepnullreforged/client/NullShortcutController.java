@@ -37,9 +37,9 @@ final class NullShortcutController {
     private final EnumSet<Action> eventHeldActions = EnumSet.noneOf(Action.class);
     private @Nullable Action armedAction;
     static final Anchor DEFAULT_ANCHOR = Anchor.TOP;
-    private Anchor anchor = DEFAULT_ANCHOR;
-    private Anchor displayedAnchor = DEFAULT_ANCHOR;
-    private Anchor nextAnchor = DEFAULT_ANCHOR.next();
+    private Anchor anchor = Anchor.remembered();
+    private Anchor displayedAnchor = anchor;
+    private Anchor nextAnchor = anchor.next();
     private boolean clickConsumed;
 
     private final int rightTabClearance;
@@ -118,6 +118,7 @@ final class NullShortcutController {
         Bounds anchorBounds = anchorBounds(actions);
         if (anchorBounds != null && anchorBounds.contains(mouseX, mouseY)) {
             anchor = nextAnchor;
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setShortcutRailPosition(anchor.name());
             bounds.clear();
             clickConsumed = true;
         }
@@ -407,6 +408,15 @@ final class NullShortcutController {
         LEFT, TOP, RIGHT, GAP;
 
         Anchor next() { return values()[(ordinal() + 1) % values().length]; }
+
+        /** The position saved in the client config, so the rail stays where it was last put. */
+        static Anchor remembered() {
+            try {
+                return valueOf(dev.deepdaddyttv.deepnullreforged.DeepNullConfig.shortcutRailPosition());
+            } catch (IllegalArgumentException | IllegalStateException error) {
+                return DEFAULT_ANCHOR;
+            }
+        }
     }
 
     private record Bounds(int x, int y, int width, int height) {
