@@ -11,9 +11,11 @@ import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -29,12 +31,16 @@ import org.jetbrains.annotations.Nullable;
 public final class Ae2PlacementPreviewClient {
     private static @Nullable MethodHandle showPartPlacementPreview;
     private static boolean unavailable;
+    private static final ResourceLocation PHASE = new ResourceLocation("deepnullreforged", "ae2_placement_preview");
 
     private Ae2PlacementPreviewClient() {
     }
 
     public static void install() {
-        WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register(Ae2PlacementPreviewClient::beforeBlockOutline);
+        // AE2 draws its own outline on cables and part hosts and returns false there, which stops later listeners.
+        // This one runs in a phase before everyone else's so it is still reached.
+        WorldRenderEvents.BEFORE_BLOCK_OUTLINE.addPhaseOrdering(PHASE, Event.DEFAULT_PHASE);
+        WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register(PHASE, Ae2PlacementPreviewClient::beforeBlockOutline);
     }
 
     private static boolean beforeBlockOutline(WorldRenderContext context, @Nullable HitResult hitResult) {
