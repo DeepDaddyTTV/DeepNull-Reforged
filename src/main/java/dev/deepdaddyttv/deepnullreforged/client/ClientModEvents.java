@@ -58,6 +58,7 @@ public final class ClientModEvents {
             MenuScreens.register(ModMenus.DEEP_NULL_MENU.get(), ClientModEvents::createDeepNullScreen);
             MenuScreens.register(ModMenus.NULL_WORKBENCH_MENU.get(), NullWorkbenchScreen::new);
         });
+        NullPlacementPreview.install();
     }
 
     @SubscribeEvent
