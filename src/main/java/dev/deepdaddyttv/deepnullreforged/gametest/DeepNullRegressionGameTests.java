@@ -2685,4 +2685,22 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
             return result;
         }
     }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void a_fresh_null_shows_its_first_item_before_any_placement(GameTestHelper helper) {
+        // The HUD and the AE2 placement preview read the selection from the stack, so the first insert must store it.
+        var registries = helper.getLevel().registryAccess();
+        ItemStack deepNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        new DeepNullInventory(DeepNullTier.IRON, deepNull, registries, null)
+                .insertPickedUpIntoFirstAvailableSlot(new ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 5), false);
+        var preview = DeepNullInventory.peekSelectedForRender(deepNull, false, registries);
+        helper.assertTrue(preview.selectedSlot() == 0 && preview.itemStack().is(net.minecraft.world.item.Items.COBBLESTONE),
+                "A fresh Null previews its first picked-up item");
+        ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON);
+        new DeepNullInventory(DeepNullTier.IRON, dampNull, registries, null)
+                .fillFluid(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 1000), false);
+        helper.assertTrue(!DeepNullInventory.peekSelectedForRender(dampNull, true, registries).fluidStack().isEmpty(),
+                "A fresh DampNull previews its first fluid");
+        helper.succeed();
+    }
 }
