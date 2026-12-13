@@ -745,6 +745,87 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         helper.succeed();
     }
 
+    private static DeepNullDockBlockEntity exportDock(GameTestHelper helper, BlockPos dockPos, ItemStack nullStack) {
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(nullStack);
+        return dock;
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void auto_export_pushes_stored_items_into_a_touching_chest_keeping_one(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 2, 1);
+        BlockPos chestPos = dockPos.east();
+        helper.setBlock(chestPos, Blocks.CHEST);
+        ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.EMERALD, nullStack, helper.getLevel().registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 19));
+        inventory.setStackInSlot(1, new ItemStack(Items.DIRT, 100));
+        DeepNullDockBlockEntity dock = exportDock(helper, dockPos, nullStack);
+        dock.setAutoExportEnabled(true);
+        helper.succeedWhen(() -> {
+            var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(chestPos));
+            var after = new DeepNullInventory(DeepNullTier.EMERALD, dock.getStoredDeepNull(), helper.getLevel().registryAccess(), null);
+            int cobble = chest.countItem(Items.COBBLESTONE);
+            int dirt = chest.countItem(Items.DIRT);
+            helper.assertTrue(cobble == 18 && dirt == 99, "The chest gets everything but the kept 1 of each (cobble " + cobble + ", dirt " + dirt + ")");
+            helper.assertTrue(after.getStackInSlot(0).getCount() == 1 && after.getStackInSlot(1).getCount() == 1,
+                    "The Null keeps 1 of each (" + after.getStackInSlot(0).getCount() + ", " + after.getStackInSlot(1).getCount() + ")");
+        });
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 100)
+    public static void auto_export_off_pushes_no_items(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 2, 1);
+        BlockPos chestPos = dockPos.east();
+        helper.setBlock(chestPos, Blocks.CHEST);
+        ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        new DeepNullInventory(DeepNullTier.EMERALD, nullStack, helper.getLevel().registryAccess(), null)
+                .setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 19));
+        exportDock(helper, dockPos, nullStack);
+        helper.runAfterDelay(40, () -> {
+            var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(chestPos));
+            helper.assertTrue(chest.isEmpty(), "With Auto-Export off the dock pushes nothing");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 100)
+    public static void auto_export_skips_a_hopper_feeding_the_dock(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 2, 1);
+        BlockPos hopperPos = dockPos.above();
+        helper.setBlock(hopperPos, Blocks.HOPPER.defaultBlockState().setValue(net.minecraft.world.level.block.HopperBlock.FACING, Direction.DOWN));
+        ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        new DeepNullInventory(DeepNullTier.EMERALD, nullStack, helper.getLevel().registryAccess(), null)
+                .setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 19));
+        DeepNullDockBlockEntity dock = exportDock(helper, dockPos, nullStack);
+        dock.setAutoExportEnabled(true);
+        helper.runAfterDelay(40, () -> {
+            var hopper = (net.minecraft.world.level.block.entity.HopperBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(hopperPos));
+            helper.assertTrue(hopper.isEmpty(), "A hopper pointing into the dock gets nothing back");
+            int left = new DeepNullInventory(DeepNullTier.EMERALD, dock.getStoredDeepNull(), helper.getLevel().registryAccess(), null).getStackInSlot(0).getCount();
+            helper.assertTrue(left == 19, "The Null keeps all 19, has " + left);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void auto_export_pushes_dampnull_fluid_into_a_cauldron(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 2, 1);
+        BlockPos cauldronPos = dockPos.east();
+        helper.setBlock(cauldronPos, Blocks.CAULDRON);
+        ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
+        new DeepNullInventory(DeepNullTier.REDSTONE, dampNull, helper.getLevel().registryAccess(), null)
+                .fillFluid(0, new FluidStack(Fluids.WATER, 4000), false);
+        DeepNullDockBlockEntity dock = exportDock(helper, dockPos, dampNull);
+        dock.setAutoExportEnabled(true);
+        helper.succeedWhen(() -> {
+            helper.assertBlockPresent(Blocks.WATER_CAULDRON, cauldronPos);
+            int left = new DeepNullInventory(DeepNullTier.REDSTONE, dock.getStoredDeepNull(), helper.getLevel().registryAccess(), null).getFluidInSlot(0).getAmount();
+            helper.assertTrue(left == 3000, "One bucket left the DampNull, " + left + " mB left");
+        });
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 600)
     public static void hopper_drains_a_docked_null_into_a_chest_without_loss(GameTestHelper helper) {
         BlockPos dockPos = new BlockPos(1, 3, 1);

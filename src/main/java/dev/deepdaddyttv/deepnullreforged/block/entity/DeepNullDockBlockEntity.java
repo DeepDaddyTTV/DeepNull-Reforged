@@ -49,6 +49,14 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     private ItemStack storedDeepNull = ItemStack.EMPTY;
     private @Nullable BlockApiCache<EnergyStorage, Direction>[] energyTargets;
+    private @Nullable BlockApiCache<net.fabricmc.fabric.api.transfer.v1.storage.Storage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant>, Direction>[] itemTargets;
+    private @Nullable BlockApiCache<net.fabricmc.fabric.api.transfer.v1.storage.Storage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant>, Direction>[] fluidTargets;
+    /** Auto-Export pushes stored items or fluids this often, like a hopper's 8-tick cooldown. */
+    public static final long EXPORT_INTERVAL_TICKS = 8L;
+    /** Most items Auto-Export pushes into one touching block each time: one stack. */
+    public static final int EXPORT_ITEMS_PER_SIDE = 64;
+    /** Most fluid Auto-Export pushes into one touching block each time: one bucket. */
+    public static final long EXPORT_DROPLETS_PER_SIDE = net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET;
     private @Nullable DeepNullInventory cachedInventory;
     private @Nullable ItemStack cachedStack;
     private @Nullable net.minecraft.nbt.CompoundTag cachedData;
@@ -233,6 +241,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
         if (dock.autoExportEnabled && DeepNullInventory.peekHasAnyUpgrade(storedDeepNull, DeepNullUpgradeType.ENERGY, DeepNullUpgradeType.DEEP_ENERGY)) {
             dock.pushEnergy(level, pos);
+        }
+        if (dock.autoExportEnabled && level.getGameTime() % EXPORT_INTERVAL_TICKS == 0L) {
+            dock.pushStoredContents(level, pos, fluidOnly);
         }
 
         if (!fluidOnly) {
@@ -517,6 +528,69 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     private boolean isCreativeNull() {
         return storedDeepNull.getItem() instanceof DeepNullItem item && item.tier().creative();
+    }
+
+    /**
+     * Auto-Export for stored contents: pushes a docked DeepNull's items (or a DampNull's fluids) into touching
+     * blocks that accept them, up to one stack (or one bucket) per block each time. It takes only what each slot's
+     * extraction setting lets automation take, so Keep amounts stay. Other Docking Stations are skipped, so two
+     * exporting docks never pass items back and forth.
+     *
+     * @return how much moved (items, or droplets for fluids)
+     */
+    @SuppressWarnings("unchecked")
+    public long pushStoredContents(Level level, BlockPos pos, boolean fluidOnly) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return 0;
+        }
+        long moved = 0;
+        if (fluidOnly) {
+            var source = transferStorages.fluids();
+            if (source == null) {
+                return 0;
+            }
+            if (fluidTargets == null) {
+                fluidTargets = new BlockApiCache[Direction.values().length];
+                for (Direction direction : Direction.values()) {
+                    fluidTargets[direction.ordinal()] = BlockApiCache.create(net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED, serverLevel, pos.relative(direction));
+                }
+            }
+            for (Direction direction : Direction.values()) {
+                var cache = fluidTargets[direction.ordinal()];
+                if (cache.getBlockEntity() instanceof DeepNullDockBlockEntity) {
+                    continue;
+                }
+                var target = cache.find(direction.getOpposite());
+                if (target != null && target.supportsInsertion()) {
+                    moved += net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil.move(source, target, variant -> true, EXPORT_DROPLETS_PER_SIDE, null);
+                }
+            }
+            return moved;
+        }
+        var source = transferStorages.items();
+        if (itemTargets == null) {
+            itemTargets = new BlockApiCache[Direction.values().length];
+            for (Direction direction : Direction.values()) {
+                itemTargets[direction.ordinal()] = BlockApiCache.create(net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED, serverLevel, pos.relative(direction));
+            }
+        }
+        for (Direction direction : Direction.values()) {
+            var cache = itemTargets[direction.ordinal()];
+            if (cache.getBlockEntity() instanceof DeepNullDockBlockEntity || feedsThisDock(cache.getBlockEntity(), direction)) {
+                continue;
+            }
+            var target = cache.find(direction.getOpposite());
+            if (target != null && target.supportsInsertion()) {
+                moved += net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil.move(source, target, variant -> true, EXPORT_ITEMS_PER_SIDE, null);
+            }
+        }
+        return moved;
+    }
+
+    /** A hopper pointing into the dock feeds it; pushing into it would only bounce the items back. */
+    private static boolean feedsThisDock(@Nullable BlockEntity target, Direction towardTarget) {
+        return target instanceof net.minecraft.world.level.block.entity.HopperBlockEntity
+                && target.getBlockState().getValue(net.minecraft.world.level.block.HopperBlock.FACING) == towardTarget.getOpposite();
     }
 
     private void pushGeneratorBuffer(Level level, BlockPos pos) {
