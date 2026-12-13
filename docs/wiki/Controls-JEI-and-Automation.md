@@ -46,6 +46,8 @@ Example: a slot holds 40 Cobblestone set to Keep 16. `Shift + Click` gives you 2
 
 ## Transfer Lock
 
+Toggle Transfer Lock defaults to `N` on Minecraft 1.20.1 and older (bind it in Controls on other versions), or use the button on the Null screen.
+
 When transfer is unlocked:
 
 - `Shift + Right Click` on a compatible inventory or tank tries to push contents into it
