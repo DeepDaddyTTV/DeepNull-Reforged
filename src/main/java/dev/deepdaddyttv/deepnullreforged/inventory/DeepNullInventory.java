@@ -291,7 +291,9 @@ public class DeepNullInventory extends ItemStackHandler {
             return SelectedRenderPreview.EMPTY;
         }
 
-        int selectedSlot = root.contains(SELECTED_TAG, Tag.TAG_ANY_NUMERIC) ? root.getInt(SELECTED_TAG) : -1;
+        // A Null that was never opened or used (made by /give, /item or a loot table) has no Selected tag yet.
+        // A full load reads that as slot 0, so the HUD and placement previews do the same.
+        int selectedSlot = root.contains(SELECTED_TAG, Tag.TAG_ANY_NUMERIC) ? root.getInt(SELECTED_TAG) : 0;
         if (selectedSlot < 0) {
             return SelectedRenderPreview.EMPTY;
         }

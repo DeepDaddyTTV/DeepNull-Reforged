@@ -2682,4 +2682,29 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         helper.assertTrue(pickup.isRemoved(), "Nothing is left on the ground");
         helper.succeed();
     }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void never_used_null_shows_its_first_slot_for_hud_and_previews(GameTestHelper helper) {
+        ItemStack stack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        // Like a Null made with /give or /item: contents but no Selected tag until it is first used.
+        new DeepNullInventory(DeepNullTier.EMERALD, stack, helper.getLevel().registryAccess(), null)
+                .setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 16));
+        net.minecraft.nbt.CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
+        stripSelected(tag);
+        stack.set(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
+        DeepNullInventory.SelectedRenderPreview preview = DeepNullInventory.peekSelectedForRender(stack, false, helper.getLevel().registryAccess());
+        helper.assertTrue(preview.itemStack().is(Items.COBBLESTONE), "The HUD/preview peek shows slot 0, found " + preview.itemStack());
+        ItemStack selected = new DeepNullInventory(DeepNullTier.EMERALD, stack, helper.getLevel().registryAccess(), null).getSelectedStack();
+        helper.assertTrue(selected.is(Items.COBBLESTONE), "A full load selects the same slot, found " + selected);
+        helper.succeed();
+    }
+
+    private static void stripSelected(net.minecraft.nbt.CompoundTag tag) {
+        tag.remove("Selected");
+        for (String key : tag.getAllKeys()) {
+            if (tag.get(key) instanceof net.minecraft.nbt.CompoundTag nested) {
+                stripSelected(nested);
+            }
+        }
+    }
 }
