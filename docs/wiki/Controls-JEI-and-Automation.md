@@ -6,7 +6,7 @@ This page covers controls, transfer behavior, JEI integration, and docking autom
 
 - open or close a DeepNull or DampNull from the hotbar
 - cycle selected slot while held
-- toggle transfer lock for the held Null
+- toggle transfer lock for the held Null (`K` by default)
 
 ## DeepNull Controls
 
@@ -45,6 +45,8 @@ Example: a slot holds 40 Cobblestone set to Keep 16. `Shift + Click` gives you 2
 - `Shift + Right Click`: transfer with compatible tanks or chemicals when transfer is unlocked
 
 ## Transfer Lock
+
+Press `K` (Toggle Transfer Lock, rebindable in Controls) or use the button on the Null screen to lock or unlock transfers.
 
 When transfer is unlocked:
 
