@@ -236,13 +236,19 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             dock.pushEnergy(level, pos);
         }
 
+        // Spread docks over the interval so many Auto-Export docks don't all push on the same tick.
+        if (dock.autoExportEnabled && Math.floorMod(level.getGameTime() + pos.asLong(), ITEM_PUSH_INTERVAL) == 0L) {
+            if (fluidOnly) {
+                dock.pushStoredFluids(level, pos);
+            } else {
+                dock.pushStoredItems(level, pos);
+            }
+        }
+
         if (!fluidOnly) {
             if (!dock.generatorBuffer.isEmpty()) {
                 dock.generatorBuffer = ItemStack.EMPTY;
                 dock.setChangedAndSync(false);
-            }
-            if (dock.autoExportEnabled && level.getGameTime() % ITEM_PUSH_INTERVAL == 0L) {
-                dock.pushStoredItems(level, pos);
             }
             if (level.getGameTime() % 20L != 0L || !DeepNullInventory.peekHasAnyUpgrade(storedDeepNull, DeepNullUpgradeType.STONEWORKS)) {
                 return;
@@ -546,13 +552,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 break;
             }
             BlockPos targetPos = pos.relative(direction);
-            BlockEntity neighbour = level.getBlockEntity(targetPos);
-            if (neighbour instanceof DeepNullDockBlockEntity) {
-                continue;
-            }
-            BlockState neighbourState = level.getBlockState(targetPos);
-            if (neighbourState.hasProperty(net.minecraft.world.level.block.HopperBlock.FACING)
-                    && neighbourState.getValue(net.minecraft.world.level.block.HopperBlock.FACING) == direction.getOpposite()) {
+            if (!isPushTarget(level, targetPos, direction)) {
                 continue;
             }
             net.fabricmc.fabric.api.transfer.v1.storage.Storage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant> target =
@@ -583,6 +583,51 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
         }
         return moved;
+    }
+
+    /** Most fluid one Auto-Export push pours into each neighbour: one bucket. */
+    static final long FLUID_PUSH_PER_TARGET = net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET;
+
+    /**
+     * Auto-Export on a docked DampNull: pours its stored fluids into the tanks around it, up to a bucket per
+     * neighbour per push. Other docks and hoppers that feed back into this dock are skipped.
+     *
+     * @return the droplets moved
+     */
+    public long pushStoredFluids(Level level, BlockPos pos) {
+        if (!autoExportEnabled || !(storedDeepNull.getItem() instanceof DampNullItem)) {
+            return 0L;
+        }
+        var fluids = transferStorages.fluids();
+        if (fluids == null) {
+            return 0L;
+        }
+        long moved = 0L;
+        for (Direction direction : Direction.values()) {
+            BlockPos targetPos = pos.relative(direction);
+            if (!isPushTarget(level, targetPos, direction)) {
+                continue;
+            }
+            var into = net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.find(level, targetPos, direction.getOpposite());
+            if (into == null || !into.supportsInsertion()) {
+                continue;
+            }
+            moved += net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil.move(fluids, into, variant -> true, FLUID_PUSH_PER_TARGET, null);
+            if (!hasStoredDeepNull()) {
+                break;
+            }
+        }
+        return moved;
+    }
+
+    /** Auto-Export never pushes into another dock, or into a hopper that feeds back into this one. */
+    private static boolean isPushTarget(Level level, BlockPos targetPos, Direction direction) {
+        if (level.getBlockEntity(targetPos) instanceof DeepNullDockBlockEntity) {
+            return false;
+        }
+        BlockState state = level.getBlockState(targetPos);
+        return !(state.hasProperty(net.minecraft.world.level.block.HopperBlock.FACING)
+                && state.getValue(net.minecraft.world.level.block.HopperBlock.FACING) == direction.getOpposite());
     }
 
     private void pushGeneratorBuffer(Level level, BlockPos pos) {

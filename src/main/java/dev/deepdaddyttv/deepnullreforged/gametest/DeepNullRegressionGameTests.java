@@ -1513,6 +1513,26 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         });
     }
 
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 100)
+    public static void auto_export_pours_a_damp_nulls_fluid_into_a_touching_cauldron(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 2, 1);
+        BlockPos cauldronPos = dockPos.east();
+        helper.setBlock(cauldronPos.below(), Blocks.STONE);
+        helper.setBlock(cauldronPos, Blocks.CAULDRON);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE));
+        dock.createInventory().fillFluid(new FluidStack(Fluids.WATER, 2000), false);
+        dock.setAutoExportEnabled(true);
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(helper.getLevel().getBlockState(helper.absolutePos(cauldronPos)).is(Blocks.WATER_CAULDRON),
+                    "Auto-Export fills the touching cauldron with water");
+            int left = dock.createInventory().getFluidInSlot(0).getAmount();
+            helper.assertValueEqual(left, 1000, "One bucket left the DampNull");
+            helper.succeed();
+        });
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void upgrade_slot_mapping_matches_visible_placeholder_order(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
