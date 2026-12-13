@@ -35,6 +35,14 @@ ${mod_description}
 
 # JEI is optional. The plugin is built against the oldest JEI 9.5 API (the first with RecipeType), so any
 # later 9.x or 10.x build works; older JEI is turned away here instead of failing at load.
+# Loads after Crafting Station so JEI keeps DeepNull's + handler for its screen, which also uses carried Nulls.
+[[dependencies.${mod_id}]]
+    modId="craftingstation"
+    mandatory=false
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
 [[dependencies.${mod_id}]]
     modId="jei"
     mandatory=false
