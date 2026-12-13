@@ -36,9 +36,9 @@ final class NullShortcutController {
     private final EnumSet<Action> eventHeldActions = EnumSet.noneOf(Action.class);
     private @Nullable Action armedAction;
     static final Anchor DEFAULT_ANCHOR = Anchor.TOP;
-    private Anchor anchor = DEFAULT_ANCHOR;
-    private Anchor displayedAnchor = DEFAULT_ANCHOR;
-    private Anchor nextAnchor = DEFAULT_ANCHOR.next();
+    private Anchor anchor = Anchor.fromConfig(dev.deepdaddyttv.deepnullreforged.DeepNullConfig.getShortcutRailPosition());
+    private Anchor displayedAnchor = anchor;
+    private Anchor nextAnchor = anchor.next();
     private boolean clickConsumed;
 
     private final int rightTabClearance;
@@ -117,6 +117,7 @@ final class NullShortcutController {
         Bounds anchorBounds = anchorBounds(actions);
         if (anchorBounds != null && anchorBounds.contains(mouseX, mouseY)) {
             anchor = nextAnchor;
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setShortcutRailPosition(anchor.configName());
             bounds.clear();
             clickConsumed = true;
         }
@@ -406,6 +407,17 @@ final class NullShortcutController {
         LEFT, TOP, RIGHT, GAP;
 
         Anchor next() { return values()[(ordinal() + 1) % values().length]; }
+
+        String configName() { return name().toLowerCase(java.util.Locale.ROOT); }
+
+        static Anchor fromConfig(String name) {
+            for (Anchor value : values()) {
+                if (value.configName().equals(name)) {
+                    return value;
+                }
+            }
+            return DEFAULT_ANCHOR;
+        }
     }
 
     private record Bounds(int x, int y, int width, int height) {

@@ -10,6 +10,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NullControlsTest {
     @Test
+    void railPositionRoundTripsThroughItsConfigName() {
+        for (NullShortcutController.Anchor anchor : NullShortcutController.Anchor.values()) {
+            assertEquals(anchor, NullShortcutController.Anchor.fromConfig(anchor.configName()));
+        }
+        assertEquals(NullShortcutController.DEFAULT_ANCHOR, NullShortcutController.Anchor.fromConfig("sideways"));
+    }
+
+    @Test
     void scaleThreeLayoutLeavesRoomForTitleAndStorageGrid() {
         var rail = NullShortcutController.railArea(NullShortcutController.Anchor.TOP, 69, 5, 202, 246, 5, 8);
         assertTrue(rail.getX() >= 69 + 80);
