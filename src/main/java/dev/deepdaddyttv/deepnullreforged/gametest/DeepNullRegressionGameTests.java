@@ -1479,6 +1479,40 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         });
     }
 
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void auto_export_pushes_stored_items_into_a_chest_and_respects_keep(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 2, 1);
+        BlockPos chestPos = dockPos.east();
+        BlockPos otherDockPos = dockPos.west();
+        helper.setBlock(chestPos, Blocks.CHEST);
+        helper.setBlock(otherDockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        var otherDock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(otherDockPos));
+        otherDock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        DeepNullInventory docked = dock.createInventory();
+        docked.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 100));
+        docked.setStackInSlot(1, new ItemStack(Items.SAND, 2));
+        docked.setExtractionMode(1, ItemExtractionMode.KEEP_ALL);
+        var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(chestPos));
+
+        // With Auto-Export off the dock pushes nothing.
+        helper.runAfterDelay(20, () -> {
+            helper.assertValueEqual(chest.countItem(Items.COBBLESTONE), 0, "Auto-Export off pushes nothing");
+            dock.setAutoExportEnabled(true);
+            helper.runAfterDelay(60, () -> {
+                DeepNullInventory after = dock.createInventory();
+                helper.assertValueEqual(chest.countItem(Items.COBBLESTONE), 99, "Auto-Export pushes all but the kept cobblestone");
+                helper.assertValueEqual(after.getStackInSlot(0).getCount(), 1, "Keep 1 leaves one cobblestone in the docked Null");
+                helper.assertValueEqual(chest.countItem(Items.SAND), 0, "Keep All pushes no sand");
+                helper.assertValueEqual(after.getStackInSlot(1).getCount(), 2, "The Keep All slot is untouched");
+                helper.assertTrue(otherDock.createInventory().getStackInSlot(0).isEmpty(), "Nothing is pushed into a neighbouring dock");
+                helper.succeed();
+            });
+        });
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void upgrade_slot_mapping_matches_visible_placeholder_order(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);

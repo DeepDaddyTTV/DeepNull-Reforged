@@ -241,6 +241,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 dock.generatorBuffer = ItemStack.EMPTY;
                 dock.setChangedAndSync(false);
             }
+            if (dock.autoExportEnabled && level.getGameTime() % ITEM_PUSH_INTERVAL == 0L) {
+                dock.pushStoredItems(level, pos);
+            }
             if (level.getGameTime() % 20L != 0L || !DeepNullInventory.peekHasAnyUpgrade(storedDeepNull, DeepNullUpgradeType.STONEWORKS)) {
                 return;
             }
@@ -518,6 +521,68 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     private boolean isCreativeNull() {
         return storedDeepNull.getItem() instanceof DeepNullItem item && item.tier().creative();
+    }
+
+    /** Ticks between Auto-Export item pushes, the same pace as a hopper. */
+    static final long ITEM_PUSH_INTERVAL = 8L;
+    /** Most items one Auto-Export push moves, over all sides together. */
+    static final int ITEM_PUSH_PER_CYCLE = 64;
+
+    /**
+     * Auto-Export: the dock pushes the docked Null's items into the inventories around it, up to
+     * {@link #ITEM_PUSH_PER_CYCLE} items per push. Only what each slot's extraction setting allows leaves (Keep 1
+     * keeps one). Other docks are skipped, and so is a hopper that feeds back into this dock, so items never bounce.
+     *
+     * @return the number of items moved
+     */
+    public int pushStoredItems(Level level, BlockPos pos) {
+        if (!autoExportEnabled || storedDeepNull.isEmpty() || storedDeepNull.getItem() instanceof DampNullItem) {
+            return 0;
+        }
+        int budget = ITEM_PUSH_PER_CYCLE;
+        int moved = 0;
+        for (Direction direction : Direction.values()) {
+            if (budget <= 0) {
+                break;
+            }
+            BlockPos targetPos = pos.relative(direction);
+            BlockEntity neighbour = level.getBlockEntity(targetPos);
+            if (neighbour instanceof DeepNullDockBlockEntity) {
+                continue;
+            }
+            BlockState neighbourState = level.getBlockState(targetPos);
+            if (neighbourState.hasProperty(net.minecraft.world.level.block.HopperBlock.FACING)
+                    && neighbourState.getValue(net.minecraft.world.level.block.HopperBlock.FACING) == direction.getOpposite()) {
+                continue;
+            }
+            net.fabricmc.fabric.api.transfer.v1.storage.Storage<net.fabricmc.fabric.api.transfer.v1.item.ItemVariant> target =
+                    net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(level, targetPos, direction.getOpposite());
+            if (target == null || !target.supportsInsertion()) {
+                continue;
+            }
+            for (int slot = 0; slot < automationHandler.getSlots() && budget > 0; slot++) {
+                ItemStack offer = automationHandler.extractItem(slot, Math.min(budget, 64), true);
+                if (offer.isEmpty()) {
+                    continue;
+                }
+                try (Transaction transfer = Transaction.openOuter()) {
+                    long accepted = target.insert(net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(offer), offer.getCount(), transfer);
+                    if (accepted <= 0) {
+                        continue;
+                    }
+                    ItemStack taken = automationHandler.extractItem(slot, (int) accepted, false);
+                    if (taken.getCount() == accepted) {
+                        transfer.commit();
+                        budget -= taken.getCount();
+                        moved += taken.getCount();
+                    } else if (!taken.isEmpty()) {
+                        // The Null gave less than planned: undo the insert and put back what came out.
+                        automationHandler.insertItem(slot, taken, false);
+                    }
+                }
+            }
+        }
+        return moved;
     }
 
     private void pushGeneratorBuffer(Level level, BlockPos pos) {
