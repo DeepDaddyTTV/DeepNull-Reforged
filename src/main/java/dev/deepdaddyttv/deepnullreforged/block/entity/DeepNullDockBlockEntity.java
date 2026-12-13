@@ -77,6 +77,10 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private int cachedEnergy;
     private int cachedEnergyRate;
     private final IItemHandler automationHandler = new DockAutomationHandler(this);
+    /** Auto-Export pushes stored items every this many ticks... */
+    public static final int ITEM_PUSH_INTERVAL = 10;
+    /** ...and at most this many items into each neighbour per push. */
+    public static final int ITEM_PUSH_PER_SIDE = 64;
 
     public DeepNullDockBlockEntity(BlockPos pos, BlockState blockState) {
         super(ModBlockEntities.DEEP_NULL_DOCK.get(), pos, blockState);
@@ -237,6 +241,10 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
         if (dock.autoExportEnabled && DeepNullInventory.peekHasAnyUpgrade(storedDeepNull, DeepNullUpgradeType.ENERGY, DeepNullUpgradeType.DEEP_ENERGY)) {
             dock.pushEnergy(level, pos);
+        }
+
+        if (!fluidOnly && dock.autoExportEnabled && level.getGameTime() % ITEM_PUSH_INTERVAL == Math.floorMod(pos.hashCode(), ITEM_PUSH_INTERVAL)) {
+            dock.pushItems(level, pos);
         }
 
         if (!fluidOnly) {
@@ -448,6 +456,55 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
         }
         return pushEnergyTo(targets);
+    }
+
+    /**
+     * Auto-Export for items: pushes the docked Null's stored items into the inventories around the dock, up to
+     * {@link #ITEM_PUSH_PER_SIDE} items per side. It takes through the dock's own automation view, so each slot's
+     * extraction setting (Keep 1 and the rest) holds, and an Ender-linked Null moves its channel's real stock. Other
+     * docks are skipped so two docks never pass items back and forth.
+     *
+     * @return the items moved
+     */
+    public int pushItems(Level level, BlockPos pos) {
+        if (!(level instanceof ServerLevel)) {
+            return 0;
+        }
+        int moved = 0;
+        for (Direction direction : Direction.values()) {
+            BlockPos targetPos = pos.relative(direction);
+            if (!level.isLoaded(targetPos) || level.getBlockEntity(targetPos) instanceof DeepNullDockBlockEntity) {
+                continue;
+            }
+            IItemHandler target = Capabilities.block(level, Capabilities.ItemHandler.BLOCK, targetPos, direction.getOpposite());
+            if (target == null) {
+                target = Capabilities.block(level, Capabilities.ItemHandler.BLOCK, targetPos, null);
+            }
+            if (target == null) {
+                continue;
+            }
+            int budget = ITEM_PUSH_PER_SIDE;
+            for (int slot = 0; slot < automationHandler.getSlots() && budget > 0; slot++) {
+                ItemStack offered = automationHandler.extractItem(slot, budget, true);
+                if (offered.isEmpty()) {
+                    continue;
+                }
+                int fits = offered.getCount() - ItemHandlerHelper.insertItemStacked(target, offered, true).getCount();
+                if (fits <= 0) {
+                    continue;
+                }
+                ItemStack taken = automationHandler.extractItem(slot, fits, false);
+                ItemStack left = ItemHandlerHelper.insertItemStacked(target, taken, false);
+                if (!left.isEmpty()) {
+                    // The target took less than it promised; the rest goes back where it came from.
+                    automationHandler.insertItem(slot, left, false);
+                }
+                int sent = taken.getCount() - left.getCount();
+                budget -= sent;
+                moved += sent;
+            }
+        }
+        return moved;
     }
 
     @Nullable
