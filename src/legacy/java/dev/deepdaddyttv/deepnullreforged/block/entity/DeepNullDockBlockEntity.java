@@ -151,6 +151,7 @@ public class DeepNullDockBlockEntity extends TileEntity implements ITickableTile
         ItemStack nested = getNull();
         if (!(nested.getItem() instanceof DeepNullItem)) return;
         if (autoExportEnabled && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.hasEnergy(nested)) pushEnergy();
+        if (autoExportEnabled && level.getGameTime() % ITEM_PUSH_INTERVAL == 0L) pushItems();
         // Stoneworks runs on a docked Null too; clay takes its water from a DampNull docked in a touching dock.
         if (level.getGameTime() % 20L == 0L && dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.isInstalled(nested)) {
             DeepNullItemHandler handler = createNullHandler();
@@ -187,6 +188,47 @@ public class DeepNullDockBlockEntity extends TileEntity implements ITickableTile
         }
         // Saved with the world; clients show nothing from a dock's energy.
         if (sent > 0) setChanged();
+        return sent;
+    }
+
+    /** Ticks between Auto-Export item pushes, the same pace as a hopper. */
+    public static final long ITEM_PUSH_INTERVAL = 8L;
+    /** Most items Auto-Export sends into one neighbour per push. */
+    public static final int ITEMS_PER_PUSH = 64;
+
+    /**
+     * Sends the docked Null's stored items into touching inventories, never past a slot's extraction setting, up to
+     * {@link #ITEMS_PER_PUSH} per neighbour. Other docks are skipped so two docks never pass items back and forth.
+     *
+     * @return the items sent
+     */
+    public int pushItems() {
+        if (level == null) return 0;
+        DeepNullItemHandler handler = createNullHandler();
+        if (handler == null) return 0;
+        int sent = 0;
+        for (Direction direction : Direction.values()) {
+            TileEntity target = level.getBlockEntity(worldPosition.relative(direction));
+            if (target == null || target instanceof DeepNullDockBlockEntity) continue;
+            Object found = ((LazyOptional<?>) target.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, direction.getOpposite())).orElse(null);
+            if (!(found instanceof IItemHandler)) continue;
+            IItemHandler receiver = (IItemHandler) found;
+            int budget = ITEMS_PER_PUSH;
+            for (int slot = 0; slot < handler.getSlots() && budget > 0; slot++) {
+                ItemStack offer = handler.extractItem(slot, budget, true);
+                if (offer.isEmpty()) continue;
+                int accepted = offer.getCount() - net.minecraftforge.items.ItemHandlerHelper.insertItemStacked(receiver, offer, true).getCount();
+                if (accepted <= 0) continue;
+                ItemStack taken = handler.extractItem(slot, accepted, false);
+                if (taken.isEmpty()) continue;
+                ItemStack rest = net.minecraftforge.items.ItemHandlerHelper.insertItemStacked(receiver, taken, false);
+                if (!rest.isEmpty()) handler.insertItem(slot, rest, false);
+                int moved = taken.getCount() - rest.getCount();
+                sent += moved;
+                budget -= moved;
+            }
+        }
+        if (sent > 0) markNullChanged();
         return sent;
     }
 
