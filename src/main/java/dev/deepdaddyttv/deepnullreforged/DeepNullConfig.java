@@ -76,6 +76,7 @@ public final class DeepNullConfig {
     private static final ForgeConfigSpec.BooleanValue CLIENT_SHOW_GUIDEME_HINT;
     private static final ForgeConfigSpec.BooleanValue CLIENT_INVERT_DAMPNULL_INTERACTION;
     private static final ForgeConfigSpec.BooleanValue CLIENT_ANIMATE_DOCKED_NULLS;
+    private static final ForgeConfigSpec.ConfigValue<String> CLIENT_SHORTCUT_RAIL_POSITION;
     private static final ForgeConfigSpec.BooleanValue CLIENT_SHOW_FULL_DEEPNULL_COUNTS;
 
     private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_TRANSFER_LOCKED;
@@ -195,6 +196,11 @@ public final class DeepNullConfig {
                 .define("animateDockedNulls", true);
         CLIENT_SHOW_FULL_DEEPNULL_COUNTS = CLIENT_BUILDER.comment("Show full item counts in DeepNull screens instead of compact 1.5K / 2M style numbers.")
                 .define("showFullDeepNullCounts", false);
+        CLIENT_SHORTCUT_RAIL_POSITION = CLIENT_BUILDER.comment(
+                        "Where the shortcut rail sits on the DeepNull and DampNull screens: LEFT, TOP, RIGHT or GAP.",
+                        "Clicking the rail's arrow changes it, and the choice is remembered.")
+                .define("shortcutRailPosition", "TOP", value -> value instanceof String text
+                        && java.util.List.of("LEFT", "TOP", "RIGHT", "GAP").contains(text));
         CLIENT_UI_THEME = CLIENT_BUILDER.comment(
                         "Look of the DeepNull screens: LEGACY, VANILLA or VANILLA_DARK.",
                         "This version draws LEGACY only; the choice is kept for the themes coming in a later version.",
@@ -379,6 +385,19 @@ public final class DeepNullConfig {
     public static boolean animateDockedNulls() {
         // Read the live value: a config screen edit on 1.20.1 does not always fire the reload event.
         return CLIENT_SPEC.isLoaded() ? CLIENT_ANIMATE_DOCKED_NULLS.get() : clientAnimateDockedNulls;
+    }
+
+    /** The remembered shortcut rail position, or TOP before the client config loads. */
+    public static String shortcutRailPosition() {
+        return CLIENT_SPEC.isLoaded() ? CLIENT_SHORTCUT_RAIL_POSITION.get() : "TOP";
+    }
+
+    /** Remembers where the shortcut rail sits, so the next Null screen opens with it there. */
+    public static void setShortcutRailPosition(String position) {
+        if (CLIENT_SPEC.isLoaded() && !position.equals(CLIENT_SHORTCUT_RAIL_POSITION.get())) {
+            CLIENT_SHORTCUT_RAIL_POSITION.set(position);
+            CLIENT_SHORTCUT_RAIL_POSITION.save();
+        }
     }
 
     public static boolean showFullDeepNullCounts() {
