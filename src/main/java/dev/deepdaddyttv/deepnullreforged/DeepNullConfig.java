@@ -74,6 +74,8 @@ public final class DeepNullConfig {
     private static final ForgeConfigSpec.BooleanValue CLIENT_INVERT_DAMPNULL_INTERACTION;
     private static final ForgeConfigSpec.BooleanValue CLIENT_ANIMATE_DOCKED_NULLS;
     private static final ForgeConfigSpec.BooleanValue CLIENT_SHOW_FULL_DEEPNULL_COUNTS;
+    private static final ForgeConfigSpec.ConfigValue<String> CLIENT_SHORTCUT_RAIL_POSITION;
+    private static final java.util.List<String> SHORTCUT_RAIL_POSITIONS = java.util.List.of("LEFT", "TOP", "RIGHT", "GAP");
 
     private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_TRANSFER_LOCKED;
     private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_PICKUP_ENABLED;
@@ -122,6 +124,7 @@ public final class DeepNullConfig {
     private static volatile boolean clientInvertDampNullInteraction;
     private static volatile boolean clientAnimateDockedNulls = true;
     private static volatile boolean clientShowFullDeepNullCounts;
+    private static volatile String clientShortcutRailPosition = "TOP";
 
     private static volatile boolean defaultTransferLocked;
     private static volatile boolean defaultAutoPickupEnabled = true;
@@ -192,6 +195,10 @@ public final class DeepNullConfig {
                 .define("animateDockedNulls", true);
         CLIENT_SHOW_FULL_DEEPNULL_COUNTS = CLIENT_BUILDER.comment("Show full item counts in DeepNull screens instead of compact 1.5K / 2M style numbers.")
                 .define("showFullDeepNullCounts", false);
+        CLIENT_SHORTCUT_RAIL_POSITION = CLIENT_BUILDER.comment(
+                        "Where the shortcut rail sits on Null screens: LEFT, TOP, RIGHT or GAP.",
+                        "Clicking the rail's arrow changes it, and the choice is remembered here.")
+                .define("shortcutRailPosition", "TOP", value -> value instanceof String text && SHORTCUT_RAIL_POSITIONS.contains(text));
         CLIENT_UI_THEME = CLIENT_BUILDER.comment(
                         "Look of the DeepNull screens: LEGACY, VANILLA or VANILLA_DARK.",
                         "This version draws LEGACY only; the choice is kept for the themes coming in a later version.",
@@ -321,6 +328,23 @@ public final class DeepNullConfig {
 
     public static void onReload(ModConfigEvent.Reloading event) {
         bakeFor(event.getConfig());
+    }
+
+    /** The shortcut rail position last chosen on a Null screen: LEFT, TOP, RIGHT or GAP. */
+    public static String shortcutRailPosition() {
+        return clientShortcutRailPosition;
+    }
+
+    /** Remembers the shortcut rail position for every Null screen, and saves it to the client config. */
+    public static void setShortcutRailPosition(String position) {
+        if (!SHORTCUT_RAIL_POSITIONS.contains(position) || position.equals(clientShortcutRailPosition)) {
+            return;
+        }
+        clientShortcutRailPosition = position;
+        if (CLIENT_SPEC.isLoaded()) {
+            CLIENT_SHORTCUT_RAIL_POSITION.set(position);
+            CLIENT_SHORTCUT_RAIL_POSITION.save();
+        }
     }
 
     public static boolean isHudEnabled() {
@@ -552,6 +576,7 @@ public final class DeepNullConfig {
         clientInvertDampNullInteraction = CLIENT_INVERT_DAMPNULL_INTERACTION.get();
         clientAnimateDockedNulls = CLIENT_ANIMATE_DOCKED_NULLS.get();
         clientShowFullDeepNullCounts = CLIENT_SHOW_FULL_DEEPNULL_COUNTS.get();
+        clientShortcutRailPosition = CLIENT_SHORTCUT_RAIL_POSITION.get();
     }
 
     private static void bakeCommon() {
