@@ -96,19 +96,13 @@ public final class DeepNullJeiPlugin implements IModPlugin {
         registration.addGuiContainerHandler(DeepNullScreen.class, new mezz.jei.api.gui.handlers.IGuiContainerHandler<>() {
             @Override
             public List<Rect2i> getGuiExtraAreas(DeepNullScreen screen) {
-                Rect2i area = screen.getInfoPanelArea();
-                return area == null
-                        ? List.of(screen.getShortcutRailArea(), screen.getSideTabArea())
-                        : List.of(area, screen.getShortcutRailArea(), screen.getSideTabArea());
+                return screen.getOverlayExclusionAreas();
             }
         });
         registration.addGuiContainerHandler(DeepNullFluidScreen.class, new mezz.jei.api.gui.handlers.IGuiContainerHandler<>() {
             @Override
             public List<Rect2i> getGuiExtraAreas(DeepNullFluidScreen screen) {
-                Rect2i area = screen.getInfoPanelArea();
-                return area == null
-                        ? List.of(screen.getShortcutRailArea(), screen.getSideTabArea())
-                        : List.of(area, screen.getShortcutRailArea(), screen.getSideTabArea());
+                return screen.getOverlayExclusionAreas();
             }
         });
     }
