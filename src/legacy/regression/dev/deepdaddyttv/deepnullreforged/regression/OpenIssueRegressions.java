@@ -126,6 +126,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "workbench/shift-clicking an input out cancels the craft", this::workbenchShiftClickCancels);
         check(failures, "dock/hoppers fill the matching slot before an empty one", this::dockInsertPrefersMatchingSlot);
         check(failures, "dock/a hopper draining a docked Null (19 cobblestone, Keep 1) moves 18 and loses nothing", this::dockHopperDrainLosesNothing);
+        check(failures, "dock/Auto-Export pushes stored items into touching inventories, within Keep, only when it is on", this::dockAutoExportPushesItems);
         check(failures, "dock screen/shift-click, Ctrl+Q, pickup and hotbar swap leave the keep amount", this::dockScreenKeepAmounts);
         check(failures, "upgrades/off-hand install uses the Upgrades screen rules", this::offhandUpgradeInstall);
         check(failures, "dock/crouch right-click with an upgrade installs it", this::dockCrouchInstallsUpgrade);
@@ -1055,6 +1056,42 @@ public final class OpenIssueRegressions implements IDataProvider {
     }
 
     // ---- Docking station ----
+    private void dockAutoExportPushesItems() {
+        for (boolean exporting : new boolean[]{false, true}) {
+            DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+            ItemStack nul = new ItemStack(ModContent.DEEP_NULLS[2].get());
+            DeepNullItemHandler stored = ((DeepNullItem) nul.getItem()).createHandler(nul);
+            stored.insertItem(0, new ItemStack(Items.COBBLESTONE, 19), false);
+            stored.insertItem(1, new ItemStack(Items.DIRT, 100), false);
+            require(dock.insertNull(nul), "dock refused the Null");
+            dock.setAutoExportEnabled(exporting);
+            World level = mock(World.class);
+            BlockPos pos = new BlockPos(0, 64, 0);
+            net.minecraftforge.items.ItemStackHandler chest = new net.minecraftforge.items.ItemStackHandler(27);
+            TileEntity chestTile = mock(TileEntity.class);
+            doReturn(net.minecraftforge.common.util.LazyOptional.of(() -> chest)).when(chestTile).getCapability(any(), any());
+            when(level.getBlockEntity(pos.relative(Direction.NORTH))).thenReturn(chestTile);
+            when(level.getBlockEntity(pos.relative(Direction.EAST))).thenReturn(new DeepNullDockBlockEntity());
+            when(level.getGameTime()).thenReturn(0L);
+            when(level.getBlockState(pos)).thenReturn(ModContent.DEEP_NULL_DOCK.get().defaultBlockState());
+            dock.setLevelAndPosition(level, pos);
+            for (int push = 0; push < 4; push++) dock.tick();
+            int cobble = 0;
+            int dirt = 0;
+            for (int slot = 0; slot < chest.getSlots(); slot++) {
+                if (chest.getStackInSlot(slot).getItem() == Items.COBBLESTONE) cobble += chest.getStackInSlot(slot).getCount();
+                if (chest.getStackInSlot(slot).getItem() == Items.DIRT) dirt += chest.getStackInSlot(slot).getCount();
+            }
+            DeepNullItemHandler after = dock.createNullHandler();
+            if (!exporting) {
+                require(cobble == 0 && dirt == 0, "the dock pushed items with Auto-Export off");
+                continue;
+            }
+            require(cobble == 18 && after.getStackInSlot(0).getCount() == 1, "Auto-Export moved " + cobble + " cobblestone and left " + after.getStackInSlot(0).getCount() + " (expected 18 and Keep 1)");
+            require(dirt == 99 && after.getStackInSlot(1).getCount() == 1, "Auto-Export moved " + dirt + " dirt (expected 99 over four pushes of 64)");
+        }
+    }
+
     private void dockHopperDrainLosesNothing() {
         DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
         ItemStack nul = new ItemStack(ModContent.DEEP_NULLS[2].get());
