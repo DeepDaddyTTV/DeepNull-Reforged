@@ -908,6 +908,25 @@ public final class DeepNullRegressionGameTests {
         helper.succeed();
     }
 
+    /** A Null given by command has no Selected tag; the HUD and placement previews show its first slot, like a full load. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void never_used_null_shows_its_first_slot_for_hud_and_previews(GameTestHelper helper) {
+        ItemStack deepNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        new DeepNullInventory(DeepNullTier.REDSTONE, deepNull, helper.getLevel().registryAccess(), null)
+                .setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 20));
+        CustomData.update(DataComponents.CUSTOM_DATA, deepNull, tag -> {
+            CompoundTag root = tag.getCompound("DeepNull");
+            root.remove("Selected");
+            tag.put("DeepNull", root);
+        });
+        helper.assertFalse(deepNull.get(DataComponents.CUSTOM_DATA).copyTag().getCompound("DeepNull").contains("Selected"), "The Null has no Selected tag");
+        helper.assertValueEqual(new DeepNullInventory(DeepNullTier.REDSTONE, deepNull, helper.getLevel().registryAccess(), null).getSelectedSlot(), 0,
+                "A full load selects slot 0");
+        DeepNullInventory.SelectedRenderPreview preview = DeepNullInventory.peekSelectedForRender(deepNull, false, helper.getLevel().registryAccess());
+        helper.assertTrue(preview.itemStack().is(Items.COBBLESTONE), "The quick peek shows the first slot too, found " + preview.itemStack());
+        helper.succeed();
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void malformed_render_storage_returns_an_empty_preview(GameTestHelper helper) {
         ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
