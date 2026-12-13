@@ -18,8 +18,8 @@ public final class ClientKeys {
     public static final KeyBinding TOGGLE_GLOBAL_AUTO_PICKUP = unbound("key.toggle_global_auto_pickup.desc");
     public static final KeyBinding TOGGLE_AUTO_FEEDING = unbound("key.toggle_auto_feeding.desc");
     public static final KeyBinding TOGGLE_AUTO_SMELTING = unbound("key.toggle_auto_smelting.desc");
-    // Transfer Lock gets a default key (K, free in vanilla 1.16.5) so it works without visiting Controls.
-    public static final KeyBinding TOGGLE_TRANSFER_LOCK = new KeyBinding("key.toggle_transfer_lock.desc", InputMappings.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY);
+    // Transfer Lock gets a default key (N; K clashes with Crafting Tweaks) so it works without visiting Controls.
+    public static final KeyBinding TOGGLE_TRANSFER_LOCK = new KeyBinding("key.toggle_transfer_lock.desc", InputMappings.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY);
     public static final KeyBinding TOGGLE_TRANSFER_DIRECTION = unbound("key.toggle_transfer_direction.desc");
 
     // Storage-screen shortcuts, bound by default as on the main line.
