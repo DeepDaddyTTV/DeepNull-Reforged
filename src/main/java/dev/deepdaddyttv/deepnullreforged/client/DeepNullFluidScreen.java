@@ -206,17 +206,19 @@ public class DeepNullFluidScreen extends CompatContainerScreen<DeepNullMenu> imp
                 this::hasPendingAction
         );
         guiGraphics.pose().popPose();
-        renderTooltip(guiGraphics, mouseX, mouseY);
-        renderOutputModeButtonTooltip(guiGraphics, mouseX, mouseY);
-        renderTankTooltip(guiGraphics, mouseX, mouseY);
-        shortcutController.renderTooltip(guiGraphics, font, mouseX, mouseY, SHORTCUT_ACTIONS);
         if (clearConfirm.isOpen()) {
+            // The prompt is modal: no slot, tank or button tooltips are drawn over it.
             guiGraphics.pose().pushPose();
             guiGraphics.pose().translate(0.0F, 0.0F, 500.0F);
             clearConfirm.layout(font, leftPos, topPos, imageWidth, imageHeight);
             clearConfirm.render(guiGraphics, font, mouseX, mouseY);
             guiGraphics.pose().popPose();
+            return;
         }
+        renderTooltip(guiGraphics, mouseX, mouseY);
+        renderOutputModeButtonTooltip(guiGraphics, mouseX, mouseY);
+        renderTankTooltip(guiGraphics, mouseX, mouseY);
+        shortcutController.renderTooltip(guiGraphics, font, mouseX, mouseY, SHORTCUT_ACTIONS);
     }
 
     private void confirmPendingClear() {
