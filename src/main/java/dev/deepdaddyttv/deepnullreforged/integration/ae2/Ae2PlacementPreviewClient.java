@@ -31,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 public final class Ae2PlacementPreviewClient {
     private static @Nullable MethodHandle showPartPlacementPreview;
     private static boolean unavailable;
+    private static boolean loggedDrawError;
     private static final ResourceLocation PHASE = new ResourceLocation("deepnullreforged", "ae2_placement_preview");
 
     private Ae2PlacementPreviewClient() {
@@ -66,9 +67,15 @@ public final class Ae2PlacementPreviewClient {
             if (preview != null) {
                 preview.invoke(player, context.matrixStack(), context.consumers(), context.camera(), blockHit, part);
             }
-        } catch (Throwable error) {
+        } catch (ReflectiveOperationException | LinkageError error) {
             // A different AE2 build without this preview code: stop trying, placement itself still works.
             unavailable = true;
+        } catch (Throwable error) {
+            // One odd frame (an unusual block or part) must not switch the preview off for the rest of the session.
+            if (!loggedDrawError) {
+                loggedDrawError = true;
+                dev.deepdaddyttv.deepnullreforged.DeepNullReforged.LOGGER.debug("AE2 placement preview skipped a frame", error);
+            }
         }
         return true;
     }
