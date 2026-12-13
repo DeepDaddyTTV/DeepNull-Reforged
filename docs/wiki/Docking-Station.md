@@ -16,7 +16,7 @@ Place the Docking Station on a floor, a wall or a ceiling, the same way as a but
 
 ## Notes
 
-- Auto-Export is the dock pushing energy into touching blocks on its own. It is off by default and doesn't affect what other blocks can pull. Shift-right-click the Docking Station with an empty hand to toggle it
+- Auto-Export is the dock pushing out on its own: energy into touching blocks, and the docked Null's stored items (or a DampNull's fluids) into touching inventories, up to a stack or a bucket per neighbour every 8 ticks, leaving each slot's keep amount behind. While it is on, the dock takes no energy in. It is off by default and doesn't affect what other blocks can pull. Shift-right-click the Docking Station with an empty hand to toggle it
 - Shift-right-click with an upgrade in hand to install it in the docked Null. An upgrade the Null can't take, or one whose slot is already filled, does nothing and stays in your hand
 - Shift-right-click with any other item in hand to retrieve the docked DeepNull or DampNull
 - The dock's screen leaves each slot's extraction limit behind, the same as a Null in your hand
