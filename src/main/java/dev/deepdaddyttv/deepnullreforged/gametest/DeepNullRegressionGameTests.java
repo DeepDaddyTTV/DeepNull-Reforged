@@ -1533,6 +1533,55 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         });
     }
 
+    private static final java.util.Map<BlockPos, net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant>> TEST_TANKS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static boolean testTankLookupRegistered;
+
+    /** A plain modded-style tank of the given size at a glass block, like a Tech Reborn tank. */
+    private static net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant> smallTestTank(BlockPos absolutePos, long capacity) {
+        if (!testTankLookupRegistered) {
+            testTankLookupRegistered = true;
+            net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.registerFallback((world, pos, state, blockEntity, side) ->
+                    state.is(Blocks.GLASS) ? TEST_TANKS.get(pos) : null);
+        }
+        var tank = new net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant>() {
+            @Override
+            protected net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant getBlankVariant() {
+                return net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.blank();
+            }
+
+            @Override
+            protected long getCapacity(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant variant) {
+                return capacity;
+            }
+        };
+        TEST_TANKS.put(absolutePos.immutable(), tank);
+        return tank;
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void auto_export_into_a_filling_tank_loses_no_fluid(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 2, 1);
+        BlockPos tankPos = dockPos.east();
+        helper.setBlock(tankPos, Blocks.GLASS);
+        long bucket = net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET;
+        var tank = smallTestTank(helper.absolutePos(tankPos), bucket * 5 / 2);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.dampNullStack(DeepNullTier.EMERALD));
+        dock.createInventory().fillFluid(new FluidStack(Fluids.WATER, 10000), false);
+        dock.setAutoExportEnabled(false);
+        dock.setAutoExportEnabled(true);
+        for (int push = 0; push < 8; push++) {
+            dock.pushStoredFluids(helper.getLevel(), helper.absolutePos(dockPos));
+        }
+        long inTank = tank.amount;
+        int left = dock.createInventory().getFluidInSlot(0).getAmount();
+        helper.assertValueEqual(inTank, bucket * 5 / 2, "The small tank is full");
+        helper.assertValueEqual(left, 7500, "Only what the tank took left the DampNull");
+        TEST_TANKS.remove(helper.absolutePos(tankPos));
+        helper.succeed();
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void upgrade_slot_mapping_matches_visible_placeholder_order(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
