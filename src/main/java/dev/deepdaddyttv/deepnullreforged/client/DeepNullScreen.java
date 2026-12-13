@@ -390,20 +390,20 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
         if (shortcutController.consumedLastClick()) {
             return true;
         }
+        if (customExtractionBox != null && customExtractionBox.visible && isWithin(customExtractionEditorBounds(), mouseX, mouseY)) {
+            // The Extract Limit dialog sits over the slots: every click on it, with any button, stays with it.
+            handleCustomExtractionEditorClick(mouseX, mouseY, button);
+            return true;
+        }
         if (!isFluidView() && ClientModEvents.isTertiaryGuiButton(button)) {
             if (captureTertiaryClick(mouseX, mouseY)) {
                 return true;
             }
         }
         if (customExtractionBox != null && customExtractionBox.visible) {
-            if (handleCustomExtractionEditorClick(mouseX, mouseY, button)) {
-                return true;
-            }
-            if (!isWithin(customExtractionEditorBounds(), mouseX, mouseY)) {
-                // A click outside only closes the dialog; it doesn't also pick up or move what it lands on.
-                closeCustomExtractionEditor(true);
-                return true;
-            }
+            // A click outside only closes the dialog; it doesn't also pick up or move what it lands on.
+            closeCustomExtractionEditor(true);
+            return true;
         }
         Slot slot = getSlotUnderMouse();
         if (pendingClearSlot >= 0 && (slot == null || slot.index != pendingClearSlot)) {
@@ -470,6 +470,9 @@ public class DeepNullScreen extends CompatContainerScreen<DeepNullMenu> implemen
             return true;
         }
         clearShiftQuickMoveState();
+        if (customExtractionBox != null && customExtractionBox.visible && isWithin(customExtractionEditorBounds(), mouseX, mouseY)) {
+            return true;
+        }
         if (!isFluidView() && ClientModEvents.isTertiaryGuiButton(button) && releaseTertiaryClick()) {
             return true;
         }
