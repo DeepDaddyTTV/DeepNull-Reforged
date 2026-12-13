@@ -314,4 +314,28 @@ public final class AutomationTransferGameTests {
             helper.assertValueEqual(water(dock.createInventory()), BUCKET, "One bucket leaves the DampNull");
         });
     }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void auto_export_into_a_small_tank_keeps_the_overflow(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON));
+        dock.createInventory().fillFluid(new FluidStack(Fluids.WATER, BUCKET * 2), false);
+        var tank = new net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage<FluidVariant>() {
+            @Override
+            protected FluidVariant getBlankVariant() {
+                return FluidVariant.blank();
+            }
+
+            @Override
+            protected long getCapacity(FluidVariant variant) {
+                return FluidConstants.BUCKET * 3 / 2;
+            }
+        };
+        var fluids = dock.getTransferStorages().fluids();
+        for (int i = 0; i < 3; i++) {
+            net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil.move(fluids, tank, variant -> true, FluidConstants.BUCKET, null);
+        }
+        helper.assertValueEqual(tank.amount, FluidConstants.BUCKET * 3 / 2, "The tank fills to its capacity");
+        helper.assertValueEqual(water(dock.createInventory()), BUCKET / 2, "What the tank can't take stays in the DampNull");
+        helper.succeed();
+    }
 }
