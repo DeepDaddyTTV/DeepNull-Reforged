@@ -194,7 +194,41 @@ public final class DeepNullCraftingTransferSupport {
             );
         }
 
-        return null;
+        // Any other menu with one result slot and one crafting grid, such as Crafting Station's.
+        int resultSlotIndex = -1;
+        ResultContainer resultContainer = null;
+        CraftingContainer craftMatrix = null;
+        for (int index = 0; index < menu.slots.size(); index++) {
+            var container = menu.getSlot(index).container;
+            if (container instanceof ResultContainer result) {
+                if (resultContainer != null && resultContainer != result) {
+                    return null;
+                }
+                resultContainer = result;
+                if (resultSlotIndex < 0) {
+                    resultSlotIndex = index;
+                }
+            } else if (container instanceof CraftingContainer candidate) {
+                if (craftMatrix != null && craftMatrix != candidate) {
+                    return null;
+                }
+                craftMatrix = candidate;
+            }
+        }
+        if (resultContainer == null || craftMatrix == null) {
+            return null;
+        }
+        List<Integer> craftSlotIndices = new ArrayList<>(craftMatrix.getContainerSize());
+        for (int index = 0; index < menu.slots.size(); index++) {
+            if (menu.getSlot(index).container == craftMatrix) {
+                craftSlotIndices.add(index);
+            }
+        }
+        if (craftSlotIndices.size() != craftMatrix.getContainerSize()) {
+            return null;
+        }
+        return new CraftingContext(craftMatrix, resultContainer, craftSlotIndices, resultSlotIndex,
+                craftMatrix.getWidth(), craftMatrix.getHeight());
     }
 
     private static @Nullable Ingredient[] buildLayout(CraftingRecipe recipe, int gridWidth, int gridHeight) {

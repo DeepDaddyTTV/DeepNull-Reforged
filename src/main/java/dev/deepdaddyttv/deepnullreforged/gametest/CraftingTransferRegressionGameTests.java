@@ -71,6 +71,63 @@ public final class CraftingTransferRegressionGameTests {
         helper.succeed();
     }
 
+    /** A crafting menu that is neither a recipe-book menu nor a JEI recipe container, like Crafting Station's. */
+    private static final class StationLikeMenu extends net.minecraft.world.inventory.AbstractContainerMenu {
+        final net.minecraft.world.inventory.CraftingContainer craftMatrix = new net.minecraft.world.inventory.CraftingContainer(this, 3, 3);
+        final net.minecraft.world.inventory.ResultContainer craftResult = new net.minecraft.world.inventory.ResultContainer();
+
+        StationLikeMenu(net.minecraft.world.entity.player.Inventory playerInventory) {
+            super(null, 0);
+            addSlot(new net.minecraft.world.inventory.Slot(craftResult, 0, 124, 35));
+            for (int i = 0; i < 9; i++) {
+                addSlot(new net.minecraft.world.inventory.Slot(craftMatrix, i, 30 + (i % 3) * 18, 17 + (i / 3) * 18));
+            }
+            for (int i = 0; i < 36; i++) {
+                addSlot(new net.minecraft.world.inventory.Slot(playerInventory, i, 8 + (i % 9) * 18, 84 + (i / 9) * 18));
+            }
+        }
+
+        @Override
+        public ItemStack quickMoveStack(net.minecraft.world.entity.player.Player player, int index) {
+            return ItemStack.EMPTY;
+        }
+
+        @Override
+        public boolean stillValid(net.minecraft.world.entity.player.Player player) {
+            return true;
+        }
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void jei_transfer_fills_a_crafting_station_style_grid_from_a_carried_deepnull(GameTestHelper helper) {
+        var player = craftingPlayer(helper);
+        ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
+        player.getInventory().setItem(12, deepNullStack);
+        var inventory = new dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory(
+                dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 16));
+        inventory.setCustomExtractionMinimum(0, 0);
+
+        StationLikeMenu menu = new StationLikeMenu(player.getInventory());
+        player.containerMenu = menu;
+        CraftingRecipe recipe = recipe(helper.getLevel(), "minecraft:chest");
+
+        GameTestAsserts.assertTrue(helper, DeepNullCraftingTransferSupport.resolveContext(menu) != null, "A station-style menu's grid is found");
+        GameTestAsserts.assertTrue(helper, DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false), "The grid fills from the carried DeepNull");
+        int planks = 0;
+        for (int i = 0; i < menu.craftMatrix.getContainerSize(); i++) {
+            if (menu.craftMatrix.getItem(i).is(OAK_PLANKS)) {
+                planks += menu.craftMatrix.getItem(i).getCount();
+            }
+        }
+        GameTestAsserts.assertValueEqual(helper, planks, 8, "Eight planks go into the grid for a chest");
+        var after = new dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory(
+                dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, player.getInventory().getItem(12), helper.getLevel().registryAccess(), null);
+        GameTestAsserts.assertValueEqual(helper, after.getStackInSlot(0).getCount(), 8, "They come out of the DeepNull");
+        player.containerMenu = player.inventoryMenu;
+        helper.succeed();
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void jei_transfer_handles_large_stored_counts_from_carried_deepnull(GameTestHelper helper) {
         var player = craftingPlayer(helper);
