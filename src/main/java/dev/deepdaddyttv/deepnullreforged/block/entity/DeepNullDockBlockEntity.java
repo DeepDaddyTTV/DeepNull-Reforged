@@ -224,7 +224,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, DeepNullDockBlockEntity dock) {
-        if (!dock.hasStoredDeepNull()) {
+        if (level.isClientSide || !dock.hasStoredDeepNull()) {
             return;
         }
 

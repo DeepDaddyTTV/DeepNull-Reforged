@@ -252,6 +252,10 @@ public class DeepNullDockBlock extends BaseEntityBlock {
 
     @Override
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> blockEntityType) {
+        // All dock work (energy, Auto-Export, Stoneworks) is server-side; Fabric's sided lookups throw on client worlds.
+        if (level.isClientSide) {
+            return null;
+        }
         return createTickerHelper(blockEntityType, dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities.DEEP_NULL_DOCK.get(), DeepNullDockBlockEntity::serverTick);
     }
 
