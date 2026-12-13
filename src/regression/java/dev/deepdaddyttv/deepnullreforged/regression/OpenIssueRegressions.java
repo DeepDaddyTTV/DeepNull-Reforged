@@ -142,6 +142,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "dock/hopper pulls with rolled-back moves lose nothing (19 cobble, Keep 1 -> 18 out, 1 kept)", this::dockHopperRollbackKeepsItems);
         check(failures, "pickup/with a Filter, a full slot's overflow is voided or carried, never a second slot", this::pickupFilteredOverflowNeverStartsSlot);
         check(failures, "dock/Auto-Export pushes stored items (keeping Keep) and DampNull fluids into neighbours", this::dockAutoExportPushesContents);
+        check(failures, "selection/a Null with contents but no SelectedSlot tag reads slot 0 in the HUD and full load", this::missingSelectedTagReadsSlotZero);
         check(failures, "client lookup/DampNull and Shift-transfer storage lookups on a client world count as no storage", this::clientSidedLookup);
         check(failures, "pickup dupe/nearly full Null without voiding gives only the rest, via the real playerTouch", this::pickupNearlyFullNoVoid);
         check(failures, "rei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
@@ -944,6 +945,20 @@ public final class OpenIssueRegressions implements ModInitializer {
         net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.registerFallback((world, pos, state, be, side) ->
                 pos.equals(EXPORT_TARGET) && EXPORT_SINK.get() instanceof net.fabricmc.fabric.api.transfer.v1.storage.Storage
                         ? (net.fabricmc.fabric.api.transfer.v1.storage.Storage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant>) EXPORT_SINK.get() : null);
+    }
+
+    private void missingSelectedTagReadsSlotZero() {
+        // As made by /give or /item: contents, but no SelectedSlot key.
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[5].get());
+        DeepNullItem item = (DeepNullItem) bag.getItem();
+        item.createHandler(bag).insertItem(0, new ItemStack(Items.COBBLESTONE, 32), false);
+        bag.getOrCreateTag().remove(DeepNullItem.SELECTED_SLOT_TAG);
+        require(!bag.getTag().contains(DeepNullItem.SELECTED_SLOT_TAG), "SelectedSlot tag still present");
+        DeepNullItemHandler handler = item.createHandler(bag);
+        require(handler.getSelectedSlot() == 0, "missing tag read as slot " + handler.getSelectedSlot());
+        int hudSlot = Math.max(0, Math.min(handler.getSlots() - 1, bag.getOrCreateTag().getInt(DeepNullItem.SELECTED_SLOT_TAG)));
+        require(hudSlot == 0 && handler.getStackInSlot(hudSlot).getCount() == 32,
+                "HUD peek found nothing selected: slot " + hudSlot + " holds " + handler.getStackInSlot(hudSlot));
     }
 
     private void dockAutoExportPushesContents() {
