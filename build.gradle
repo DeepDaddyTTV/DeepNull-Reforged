@@ -176,3 +176,16 @@ publishing {
         }
     }
 }
+
+// runGameTestServer exits 0 even when mod loading fails and no GameTests run, so check the server log.
+afterEvaluate {
+    tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+        doLast {
+            def log = file('run-gametest/logs/latest.log')
+            def text = log.exists() ? log.getText('UTF-8') : ''
+            if (!(text =~ /All \d+ required tests passed/)) {
+                throw new GradleException("No passing GameTest run was found in ${log}: mod loading may have failed or tests failed.")
+            }
+        }
+    }
+}
