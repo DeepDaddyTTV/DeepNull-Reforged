@@ -53,4 +53,36 @@ public final class FreshNullSelectionGameTests {
         assertSelected(helper, dock.getStoredDeepNull(), "dock transfer");
         helper.succeed();
     }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void given_null_without_a_selected_tag_shows_its_first_item(GameTestHelper helper) {
+        // /give and /item make Nulls with contents but no Selected tag; no insert ever runs on them.
+        for (int slot : new int[] {0, 3}) {
+            ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+            new DeepNullInventory(DeepNullTier.EMERALD, nullStack, helper.getLevel().registryAccess(), null)
+                    .setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, 5));
+            stripSelectedTag(helper, nullStack);
+            assertSelected(helper, nullStack, "no Selected tag, item in slot " + slot);
+        }
+        helper.succeed();
+    }
+
+    private static void stripSelectedTag(GameTestHelper helper, ItemStack nullStack) {
+        boolean removed = removeKey(nullStack.getTag(), "Selected");
+        helper.assertTrue(removed, "the Null's data had a Selected tag to strip: " + nullStack.getTag());
+    }
+
+    private static boolean removeKey(net.minecraft.nbt.CompoundTag tag, String key) {
+        if (tag == null) {
+            return false;
+        }
+        boolean removed = tag.contains(key);
+        tag.remove(key);
+        for (String child : tag.getAllKeys()) {
+            if (tag.get(child) instanceof net.minecraft.nbt.CompoundTag nested) {
+                removed |= removeKey(nested, key);
+            }
+        }
+        return removed;
+    }
 }
