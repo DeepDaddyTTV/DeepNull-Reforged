@@ -33,13 +33,20 @@ ${mod_description}
     ordering="AFTER"
     side="BOTH"
 
-# Sorted after Crafting Station so our JEI transfer for its menu (which wraps its own) is the one JEI keeps.
+# Sorted after both Crafting Station mods so our JEI transfer for their menus (which wraps theirs) is the one JEI keeps.
 [[dependencies.${mod_id}]]
     modId="craftingstationjei"
     mandatory=false
     versionRange="*"
     ordering="AFTER"
-    side="CLIENT"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="craftingstation"
+    mandatory=false
+    versionRange="*"
+    ordering="AFTER"
+    side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="jei"

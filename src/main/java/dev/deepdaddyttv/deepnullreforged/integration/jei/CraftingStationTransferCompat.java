@@ -44,6 +44,99 @@ final class CraftingStationTransferCompat {
         }
     }
 
+    static final String TFAR_MOD_ID = "craftingstation";
+    private static final String[] TFAR_MENU_CLASSES = {
+            "tfar.craftingstation.menu.CraftingStationMenu",
+            "tfar.craftingstation.CraftingStationMenu",
+            "tfar.craftingstation.CraftingStationContainer"
+    };
+
+    /**
+     * Tfar's Crafting Station registers JEI's basic + handler for its menu. This builds the same basic handler
+     * (grid from the station's own slots, ingredients from every other slot: side containers and the player's
+     * inventory) and wraps it the same way, so carried Nulls fill in what the station can't.
+     */
+    @SuppressWarnings("unchecked")
+    static @Nullable IRecipeTransferHandler<AbstractContainerMenu, CraftingRecipe> createTfar(IRecipeTransferHandlerHelper helper) {
+        if (!ModList.get().isLoaded(TFAR_MOD_ID)) {
+            return null;
+        }
+        Class<? extends AbstractContainerMenu> menuClass = null;
+        for (String name : TFAR_MENU_CLASSES) {
+            try {
+                Class<?> found = Class.forName(name);
+                if (AbstractContainerMenu.class.isAssignableFrom(found)) {
+                    menuClass = (Class<? extends AbstractContainerMenu>) found;
+                    break;
+                }
+            } catch (ClassNotFoundException | LinkageError ignored) {
+                // Try the next known name.
+            }
+        }
+        if (menuClass == null) {
+            DeepNullReforged.LOGGER.warn("Crafting Station is loaded but its menu class wasn't found; JEI + from carried DeepNulls is off there");
+            return null;
+        }
+        MenuType<?> menuType = null;
+        for (MenuType<?> type : net.minecraftforge.registries.ForgeRegistries.MENU_TYPES.getValues()) {
+            var key = net.minecraftforge.registries.ForgeRegistries.MENU_TYPES.getKey(type);
+            if (key != null && key.getNamespace().equals(TFAR_MOD_ID)) {
+                menuType = type;
+                break;
+            }
+        }
+        Optional<MenuType<AbstractContainerMenu>> optionalType = Optional.ofNullable((MenuType<AbstractContainerMenu>) menuType);
+        Class<? extends AbstractContainerMenu> containerClass = menuClass;
+        IRecipeTransferHandler<AbstractContainerMenu, CraftingRecipe> basic = helper.createUnregisteredRecipeTransferHandler(
+                new mezz.jei.api.recipe.transfer.IRecipeTransferInfo<AbstractContainerMenu, CraftingRecipe>() {
+                    @Override
+                    public Class<? extends AbstractContainerMenu> getContainerClass() {
+                        return containerClass;
+                    }
+
+                    @Override
+                    public Optional<MenuType<AbstractContainerMenu>> getMenuType() {
+                        return optionalType;
+                    }
+
+                    @Override
+                    public RecipeType<CraftingRecipe> getRecipeType() {
+                        return RecipeTypes.CRAFTING;
+                    }
+
+                    @Override
+                    public boolean canHandle(AbstractContainerMenu container, CraftingRecipe recipe) {
+                        return DeepNullCraftingTransferSupport.resolveContext(container) != null;
+                    }
+
+                    @Override
+                    public java.util.List<net.minecraft.world.inventory.Slot> getRecipeSlots(AbstractContainerMenu container, CraftingRecipe recipe) {
+                        var context = DeepNullCraftingTransferSupport.resolveContext(container);
+                        java.util.List<net.minecraft.world.inventory.Slot> slots = new java.util.ArrayList<>();
+                        if (context != null) {
+                            for (int index : context.craftSlotIndices()) {
+                                slots.add(container.getSlot(index));
+                            }
+                        }
+                        return slots;
+                    }
+
+                    @Override
+                    public java.util.List<net.minecraft.world.inventory.Slot> getInventorySlots(AbstractContainerMenu container, CraftingRecipe recipe) {
+                        var context = DeepNullCraftingTransferSupport.resolveContext(container);
+                        java.util.List<net.minecraft.world.inventory.Slot> slots = new java.util.ArrayList<>();
+                        for (int index = 0; index < container.slots.size(); index++) {
+                            if (context != null && (index == context.resultSlotIndex() || context.craftSlotIndices().contains(index))) {
+                                continue;
+                            }
+                            slots.add(container.getSlot(index));
+                        }
+                        return slots;
+                    }
+                });
+        return new Wrapper(basic, helper);
+    }
+
     private static final class Wrapper implements IRecipeTransferHandler<AbstractContainerMenu, CraftingRecipe> {
         private final IRecipeTransferHandler<AbstractContainerMenu, CraftingRecipe> theirs;
         private final DeepNullCraftingTransferHandler ours;
