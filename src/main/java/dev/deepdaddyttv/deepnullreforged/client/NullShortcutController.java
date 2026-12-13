@@ -44,9 +44,10 @@ final class NullShortcutController {
     @Nullable
     private Action armedAction;
     static final Anchor DEFAULT_ANCHOR = Anchor.TOP;
-    private Anchor anchor = DEFAULT_ANCHOR;
-    private Anchor displayedAnchor = DEFAULT_ANCHOR;
-    private Anchor nextAnchor = DEFAULT_ANCHOR.next();
+    // The rail opens where it was last moved to (saved in the client config).
+    private Anchor anchor = Anchor.parse(dev.deepdaddyttv.deepnullreforged.DeepNullConfig.shortcutRailAnchor());
+    private Anchor displayedAnchor = anchor;
+    private Anchor nextAnchor = anchor.next();
     private boolean clickConsumed;
     private final int rightTabClearance;
     /** An open side panel ({x, y, width, height}) the rail must not land on, or null. */
@@ -134,6 +135,7 @@ final class NullShortcutController {
         Bounds anchorBounds = anchorBounds(actions);
         if (anchorBounds != null && anchorBounds.contains(mouseX, mouseY)) {
             anchor = nextAnchor;
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setShortcutRailAnchor(anchor.name());
             bounds.clear();
             clickConsumed = true;
         }
@@ -437,6 +439,11 @@ final class NullShortcutController {
 
         Anchor next() {
             return values()[(ordinal() + 1) % values().length];
+        }
+
+        static Anchor parse(String name) {
+            for (Anchor value : values()) if (value.name().equalsIgnoreCase(name)) return value;
+            return DEFAULT_ANCHOR;
         }
     }
 
