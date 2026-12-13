@@ -88,6 +88,15 @@ DeepNull Reforged ports the classic DeepNull storage tool to Forge for Minecraft
     ordering="AFTER"
     side="BOTH"
 
+# Loads after Crafting Station so that, when both register a JEI + handler for its screen, JEI keeps DeepNull's,
+# which also uses items in carried Nulls. JEI keeps only the last handler registered for a screen.
+[[dependencies.${mod_id}]]
+    modId="craftingstation"
+    mandatory=false
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
 # Optional. The JEI plugin is built against JEI 15.2, the oldest 15.x that packs such as ATM9 ship.
 [[dependencies.${mod_id}]]
     modId="jei"
