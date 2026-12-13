@@ -116,6 +116,8 @@ dependencies {
     modCompileOnly "maven.modrinth:emi:${emi_version}"
     modCompileOnly("me.shedaniel:RoughlyEnoughItems-api-fabric:${rei_version}") { transitive = false }
     modCompileOnly("me.shedaniel:RoughlyEnoughItems-default-plugin-fabric:${rei_version}") { transitive = false }
+    // REI's exclusion zones use cloth basic-math rectangles.
+    compileOnly "me.shedaniel.cloth:basic-math:0.6.1"
     modCompileOnly "maven.modrinth:trinkets:${trinkets_version}"
     // Trinkets bundles Cardinal Components; its API types are needed to compile against TrinketComponent.
     modCompileOnly("dev.onyxstudios.cardinal-components-api:cardinal-components-base:${cardinal_components_version}") { transitive = false }
