@@ -826,6 +826,25 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         });
     }
 
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 300)
+    public static void auto_export_keeps_fluid_a_full_target_cannot_take(GameTestHelper helper) {
+        // A cauldron holds one bucket. Once it is full, the export runs every 8 ticks must leave the rest in the Null.
+        BlockPos dockPos = new BlockPos(1, 2, 1);
+        BlockPos cauldronPos = dockPos.east();
+        helper.setBlock(cauldronPos, Blocks.CAULDRON);
+        ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
+        new DeepNullInventory(DeepNullTier.REDSTONE, dampNull, helper.getLevel().registryAccess(), null)
+                .fillFluid(0, new FluidStack(Fluids.WATER, 4000), false);
+        DeepNullDockBlockEntity dock = exportDock(helper, dockPos, dampNull);
+        dock.setAutoExportEnabled(true);
+        helper.runAtTickTime(200, () -> {
+            helper.assertBlockPresent(Blocks.WATER_CAULDRON, cauldronPos);
+            int left = new DeepNullInventory(DeepNullTier.REDSTONE, dock.getStoredDeepNull(), helper.getLevel().registryAccess(), null).getFluidInSlot(0).getAmount();
+            helper.assertTrue(left == 3000, "After 25 export runs into a full cauldron the DampNull still has 3000 mB, has " + left);
+            helper.succeed();
+        });
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 600)
     public static void hopper_drains_a_docked_null_into_a_chest_without_loss(GameTestHelper helper) {
         BlockPos dockPos = new BlockPos(1, 3, 1);
