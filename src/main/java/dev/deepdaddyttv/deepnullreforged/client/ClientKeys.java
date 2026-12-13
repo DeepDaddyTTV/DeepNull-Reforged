@@ -21,7 +21,7 @@ public final class ClientKeys {
     public static final KeyMapping TOGGLE_GLOBAL_AUTO_PICKUP = unbound("key.toggle_global_auto_pickup.desc");
     public static final KeyMapping TOGGLE_AUTO_FEEDING = unbound("key.toggle_auto_feeding.desc");
     public static final KeyMapping TOGGLE_AUTO_SMELTING = unbound("key.toggle_auto_smelting.desc");
-    public static final KeyMapping TOGGLE_TRANSFER_LOCK = unbound("key.toggle_transfer_lock.desc");
+    public static final KeyMapping TOGGLE_TRANSFER_LOCK = bound("key.toggle_transfer_lock.desc", GLFW.GLFW_KEY_K);
     public static final KeyMapping TOGGLE_TRANSFER_DIRECTION = unbound("key.toggle_transfer_direction.desc");
 
     // Storage-screen shortcuts, bound by default as on the main line.

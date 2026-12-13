@@ -25,7 +25,7 @@ Every key below can be changed in **Options > Controls > Key Binds**, under **De
 | Sorting and the extraction editor | "DeepNull UI tertiary button" | `Middle Click` |
 | Open or close the DeepNull in your hotbar | "Open/close DeepNull in hotbar" | Not set |
 | Next or previous stored item | "Cycle to next item in DeepNull", "Cycle to previous item in DeepNull" | Not set |
-| Transfer mode and Transfer Lock | "Cycle DeepNull output mode" | Not set |
+| Transfer mode and Transfer Lock | "Cycle DeepNull output mode" | K |
 | Transfer direction | "Cycle DeepNull transfer direction" | Not set |
 | HUD, auto-pickup, auto-feeding, auto-smelting, sponge, stone type | "Toggle DeepNull HUD" and similar | Not set |
 
@@ -143,7 +143,7 @@ When you drop an item that one of your Nulls would pick straight back up, it can
 
 ## Transfer Lock
 
-The lock tab on the Null screen cycles Transfer All, Transfer Matching and Transfer Locked. The "Cycle DeepNull output mode" key does the same from your hand, but it has no default key, so bind it in Key Binds first.
+The lock tab on the Null screen cycles Transfer All, Transfer Matching and Transfer Locked. The "Cycle DeepNull output mode" key (K by default) does the same from your hand.
 
 When transfer is unlocked:
 
@@ -177,7 +177,7 @@ The Docking Station exposes the docked Null to pipes, storage buses and other au
 - energy storage
 - chemical storage when the Chemical Upgrade is installed and Mekanism is available
 
-Automation can always put things in and take things out, but only takes what each slot's extraction setting allows. AE2, Refined Storage and other automation see the stored amount minus what is kept. **Auto-Export** is separate: it makes the dock push energy and generator output into touching blocks on its own. It doesn't push stored items yet. It is off by default. Shift-right-click the dock with an empty hand to toggle it. See [Docking Station](docking-station.md).
+Automation can always put things in and take things out, but only takes what each slot's extraction setting allows. AE2, Refined Storage and other automation see the stored amount minus what is kept. **Auto-Export** is separate: it makes the dock push energy, stored items and fluids into touching blocks on its own, leaving each slot's keep amount behind. It is off by default. Shift-right-click the dock with an empty hand to toggle it. See [Docking Station](docking-station.md).
 
 ## Related Pages
 
