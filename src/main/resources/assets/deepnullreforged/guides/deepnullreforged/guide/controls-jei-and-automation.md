@@ -141,7 +141,7 @@ When you drop an item that one of your Nulls would pick straight back up, it can
 
 ## Transfer Lock
 
-The lock tab on the Null screen cycles Transfer All, Transfer Matching and Transfer Locked. The "Cycle DeepNull output mode" key does the same from your hand, but it has no default key, so bind it in Key Binds first.
+The lock tab on the Null screen cycles Transfer All, Transfer Matching and Transfer Locked. The "Cycle DeepNull output mode" key (K by default) does the same from your hand.
 
 When transfer is unlocked:
 
