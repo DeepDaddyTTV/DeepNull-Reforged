@@ -250,4 +250,68 @@ public final class AutomationTransferGameTests {
         helper.assertValueEqual(water(after), BUCKET * 2, "No second water tank was started");
         helper.succeed();
     }
+
+    /** Auto-Export pushes a docked Null's stored items into a touching chest, leaving what each slot keeps. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 100)
+    public static void auto_export_pushes_stored_items_into_a_touching_chest(GameTestHelper helper) {
+        BlockPos chestPos = DOCK.east();
+        helper.setBlock(chestPos, Blocks.CHEST);
+        var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 19));
+        dock.setAutoExportEnabled(true);
+        helper.succeedWhen(() -> {
+            var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(chestPos));
+            int inDock = dock.createInventory().getStackInSlot(0).getCount();
+            helper.assertValueEqual(chest.countItem(Items.COBBLESTONE) + inDock, 19, "No cobblestone is lost");
+            helper.assertValueEqual(chest.countItem(Items.COBBLESTONE), 18, "Auto-Export moves everything but the kept 1");
+            helper.assertValueEqual(inDock, 1, "The dock keeps 1");
+        });
+    }
+
+    /** With Auto-Export off, a dock never pushes its stored items. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void a_dock_without_auto_export_pushes_no_items(GameTestHelper helper) {
+        BlockPos chestPos = DOCK.east();
+        helper.setBlock(chestPos, Blocks.CHEST);
+        var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 19));
+        helper.runAfterDelay(40, () -> {
+            var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(chestPos));
+            helper.assertValueEqual(chest.countItem(Items.COBBLESTONE), 0, "Nothing is pushed with Auto-Export off");
+            helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 19, "The dock keeps everything");
+            helper.succeed();
+        });
+    }
+
+    /** Two touching Auto-Export docks don't pass items back and forth. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void auto_export_skips_other_docks(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 19));
+        dock.setAutoExportEnabled(true);
+        BlockPos otherPos = DOCK.east();
+        helper.setBlock(otherPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var other = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(otherPos));
+        other.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        other.setAutoExportEnabled(true);
+        helper.runAfterDelay(40, () -> {
+            helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 19, "Nothing moves into the other dock");
+            helper.assertTrue(other.createInventory().getStackInSlot(0).isEmpty(), "The other dock receives nothing");
+            helper.succeed();
+        });
+    }
+
+    /** Auto-Export on a docked DampNull pours its stored fluid into a touching cauldron. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 100)
+    public static void auto_export_pours_a_damp_nulls_fluid_into_a_touching_cauldron(GameTestHelper helper) {
+        BlockPos cauldronPos = DOCK.east();
+        helper.setBlock(cauldronPos, Blocks.CAULDRON);
+        var dock = dock(helper, DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON));
+        dock.createInventory().fillFluid(new FluidStack(Fluids.WATER, BUCKET * 2), false);
+        dock.setAutoExportEnabled(true);
+        helper.succeedWhen(() -> {
+            helper.assertBlockPresent(Blocks.WATER_CAULDRON, cauldronPos);
+            helper.assertValueEqual(water(dock.createInventory()), BUCKET, "One bucket leaves the DampNull");
+        });
+    }
 }

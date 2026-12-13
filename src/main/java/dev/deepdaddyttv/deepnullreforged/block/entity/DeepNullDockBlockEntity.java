@@ -234,6 +234,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         if (dock.autoExportEnabled && DeepNullInventory.peekHasAnyUpgrade(storedDeepNull, DeepNullUpgradeType.ENERGY, DeepNullUpgradeType.DEEP_ENERGY)) {
             dock.pushEnergy(level, pos);
         }
+        if (dock.autoExportEnabled && Math.floorMod(level.getGameTime() + pos.asLong(), (long) STORED_EXPORT_INTERVAL) == 0L) {
+            dock.pushStoredContents(level, pos);
+        }
 
         if (!fluidOnly) {
             if (!dock.generatorBuffer.isEmpty()) {
@@ -517,6 +520,50 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     private boolean isCreativeNull() {
         return storedDeepNull.getItem() instanceof DeepNullItem item && item.tier().creative();
+    }
+
+    /** Ticks between Auto-Export pushes of stored items and fluids, like a hopper's cooldown. */
+    static final int STORED_EXPORT_INTERVAL = 8;
+    /** Most items Auto-Export pushes into each neighbour per push. */
+    static final int STORED_EXPORT_ITEMS = 64;
+    /** Most fluid Auto-Export pushes into each neighbour per push: one bucket. */
+    static final long STORED_EXPORT_FLUID = net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET;
+
+    /**
+     * Auto-Export pushes the docked Null's stored items (or a DampNull's fluids) into every touching inventory,
+     * leaving what each slot keeps. Other docks are skipped so two Auto-Export docks don't pass items back and forth.
+     *
+     * @return how many items or droplets moved
+     */
+    public long pushStoredContents(Level level, BlockPos pos) {
+        if (!hasStoredDeepNull()) {
+            return 0L;
+        }
+        boolean fluidOnly = storedDeepNull.getItem() instanceof DampNullItem;
+        var source = getTransferStorages();
+        long moved = 0L;
+        for (Direction direction : Direction.values()) {
+            BlockPos target = pos.relative(direction);
+            if (level.getBlockEntity(target) instanceof DeepNullDockBlockEntity) {
+                continue;
+            }
+            if (fluidOnly) {
+                var fluids = source.fluids();
+                var into = net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.find(level, target, direction.getOpposite());
+                if (fluids != null && into != null) {
+                    moved += net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil.move(fluids, into, variant -> true, STORED_EXPORT_FLUID, null);
+                }
+            } else {
+                var into = net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(level, target, direction.getOpposite());
+                if (into != null) {
+                    moved += net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil.move(source.items(), into, variant -> true, STORED_EXPORT_ITEMS, null);
+                }
+            }
+            if (!hasStoredDeepNull()) {
+                break;
+            }
+        }
+        return moved;
     }
 
     private void pushGeneratorBuffer(Level level, BlockPos pos) {
