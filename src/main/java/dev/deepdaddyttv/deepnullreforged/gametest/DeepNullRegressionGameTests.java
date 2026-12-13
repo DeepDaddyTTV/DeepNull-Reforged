@@ -1027,6 +1027,38 @@ public final class DeepNullRegressionGameTests {
         });
     }
 
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void auto_export_pushes_stored_items_into_a_chest_within_keep_rules(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 1, 1);
+        BlockPos chestPos = new BlockPos(2, 1, 1);
+        BlockPos otherDockPos = new BlockPos(0, 1, 1);
+        helper.setBlock(dockPos.below(), Blocks.STONE);
+        helper.setBlock(chestPos, Blocks.CHEST);
+        helper.setBlock(otherDockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        var otherDock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(otherDockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        otherDock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 100));
+        GameTestAsserts.assertFalse(helper, dock.isAutoExportEnabled(), "Auto-Export starts off");
+
+        // With Auto-Export off the dock pushes nothing.
+        helper.runAfterDelay(20, () -> {
+            var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(chestPos);
+            GameTestAsserts.assertValueEqual(helper, chest.countItem(Items.COBBLESTONE), 0, "Nothing is pushed with Auto-Export off");
+            dock.setAutoExportEnabled(true);
+        });
+        // With it on, everything but the Keep 1 item goes into the chest, and the other dock gets nothing.
+        helper.runAfterDelay(80, () -> {
+            var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(chestPos);
+            GameTestAsserts.assertValueEqual(helper, chest.countItem(Items.COBBLESTONE), 99, "Auto-Export pushes 99 into the chest");
+            GameTestAsserts.assertValueEqual(helper, dock.createInventory().getStackInSlot(0).getCount(), 1, "Keep 1 leaves one in the dock");
+            GameTestAsserts.assertTrue(helper, otherDock.createInventory().getStackInSlot(0).isEmpty(), "Auto-Export never pushes into another dock");
+            helper.succeed();
+        });
+    }
+
     // 4.3.1 bug check (Fabric 26.1 lost items): 19 cobblestone on Keep 1 end as 18 in the chest and 1 in the dock.
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
     public static void hopper_from_a_dock_into_a_chest_loses_nothing(GameTestHelper helper) {

@@ -238,6 +238,10 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             dock.pushEnergy(level, pos);
         }
 
+        if (!fluidOnly && dock.autoExportEnabled && Math.floorMod(level.getGameTime() + pos.asLong(), (long) ITEM_EXPORT_INTERVAL) == 0L) {
+            dock.pushStoredItems(level, pos);
+        }
+
         if (!fluidOnly) {
             if (!dock.generatorBuffer.isEmpty()) {
                 dock.generatorBuffer = ItemStack.EMPTY;
@@ -509,6 +513,76 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     private boolean isCreativeNull() {
         return storedDeepNull.getItem() instanceof DeepNullItem item && item.tier().creative();
+    }
+
+    /** Ticks between Auto-Export item pushes, like a hopper. */
+    public static final int ITEM_EXPORT_INTERVAL = 8;
+    /** Items Auto-Export moves per push, across all sides. */
+    public static final int ITEM_EXPORT_PER_PUSH = 64;
+
+    /**
+     * Auto-Export: the dock pushes the docked Null's items into the inventories around it, up to
+     * {@link #ITEM_EXPORT_PER_PUSH} items per push. Only what each slot's extraction setting allows leaves, so Keep
+     * rules hold. Other docks are skipped, so two docks never pass items back and forth.
+     *
+     * @return the number of items moved
+     */
+    public int pushStoredItems(Level level, BlockPos pos) {
+        List<IItemHandler> targets = new ArrayList<>(6);
+        for (Direction direction : Direction.values()) {
+            BlockPos targetPos = pos.relative(direction);
+            if (!level.isLoaded(targetPos) || level.getBlockEntity(targetPos) instanceof DeepNullDockBlockEntity) {
+                continue;
+            }
+            IItemHandler target = Capabilities.block(level, Capabilities.ItemHandler.BLOCK, targetPos, direction.getOpposite());
+            if (target == null) {
+                target = Capabilities.block(level, Capabilities.ItemHandler.BLOCK, targetPos, null);
+            }
+            if (target != null) {
+                targets.add(target);
+            }
+        }
+        if (targets.isEmpty()) {
+            return 0;
+        }
+        DeepNullInventory inventory = automationInventory();
+        if (inventory == null || inventory.isFluidOnly()) {
+            return 0;
+        }
+        int budget = ITEM_EXPORT_PER_PUSH;
+        for (int slot = 0; slot < inventory.getSlots() && budget > 0; slot++) {
+            ItemStack offered = inventory.extractItemForDockAutomation(slot, budget, true);
+            if (offered.isEmpty()) {
+                continue;
+            }
+            for (IItemHandler target : targets) {
+                if (offered.isEmpty() || budget <= 0) {
+                    break;
+                }
+                ItemStack left = ItemHandlerHelper.insertItem(target, offered.copy(), true);
+                int accepted = offered.getCount() - left.getCount();
+                if (accepted <= 0) {
+                    continue;
+                }
+                ItemStack taken = inventory.extractItemForDockAutomation(slot, accepted, false);
+                if (taken.isEmpty()) {
+                    break;
+                }
+                ItemStack notInserted = ItemHandlerHelper.insertItem(target, taken, false);
+                if (!notInserted.isEmpty()) {
+                    // The target changed its mind between the check and the move: put the rest back in the Null.
+                    inventory.insertItem(slot, notInserted, false);
+                }
+                int moved = taken.getCount() - notInserted.getCount();
+                budget -= moved;
+                offered = inventory.extractItemForDockAutomation(slot, budget, true);
+            }
+        }
+        int moved = ITEM_EXPORT_PER_PUSH - budget;
+        if (moved > 0) {
+            setChanged();
+        }
+        return moved;
     }
 
     private void pushGeneratorBuffer(Level level, BlockPos pos) {
