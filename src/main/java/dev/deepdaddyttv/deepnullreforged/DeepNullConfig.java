@@ -75,6 +75,7 @@ public final class DeepNullConfig {
     private static final ForgeConfigSpec.BooleanValue CLIENT_ENABLE_UPDATE_CHECKER;
     private static final ForgeConfigSpec.BooleanValue CLIENT_SHOW_GUIDEME_HINT;
     private static final ForgeConfigSpec.BooleanValue CLIENT_INVERT_DAMPNULL_INTERACTION;
+    private static final ForgeConfigSpec.ConfigValue<String> CLIENT_SHORTCUT_RAIL_POSITION;
     private static final ForgeConfigSpec.BooleanValue CLIENT_ANIMATE_DOCKED_NULLS;
     private static final ForgeConfigSpec.BooleanValue CLIENT_SHOW_FULL_DEEPNULL_COUNTS;
 
@@ -124,6 +125,7 @@ public final class DeepNullConfig {
     private static volatile boolean clientShowGuideMeHint = true;
     private static volatile boolean clientInvertDampNullInteraction;
     private static volatile boolean clientAnimateDockedNulls = true;
+    private static volatile String clientShortcutRailPosition = "TOP";
     private static volatile boolean clientShowFullDeepNullCounts;
 
     private static volatile boolean defaultTransferLocked;
@@ -181,6 +183,8 @@ public final class DeepNullConfig {
                 .define("enableShiftScrollSelection", true);
         CLIENT_INVERT_DAMPNULL_INTERACTION = CLIENT_BUILDER.comment("Invert DampNull use behavior so right click opens the GUI and Shift + Right Click performs fluid placement/interaction.")
                 .define("invertDampNullInteraction", false);
+        CLIENT_SHORTCUT_RAIL_POSITION = CLIENT_BUILDER.comment("Where the shortcut rail sits on Null screens: TOP, LEFT, RIGHT or GAP. Saved when you move it.")
+                .define("shortcutRailPosition", "TOP");
         CLIENT_BUILDER.pop();
 
         CLIENT_BUILDER.push("integration");
@@ -375,6 +379,22 @@ public final class DeepNullConfig {
         return clientInvertDampNullInteraction;
     }
 
+    /** Where the shortcut rail sits on Null screens (TOP, LEFT, RIGHT or GAP), remembered between screens. */
+    public static String shortcutRailPosition() {
+        return clientShortcutRailPosition;
+    }
+
+    /** Remembers where the shortcut rail sits and saves it to the client config. */
+    public static void setShortcutRailPosition(String position) {
+        clientShortcutRailPosition = position;
+        try {
+            CLIENT_SHORTCUT_RAIL_POSITION.set(position);
+            CLIENT_SHORTCUT_RAIL_POSITION.save();
+        } catch (RuntimeException ignored) {
+            // The client config isn't loaded (tests); the position is still kept for this session.
+        }
+    }
+
     public static boolean animateDockedNulls() {
         return clientAnimateDockedNulls;
     }
@@ -565,6 +585,7 @@ public final class DeepNullConfig {
         clientShowGuideMeHint = CLIENT_SHOW_GUIDEME_HINT.get();
         clientInvertDampNullInteraction = CLIENT_INVERT_DAMPNULL_INTERACTION.get();
         clientAnimateDockedNulls = CLIENT_ANIMATE_DOCKED_NULLS.get();
+        clientShortcutRailPosition = CLIENT_SHORTCUT_RAIL_POSITION.get();
         clientShowFullDeepNullCounts = CLIENT_SHOW_FULL_DEEPNULL_COUNTS.get();
     }
 
