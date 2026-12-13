@@ -159,6 +159,68 @@ public final class CraftingTransferRegressionGameTests {
         helper.succeed();
     }
 
+    /** A crafting block menu like Crafting Station's: a vanilla grid and result slot, a side chest, no recipe book. */
+    private static final class StationLikeMenu extends AbstractContainerMenu {
+        final net.minecraft.world.inventory.TransientCraftingContainer craftMatrix =
+                new net.minecraft.world.inventory.TransientCraftingContainer(this, 3, 3);
+        final net.minecraft.world.inventory.ResultContainer craftResult = new net.minecraft.world.inventory.ResultContainer();
+        final net.minecraft.world.SimpleContainer sideChest = new net.minecraft.world.SimpleContainer(9);
+
+        StationLikeMenu(net.minecraft.world.entity.player.Inventory playerInventory) {
+            super(null, 0);
+            addSlot(new net.minecraft.world.inventory.ResultSlot(playerInventory.player, craftMatrix, craftResult, 0, 124, 35));
+            for (int index = 0; index < 9; index++) {
+                addSlot(new net.minecraft.world.inventory.Slot(craftMatrix, index, 30 + index % 3 * 18, 17 + index / 3 * 18));
+            }
+            for (int index = 0; index < 9; index++) {
+                addSlot(new net.minecraft.world.inventory.Slot(sideChest, index, -100, index * 18));
+            }
+            for (int index = 0; index < 36; index++) {
+                addSlot(new net.minecraft.world.inventory.Slot(playerInventory, index, 8 + index % 9 * 18, 84 + index / 9 * 18));
+            }
+        }
+
+        @Override
+        public ItemStack quickMoveStack(net.minecraft.world.entity.player.Player player, int index) {
+            return ItemStack.EMPTY;
+        }
+
+        @Override
+        public boolean stillValid(net.minecraft.world.entity.player.Player player) {
+            return true;
+        }
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void jei_transfer_works_in_modded_crafting_grids_like_crafting_station(GameTestHelper helper) {
+        var player = craftingPlayer(helper);
+        ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
+        player.getInventory().setItem(12, deepNullStack);
+        var inventory = new DeepNullInventory(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE,
+                deepNullStack, helper.getLevel().registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 6));
+        inventory.setCustomExtractionMinimum(0, 0);
+
+        StationLikeMenu menu = new StationLikeMenu(player.getInventory());
+        menu.sideChest.setItem(4, new ItemStack(OAK_PLANKS, 2));
+        player.containerMenu = menu;
+        CraftingRecipe recipe = recipe(helper.getLevel(), "minecraft:chest");
+
+        helper.assertTrue(DeepNullCraftingTransferSupport.resolveContext(menu) != null,
+                "A modded crafting grid without a recipe book should be recognised");
+        helper.assertTrue(DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false),
+                "JEI transfer should fill a modded crafting grid from the carried DeepNull and the side chest");
+        int planks = 0;
+        for (int index = 0; index < 9; index++) {
+            planks += menu.craftMatrix.getItem(index).is(OAK_PLANKS) ? menu.craftMatrix.getItem(index).getCount() : 0;
+        }
+        DeepNullGameTestSupport.assertValueEqual(helper, planks, 8, "Eight planks should be in the grid");
+        DeepNullGameTestSupport.assertValueEqual(helper, menu.sideChest.getItem(4).getCount(), 0,
+                "Planks in the side chest should be used too");
+        assertSelectedResult(helper, menu, recipe);
+        helper.succeed();
+    }
+
     private static net.minecraft.server.level.ServerPlayer craftingPlayer(GameTestHelper helper) {
         // A shared fake player's crafting matrix and JEI session otherwise survive between tests.
         return new net.minecraftforge.common.util.FakePlayer(helper.getLevel(),

@@ -44,7 +44,7 @@ public final class DeepNullCraftingTransferSupport {
             return null;
         }
 
-        SourceSnapshot sourceSnapshot = scanSources(player, context);
+        SourceSnapshot sourceSnapshot = scanSources(player, menu, context);
         Selection selection = selectLayout(layout, sourceSnapshot.availableCounts(), maxTransfer);
         if (selection == null) {
             return null;
@@ -79,7 +79,7 @@ public final class DeepNullCraftingTransferSupport {
                 continue;
             }
 
-            if (!pullMatchingItems(player, slotItem, temporaryCraftContents, preferredDeepNullInventorySlots)) {
+            if (!pullMatchingItems(player, menu, plan.context(), slotItem, temporaryCraftContents, preferredDeepNullInventorySlots)) {
                 restoreCraftingContents(menu, player, plan.context(), temporaryCraftContents);
                 return false;
             }
@@ -192,7 +192,45 @@ public final class DeepNullCraftingTransferSupport {
             );
         }
 
-        return null;
+        return resolveGenericContext(menu);
+    }
+
+    /**
+     * Crafting blocks from other mods, such as Crafting Station, that use a vanilla crafting grid and result slot
+     * without the recipe book. Slots of other containers in the menu, such as the chests a Crafting Station shows
+     * beside its grid, also count as sources.
+     */
+    private static @Nullable CraftingContext resolveGenericContext(AbstractContainerMenu menu) {
+        CraftingContainer craftMatrix = null;
+        ResultContainer resultContainer = null;
+        int resultSlotIndex = -1;
+        for (int index = 0; index < menu.slots.size(); index++) {
+            var container = menu.getSlot(index).container;
+            if (resultContainer == null && container instanceof ResultContainer result) {
+                resultContainer = result;
+                resultSlotIndex = index;
+            } else if (craftMatrix == null && container instanceof CraftingContainer candidate) {
+                craftMatrix = candidate;
+            }
+        }
+        if (craftMatrix == null || resultContainer == null) {
+            return null;
+        }
+        List<Integer> craftSlotIndices = new ArrayList<>(craftMatrix.getContainerSize());
+        List<Integer> extraSources = new ArrayList<>();
+        for (int index = 0; index < menu.slots.size(); index++) {
+            var container = menu.getSlot(index).container;
+            if (container == craftMatrix) {
+                craftSlotIndices.add(index);
+            } else if (container != resultContainer && !(container instanceof Inventory)) {
+                extraSources.add(index);
+            }
+        }
+        if (craftSlotIndices.size() != craftMatrix.getContainerSize()) {
+            return null;
+        }
+        return new CraftingContext(craftMatrix, resultContainer, craftSlotIndices, resultSlotIndex,
+                craftMatrix.getWidth(), craftMatrix.getHeight(), List.copyOf(extraSources));
     }
 
     private static @Nullable Ingredient[] buildLayout(CraftingRecipe recipe, int gridWidth, int gridHeight) {
@@ -232,8 +270,14 @@ public final class DeepNullCraftingTransferSupport {
         return layout;
     }
 
-    private static SourceSnapshot scanSources(Player player, CraftingContext context) {
+    private static SourceSnapshot scanSources(Player player, AbstractContainerMenu menu, CraftingContext context) {
         Map<StackKey, Integer> availableCounts = new LinkedHashMap<>();
+        for (int slotIndex : context.extraSourceSlotIndices()) {
+            Slot slot = menu.getSlot(slotIndex);
+            if (slot.mayPickup(player)) {
+                addCount(availableCounts, slot.getItem(), slot.getItem().getCount());
+            }
+        }
         for (int slotIndex : context.craftSlotIndices()) {
             ItemStack stack = context.craftMatrix().getItem(slotIndexForCraftSlot(context, slotIndex));
             addCount(availableCounts, stack, stack.getCount());
@@ -345,6 +389,8 @@ public final class DeepNullCraftingTransferSupport {
 
     private static boolean pullMatchingItems(
             Player player,
+            AbstractContainerMenu menu,
+            CraftingContext context,
             ItemStack target,
             List<ItemStack> temporaryCraftContents,
             LinkedHashSet<Integer> preferredDeepNullInventorySlots
@@ -391,6 +437,19 @@ public final class DeepNullCraftingTransferSupport {
                 inventory.setItem(rawSlot, ItemStack.EMPTY);
             }
             remaining -= taken;
+        }
+
+        // Containers the crafting block shows beside its grid, such as the chests next to a Crafting Station.
+        for (int slotIndex : context.extraSourceSlotIndices()) {
+            if (remaining <= 0) {
+                break;
+            }
+            Slot slot = menu.getSlot(slotIndex);
+            ItemStack stack = slot.getItem();
+            if (!ItemStack.isSameItemSameTags(stack, target) || !slot.mayPickup(player)) {
+                continue;
+            }
+            remaining -= slot.remove(Math.min(remaining, stack.getCount())).getCount();
         }
 
         for (int rawSlot : eligibleInventorySlots(inventory)) {
@@ -642,8 +701,13 @@ public final class DeepNullCraftingTransferSupport {
             List<Integer> craftSlotIndices,
             int resultSlotIndex,
             int gridWidth,
-            int gridHeight
+            int gridHeight,
+            List<Integer> extraSourceSlotIndices
     ) {
+        public CraftingContext(CraftingContainer craftMatrix, ResultContainer resultContainer, List<Integer> craftSlotIndices,
+                               int resultSlotIndex, int gridWidth, int gridHeight) {
+            this(craftMatrix, resultContainer, craftSlotIndices, resultSlotIndex, gridWidth, gridHeight, List.of());
+        }
     }
 
     public record TransferPlan(CraftingContext context, Ingredient[] layout, ItemStack[] slotItems, int craftCount) {

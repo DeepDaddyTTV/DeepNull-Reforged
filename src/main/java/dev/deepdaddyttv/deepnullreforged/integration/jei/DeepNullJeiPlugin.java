@@ -125,10 +125,33 @@ public final class DeepNullJeiPlugin implements IModPlugin {
     }
 
     static List<DeepNullCraftingTransferHandler> createCraftingTransferHandlers(mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper transferHelper) {
-        return List.of(
+        List<DeepNullCraftingTransferHandler> handlers = new ArrayList<>(List.of(
                 new DeepNullCraftingTransferHandler(transferHelper, InventoryMenu.class, Optional.empty()),
                 new DeepNullCraftingTransferHandler(transferHelper, CraftingMenu.class, Optional.of(MenuType.CRAFTING))
-        );
+        ));
+        modCraftingMenu(transferHelper, "craftingstation", "tfar.craftingstation.menu.CraftingStationMenu", "crafting_station")
+                .ifPresent(handlers::add);
+        return List.copyOf(handlers);
+    }
+
+    /** Crafting blocks from other mods that use a vanilla crafting grid, such as Crafting Station. */
+    @SuppressWarnings("unchecked")
+    private static Optional<DeepNullCraftingTransferHandler> modCraftingMenu(
+            mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper transferHelper, String modId, String menuClassName, String menuTypePath) {
+        if (!net.minecraftforge.fml.ModList.get().isLoaded(modId)) {
+            return Optional.empty();
+        }
+        try {
+            Class<?> menuClass = Class.forName(menuClassName);
+            if (!net.minecraft.world.inventory.AbstractContainerMenu.class.isAssignableFrom(menuClass)) {
+                return Optional.empty();
+            }
+            Optional<MenuType<?>> menuType = Optional.ofNullable(BuiltInRegistries.MENU.get(new ResourceLocation(modId, menuTypePath)));
+            return Optional.of(new DeepNullCraftingTransferHandler(transferHelper,
+                    (Class<? extends net.minecraft.world.inventory.AbstractContainerMenu>) menuClass, menuType));
+        } catch (ClassNotFoundException | LinkageError exception) {
+            return Optional.empty();
+        }
     }
 
     private static List<CraftingRecipe> createDeepNullUpgradeDisplayRecipes(IRecipeRegistration registration) {
