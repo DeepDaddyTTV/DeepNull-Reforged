@@ -25,7 +25,7 @@ Every key below can be changed in **Options > Controls > Key Binds**, under **De
 | Sorting and the extraction editor | "DeepNull UI tertiary button" | `Middle Click` |
 | Open or close the DeepNull in your hotbar | "Open/close DeepNull in hotbar" | Not set |
 | Next or previous stored item | "Cycle to next item in DeepNull", "Cycle to previous item in DeepNull" | Not set |
-| Transfer mode and Transfer Lock | "Cycle DeepNull output mode" | K |
+| Transfer mode and Transfer Lock | "Cycle DeepNull output mode" | N |
 | Transfer direction | "Cycle DeepNull transfer direction" | Not set |
 | HUD, auto-pickup, auto-feeding, auto-smelting, sponge, stone type | "Toggle DeepNull HUD" and similar | Not set |
 
@@ -143,7 +143,7 @@ When you drop an item that one of your Nulls would pick straight back up, it can
 
 ## Transfer Lock
 
-The lock tab on the Null screen cycles Transfer All, Transfer Matching and Transfer Locked. The "Cycle DeepNull output mode" key (K by default) does the same from your hand.
+The lock tab on the Null screen cycles Transfer All, Transfer Matching and Transfer Locked. The "Cycle DeepNull output mode" key (N by default) does the same from your hand.
 
 When transfer is unlocked:
 
