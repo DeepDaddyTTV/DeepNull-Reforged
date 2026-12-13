@@ -63,6 +63,7 @@ public final class DeepNullConfig {
     private static final ForgeConfigSpec.BooleanValue CLIENT_ANIMATE_DOCKED_NULLS;
     private static final ForgeConfigSpec.BooleanValue CLIENT_SHOW_FULL_DEEPNULL_COUNTS;
     private static final ForgeConfigSpec.BooleanValue CLIENT_ENABLE_UPDATE_CHECKER;
+    private static final ForgeConfigSpec.ConfigValue<String> CLIENT_SHORTCUT_RAIL_ANCHOR;
 
     private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_PICKUP_ENABLED;
     private static final ForgeConfigSpec.BooleanValue COMMON_DEFAULT_AUTO_FEEDING_ENABLED;
@@ -100,6 +101,7 @@ public final class DeepNullConfig {
     private static volatile boolean clientAnimateDockedNulls = true;
     private static volatile boolean clientShowFullDeepNullCounts;
     private static volatile boolean clientEnableUpdateChecker = true;
+    private static volatile String clientShortcutRailAnchor = "TOP";
 
     private static volatile boolean defaultAutoPickupEnabled = true;
     private static volatile boolean defaultAutoFeedingEnabled = true;
@@ -153,6 +155,8 @@ public final class DeepNullConfig {
                 .define("animateDockedNulls", true);
         CLIENT_SHOW_FULL_DEEPNULL_COUNTS = client.comment("Show full item counts in DeepNull screens instead of compact 1.5K / 2M style numbers.")
                 .define("showFullDeepNullCounts", false);
+        CLIENT_SHORTCUT_RAIL_ANCHOR = client.comment("Where the shortcut rail sits on Null screens: LEFT, TOP, RIGHT or GAP. Saved when you move it.")
+                .define("shortcutRailAnchor", "TOP");
         client.pop();
         client.push("integration");
         CLIENT_ENABLE_UPDATE_CHECKER = client.comment("Enable the GitHub-backed update checker message that links to CurseForge.")
@@ -256,6 +260,21 @@ public final class DeepNullConfig {
     public static boolean isShiftScrollSelectionEnabled() { return clientEnableShiftScrollSelection; }
     public static boolean animateDockedNulls() { return clientAnimateDockedNulls; }
     public static boolean showFullDeepNullCounts() { return clientShowFullDeepNullCounts; }
+
+    /** The shortcut rail's saved position (LEFT, TOP, RIGHT or GAP). */
+    public static String shortcutRailAnchor() { return clientShortcutRailAnchor; }
+
+    /** Remembers where the shortcut rail was moved to, in the client config, so the next Null screen opens there. */
+    public static void setShortcutRailAnchor(String anchor) {
+        if (anchor == null || anchor.equals(clientShortcutRailAnchor)) return;
+        clientShortcutRailAnchor = anchor;
+        try {
+            CLIENT_SHORTCUT_RAIL_ANCHOR.set(anchor);
+            CLIENT_SHORTCUT_RAIL_ANCHOR.save();
+        } catch (RuntimeException notLoaded) {
+            // The client config isn't loaded (headless checks): the position is still kept for this session.
+        }
+    }
     public static boolean isUpdateCheckerEnabled() { return clientEnableUpdateChecker; }
 
     public static boolean defaultAutoPickupEnabled() { return defaultAutoPickupEnabled; }
@@ -307,6 +326,7 @@ public final class DeepNullConfig {
         clientAnimateDockedNulls = CLIENT_ANIMATE_DOCKED_NULLS.get();
         clientShowFullDeepNullCounts = CLIENT_SHOW_FULL_DEEPNULL_COUNTS.get();
         clientEnableUpdateChecker = CLIENT_ENABLE_UPDATE_CHECKER.get();
+        clientShortcutRailAnchor = CLIENT_SHORTCUT_RAIL_ANCHOR.get();
     }
 
     private static void bakeCommon() {
