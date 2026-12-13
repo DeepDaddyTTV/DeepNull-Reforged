@@ -1582,6 +1582,40 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         helper.succeed();
     }
 
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    public static void auto_export_next_to_another_auto_export_dock_loses_no_fluid(GameTestHelper helper) {
+        // DeepPC layout: DampNull dock, a small tank south, and a DeepNull dock with Auto-Export (and its chest) west.
+        BlockPos dockPos = new BlockPos(2, 2, 2);
+        BlockPos tankPos = dockPos.south();
+        BlockPos otherDockPos = dockPos.west();
+        BlockPos chestPos = otherDockPos.west();
+        helper.setBlock(tankPos, Blocks.GLASS);
+        long bucket = net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET;
+        var tank = smallTestTank(helper.absolutePos(tankPos), bucket * 3);
+        helper.setBlock(chestPos, Blocks.CHEST);
+        helper.setBlock(otherDockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var otherDock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(otherDockPos));
+        otherDock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        otherDock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        otherDock.setAutoExportEnabled(true);
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.dampNullStack(DeepNullTier.EMERALD));
+        dock.createInventory().fillFluid(new FluidStack(Fluids.WATER, 8000), false);
+        dock.setAutoExportEnabled(true);
+        helper.runAfterDelay(200, () -> {
+            int left = 0;
+            DeepNullInventory damp = dock.createInventory();
+            for (int slot = 0; slot < damp.getFluidSlotCount(); slot++) {
+                left += damp.getFluidInSlot(slot).getAmount();
+            }
+            helper.assertValueEqual(tank.amount, bucket * 3, "The tank fills");
+            helper.assertValueEqual(left, 5000, "The rest stays in the DampNull");
+            TEST_TANKS.remove(helper.absolutePos(tankPos));
+            helper.succeed();
+        });
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void upgrade_slot_mapping_matches_visible_placeholder_order(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
