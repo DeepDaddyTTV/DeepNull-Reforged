@@ -1,6 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.integration.emi;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
+import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
 import dev.emi.emi.api.recipe.handler.EmiRecipeHandler;
@@ -26,9 +27,14 @@ public final class DeepNullEmiPlugin implements EmiPlugin {
         if (!DeepNullConfig.enableJeiCraftingTransfer()) {
             return;
         }
-        // The player inventory screen is filed under no menu type.
-        install(null);
-        install(MenuType.CRAFTING);
+        try {
+            // The player inventory screen is filed under no menu type.
+            install(null);
+            install(MenuType.CRAFTING);
+        } catch (LinkageError e) {
+            // EMI before 1.0 has no handler list to join. Its own fill still works; it just can't use carried Nulls.
+            DeepNullReforged.LOGGER.warn("This EMI version can't fill crafting grids from carried DeepNulls; update EMI to 1.0 or newer for that.");
+        }
     }
 
     /**
