@@ -125,6 +125,10 @@ public final class DeepNullJeiPlugin implements IModPlugin {
             if (craftingStation != null) {
                 registration.addRecipeTransferHandler(craftingStation, RecipeTypes.CRAFTING);
             }
+            var tfarCraftingStation = CraftingStationTransferCompat.createTfar(registration.getTransferHelper());
+            if (tfarCraftingStation != null) {
+                registration.addRecipeTransferHandler(tfarCraftingStation, RecipeTypes.CRAFTING);
+            }
         }
         registration.addRecipeTransferHandler(new NullWorkbenchRecipeTransferHandler(registration.getTransferHelper()), NullWorkbenchRecipeCategory.RECIPE_TYPE);
     }
