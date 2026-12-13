@@ -176,7 +176,9 @@ public final class ModCapabilities {
             return null;
         }
         // Machines may always draw energy from a docked Null; Auto-Export only turns on the dock's own push.
-        return new DeepNullEnergyStorage(dock::createInventory, () -> true);
+        // While the dock pushes, it takes no energy in: a battery that sends to its neighbours (a Powah cell)
+        // would hand every bit straight back, and neither would ever fill.
+        return new DeepNullEnergyStorage(dock::createInventory, () -> true, () -> !dock.isAutoExportEnabled());
     }
 
     private static @Nullable IItemHandler createDockHandler(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity, @Nullable Direction side) {
