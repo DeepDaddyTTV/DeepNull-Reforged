@@ -6,7 +6,7 @@ This page covers controls, transfer behavior, JEI integration, and docking autom
 
 - open or close a DeepNull or DampNull from the hotbar
 - cycle selected slot while held
-- toggle transfer lock for the held Null (`K` by default)
+- toggle transfer lock for the held Null (`N` by default)
 
 ## DeepNull Controls
 
