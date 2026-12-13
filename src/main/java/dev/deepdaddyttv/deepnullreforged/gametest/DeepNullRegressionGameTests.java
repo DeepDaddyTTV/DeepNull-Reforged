@@ -2701,6 +2701,13 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
                 .fillFluid(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 1000), false);
         helper.assertTrue(!DeepNullInventory.peekSelectedForRender(dampNull, true, registries).fluidStack().isEmpty(),
                 "A fresh DampNull previews its first fluid");
+        // A Null given with contents but no Selected tag (/give, /item) previews slot 0, as a full load selects it.
+        deepNull.getTag().getCompound("DeepNull").remove("Selected");
+        dampNull.getTag().getCompound("DeepNull").remove("Selected");
+        helper.assertTrue(DeepNullInventory.peekSelectedForRender(deepNull, false, registries).itemStack().is(net.minecraft.world.item.Items.COBBLESTONE),
+                "A given Null without a selection previews slot 0");
+        helper.assertTrue(!DeepNullInventory.peekSelectedForRender(dampNull, true, registries).fluidStack().isEmpty(),
+                "A given DampNull without a selection previews tank 1");
         helper.succeed();
     }
 }
