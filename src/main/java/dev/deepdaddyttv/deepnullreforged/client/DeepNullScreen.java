@@ -1076,6 +1076,14 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         return new Rect2i(infoPanelX(), infoPanelY(), INFO_TAB_WIDTH, INFO_TAB_HEIGHT);
     }
 
+    /** Areas outside the screen's frame that item-list mods (JEI, EMI, REI) must keep clear of. */
+    public java.util.List<Rect2i> getOverlayExclusionAreas() {
+        Rect2i area = getInfoPanelArea();
+        return area == null
+                ? java.util.List.of(getShortcutRailArea(), getSideTabArea())
+                : java.util.List.of(area, getShortcutRailArea(), getSideTabArea());
+    }
+
     public Rect2i getShortcutRailArea() {
         return shortcutController.railArea(leftPos, topPos, baseImageWidth, imageHeight, SHORTCUT_ACTIONS, getInfoPanelArea());
     }

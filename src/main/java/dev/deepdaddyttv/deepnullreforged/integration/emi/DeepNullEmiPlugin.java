@@ -18,6 +18,11 @@ import java.util.List;
 public final class DeepNullEmiPlugin implements EmiPlugin {
     @Override
     public void register(EmiRegistry registry) {
+        // EMI keeps its item list clear of the shortcut rail, side tabs and Info panel, wherever the rail sits.
+        registry.addExclusionArea(dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen.class,
+                (screen, consumer) -> screen.getOverlayExclusionAreas().forEach(area -> consumer.accept(bounds(area))));
+        registry.addExclusionArea(dev.deepdaddyttv.deepnullreforged.client.DeepNullFluidScreen.class,
+                (screen, consumer) -> screen.getOverlayExclusionAreas().forEach(area -> consumer.accept(bounds(area))));
         if (!DeepNullConfig.enableJeiCraftingTransfer()) {
             return;
         }
@@ -36,5 +41,9 @@ public final class DeepNullEmiPlugin implements EmiPlugin {
         List handlers = EmiRecipeFiller.handlers.computeIfAbsent(menuType, key -> new ArrayList<>());
         List<EmiRecipeHandler<T>> fallbacks = new ArrayList<>(handlers);
         handlers.add(0, new DeepNullEmiCraftingHandler<>(fallbacks));
+    }
+
+    private static dev.emi.emi.api.widget.Bounds bounds(net.minecraft.client.renderer.Rect2i area) {
+        return new dev.emi.emi.api.widget.Bounds(area.getX(), area.getY(), area.getWidth(), area.getHeight());
     }
 }
