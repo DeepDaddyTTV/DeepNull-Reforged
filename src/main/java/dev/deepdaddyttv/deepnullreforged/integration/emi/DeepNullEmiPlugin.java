@@ -1,6 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.integration.emi;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
+import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
 import dev.emi.emi.api.recipe.handler.EmiRecipeHandler;
@@ -19,16 +20,26 @@ public final class DeepNullEmiPlugin implements EmiPlugin {
     @Override
     public void register(EmiRegistry registry) {
         // EMI keeps its item list clear of the shortcut rail, side tabs and Info panel, wherever the rail sits.
-        registry.addExclusionArea(dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen.class,
-                (screen, consumer) -> screen.getOverlayExclusionAreas().forEach(area -> consumer.accept(bounds(area))));
-        registry.addExclusionArea(dev.deepdaddyttv.deepnullreforged.client.DeepNullFluidScreen.class,
-                (screen, consumer) -> screen.getOverlayExclusionAreas().forEach(area -> consumer.accept(bounds(area))));
+        try {
+            registry.addExclusionArea(dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen.class,
+                    (screen, consumer) -> screen.getOverlayExclusionAreas().forEach(area -> consumer.accept(bounds(area))));
+            registry.addExclusionArea(dev.deepdaddyttv.deepnullreforged.client.DeepNullFluidScreen.class,
+                    (screen, consumer) -> screen.getOverlayExclusionAreas().forEach(area -> consumer.accept(bounds(area))));
+        } catch (LinkageError e) {
+            // Every 1.18.2 EMI build has exclusion areas; guarded anyway so an odd build only loses them.
+            DeepNullReforged.LOGGER.warn("This EMI version can't keep its item list clear of the DeepNull screen; update EMI for that.");
+        }
         if (!DeepNullConfig.enableJeiCraftingTransfer()) {
             return;
         }
-        // The player inventory screen is filed under no menu type.
-        install(null);
-        install(MenuType.CRAFTING);
+        try {
+            // The player inventory screen is filed under no menu type.
+            install(null);
+            install(MenuType.CRAFTING);
+        } catch (LinkageError e) {
+            // Older EMI builds lack the handler list this joins. EMI's own fill still works; it just can't use carried Nulls.
+            DeepNullReforged.LOGGER.warn("This EMI version can't fill crafting grids from carried DeepNulls; update EMI for that.");
+        }
     }
 
     /**
