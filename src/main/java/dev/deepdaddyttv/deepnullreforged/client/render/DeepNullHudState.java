@@ -24,6 +24,13 @@ public final class DeepNullHudState {
         }
     }
 
+    /** Keeps the HUD from timing out while a loading screen hides it, so it shows once the world appears. */
+    public static void holdWhileLoading() {
+        if (lastKey.active()) {
+            visibleUntil = Util.getMillis() + DeepNullConfig.getHudDisplayMs();
+        }
+    }
+
     public static boolean shouldRender() {
         return DeepNullConfig.isHudEnabled() && visibleUntil > Util.getMillis();
     }

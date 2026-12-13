@@ -44,6 +44,10 @@ public final class ClientGameEvents {
 
         DeepNullUpdateChecker.tick(minecraft);
         DeepNullHudState.tick(player);
+        if (minecraft.screen instanceof net.minecraft.client.gui.screens.ReceivingLevelScreen) {
+            // Joining a world: the HUD's timer would run out behind the loading screen.
+            DeepNullHudState.holdWhileLoading();
+        }
 
         if (ClientModEvents.TOGGLE_HUD.consumeClick()) {
             player.displayClientMessage(hudMessage(DeepNullConfig.toggleHudEnabled()), true);
