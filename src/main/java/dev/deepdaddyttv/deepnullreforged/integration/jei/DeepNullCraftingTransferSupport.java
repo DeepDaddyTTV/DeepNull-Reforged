@@ -6,6 +6,7 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import net.minecraft.core.NonNullList;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -46,7 +47,7 @@ public final class DeepNullCraftingTransferSupport {
             return null;
         }
 
-        SourceSnapshot sourceSnapshot = scanSources(player, context);
+        SourceSnapshot sourceSnapshot = scanSources(menu, player, context);
         Selection selection = selectLayout(layout, sourceSnapshot.availableCounts(), maxTransfer);
         if (selection == null) {
             return null;
@@ -81,7 +82,7 @@ public final class DeepNullCraftingTransferSupport {
                 continue;
             }
 
-            if (!pullMatchingItems(player, slotItem, temporaryCraftContents, preferredDeepNullInventorySlots)) {
+            if (!pullMatchingItems(menu, plan.context(), player, slotItem, temporaryCraftContents, preferredDeepNullInventorySlots)) {
                 restoreCraftingContents(menu, player, plan.context(), temporaryCraftContents);
                 return false;
             }
@@ -194,7 +195,31 @@ public final class DeepNullCraftingTransferSupport {
             );
         }
 
-        return null;
+        // Other crafting menus, such as the Crafting Station's: a result slot plus every slot of one crafting grid.
+        int resultSlotIndex = -1;
+        CraftingContainer craftMatrix = null;
+        for (int index = 0; index < menu.slots.size(); index++) {
+            Container container = menu.getSlot(index).container;
+            if (resultSlotIndex < 0 && container instanceof ResultContainer) {
+                resultSlotIndex = index;
+            } else if (craftMatrix == null && container instanceof CraftingContainer candidate) {
+                craftMatrix = candidate;
+            }
+        }
+        if (resultSlotIndex < 0 || craftMatrix == null) {
+            return null;
+        }
+        List<Integer> craftSlotIndices = new ArrayList<>(craftMatrix.getContainerSize());
+        for (int index = 0; index < menu.slots.size(); index++) {
+            if (menu.getSlot(index).container == craftMatrix) {
+                craftSlotIndices.add(index);
+            }
+        }
+        if (craftSlotIndices.size() != craftMatrix.getContainerSize()) {
+            return null;
+        }
+        return new CraftingContext(craftMatrix, (ResultContainer) menu.getSlot(resultSlotIndex).container, craftSlotIndices,
+                resultSlotIndex, craftMatrix.getWidth(), craftMatrix.getHeight());
     }
 
     private static @Nullable Ingredient[] buildLayout(CraftingRecipe recipe, int gridWidth, int gridHeight) {
@@ -234,11 +259,15 @@ public final class DeepNullCraftingTransferSupport {
         return layout;
     }
 
-    private static SourceSnapshot scanSources(Player player, CraftingContext context) {
+    private static SourceSnapshot scanSources(AbstractContainerMenu menu, Player player, CraftingContext context) {
         Map<StackKey, Integer> availableCounts = new LinkedHashMap<>();
         for (int slotIndex : context.craftSlotIndices()) {
             ItemStack stack = context.craftMatrix().getItem(slotIndexForCraftSlot(context, slotIndex));
             addCount(availableCounts, stack, stack.getCount());
+        }
+
+        for (Slot slot : sideSourceSlots(menu, player, context)) {
+            addCount(availableCounts, slot.getItem(), slot.getItem().getCount());
         }
 
         Inventory inventory = player.getInventory();
@@ -345,7 +374,25 @@ public final class DeepNullCraftingTransferSupport {
         }
     }
 
+    /**
+     * Slots of the open menu that belong to neither the player nor the crafting grid, such as the side
+     * inventories a Crafting Station shows. JEI's own transfer pulls from them, so this one does too.
+     */
+    private static List<Slot> sideSourceSlots(AbstractContainerMenu menu, Player player, CraftingContext context) {
+        List<Slot> slots = new ArrayList<>();
+        for (Slot slot : menu.slots) {
+            if (slot.container == player.getInventory() || slot.container == context.craftMatrix()
+                    || slot.container == context.resultContainer() || !slot.hasItem() || !slot.mayPickup(player)) {
+                continue;
+            }
+            slots.add(slot);
+        }
+        return slots;
+    }
+
     private static boolean pullMatchingItems(
+            AbstractContainerMenu menu,
+            CraftingContext context,
             Player player,
             ItemStack target,
             List<ItemStack> temporaryCraftContents,
@@ -364,6 +411,18 @@ public final class DeepNullCraftingTransferSupport {
                 temporaryCraftContents.set(index, ItemStack.EMPTY);
             }
             remaining -= taken;
+        }
+
+        for (Slot slot : sideSourceSlots(menu, player, context)) {
+            if (remaining <= 0) {
+                break;
+            }
+            if (!Stacks.isSameItemSameComponents(slot.getItem(), target)) {
+                continue;
+            }
+            ItemStack taken = slot.remove(Math.min(remaining, slot.getItem().getCount()));
+            slot.setChanged();
+            remaining -= taken.getCount();
         }
 
         Inventory inventory = player.getInventory();

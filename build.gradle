@@ -20,6 +20,7 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 def includeJeiRuntime = providers.gradleProperty('includeJeiRuntime').map(Boolean.&parseBoolean).orElse(false)
 def includeAe2Runtime = providers.gradleProperty('includeAe2Runtime').map(Boolean.&parseBoolean).orElse(false)
 def includeMekanismRuntime = providers.gradleProperty('includeMekanismRuntime').map(Boolean.&parseBoolean).orElse(false)
+def includeCraftingStationRuntime = providers.gradleProperty('includeCraftingStationRuntime').map(Boolean.&parseBoolean).orElse(false)
 
 minecraft {
     mappings channel: mapping_channel, version: mapping_version
@@ -66,6 +67,10 @@ repositories {
     mavenCentral()
     maven { url = 'https://maven.blamejared.com' }
     maven { url = 'https://modmaven.dev/' }
+    maven {
+        url = 'https://cursemaven.com'
+        content { includeGroup 'curse.maven' }
+    }
 }
 
 configurations {
@@ -93,6 +98,9 @@ dependencies {
     }
     if (includeMekanismRuntime.get()) {
         localRuntime fg.deobf("mekanism:Mekanism:${mekanism_version}")
+    }
+    if (includeCraftingStationRuntime.get()) {
+        localRuntime fg.deobf("curse.maven:crafting-station-318551:${crafting_station_file_id}")
     }
 
     testImplementation platform('org.junit:junit-bom:5.10.2')

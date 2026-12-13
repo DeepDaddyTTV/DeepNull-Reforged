@@ -160,6 +160,95 @@ public final class CraftingTransferRegressionGameTests {
         helper.succeed();
     }
 
+    /** A crafting menu that is neither vanilla's nor a recipe book menu, with a side inventory, like the Crafting Station. */
+    private static final class SideInventoryCraftingMenu extends AbstractContainerMenu {
+        final net.minecraft.world.inventory.CraftingContainer craftMatrix = new net.minecraft.world.inventory.CraftingContainer(this, 3, 3);
+        final net.minecraft.world.inventory.ResultContainer craftResult = new net.minecraft.world.inventory.ResultContainer();
+        final net.minecraft.world.SimpleContainer side = new net.minecraft.world.SimpleContainer(9);
+
+        SideInventoryCraftingMenu(net.minecraft.world.entity.player.Inventory playerInventory) {
+            super(null, 0);
+            addSlot(new net.minecraft.world.inventory.ResultSlot(playerInventory.player, craftMatrix, craftResult, 0, 0, 0));
+            for (int i = 0; i < 9; i++) {
+                addSlot(new net.minecraft.world.inventory.Slot(craftMatrix, i, 0, 0));
+            }
+            for (int i = 0; i < side.getContainerSize(); i++) {
+                addSlot(new net.minecraft.world.inventory.Slot(side, i, 0, 0));
+            }
+            for (int i = 0; i < 36; i++) {
+                addSlot(new net.minecraft.world.inventory.Slot(playerInventory, i, 0, 0));
+            }
+        }
+
+        @Override
+        public boolean stillValid(net.minecraft.world.entity.player.Player player) {
+            return true;
+        }
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void jei_transfer_fills_a_crafting_station_style_grid_from_side_inventory_and_carried_deepnull(GameTestHelper helper) {
+        var player = craftingPlayer(helper);
+        ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
+        player.getInventory().setItem(0, deepNullStack);
+        var inventory = new dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory(
+                dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 5));
+        inventory.setCustomExtractionMinimum(0, 0);
+        SideInventoryCraftingMenu menu = new SideInventoryCraftingMenu(player.getInventory());
+        menu.side.setItem(4, new ItemStack(OAK_PLANKS, 3));
+        player.containerMenu = menu;
+        CraftingRecipe recipe = recipe(helper.getLevel(), "minecraft:chest");
+
+        GameTestAsserts.assertTrue(helper, DeepNullCraftingTransferSupport.resolveContext(menu) != null, "The grid of a non-vanilla crafting menu is found");
+        GameTestAsserts.assertTrue(helper, DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false),
+                "The chest recipe is filled from the side inventory and the carried DeepNull together");
+        int planks = 0;
+        for (int i = 0; i < menu.craftMatrix.getContainerSize(); i++) {
+            planks += menu.craftMatrix.getItem(i).is(OAK_PLANKS) ? menu.craftMatrix.getItem(i).getCount() : 0;
+        }
+        GameTestAsserts.assertValueEqual(helper, planks, 8, "Eight planks are in the grid");
+        GameTestAsserts.assertTrue(helper, menu.side.getItem(4).isEmpty(), "The side inventory's planks were used");
+        var after = new dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory(
+                dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, player.getInventory().getItem(0), helper.getLevel().registryAccess(), null);
+        GameTestAsserts.assertTrue(helper, after.getStackInSlot(0).isEmpty(), "The carried DeepNull's planks were used");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void jei_transfer_fills_a_real_crafting_station_from_a_carried_deepnull(GameTestHelper helper) throws ReflectiveOperationException {
+        if (!net.minecraftforge.fml.ModList.get().isLoaded("craftingstation")) {
+            helper.succeed();
+            return;
+        }
+        var stationPos = new net.minecraft.core.BlockPos(1, 1, 1);
+        var stationBlock = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(new ResourceLocation("craftingstation", "crafting_station"));
+        helper.setBlock(stationPos, stationBlock);
+        var player = craftingPlayer(helper);
+        ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
+        player.getInventory().setItem(0, deepNullStack);
+        var inventory = new dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory(
+                dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null);
+        inventory.setStackInSlot(0, new ItemStack(OAK_PLANKS, 8));
+        inventory.setCustomExtractionMinimum(0, 0);
+        AbstractContainerMenu menu = (AbstractContainerMenu) Class.forName("tfar.craftingstation.CraftingStationContainer")
+                .getConstructor(int.class, net.minecraft.world.entity.player.Inventory.class, net.minecraft.core.BlockPos.class)
+                .newInstance(1, player.getInventory(), helper.absolutePos(stationPos));
+        player.containerMenu = menu;
+        CraftingRecipe recipe = recipe(helper.getLevel(), "minecraft:chest");
+        GameTestAsserts.assertTrue(helper, DeepNullCraftingTransferSupport.planTransfer(menu, player, recipe, false) != null,
+                "JEI's + sees the carried DeepNull's planks in the Crafting Station");
+        GameTestAsserts.assertTrue(helper, DeepNullCraftingTransferSupport.executeTransfer(menu, player, recipe, false),
+                "JEI's + fills the Crafting Station from the carried DeepNull");
+        var context = DeepNullCraftingTransferSupport.resolveContext(menu);
+        int planks = 0;
+        for (int i = 0; i < context.craftMatrix().getContainerSize(); i++) {
+            planks += context.craftMatrix().getItem(i).is(OAK_PLANKS) ? context.craftMatrix().getItem(i).getCount() : 0;
+        }
+        GameTestAsserts.assertValueEqual(helper, planks, 8, "Eight planks are in the Crafting Station grid");
+        helper.succeed();
+    }
+
     private static net.minecraft.server.level.ServerPlayer craftingPlayer(GameTestHelper helper) {
         // A shared fake player's crafting matrix and JEI session otherwise survive between tests.
         return new net.minecraftforge.common.util.FakePlayer(helper.getLevel(),

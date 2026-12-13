@@ -30,6 +30,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.MenuType;
@@ -128,10 +129,30 @@ public final class DeepNullJeiPlugin implements IModPlugin {
     }
 
     static List<DeepNullCraftingTransferHandler> createCraftingTransferHandlers(mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper transferHelper) {
-        return List.of(
+        List<DeepNullCraftingTransferHandler> handlers = new ArrayList<>(List.of(
                 new DeepNullCraftingTransferHandler(transferHelper, InventoryMenu.class, Optional.empty()),
                 new DeepNullCraftingTransferHandler(transferHelper, CraftingMenu.class, Optional.of(MenuType.CRAFTING))
-        );
+        ));
+        Class<? extends AbstractContainerMenu> craftingStation = craftingStationMenuClass();
+        if (craftingStation != null) {
+            // Takes over the Crafting Station's + button. It still pulls from the station's side inventories,
+            // and also from carried Nulls.
+            handlers.add(new DeepNullCraftingTransferHandler(transferHelper, craftingStation, Optional.empty()));
+        }
+        return handlers;
+    }
+
+    static final String CRAFTING_STATION_MENU = "tfar.craftingstation.CraftingStationContainer";
+
+    private static @org.jetbrains.annotations.Nullable Class<? extends AbstractContainerMenu> craftingStationMenuClass() {
+        if (!net.minecraftforge.fml.ModList.get().isLoaded("craftingstation")) {
+            return null;
+        }
+        try {
+            return Class.forName(CRAFTING_STATION_MENU).asSubclass(AbstractContainerMenu.class);
+        } catch (ClassNotFoundException | ClassCastException exception) {
+            return null;
+        }
     }
 
     private static List<CraftingRecipe> createDeepNullUpgradeDisplayRecipes(IRecipeRegistration registration) {
