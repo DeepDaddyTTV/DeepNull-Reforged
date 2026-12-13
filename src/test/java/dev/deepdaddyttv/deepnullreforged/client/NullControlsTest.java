@@ -110,6 +110,20 @@ class NullControlsTest {
     }
 
     @Test
+    void railOpensWhereItWasLastLeft() {
+        String before = dev.deepdaddyttv.deepnullreforged.DeepNullConfig.shortcutRailPosition();
+        try {
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setShortcutRailPosition("RIGHT");
+            assertEquals(NullShortcutController.Anchor.RIGHT, new NullShortcutController(0).anchor());
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setShortcutRailPosition("GAP");
+            assertEquals(NullShortcutController.Anchor.GAP, new NullShortcutController(8).anchor());
+            assertEquals(NullShortcutController.Anchor.TOP, NullShortcutController.Anchor.parse("SIDEWAYS"));
+        } finally {
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setShortcutRailPosition(before);
+        }
+    }
+
+    @Test
     void railStartsAtTopAndPanelScrollStopsAtItsContents() {
         assertEquals(NullShortcutController.Anchor.TOP, NullShortcutController.DEFAULT_ANCHOR);
         var scroll = new InfoPanelScroll();

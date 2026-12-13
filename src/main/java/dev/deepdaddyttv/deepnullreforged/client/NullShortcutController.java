@@ -51,6 +51,10 @@ final class NullShortcutController {
         for (Action action : Action.values()) {
             states.put(action, new NullShortcutLegendState());
         }
+        // The rail opens where it was last left, on every DeepNull and DampNull screen.
+        anchor = Anchor.parse(dev.deepdaddyttv.deepnullreforged.DeepNullConfig.shortcutRailPosition());
+        displayedAnchor = anchor;
+        nextAnchor = anchor.next();
     }
 
     boolean isActive(Action action) {
@@ -120,6 +124,7 @@ final class NullShortcutController {
         Bounds anchorBounds = anchorBounds(actions);
         if (anchorBounds != null && anchorBounds.contains(mouseX, mouseY)) {
             anchor = nextAnchor;
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setShortcutRailPosition(anchor.name());
             bounds.clear();
             clickConsumed = true;
         }
@@ -409,6 +414,15 @@ final class NullShortcutController {
         LEFT, TOP, RIGHT, GAP;
 
         Anchor next() { return values()[(ordinal() + 1) % values().length]; }
+
+        static Anchor parse(@Nullable String name) {
+            for (Anchor value : values()) {
+                if (value.name().equals(name)) {
+                    return value;
+                }
+            }
+            return DEFAULT_ANCHOR;
+        }
     }
 
     private record Bounds(int x, int y, int width, int height) {
