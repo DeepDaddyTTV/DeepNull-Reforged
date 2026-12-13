@@ -100,6 +100,19 @@ class NullControlsTest {
     }
 
     @Test
+    void railPositionIsRememberedBetweenScreens() {
+        String before = dev.deepdaddyttv.deepnullreforged.DeepNullConfig.shortcutRailPosition();
+        try {
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setShortcutRailPosition("LEFT");
+            assertEquals(NullShortcutController.Anchor.LEFT, NullShortcutController.savedAnchor());
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setShortcutRailPosition("not a side");
+            assertEquals(NullShortcutController.DEFAULT_ANCHOR, NullShortcutController.savedAnchor());
+        } finally {
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setShortcutRailPosition(before);
+        }
+    }
+
+    @Test
     void railStartsAtTopAndPanelScrollStopsAtItsContents() {
         assertEquals(NullShortcutController.Anchor.TOP, NullShortcutController.DEFAULT_ANCHOR);
         var scroll = new InfoPanelScroll();

@@ -37,9 +37,9 @@ final class NullShortcutController {
     private final EnumSet<Action> eventHeldActions = EnumSet.noneOf(Action.class);
     private @Nullable Action armedAction;
     static final Anchor DEFAULT_ANCHOR = Anchor.TOP;
-    private Anchor anchor = DEFAULT_ANCHOR;
-    private Anchor displayedAnchor = DEFAULT_ANCHOR;
-    private Anchor nextAnchor = DEFAULT_ANCHOR.next();
+    private Anchor anchor = savedAnchor();
+    private Anchor displayedAnchor = anchor;
+    private Anchor nextAnchor = anchor.next();
     private boolean clickConsumed;
 
     private final int rightTabClearance;
@@ -118,6 +118,7 @@ final class NullShortcutController {
         Bounds anchorBounds = anchorBounds(actions);
         if (anchorBounds != null && anchorBounds.contains(mouseX, mouseY)) {
             anchor = nextAnchor;
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setShortcutRailPosition(anchor.name());
             bounds.clear();
             clickConsumed = true;
         }
@@ -401,6 +402,15 @@ final class NullShortcutController {
         int color() { return color; }
         String shortLabelKey() { return shortLabelKey; }
         String tooltipKey() { return tooltipKey; }
+    }
+
+    /** The rail position saved in the client config, so every Null screen opens with it where it was left. */
+    static Anchor savedAnchor() {
+        try {
+            return Anchor.valueOf(dev.deepdaddyttv.deepnullreforged.DeepNullConfig.shortcutRailPosition());
+        } catch (IllegalArgumentException invalid) {
+            return DEFAULT_ANCHOR;
+        }
     }
 
     enum Anchor {
