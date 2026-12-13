@@ -40,7 +40,9 @@ public final class NullPlacementPreview {
     /** Hooks the preview in when AE2 is loaded. */
     public static void install() {
         if (ModList.get().isLoaded("ae2")) {
-            MinecraftForge.EVENT_BUS.addListener(NullPlacementPreview::onHighlightBlock);
+            // AE2 cancels the highlight event over cables and other part hosts, so listen to canceled events too.
+            MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGH, true,
+                    DrawSelectionEvent.HighlightBlock.class, NullPlacementPreview::onHighlightBlock);
         }
     }
 
