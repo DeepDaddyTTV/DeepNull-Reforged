@@ -26,9 +26,14 @@ public final class DeepNullEmiPlugin implements EmiPlugin {
         if (!DeepNullConfig.enableJeiCraftingTransfer()) {
             return;
         }
-        // The player inventory screen is filed under no menu type.
-        install(null);
-        install(MenuType.CRAFTING);
+        try {
+            // The player inventory screen is filed under no menu type.
+            install(null);
+            install(MenuType.CRAFTING);
+        } catch (LinkageError e) {
+            // An EMI build without the handler list: its own fill still works, it just can't use carried Nulls.
+            dev.deepdaddyttv.deepnullreforged.DeepNullReforged.LOGGER.warn("This EMI version can't fill crafting grids from carried DeepNulls; update EMI for that.");
+        }
     }
 
     /**
