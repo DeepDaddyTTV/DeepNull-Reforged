@@ -991,6 +991,26 @@ public final class OpenIssueRegressions implements ModInitializer {
             dampDock.setAutoExportEnabled(true);
             dampDock.tick();
             require(tank.amount == DeepNullDockBlockEntity.EXPORT_DROPLETS && tank.variant.isOf(Fluids.WATER), "Auto-Export pushed " + tank.amount + " droplets of fluid");
+
+            // A small tank fills up: what doesn't fit stays in the DampNull, nothing is lost.
+            net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant> small =
+                    new net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant>() {
+                        @Override protected net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant getBlankVariant() { return net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.blank(); }
+                        @Override protected long getCapacity(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant variant) { return 81000L * 2 + 40500L; }
+                    };
+            EXPORT_SINK.set(small);
+            DeepNullDockBlockEntity smallDock = new DeepNullDockBlockEntity();
+            smallDock.setLevelAndPosition(level, BlockPos.ZERO);
+            field(smallDock, BlockEntity.class, "blockState", ModContent.DEEP_NULL_DOCK.get().defaultBlockState());
+            ItemStack smallDamp = new ItemStack(ModContent.DAMP_NULLS[2].get());
+            ((DampNullItem) smallDamp.getItem()).createHandler(smallDamp).fill(new FluidStack(Fluids.WATER, 5000), EXECUTE);
+            require(smallDock.insertNull(smallDamp), "dock refused the small-tank DampNull");
+            smallDock.setAutoExportEnabled(true);
+            for (int i = 0; i < 6; i++) smallDock.tick();
+            ItemStack left = smallDock.getNull();
+            int remaining = ((DampNullItem) left.getItem()).createHandler(left).getFluidInTank(0).getAmount();
+            require(small.amount == 81000L * 2 + 40500L && remaining == 2500,
+                    "a full tank lost the overflow: tank " + small.amount / 81 + " mB, DampNull " + remaining + " mB (expected 2500 + 2500)");
         } finally {
             EXPORT_SINK.set(null);
         }
