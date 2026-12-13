@@ -17,7 +17,7 @@ The outline around a docked Null covers its spin but leaves the corners open, so
 ## Notes
 
 - Hoppers, pipes and storage buses can always put things in and take things out, whether Auto-Export is on or off. They only take what each slot's extraction setting allows: Keep 1 leaves one item, so a docked Stoneworks Null never runs dry. AE2 shows the stored amount minus what is kept, so 64 Cobblestone on Keep 1 shows as 63 (server config `networkedStorageCompatibility`, on by default)
-- Auto-Export is the dock pushing out on its own: energy into touching blocks, and a generator DampNull's output into touching inventories. It is off by default and doesn't affect what other blocks can pull. Shift-right-click the Docking Station with an empty hand to toggle it
+- Auto-Export is the dock pushing out on its own: a DeepNull's stored items into touching inventories (up to a stack per block every 8 ticks, leaving each slot's keep amount), a DampNull's fluids (up to a bucket per block), energy into touching blocks, and a generator DampNull's output. Other Docking Stations and hoppers pointing into the dock are skipped. It is off by default and doesn't affect what other blocks can pull. Shift-right-click the Docking Station with an empty hand to toggle it
 - Shift-right-click with an upgrade in hand to install it in the docked Null. An upgrade the Null can't take, or one whose slot is already filled, does nothing and stays in your hand
 - Shift-right-click with any other item in hand to retrieve the docked DeepNull or DampNull
 - The dock's screen leaves each slot's extraction limit behind, the same as a Null in your hand
