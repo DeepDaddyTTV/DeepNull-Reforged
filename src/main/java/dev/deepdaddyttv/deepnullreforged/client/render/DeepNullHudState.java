@@ -33,8 +33,8 @@ public final class DeepNullHudState {
         visibleUntil = 0L;
     }
 
-    private record HudKey(int inventorySlot, int outerHash, int selectedSlot, int selectedHash, int selectedFluidHash, int selectedChemicalHash, DeepNullContentMode mode) {
-        private static final HudKey EMPTY = new HudKey(-1, 0, -1, 0, 0, 0, DeepNullContentMode.ITEMS);
+    private record HudKey(int inventorySlot, int stackIdentity, int outerHash, int selectedSlot, int selectedHash, int selectedFluidHash, int selectedChemicalHash, DeepNullContentMode mode) {
+        private static final HudKey EMPTY = new HudKey(-1, 0, 0, -1, 0, 0, 0, DeepNullContentMode.ITEMS);
 
         private static HudKey from(ClientDeepNullAccess.HeldDeepNullPreview held) {
             if (held == null) {
@@ -47,6 +47,9 @@ public final class DeepNullHudState {
 
             return new HudKey(
                     held.inventorySlot(),
+                    // A command or the server replacing the held Null with an identical copy is still a new Null in
+                    // hand, so the HUD shows again, as it does after switching hotbar slots.
+                    System.identityHashCode(held.stack()),
                     java.util.Objects.hash(held.stack().getItem(), held.stack().getTag()),
                     preview.selectedSlot(),
                     java.util.Objects.hash(preview.itemStack().getItem(), preview.itemStack().getTag()),
