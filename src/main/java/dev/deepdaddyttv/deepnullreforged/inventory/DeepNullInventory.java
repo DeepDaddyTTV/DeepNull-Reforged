@@ -290,7 +290,8 @@ public class DeepNullInventory extends ItemStackHandler {
             return SelectedRenderPreview.EMPTY;
         }
 
-        int selectedSlot = root.contains(SELECTED_TAG, Tag.TAG_ANY_NUMERIC) ? root.getInt(SELECTED_TAG) : -1;
+        // A missing tag (a Null made by /give or /item) reads as slot 0, as a full load does.
+        int selectedSlot = root.getInt(SELECTED_TAG);
         if (selectedSlot < 0) {
             return SelectedRenderPreview.EMPTY;
         }
