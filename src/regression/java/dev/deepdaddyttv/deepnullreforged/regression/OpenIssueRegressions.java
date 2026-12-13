@@ -141,6 +141,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "dampnull pickup/a full tank voids its fluid, never starts a second tank", this::dampNullPickupVoidsFullTank);
         check(failures, "dock/hopper pulls with rolled-back moves lose nothing (19 cobble, Keep 1 -> 18 out, 1 kept)", this::dockHopperRollbackKeepsItems);
         check(failures, "pickup/with a Filter, a full slot's overflow is voided or carried, never a second slot", this::pickupFilteredOverflowNeverStartsSlot);
+        check(failures, "dock/Auto-Export pushes stored items (keeping Keep) and DampNull fluids into neighbours", this::dockAutoExportPushesContents);
         check(failures, "client lookup/DampNull and Shift-transfer storage lookups on a client world count as no storage", this::clientSidedLookup);
         check(failures, "pickup dupe/nearly full Null without voiding gives only the rest, via the real playerTouch", this::pickupNearlyFullNoVoid);
         check(failures, "rei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
@@ -919,9 +920,82 @@ public final class OpenIssueRegressions implements ModInitializer {
         energy.insertNull(charged);
         require(team.reborn.energy.Energy.valid(energy), "dock exposes no energy");
         require(team.reborn.energy.Energy.of(energy).getMaxOutput() > 0, "a machine could not draw energy with Auto-Export off");
+        require(team.reborn.energy.Energy.of(energy).getMaxInput() > 0, "the dock took no energy in with Auto-Export off");
         energy.setAutoExportEnabled(true);
+        // While it pushes, the dock takes no energy back (a battery that sends to its neighbours would undo it).
+        int before = ((DeepNullItem) energy.getNull().getItem()).createEnergyStorage(energy.getNull()).getEnergyStored();
+        require(team.reborn.energy.Energy.of(energy).getMaxInput() == 0
+                && team.reborn.energy.Energy.of(energy).insert(500) == 0
+                && ((DeepNullItem) energy.getNull().getItem()).createEnergyStorage(energy.getNull()).getEnergyStored() == before,
+                "an Auto-Export dock accepted energy back");
         require(team.reborn.energy.Energy.of(energy).getMaxOutput() > 0, "Auto-Export did not open energy output: stored " + team.reborn.energy.Energy.of(energy).getEnergy() + " cap " + DeepNullConfig.getEnergyCapacity(DeepNullTier.GOLD) + " rate " + DeepNullConfig.getEnergyTransfer(DeepNullTier.GOLD));
     }
+    private static final BlockPos EXPORT_TARGET = new BlockPos(0, 1, 0);
+    private static final java.util.concurrent.atomic.AtomicReference<Object> EXPORT_SINK = new java.util.concurrent.atomic.AtomicReference<Object>();
+    private static boolean exportLookupsRegistered;
+
+    @SuppressWarnings("unchecked")
+    private static void registerExportLookups() {
+        if (exportLookupsRegistered) return;
+        exportLookupsRegistered = true;
+        net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.registerFallback((world, pos, state, be, side) ->
+                pos.equals(EXPORT_TARGET) && EXPORT_SINK.get() instanceof net.minecraft.world.Container
+                        ? net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage.of((net.minecraft.world.Container) EXPORT_SINK.get(), side) : null);
+        net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.registerFallback((world, pos, state, be, side) ->
+                pos.equals(EXPORT_TARGET) && EXPORT_SINK.get() instanceof net.fabricmc.fabric.api.transfer.v1.storage.Storage
+                        ? (net.fabricmc.fabric.api.transfer.v1.storage.Storage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant>) EXPORT_SINK.get() : null);
+    }
+
+    private void dockAutoExportPushesContents() {
+        registerExportLookups();
+        Level level = mock(Level.class);
+        when(level.getBlockState(any(BlockPos.class))).thenReturn(net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        when(level.getGameTime()).thenReturn(0L);
+        DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+        dock.setLevelAndPosition(level, BlockPos.ZERO);
+        field(dock, BlockEntity.class, "blockState", ModContent.DEEP_NULL_DOCK.get().defaultBlockState());
+        ItemStack nul = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        ((DeepNullItem) nul.getItem()).createHandler(nul).insertItem(0, new ItemStack(Items.COBBLESTONE, 100), false);
+        require(dock.insertNull(nul), "dock refused the Null");
+        net.minecraft.world.SimpleContainer chest = new net.minecraft.world.SimpleContainer(27);
+        EXPORT_SINK.set(chest);
+        try {
+            dock.tick();
+            require(chest.isEmpty(), "items were pushed with Auto-Export off");
+            dock.setAutoExportEnabled(true);
+            dock.tick();
+            require(chest.countItem(Items.COBBLESTONE) == DeepNullDockBlockEntity.EXPORT_ITEMS, "Auto-Export pushed "
+                    + chest.countItem(Items.COBBLESTONE) + " cobblestone in one push");
+            when(level.getGameTime()).thenReturn(1L);
+            dock.tick();
+            require(chest.countItem(Items.COBBLESTONE) == DeepNullDockBlockEntity.EXPORT_ITEMS, "Auto-Export pushed between intervals");
+            when(level.getGameTime()).thenReturn(8L);
+            for (int i = 0; i < 4; i++) dock.tick();
+            ItemStack docked = dock.getNull();
+            require(chest.countItem(Items.COBBLESTONE) == 99 && ((DeepNullItem) docked.getItem()).createHandler(docked).getStackInSlot(0).getCount() == 1,
+                    "Auto-Export did not leave the Keep 1 amount: chest " + chest.countItem(Items.COBBLESTONE));
+
+            // A docked DampNull pushes its fluids.
+            net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant> tank =
+                    new net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant>() {
+                        @Override protected net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant getBlankVariant() { return net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.blank(); }
+                        @Override protected long getCapacity(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant variant) { return 81000L * 16; }
+                    };
+            EXPORT_SINK.set(tank);
+            DeepNullDockBlockEntity dampDock = new DeepNullDockBlockEntity();
+            dampDock.setLevelAndPosition(level, BlockPos.ZERO);
+            field(dampDock, BlockEntity.class, "blockState", ModContent.DEEP_NULL_DOCK.get().defaultBlockState());
+            ItemStack damp = new ItemStack(ModContent.DAMP_NULLS[2].get());
+            ((DampNullItem) damp.getItem()).createHandler(damp).fill(new FluidStack(Fluids.WATER, 3000), EXECUTE);
+            require(dampDock.insertNull(damp), "dock refused the DampNull");
+            dampDock.setAutoExportEnabled(true);
+            dampDock.tick();
+            require(tank.amount == DeepNullDockBlockEntity.EXPORT_DROPLETS && tank.variant.isOf(Fluids.WATER), "Auto-Export pushed " + tank.amount + " droplets of fluid");
+        } finally {
+            EXPORT_SINK.set(null);
+        }
+    }
+
     private void dockEnergyPush() {
         final double[] sink = {0.0D};
         final BlockEntity target = mock(BlockEntity.class);
@@ -940,6 +1014,8 @@ public final class OpenIssueRegressions implements ModInitializer {
             if (pos.equals(BlockPos.ZERO.below())) return other;
             return null;
         });
+        // Off the Auto-Export item interval, so only the energy push runs against this mock world.
+        when(level.getGameTime()).thenReturn(1L);
         DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
         dock.setLevelAndPosition(level, BlockPos.ZERO);
         ItemStack charged = new ItemStack(ModContent.DEEP_NULLS[4].get());

@@ -174,8 +174,10 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
     public void tick() {
         if (level == null || level.isClientSide) return;
         ItemStack nested = getNull();
+        if (autoExportEnabled && nested.getItem() instanceof DampNullItem && level.getGameTime() % EXPORT_INTERVAL == 0L) pushContents();
         if (!(nested.getItem() instanceof DeepNullItem)) return;
         if (autoExportEnabled && dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgrades.hasEnergy(nested)) pushEnergy();
+        if (autoExportEnabled && level.getGameTime() % EXPORT_INTERVAL == 0L) pushContents();
         // Stoneworks runs on a docked Null too; clay takes its water from a DampNull docked in a touching dock.
         if (level.getGameTime() % 20L == 0L && dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.isInstalled(nested)) {
             DeepNullItemHandler handler = createNullHandler();
@@ -213,6 +215,42 @@ public class DeepNullDockBlockEntity extends BlockEntity implements BlockEntityC
         // Saved with the world; clients show nothing from a dock's energy.
         if (sent > 0) setChanged();
         return sent;
+    }
+
+    /** How often Auto-Export pushes stored items or fluids, in ticks (a hopper's pace). */
+    public static final long EXPORT_INTERVAL = 8L;
+    /** The most Auto-Export moves into one neighbour per push: a stack of items, or a bucket of fluid. */
+    public static final int EXPORT_ITEMS = 64;
+    public static final long EXPORT_DROPLETS = 81000L;
+
+    /**
+     * Auto-Export also pushes the docked Null's stored items, or a DampNull's fluids, into neighbouring inventories,
+     * leaving each slot's keep amount behind (the dock's automation view already holds it back). Other docks are
+     * skipped, and so is a hopper that feeds into this dock, so nothing goes round in a loop.
+     *
+     * @return how many items or droplets moved
+     */
+    public long pushContents() {
+        if (level == null || level.isClientSide) return 0L;
+        boolean fluids = getNull().getItem() instanceof DampNullItem;
+        long moved = 0L;
+        for (Direction direction : Direction.values()) {
+            net.minecraft.core.BlockPos targetPos = worldPosition.relative(direction);
+            if (level.getBlockEntity(targetPos) instanceof DeepNullDockBlockEntity) continue;
+            BlockState targetState = level.getBlockState(targetPos);
+            if (targetState.getBlock() instanceof net.minecraft.world.level.block.HopperBlock
+                    && targetState.getValue(net.minecraft.world.level.block.HopperBlock.FACING) == direction.getOpposite()) continue;
+            if (fluids) {
+                Storage<FluidVariant> target = dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidUtil.clientSafe(level,
+                        () -> net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.find(level, targetPos, direction.getOpposite()));
+                if (target != null) moved += net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil.move(fluidStorage, target, v -> true, EXPORT_DROPLETS, null);
+            } else {
+                Storage<ItemVariant> target = dev.deepdaddyttv.deepnullreforged.platform.fluids.FluidUtil.clientSafe(level,
+                        () -> ItemStorage.SIDED.find(level, targetPos, direction.getOpposite()));
+                if (target != null) moved += net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil.move(itemStorage, target, v -> true, EXPORT_ITEMS, null);
+            }
+        }
+        return moved;
     }
 
     private void changed() {

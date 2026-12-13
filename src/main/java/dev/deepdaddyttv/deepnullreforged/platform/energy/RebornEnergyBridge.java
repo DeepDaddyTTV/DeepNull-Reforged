@@ -16,10 +16,12 @@ import team.reborn.energy.EnergyTier;
 public final class RebornEnergyBridge implements EnergyStorage {
     private final IEnergyStorage storage;
     private final boolean canExtract;
+    private final boolean canReceive;
 
-    private RebornEnergyBridge(IEnergyStorage storage, boolean canExtract) {
+    private RebornEnergyBridge(IEnergyStorage storage, boolean canExtract, boolean canReceive) {
         this.storage = storage;
         this.canExtract = canExtract;
+        this.canReceive = canReceive;
     }
 
     private static boolean registered;
@@ -28,7 +30,10 @@ public final class RebornEnergyBridge implements EnergyStorage {
         if (registered) return;
         registered = true;
         // Machines may always draw energy from a docked Null; Auto-Export only turns on the dock's own push.
-        Energy.registerHolder(holder -> find(holder) != null, holder -> new RebornEnergyBridge(find(holder), true));
+        // While a dock pushes (Auto-Export) it takes no energy in: a battery that sends to its neighbours would hand
+        // every bit straight back, and neither would ever fill (main line).
+        Energy.registerHolder(holder -> find(holder) != null, holder -> new RebornEnergyBridge(find(holder), true,
+                !(holder instanceof DeepNullDockBlockEntity) || !((DeepNullDockBlockEntity) holder).isAutoExportEnabled()));
     }
 
     private static IEnergyStorage find(Object holder) {
@@ -47,7 +52,7 @@ public final class RebornEnergyBridge implements EnergyStorage {
     @Override
     public void setStored(double amount) {
         long change = (long) amount - storage.getEnergyStored();
-        if (change > 0) storage.receiveEnergy((int) Math.min(Integer.MAX_VALUE, change), false);
+        if (change > 0 && canReceive) storage.receiveEnergy((int) Math.min(Integer.MAX_VALUE, change), false);
         else if (change < 0 && canExtract) storage.extractEnergy((int) Math.min(Integer.MAX_VALUE, -change), false);
     }
 
@@ -63,7 +68,7 @@ public final class RebornEnergyBridge implements EnergyStorage {
 
     @Override
     public double getMaxInput(EnergySide side) {
-        return storage.receiveEnergy(Integer.MAX_VALUE, true);
+        return canReceive ? storage.receiveEnergy(Integer.MAX_VALUE, true) : 0;
     }
 
     @Override
