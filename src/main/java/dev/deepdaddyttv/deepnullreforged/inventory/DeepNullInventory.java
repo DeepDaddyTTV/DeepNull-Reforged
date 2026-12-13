@@ -289,15 +289,20 @@ public class DeepNullInventory extends ItemStackHandler {
             return SelectedRenderPreview.EMPTY;
         }
 
-        int selectedSlot = root.contains(SELECTED_TAG, Tag.TAG_ANY_NUMERIC) ? root.getInt(SELECTED_TAG) : -1;
-        if (selectedSlot < 0) {
-            return SelectedRenderPreview.EMPTY;
-        }
-
         DeepNullContentMode contentMode = fluidOnly
                 ? DeepNullContentMode.FLUIDS
                 : DeepNullContentMode.byId(root.getInt(CONTENT_MODE_TAG));
         boolean linked = isEnderMirrorLinked(root, registries);
+        boolean hasSelection = root.contains(SELECTED_TAG, Tag.TAG_ANY_NUMERIC);
+        int selectedSlot = hasSelection ? root.getInt(SELECTED_TAG) : (contentMode == DeepNullContentMode.FLUIDS ? 0 : -1);
+        if (!hasSelection && contentMode != DeepNullContentMode.FLUIDS) {
+            // No selection saved yet (contents given by a command or an old save): the screen and placement use the
+            // first stored item, so the HUD and placement previews do too.
+            selectedSlot = peekFirstStoredItemSlot(root, linked ? ENDER_MIRROR_ITEMS_TAG : ITEMS_TAG);
+        }
+        if (selectedSlot < 0) {
+            return SelectedRenderPreview.EMPTY;
+        }
         if (contentMode == DeepNullContentMode.FLUIDS) {
             String fluidsKey = linked ? ENDER_MIRROR_FLUIDS_TAG : FLUIDS_TAG;
             String chemicalsKey = linked ? ENDER_MIRROR_CHEMICALS_TAG : CHEMICALS_TAG;
@@ -352,6 +357,32 @@ public class DeepNullInventory extends ItemStackHandler {
 
     private static boolean isEnderMirrorLinked(CompoundTag root, RegistryAccess registries) {
         return root.contains(ENDER_CHANNEL_TAG) || EnderUpgradeItem.isLinked(peekUpgradeStack(root, DeepNullUpgradeType.ENDER, registries));
+    }
+
+    /** The lowest slot with a stored item entry, or -1. */
+    private static int peekFirstStoredItemSlot(CompoundTag root, String itemsKey) {
+        ListTag listTag;
+        if (root.contains(itemsKey, Tag.TAG_LIST)) {
+            listTag = root.getList(itemsKey, Tag.TAG_COMPOUND);
+        } else if (root.contains(itemsKey, Tag.TAG_COMPOUND)) {
+            listTag = root.getCompound(itemsKey).getList("Items", Tag.TAG_COMPOUND);
+        } else {
+            return -1;
+        }
+        int first = -1;
+        for (int index = 0; index < listTag.size(); index++) {
+            CompoundTag entry = listTag.getCompound(index);
+            CompoundTag itemTag = entry.contains(STACK_TAG, Tag.TAG_COMPOUND) ? entry.getCompound(STACK_TAG) : entry;
+            String id = itemTag.getString("id");
+            if (id.isEmpty() || id.equals("minecraft:air")) {
+                continue;
+            }
+            int slot = entry.getInt(SLOT_TAG);
+            if (first < 0 || slot < first) {
+                first = slot;
+            }
+        }
+        return first;
     }
 
     private static ItemStack peekStoredItemEntry(
