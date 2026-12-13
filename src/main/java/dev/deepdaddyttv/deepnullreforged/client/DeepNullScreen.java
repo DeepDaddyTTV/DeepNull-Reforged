@@ -436,11 +436,18 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
             return true;
         }
         if (shortcutController.consumedLastClick()) return true;
-        if (button == 2 && captureTertiaryClick(mouseX, mouseY)) return true;
-        if (editorVisible()) {
-            if (handleCustomExtractionEditorClick(mouseX, mouseY, button)) return true;
-            if (!isWithin(customExtractionPopupBounds(), mouseX, mouseY)) closeCustomExtractionEditor();
+        if (isOverOpenExtractionEditor(mouseX, mouseY)) {
+            // The editor sits on top of the slots: a click anywhere on it, even its empty body, stays with it and
+            // never reaches the slot underneath (main line).
+            handleCustomExtractionEditorClick(mouseX, mouseY, button);
+            return true;
         }
+        if (editorVisible()) {
+            // A click outside only closes the editor; it doesn't also pick up or move what it lands on.
+            closeCustomExtractionEditor();
+            return true;
+        }
+        if (button == 2 && captureTertiaryClick(mouseX, mouseY)) return true;
         Slot slot = findStorageSlot(mouseX, mouseY);
         if (pendingClearSlot >= 0 && (slot == null || menu.slots.indexOf(slot) != pendingClearSlot)) clearPendingClear();
         if (button == 0 && isOverInfoButton(mouseX, mouseY)) {
@@ -489,6 +496,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
             setExtractionSliderFromMouse(mouseX);
             return true;
         }
+        if (isOverOpenExtractionEditor(mouseX, mouseY)) return true;
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
@@ -502,7 +510,13 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> {
             tertiaryClickCaptured = false;
             return true;
         }
+        if (isOverOpenExtractionEditor(mouseX, mouseY)) return true;
         return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    /** True while the Extract Limit editor is open and the point is on it. */
+    private boolean isOverOpenExtractionEditor(double mouseX, double mouseY) {
+        return editorVisible() && isWithin(customExtractionPopupBounds(), mouseX, mouseY);
     }
 
     @Override
