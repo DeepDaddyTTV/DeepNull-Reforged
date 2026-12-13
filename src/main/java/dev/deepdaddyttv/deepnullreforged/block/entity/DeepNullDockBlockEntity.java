@@ -515,15 +515,15 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return storedDeepNull.getItem() instanceof DeepNullItem item && item.tier().creative();
     }
 
-    /** Ticks between Auto-Export item pushes, like a hopper. */
-    public static final int ITEM_EXPORT_INTERVAL = 8;
-    /** Items Auto-Export moves per push, across all sides. */
-    public static final int ITEM_EXPORT_PER_PUSH = 64;
+    /** Ticks between Auto-Export item pushes. */
+    public static final int ITEM_EXPORT_INTERVAL = 10;
+    /** Items Auto-Export moves into each neighbour per push. */
+    public static final int ITEM_EXPORT_PER_SIDE = 64;
 
     /**
      * Auto-Export: the dock pushes the docked Null's items into the inventories around it, up to
-     * {@link #ITEM_EXPORT_PER_PUSH} items per push. Only what each slot's extraction setting allows leaves, so Keep
-     * rules hold. Other docks are skipped, so two docks never pass items back and forth.
+     * {@link #ITEM_EXPORT_PER_SIDE} items per side per push. Only what each slot's extraction setting allows
+     * leaves, so Keep rules hold. Other docks are skipped, so two docks never pass items back and forth.
      *
      * @return the number of items moved
      */
@@ -549,15 +549,13 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         if (inventory == null || inventory.isFluidOnly()) {
             return 0;
         }
-        int budget = ITEM_EXPORT_PER_PUSH;
-        for (int slot = 0; slot < inventory.getSlots() && budget > 0; slot++) {
-            ItemStack offered = inventory.extractItemForDockAutomation(slot, budget, true);
-            if (offered.isEmpty()) {
-                continue;
-            }
-            for (IItemHandler target : targets) {
-                if (offered.isEmpty() || budget <= 0) {
-                    break;
+        int moved = 0;
+        for (IItemHandler target : targets) {
+            int budget = ITEM_EXPORT_PER_SIDE;
+            for (int slot = 0; slot < inventory.getSlots() && budget > 0; slot++) {
+                ItemStack offered = inventory.extractItemForDockAutomation(slot, budget, true);
+                if (offered.isEmpty()) {
+                    continue;
                 }
                 ItemStack left = ItemHandlerHelper.insertItem(target, offered.copy(), true);
                 int accepted = offered.getCount() - left.getCount();
@@ -566,19 +564,18 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 }
                 ItemStack taken = inventory.extractItemForDockAutomation(slot, accepted, false);
                 if (taken.isEmpty()) {
-                    break;
+                    continue;
                 }
                 ItemStack notInserted = ItemHandlerHelper.insertItem(target, taken, false);
                 if (!notInserted.isEmpty()) {
                     // The target changed its mind between the check and the move: put the rest back in the Null.
                     inventory.insertItem(slot, notInserted, false);
                 }
-                int moved = taken.getCount() - notInserted.getCount();
-                budget -= moved;
-                offered = inventory.extractItemForDockAutomation(slot, budget, true);
+                int sent = taken.getCount() - notInserted.getCount();
+                budget -= sent;
+                moved += sent;
             }
         }
-        int moved = ITEM_EXPORT_PER_PUSH - budget;
         if (moved > 0) {
             setChanged();
         }
