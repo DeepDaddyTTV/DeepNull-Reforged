@@ -60,10 +60,21 @@ class MixinTargetsTest {
         for (String mixinName : mixins) {
             Class<?> mixin = Class.forName(mixinName, false, loader);
             List<Class<?>> targets = new ArrayList<>();
+            boolean pseudo = isPseudo(mixinName, loader);
+            boolean optionalTargetMissing = false;
             for (String target : mixinTargets(mixinName, loader)) {
-                targets.add(Class.forName(target, false, loader));
+                try {
+                    targets.add(Class.forName(target, false, loader));
+                } catch (ClassNotFoundException missing) {
+                    // A @Pseudo mixin targets another mod that isn't on the test classpath; its INVOKE targets in
+                    // Minecraft are still checked below.
+                    if (!pseudo) {
+                        throw missing;
+                    }
+                    optionalTargetMissing = true;
+                }
             }
-            if (targets.isEmpty()) {
+            if (targets.isEmpty() && !optionalTargetMissing) {
                 problems.add(mixinName + " has no @Mixin target");
                 continue;
             }
@@ -95,6 +106,24 @@ class MixinTargetsTest {
             }
         }
         assertTrue(problems.isEmpty(), String.join("\n", problems));
+    }
+
+    /** @Pseudo is kept only in the class file too. */
+    private static boolean isPseudo(String mixinName, ClassLoader loader) throws Exception {
+        boolean[] pseudo = {false};
+        try (InputStream in = loader.getResourceAsStream(mixinName.replace('.', '/') + ".class")) {
+            assertNotNull(in, "Class file for " + mixinName);
+            new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
+                @Override
+                public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+                    if (Type.getDescriptor(org.spongepowered.asm.mixin.Pseudo.class).equals(descriptor)) {
+                        pseudo[0] = true;
+                    }
+                    return null;
+                }
+            }, ClassReader.SKIP_CODE);
+        }
+        return pseudo[0];
     }
 
     /** @Mixin is kept only in the class file, so read it with ASM. */
