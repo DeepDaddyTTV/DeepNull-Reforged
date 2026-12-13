@@ -51,6 +51,10 @@ public final class ClientModEvents {
         initialized = true;
 
         DeepNullItemRendering.initialize();
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("ae2")) {
+            // AE2's cable and part placement preview, also for a part placed from a held Null.
+            dev.deepdaddyttv.deepnullreforged.integration.ae2.Ae2PlacementPreviewClient.install();
+        }
 
         MenuScreens.register(ModMenus.DEEP_NULL_MENU.get(), ClientModEvents::createDeepNullScreen);
         MenuScreens.register(ModMenus.NULL_WORKBENCH_MENU.get(), NullWorkbenchScreen::new);
