@@ -722,6 +722,23 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void never_used_null_shows_its_selected_item_for_hud_and_previews(GameTestHelper helper) {
+        // A Null given with /give or /item has never been saved by the server, so it has no Selected tag yet.
+        ItemStack stack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.REDSTONE, stack, helper.getLevel().registryAccess(), null);
+        inventory.setStackInSlot(2, new ItemStack(Items.STONE, 5));
+        stack.getTag().getCompound("DeepNull").remove("Selected");
+
+        DeepNullInventory.SelectedRenderPreview preview = DeepNullInventory.peekSelectedForRender(stack, false, helper.getLevel().registryAccess());
+        helper.assertTrue(preview.itemStack().is(Items.STONE), "A never-used Null should preview its first stored item, got " + preview.itemStack());
+        DeepNullGameTestSupport.assertValueEqual(helper, preview.selectedSlot(), 2, "Preview should point at the slot placement would use");
+        DeepNullGameTestSupport.assertValueEqual(helper,
+                new DeepNullInventory(DeepNullTier.REDSTONE, stack, helper.getLevel().registryAccess(), null).getSelectedSlot(), 2,
+                "The full inventory selects the same slot");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void ender_linked_placement_decrements_the_docked_inventory(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);

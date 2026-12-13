@@ -289,7 +289,13 @@ public class DeepNullInventory extends ItemStackHandler {
             return SelectedRenderPreview.EMPTY;
         }
 
-        int selectedSlot = root.contains(SELECTED_TAG, Tag.TAG_ANY_NUMERIC) ? root.getInt(SELECTED_TAG) : -1;
+        // Same rule as loading the full inventory: a Null that has never been used has no Selected tag yet, which
+        // reads as slot 0, and an empty selected item slot falls back to the first occupied one. Without this the
+        // HUD and placement previews stayed blank until the server saved the Null for the first time.
+        int selectedSlot = root.getInt(SELECTED_TAG);
+        if (selectedSlot < 0 && fluidOnly) {
+            selectedSlot = 0;
+        }
         if (selectedSlot < 0) {
             return SelectedRenderPreview.EMPTY;
         }
@@ -310,6 +316,14 @@ public class DeepNullInventory extends ItemStackHandler {
 
         String itemsKey = linked ? ENDER_MIRROR_ITEMS_TAG : ITEMS_TAG;
         ItemStack selectedStack = peekStoredItemEntry(root, itemsKey, selectedSlot, registries);
+        if (selectedStack.isEmpty()) {
+            int firstOccupied = peekFirstOccupiedItemSlot(root, itemsKey, registries);
+            if (firstOccupied < 0) {
+                return SelectedRenderPreview.EMPTY;
+            }
+            selectedSlot = firstOccupied;
+            selectedStack = peekStoredItemEntry(root, itemsKey, selectedSlot, registries);
+        }
         return new SelectedRenderPreview(contentMode, selectedSlot, selectedStack, FluidStack.EMPTY, StoredChemical.EMPTY);
     }
 
@@ -396,6 +410,25 @@ public class DeepNullInventory extends ItemStackHandler {
             return storedStack;
         }
         return ItemStack.EMPTY;
+    }
+
+    private static int peekFirstOccupiedItemSlot(CompoundTag root, String itemsKey, HolderLookup.Provider registries) {
+        ListTag listTag;
+        if (root.contains(itemsKey, Tag.TAG_LIST)) {
+            listTag = root.getList(itemsKey, Tag.TAG_COMPOUND);
+        } else if (root.contains(itemsKey, Tag.TAG_COMPOUND)) {
+            listTag = root.getCompound(itemsKey).getList("Items", Tag.TAG_COMPOUND);
+        } else {
+            return -1;
+        }
+        int first = -1;
+        for (int index = 0; index < listTag.size(); index++) {
+            int slot = listTag.getCompound(index).getInt(SLOT_TAG);
+            if (slot >= 0 && (first < 0 || slot < first) && !peekStoredItemEntry(root, itemsKey, slot, registries).isEmpty()) {
+                first = slot;
+            }
+        }
+        return first;
     }
 
     private static FluidStack peekFluidEntry(Tag storedList, int slot, HolderLookup.Provider registries) {
