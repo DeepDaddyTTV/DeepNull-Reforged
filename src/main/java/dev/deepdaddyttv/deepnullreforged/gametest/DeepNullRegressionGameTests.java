@@ -1059,6 +1059,33 @@ public final class DeepNullRegressionGameTests {
         });
     }
 
+    /** A never-used Null must report a selected item to the HUD and placement previews as soon as it holds one. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void fresh_null_reports_its_selected_item_for_the_hud(GameTestHelper helper) {
+        var registries = helper.getLevel().registryAccess();
+        // Picked up into a brand-new Null.
+        ItemStack picked = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        new DeepNullInventory(DeepNullTier.REDSTONE, picked, registries, null).insertPickedUpIntoFirstAvailableSlot(new ItemStack(Items.COBBLESTONE, 5), false);
+        GameTestAsserts.assertTrue(helper, DeepNullInventory.peekSelectedForRender(picked, false, registries).itemStack().is(Items.COBBLESTONE),
+                "A fresh Null shows what it picked up");
+        // Put in by automation (hopper into a docked Null).
+        ItemStack inserted = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        new DeepNullInventory(DeepNullTier.REDSTONE, inserted, registries, null).insertItem(3, new ItemStack(Items.DIRT, 5), false);
+        GameTestAsserts.assertTrue(helper, DeepNullInventory.peekSelectedForRender(inserted, false, registries).itemStack().is(Items.DIRT),
+                "A fresh Null shows what automation put in");
+        // A Null whose data has items but no selection yet (an old save or a /give with contents).
+        ItemStack given = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        new DeepNullInventory(DeepNullTier.REDSTONE, given, registries, null).setStackInSlot(2, new ItemStack(Items.STONE, 5));
+        for (String key : given.getTag().getAllKeys()) {
+            if (given.getTag().get(key) instanceof net.minecraft.nbt.CompoundTag root) {
+                root.remove("Selected");
+            }
+        }
+        GameTestAsserts.assertTrue(helper, DeepNullInventory.peekSelectedForRender(given, false, registries).itemStack().is(Items.STONE),
+                "A Null with no saved selection shows its first item, like its screen does");
+        helper.succeed();
+    }
+
     // 4.3.1 bug check (Fabric 26.1 lost items): 19 cobblestone on Keep 1 end as 18 in the chest and 1 in the dock.
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
     public static void hopper_from_a_dock_into_a_chest_loses_nothing(GameTestHelper helper) {
