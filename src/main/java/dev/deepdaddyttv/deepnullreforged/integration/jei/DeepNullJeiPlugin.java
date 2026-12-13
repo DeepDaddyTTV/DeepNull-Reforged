@@ -129,8 +129,10 @@ public final class DeepNullJeiPlugin implements IModPlugin {
                 new DeepNullCraftingTransferHandler(transferHelper, InventoryMenu.class, Optional.empty()),
                 new DeepNullCraftingTransferHandler(transferHelper, CraftingMenu.class, Optional.of(MenuType.CRAFTING))
         ));
-        modCraftingMenu(transferHelper, "craftingstation", "tfar.craftingstation.menu.CraftingStationMenu", "crafting_station")
-                .ifPresent(handlers::add);
+        // Crafting Station moved its menu into a menu package in later 1.20.1 builds; packs ship both.
+        for (String menuClass : List.of("tfar.craftingstation.menu.CraftingStationMenu", "tfar.craftingstation.CraftingStationMenu")) {
+            modCraftingMenu(transferHelper, "craftingstation", menuClass, "crafting_station").ifPresent(handlers::add);
+        }
         return List.copyOf(handlers);
     }
 
