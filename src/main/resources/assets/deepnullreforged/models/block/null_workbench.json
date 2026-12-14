@@ -1138,7 +1138,7 @@
       16,
       2.5
      ],
-     "texture": "#black"
+     "texture": "#steel"
     },
     "south": {
      "uv": [
@@ -1147,7 +1147,7 @@
       16,
       2.5
      ],
-     "texture": "#black"
+     "texture": "#steel"
     },
     "east": {
      "uv": [
@@ -1156,7 +1156,7 @@
       15,
       2.5
      ],
-     "texture": "#black"
+     "texture": "#steel"
     },
     "west": {
      "uv": [
@@ -1165,7 +1165,7 @@
       2,
       2.5
      ],
-     "texture": "#black"
+     "texture": "#steel"
     },
     "up": {
      "uv": [
@@ -1174,7 +1174,7 @@
       16,
       2
      ],
-     "texture": "#black"
+     "texture": "#steel"
     },
     "down": {
      "uv": [
@@ -1183,7 +1183,7 @@
       16,
       15
      ],
-     "texture": "#black"
+     "texture": "#steel"
     }
    }
   },
@@ -1207,7 +1207,7 @@
       16,
       2.5
      ],
-     "texture": "#black"
+     "texture": "#steel"
     },
     "south": {
      "uv": [
@@ -1216,7 +1216,7 @@
       16,
       2.5
      ],
-     "texture": "#black"
+     "texture": "#steel"
     },
     "east": {
      "uv": [
@@ -1225,7 +1225,7 @@
       2,
       2.5
      ],
-     "texture": "#black"
+     "texture": "#steel"
     },
     "west": {
      "uv": [
@@ -1234,7 +1234,7 @@
       15,
       2.5
      ],
-     "texture": "#black"
+     "texture": "#steel"
     },
     "up": {
      "uv": [
@@ -1243,7 +1243,7 @@
       16,
       15
      ],
-     "texture": "#black"
+     "texture": "#steel"
     },
     "down": {
      "uv": [
@@ -1252,7 +1252,7 @@
       16,
       2
      ],
-     "texture": "#black"
+     "texture": "#steel"
     }
    }
   },
@@ -1276,7 +1276,7 @@
       16,
       2.5
      ],
-     "texture": "#black"
+     "texture": "#steel"
     },
     "south": {
      "uv": [
@@ -1285,7 +1285,7 @@
       1,
       2.5
      ],
-     "texture": "#black"
+     "texture": "#steel"
     },
     "east": {
      "uv": [
@@ -1294,7 +1294,7 @@
       14,
       2.5
      ],
-     "texture": "#black"
+     "texture": "#steel"
     },
     "west": {
      "uv": [
@@ -1303,7 +1303,7 @@
       14,
       2.5
      ],
-     "texture": "#black"
+     "texture": "#steel"
     },
     "up": {
      "uv": [
@@ -1312,7 +1312,7 @@
       1,
       14
      ],
-     "texture": "#black"
+     "texture": "#steel"
     },
     "down": {
      "uv": [
@@ -1321,7 +1321,7 @@
       1,
       14
      ],
-     "texture": "#black"
+     "texture": "#steel"
     }
    }
   },
