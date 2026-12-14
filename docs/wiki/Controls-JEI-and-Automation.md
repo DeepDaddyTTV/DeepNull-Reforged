@@ -196,7 +196,7 @@ The Docking Station exposes the docked Null to pipes, storage buses and other au
 - energy storage
 - chemical storage when the Chemical Upgrade is installed and Mekanism is available
 
-Automation can always put things in and take things out, but only takes what each slot's extraction setting allows. AE2, Refined Storage and other automation see the stored amount minus what is kept. **Auto-Export** is separate: it makes the dock push energy and generator output into touching blocks on its own. It doesn't push stored items yet. It is off by default. Shift-right-click the dock with an empty hand to toggle it. See [Docking Station](Docking-Station).
+Automation can always put things in and take things out, but only takes what each slot's extraction setting allows. AE2, Refined Storage and other automation see the stored amount minus what is kept. **Auto-Export** is separate: it makes the dock push energy and generator output into touching blocks on its own. It doesn't push stored items yet. It is off by default. Shift-right-click the dock with an empty hand to toggle it. From 4.4.0, Dock Sides replace Auto-Export: each face can Pull, Push, Push/Pull, stay Neutral or be Blocked. See [Docking Station](Docking-Station).
 
 ## Related Pages
 

@@ -188,6 +188,14 @@ public final class DeepNullPayloads {
                         menu.broadcastChanges();
                     }
                 }));
+        registrar.playToServer(MenuDockSidePayload.TYPE, MenuDockSidePayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof DeepNullMenu menu
+                            && menu.getDockPos() != null && menu.stillValid(player)
+                            && player.level().getBlockEntity(menu.getDockPos()) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
+                        dock.cycleSideMode(dev.deepdaddyttv.deepnullreforged.block.DockFace.byId(payload.face()), payload.forward());
+                    }
+                }));
         registrar.playToServer(MenuStoneworksTogglePayload.TYPE, MenuStoneworksTogglePayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player) {
@@ -1163,6 +1171,20 @@ public final class DeepNullPayloads {
                 ByteBufCodecs.BOOL, MenuFuzzyPayload::ignoreComponents,
                 ByteBufCodecs.stringUtf8(256), MenuFuzzyPayload::tag,
                 MenuFuzzyPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Steps one face of the open dock's side settings forward (left-click) or back (right-click). */
+    public record MenuDockSidePayload(int face, boolean forward) implements CustomPacketPayload {
+        public static final Type<MenuDockSidePayload> TYPE = payloadType("menu_dock_side");
+        public static final StreamCodec<RegistryFriendlyByteBuf, MenuDockSidePayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, MenuDockSidePayload::face,
+                ByteBufCodecs.BOOL, MenuDockSidePayload::forward,
+                MenuDockSidePayload::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

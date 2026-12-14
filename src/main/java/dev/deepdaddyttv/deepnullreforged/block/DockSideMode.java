@@ -1,45 +1,64 @@
 package dev.deepdaddyttv.deepnullreforged.block;
 
 /**
- * What one side of a Docking Station does. Push sides are where the dock sends the docked Null's items, energy and
- * generator output on its own. Pull sides let the block there take from the docked Null (hoppers, pipes, storage
- * buses). Any side that is not Disabled accepts items and fluids put in; energy only comes in through Pull sides, so
- * a battery the dock pushes into can't hand the energy straight back. Disabled sides expose nothing at all.
+ * What one face of a Docking Station does. Every face that is not Blocked lets the block there put things in and
+ * take things out (hoppers, pipes, storage buses). On top of that, Pull faces make the dock pull items, fluids and
+ * energy in from the block there on its own, and Push faces make it push them out. Blocked faces expose nothing.
  */
 public enum DockSideMode {
-    PULL(false, true),
-    PUSH(true, false),
-    PUSH_PULL(true, true),
-    DISABLED(false, false);
+    NEUTRAL(false, false, 0xFF7A7A7A),
+    PULL(false, true, 0xFF3F8EE6),
+    PUSH(true, false, 0xFFE8892B),
+    PUSH_PULL(true, true, 0xFF9B4FD6),
+    BLOCKED(false, false, 0xFF3A3A3A);
 
     private static final DockSideMode[] VALUES = values();
 
     private final boolean pushes;
-    private final boolean allowsExtract;
+    private final boolean pulls;
+    private final int color;
 
-    DockSideMode(boolean pushes, boolean allowsExtract) {
+    DockSideMode(boolean pushes, boolean pulls, int color) {
         this.pushes = pushes;
-        this.allowsExtract = allowsExtract;
+        this.pulls = pulls;
+        this.color = color;
     }
 
-    /** The dock sends items, energy and generator output out of this side by itself. */
+    /** The dock pushes out of this face by itself. */
     public boolean pushes() {
         return pushes;
     }
 
-    /** The block on this side may take from the docked Null. */
-    public boolean allowsExtract() {
-        return allowsExtract;
+    /** The dock pulls in through this face by itself. */
+    public boolean pulls() {
+        return pulls;
     }
 
-    /** The block on this side may put items or fluids into the docked Null. */
-    public boolean allowsInsert() {
-        return this != DISABLED;
+    /** The block on this face may put things in and take things out. */
+    public boolean isOpen() {
+        return this != BLOCKED;
     }
 
-    /** Energy may come in through this side. Pushing sides refuse it, so energy never bounces back and forth. */
+    /**
+     * Energy may be put in through this face. Pushing faces refuse it, so a battery the dock pushes into can't hand
+     * the energy straight back.
+     */
     public boolean allowsEnergyIn() {
+        return this == NEUTRAL || this == PULL;
+    }
+
+    /** The dock pulls energy in through this face. Push/Pull faces only push energy, so it never goes in a loop. */
+    public boolean pullsEnergy() {
         return this == PULL;
+    }
+
+    /** The face's colour in the Dock Sides panel. */
+    public int color() {
+        return color;
+    }
+
+    public String translationKey() {
+        return "dn.dock_side.mode." + name().toLowerCase(java.util.Locale.ROOT);
     }
 
     public DockSideMode next() {
@@ -51,6 +70,6 @@ public enum DockSideMode {
     }
 
     public static DockSideMode byId(int id) {
-        return id >= 0 && id < VALUES.length ? VALUES[id] : PULL;
+        return id >= 0 && id < VALUES.length ? VALUES[id] : NEUTRAL;
     }
 }
