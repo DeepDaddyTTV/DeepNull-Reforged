@@ -40,7 +40,7 @@ public final class DockSidesPanel {
         CELLS[DockFace.BOTTOM.ordinal()] = new int[]{1, 2};
         CELLS[DockFace.BACK.ordinal()] = new int[]{2, 2};
     }
-    private static final DockSideMode[] LEGEND = {DockSideMode.PULL, DockSideMode.PUSH, DockSideMode.PUSH_PULL, DockSideMode.NEUTRAL, DockSideMode.BLOCKED};
+    private static final DockSideMode[] LEGEND = DockSideMode.CYCLE;
 
     private @Nullable DockFace hovered;
     private long hoverStart;

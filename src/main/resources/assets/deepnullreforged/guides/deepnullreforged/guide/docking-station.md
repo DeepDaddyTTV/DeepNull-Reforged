@@ -46,10 +46,10 @@ Open a docked Null and click the Dock Sides tab on its side rail. The panel show
 
 Left-click a face to step forward through the modes, right-click to step back:
 
-- **Neutral** (gray): touching blocks can put things in and take things out, but the dock does nothing on its own. New docks start Neutral on every face.
-- **Pull** (blue): the dock pulls items from the inventory there, fluid from the tank there (DampNull) and energy from the block there, up to the dock's Transfer Rate per face every tick, and energy at the Null's transfer rate.
 - **Push** (orange): the dock pushes stored items, fluid, energy and a generator DampNull's output into the block there. Each slot's extraction setting still holds, so Keep 1 leaves one item and Keep All pushes nothing.
+- **Pull** (blue): the dock pulls items from the inventory there, fluid from the tank there (DampNull) and energy from the block there, up to the dock's Transfer Rate per face every tick, and energy at the Null's transfer rate.
 - **Push/Pull** (purple): both. For energy a Push/Pull face only pushes, so a battery is never filled and drained through the same face.
+- **Neutral** (gray): touching blocks can put things in and take things out, but the dock does nothing on its own. New docks start Neutral on every face.
 - **Blocked** (red X): the face exposes nothing at all.
 
 The **Transfer Rate** row at the bottom of the panel sets how much each Push or Pull face moves a tick. With a DeepNull docked it is items, 1 to 64 (default 64). With a DampNull docked it is millibuckets, 1 to 1,000 (default 1,000). Type a value, or use - and + (1 item or 10 mB at a time; Shift jumps to the minimum or maximum). The dock keeps both values, and the Synchronizer copies them with the sides. Energy isn't limited by the Transfer Rate: it always moves at the docked Null's own energy transfer rate.
