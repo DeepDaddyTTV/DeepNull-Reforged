@@ -47,24 +47,24 @@ public final class DockSidesPanel {
     // The transfer limit field: typing replaces the shown value until Enter, a click elsewhere, or Escape.
     private boolean editing;
     private String typed = "";
-    private static final int RATE_LABEL_W = 66;
+    private static final int RATE_LABEL_W = 74;
     private static final int RATE_BUTTON = 12;
-    private static final int RATE_FIELD_W = 30;
+    private static final int RATE_FIELD_W = 26;
 
     private static int rateY(int panelY) {
         return panelY + GRID_Y + 3 * (TILE + GAP) + 3 + 36;
     }
 
     private static int minusX(int panelX) {
-        return panelX + 14 + RATE_LABEL_W;
+        return panelX + 12 + RATE_LABEL_W;
     }
 
     private static int fieldX(int panelX) {
-        return minusX(panelX) + RATE_BUTTON + 2;
+        return minusX(panelX) + RATE_BUTTON + 1;
     }
 
     private static int plusX(int panelX) {
-        return fieldX(panelX) + RATE_FIELD_W + 2;
+        return fieldX(panelX) + RATE_FIELD_W + 1;
     }
 
     private static boolean within(double mx, double my, int x, int y, int w, int h) {
@@ -157,7 +157,7 @@ public final class DockSidesPanel {
         int limit = fluid ? dock.fluidTransferLimit() : dock.getTransferLimit();
         int min = fluid ? DeepNullDockBlockEntity.MIN_FLUID_TRANSFER_LIMIT : DeepNullDockBlockEntity.MIN_TRANSFER_LIMIT;
         int max = fluid ? DeepNullDockBlockEntity.MAX_FLUID_TRANSFER_LIMIT : DeepNullDockBlockEntity.MAX_TRANSFER_LIMIT;
-        graphics.text(font, Component.translatable("dn.dock_side.rate"), panelX + 14, rateY + 2, theme.bodyColor(), false);
+        graphics.text(font, Component.translatable("dn.dock_side.rate"), panelX + 12, rateY + 2, theme.bodyColor(), false);
         dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts.button(graphics, theme, font, minusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON, "-",
                 within(mouseX, mouseY, minusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON), limit > min);
         dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts.button(graphics, theme, font, plusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON, "+",
