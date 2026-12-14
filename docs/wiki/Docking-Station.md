@@ -30,4 +30,4 @@ The outline around a docked Null covers its spin but leaves the corners open, so
 
 ## Crafting
 
-See JEI or GuideME for the current recipe.
+Recipe viewers such as JEI show this recipe in game too.

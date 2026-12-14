@@ -8,6 +8,9 @@ on:
       - "docs/site/**"
       - "deepnull_media_logo_just_text.png"
       - "gradle.properties"
+      - "src/main/resources/data/deepnullreforged/recipe/**"
+      - "src/main/resources/assets/deepnullreforged/textures/**"
+      - "src/main/resources/assets/deepnullreforged/lang/en_us.json"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 

@@ -41,7 +41,7 @@ DeepNulls are the item-storage half of DeepNull Reforged. Each slot locks to one
 
 DeepNulls can be crafted directly from tier panels, or upgraded from the previous DeepNull tier by surrounding it with the next panel tier in a cross pattern.
 
-See JEI or GuideME for the exact recipe of each tier and panel item.
+Pick a tier to see its panel, the new DeepNull and the upgrade from the tier before. Recipe viewers such as JEI show these in game too.
 
 ## Related Pages
 
