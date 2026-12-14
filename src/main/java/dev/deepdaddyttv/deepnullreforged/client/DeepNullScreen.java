@@ -1146,7 +1146,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int tabs = 3 + (menu.hasEnergyUpgrade() ? 1 : 0) + (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS) ? 1 : 0) + (menu.hasUpgrade(DeepNullUpgradeType.FUZZY) ? 1 : 0)
                 + (isDocked() ? 2 : 0) + 1;
         int column = (tabs - 1) * 21 + railH();
-        int offset = 38 + column > imageHeight - 3 ? (imageHeight - column) / 2 : 38;
+        // Always centred on the screen's height, in every theme and GUI scale (Ryan 12-14).
+        int offset = (imageHeight - column) / 2;
         return topPos + offset;
     }
 

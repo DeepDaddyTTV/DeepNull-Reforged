@@ -1066,7 +1066,8 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     private int railTop() {
         int tabs = 3 + (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR) ? 1 : 0) + (isDocked() ? 2 : 0) + 1;
         int column = (tabs - 1) * 21 + theme.railHeight();
-        int offset = 38 + column > imageHeight - 3 ? (imageHeight - column) / 2 : 38;
+        // Always centred on the screen's height, in every theme and GUI scale (Ryan 12-14).
+        int offset = (imageHeight - column) / 2;
         return topPos + offset;
     }
 

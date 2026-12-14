@@ -302,7 +302,8 @@ final class NullShortcutController {
             case RIGHT, GAP -> left + screenWidth + EDGE_GAP + rightTabClearance;
         };
         int y = switch (anchor) {
-            case LEFT, RIGHT -> top + 19;
+            // Side columns sit centred on the screen's height, anchor button included (Ryan 12-14).
+            case LEFT, RIGHT -> top + Math.max(0, (screenHeight - (totalHeight + CHIP_GAP + 12)) / 2);
             case TOP -> header ? Math.max(0, top + 1) : Math.max(4, top - h - EDGE_GAP);
             case GAP -> Math.min(top + screenHeight - totalHeight - 8, top + Math.max(54, screenHeight / 2));
         };
