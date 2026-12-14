@@ -24,8 +24,9 @@ public final class NullTheme {
             0xFFAAAAAA, 0xFFAAAAAA, 0xFFCCCCCC, 0xFFAAAAAA, 0xFF888888);
     public static final NullTheme MODERN = new NullTheme(UiTheme.MODERN, "modern",
             0xFFE6F7F9, 0xFFB8C7D0, 0xFFC9D0DB, 0xFF7F8C99, 0xFF5F6B77);
-    public static final NullTheme VANILLA_RAIL = new NullTheme(UiTheme.VANILLA_RAIL, "vanilla_rail",
-            0xFFF0F0F0, 0xFFE0E0E0, 0xFFD8D8D8, 0xFFA8A8A8, 0xFF888888);
+    /** Vanilla Dark in charcoal tones (its sprites are Vanilla Dark's with the greys taken down). */
+    public static final NullTheme VANILLA_EXTRA_DARK = new NullTheme(UiTheme.VANILLA_EXTRA_DARK, "vanilla_extra_dark",
+            0xFF969696, 0xFF969696, 0xFFB4B4B4, 0xFF969696, 0xFF6E6E6E);
     private static final java.util.Map<DeepNullTier, NullTheme> REIMAGINED_BY_TIER = new java.util.EnumMap<>(DeepNullTier.class);
     static {
         for (DeepNullTier tier : DeepNullTier.values()) {
@@ -73,7 +74,7 @@ public final class NullTheme {
             case MODERN -> MODERN;
             case VANILLA -> VANILLA;
             case VANILLA_DARK -> VANILLA_DARK;
-            case VANILLA_RAIL -> VANILLA_RAIL;
+            case VANILLA_EXTRA_DARK -> VANILLA_EXTRA_DARK;
         };
     }
 
@@ -316,7 +317,7 @@ public final class NullTheme {
         return switch (theme) {
             case VANILLA -> 0xFFC6C6C6;
             case MODERN -> 0xFF1B2026;
-            case VANILLA_RAIL -> 0xFF484848;
+            case VANILLA_EXTRA_DARK -> 0xFF1C1C1C;
             case REIMAGINED -> 0xFF26282D;
             default -> 0xFF4F4F4F;
         };

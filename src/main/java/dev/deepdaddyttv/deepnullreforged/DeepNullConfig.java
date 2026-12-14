@@ -206,7 +206,7 @@ public final class DeepNullConfig {
         CLIENT_SHOW_FULL_DEEPNULL_COUNTS = CLIENT_BUILDER.comment("Show full item counts on DeepNull slots and the HUD instead of compact 1.5K / 2M style numbers. Holding Shift in a DeepNull screen shows them either way.")
                 .define("showFullDeepNullCounts", false);
         CLIENT_UI_THEME = CLIENT_BUILDER.comment(
-                        "Look of the DeepNull screens: REIMAGINED, LEGACY, MODERN, VANILLA, VANILLA_DARK or VANILLA_RAIL.",
+                        "Look of the DeepNull screens: REIMAGINED, LEGACY, MODERN, VANILLA, VANILLA_DARK or VANILLA_EXTRA_DARK.",
                         "The theme button at the bottom of a DeepNull screen's side rail switches it in game.",
                         "New installs start on REIMAGINED. Installs updated from a version before themes start on LEGACY.")
                 .defineEnum(UiTheme.CONFIG_KEY, UiTheme.REIMAGINED);

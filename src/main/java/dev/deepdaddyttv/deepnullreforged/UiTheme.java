@@ -17,7 +17,7 @@ public enum UiTheme {
     MODERN,
     VANILLA,
     VANILLA_DARK,
-    VANILLA_RAIL;
+    VANILLA_EXTRA_DARK;
 
     public static final String CONFIG_KEY = "uiTheme";
 
