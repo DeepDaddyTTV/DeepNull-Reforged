@@ -61,12 +61,24 @@ public enum DockSideMode {
         return "dn.dock_side.mode." + name().toLowerCase(java.util.Locale.ROOT);
     }
 
+    /** Click order in the Dock Sides panel. Saved data uses the declaration order, so that order must not change. */
+    public static final DockSideMode[] CYCLE = {PUSH, PULL, PUSH_PULL, NEUTRAL, BLOCKED};
+
+    private int cycleIndex() {
+        for (int i = 0; i < CYCLE.length; i++) {
+            if (CYCLE[i] == this) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
     public DockSideMode next() {
-        return VALUES[(ordinal() + 1) % VALUES.length];
+        return CYCLE[(cycleIndex() + 1) % CYCLE.length];
     }
 
     public DockSideMode previous() {
-        return VALUES[(ordinal() + VALUES.length - 1) % VALUES.length];
+        return CYCLE[(cycleIndex() + CYCLE.length - 1) % CYCLE.length];
     }
 
     public static DockSideMode byId(int id) {
