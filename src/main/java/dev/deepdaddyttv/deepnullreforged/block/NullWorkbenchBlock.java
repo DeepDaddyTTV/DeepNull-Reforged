@@ -99,7 +99,9 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        Direction facing = context.getHorizontalDirection().getOpposite();
+        // Facing follows the player's look, so the side with the corner Null panel faces them and the extension
+        // (the panel half) lands on their left.
+        Direction facing = context.getHorizontalDirection();
         BlockPos extensionPos = context.getClickedPos().relative(extensionDirection(facing));
         Level level = context.getLevel();
         return level.getBlockState(extensionPos).canBeReplaced(context)
