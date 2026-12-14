@@ -96,8 +96,8 @@ ICONS = {
     "Ender-Upgrade-Core": "ender_upgrade_core",
     "Controls-JEI-and-Automation": "null:deepnull:redstone",
     "Config-and-Settings": "null:deepnull:creative",
-    "Docking-Station": "null:dampnull:lapis",
-    "Null-Workbench": "null:deepnull:gold",
+    "Docking-Station": "block:deepnull_dock",
+    "Null-Workbench": "block:null_workbench",
     "Versions-and-Loaders": "null:deepnull:diamond",
 }
 
@@ -124,10 +124,76 @@ def icon_file(spec):
         frame = Image.open(TEX / f"item/{kind}/frame.png").convert("RGBA")
         glass = Image.open(TEX / f"item/{kind}/glass_{tier}.png").convert("RGBA")
         Image.alpha_composite(frame, glass).save(dest / name)
+    elif spec.startswith("block:"):
+        # In-game slot render of a 3D block model (docs/site/tools/render_blocks.mjs).
+        name = spec[6:] + ".png"
+        Image.open(SITE / f"media/blocks/{name}").convert("RGBA").resize((48, 48), Image.LANCZOS).save(dest / name)
     else:
         name = spec + ".png"
         shutil.copy(TEX / f"item/{spec}.png", dest / name)
     return "icons/" + name
+
+
+# Pages that show a 3D view of the item's own model: (model file, label, glass tiers or None).
+MODELS = {
+    "DeepNulls": ("deepnull", "DeepNull"),
+    "DampNulls": ("dampnull", "DampNull"),
+    "Docking-Station": ("deepnull_dock", "Docking Station"),
+    "Null-Workbench": ("null_workbench", "Null Workbench"),
+}
+
+
+def stage_models(vanilla):
+    """Writes model/<name>.json for viewer.js: the model's elements plus texture URLs (vanilla ones from the game jar)."""
+    models = ROOT / "src/main/resources/assets/deepnullreforged/models"
+    dest = OUT / "model" / "tex"
+    dest.mkdir(parents=True, exist_ok=True)
+
+    def tex(ref):
+        ns, _, p = ref.partition(":")
+        name = f"{ns}-{p.replace('/', '-')}.png"
+        if not (dest / name).exists():
+            if ns == "deepnullreforged":
+                shutil.copy(TEX / f"{p}.png", dest / name)
+            else:
+                img = vanilla.texture(ref)
+                if img is None:
+                    return None
+                img.save(dest / name)
+        return "tex/" + name
+
+    def write(name, model_file, textures, tiers=None, translucent=()):
+        m = json.loads((models / model_file).read_text())
+        spec = {"elements": m["elements"], "textures": {}, "translucent": list(translucent)}
+        for k, ref in textures.items():
+            url = tex(ref)
+            if url is None:
+                return
+            spec["textures"][k] = url
+        if tiers:
+            spec["tiers"] = tiers
+        (OUT / "model" / f"{name}.json").write_text(json.dumps(spec))
+
+    for kind in ("deepnull", "dampnull"):
+        glass = {t: tex(f"deepnullreforged:item/{kind}/glass_{t}") for t in TIERS}
+        write(kind, "item/deep_null.json", {"0": f"deepnullreforged:item/{kind}/frame", "1": f"deepnullreforged:item/{kind}/glass_redstone"},
+              tiers={"key": "1", "names": TIERS, "urls": [glass[t] for t in TIERS]}, translucent=["1"])
+    dock = json.loads((models / "block/deepnull_dock.json").read_text())["textures"]
+    write("deepnull_dock", "block/deepnull_dock.json", {k: v for k, v in dock.items() if k != "particle"})
+    bench = json.loads((models / "item/null_workbench_full.json").read_text())["textures"]
+    write("null_workbench", "item/null_workbench_full.json", {k: v for k, v in bench.items() if k != "particle"}, translucent=["1"])
+
+
+def model_figure(slug, rel):
+    if slug not in MODELS or not (OUT / "model" / f"{MODELS[slug][0]}.json").exists():
+        return ""
+    name, label = MODELS[slug]
+    tiered = name in ("deepnull", "dampnull")
+    hint = "Drag to turn it. Tap to change tier." if tiered else "Drag to turn it."
+    cap = f'<span class="m3-tier">Redstone</span> {label}' if tiered else label
+    return (f'<figure class="model3d" data-spec="{rel}model/{name}.json" tabindex="0" role="img" '
+            f'aria-label="3D view of the {label}. {hint}"><figcaption>{cap}</figcaption></figure>'
+            f'<script type="module" src="{rel}viewer.js"></script>')
 
 
 def read_sidebar():
@@ -214,6 +280,7 @@ def main():
     shutil.copy(SITE / "style.css", OUT / "style.css")
     shutil.copy(SITE / "site.js", OUT / "site.js")
     shutil.copy(SITE / "spin.js", OUT / "spin.js")
+    shutil.copy(SITE / "viewer.js", OUT / "viewer.js")
     model_dir = OUT / "model"
     model_dir.mkdir()
     shutil.copy(ROOT / "src/main/resources/assets/deepnullreforged/models/item/deep_null.json", model_dir / "deep_null.json")
@@ -237,6 +304,7 @@ def main():
     pages = sorted(x.stem for x in WIKI.glob("*.md") if not x.stem.startswith("_"))
     icons = {slug: icon_file(spec) for slug, spec in ICONS.items()}
     grids = Grids(ROOT, OUT, mc)
+    stage_models(grids.vanilla)
     index = []
 
     for slug in pages:
@@ -272,6 +340,12 @@ def main():
             body = body.replace(f"<td>{name}</td>", f'<td data-tier style="--tc:{colour}">{name}</td>')
         body = re.sub(r'<p><img alt="([^"]*)" src="([^"]+)" ?/?></p>',
                       r'<figure class="shot"><img src="\2" alt="\1" loading="lazy"></figure>', body)
+
+        # The 3D view floats beside the first paragraph, after any lead screenshot.
+        fig = model_figure(slug, rel)
+        if fig:
+            i = body.find("<p>")
+            body = body[:i] + fig + body[i:] if i >= 0 else fig + body
 
         navhtml = []
         for t, s, depth in nav:
