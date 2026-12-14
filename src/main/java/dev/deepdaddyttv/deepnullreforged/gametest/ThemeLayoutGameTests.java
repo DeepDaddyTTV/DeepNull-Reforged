@@ -38,6 +38,27 @@ public final class ThemeLayoutGameTests {
         helper.succeed();
     }
 
+    /** Modern and Legacy Reimagined tint their accents with the Null's glass colour, sent when the menu opens. */
+    public static void menu_open_carries_the_null_glass_colour_for_theme_accents(GameTestHelper helper) {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack styled = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
+        var inventory = new dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory(DeepNullTier.GOLD, styled,
+                helper.getLevel().registryAccess(), null);
+        inventory.setStyleColors(inventory.getFrameColor(), 0x3FD46A);
+        helper.assertValueEqual(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory.getGlassOverride(styled), 0x3FD46A,
+                "Styled glass is read back");
+        helper.assertValueEqual(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory.getGlassOverride(
+                DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD)), -1, "Default glass reads as -1");
+
+        // The client's copy of the held Null may still be unstyled when the menu opens; the open data wins.
+        player.getInventory().setItem(0, DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD));
+        helper.assertValueEqual(decode(helper, player, DeepNullTier.GOLD, 0x3FD46A + 1).getGlassOverride(), 0x3FD46A,
+                "Glass colour from the open data");
+        helper.assertValueEqual(decode(helper, player, DeepNullTier.GOLD, 0).getGlassOverride(), -1, "Default glass from the open data");
+        helper.assertValueEqual(decode(helper, player, DeepNullTier.GOLD, -1).getGlassOverride(), -1, "Older open data falls back to the stack");
+        helper.succeed();
+    }
+
     private static void assertGrid(GameTestHelper helper, DeepNullMenu menu, NullLayout layout, int rows) {
         Slot first = menu.slots.get(0);
         Slot ninth = menu.slots.get(9);
@@ -51,6 +72,12 @@ public final class ThemeLayoutGameTests {
     }
 
     private static DeepNullMenu decode(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player, DeepNullTier tier) {
+        return decode(helper, player, tier, -1);
+    }
+
+    /** {@code glassPlusOne < 0} leaves the trailing controller and glass data out, as older open data did. */
+    private static DeepNullMenu decode(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player, DeepNullTier tier,
+            int glassPlusOne) {
         var buf = new RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());
         try {
             buf.writeVarInt(DeepNullMenu.SourceType.ITEM.ordinal());
@@ -62,6 +89,10 @@ public final class ThemeLayoutGameTests {
             buf.writeVarInt(0);
             buf.writeBoolean(false);
             ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, player.getInventory().getItem(0));
+            if (glassPlusOne >= 0) {
+                buf.writeBoolean(false);
+                buf.writeVarInt(glassPlusOne);
+            }
             return new DeepNullMenu(2, player.getInventory(), buf);
         } finally {
             buf.release();

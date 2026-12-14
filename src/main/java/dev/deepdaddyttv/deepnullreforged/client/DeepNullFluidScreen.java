@@ -115,7 +115,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
 
     public DeepNullFluidScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, menu.getLayout().width(false), imageHeightFor(menu));
-        this.theme = ThemeSwitch.themeFor(menu.getLayout(), menu.getTier());
+        this.theme = ThemeSwitch.themeFor(menu);
         this.shortcutController.setTheme(theme, menu.getTier());
         this.inventoryLabelX = menu.getLayout().isLegacy() ? 7 : menu.getLayout().storageX() - 1;
         this.inventoryLabelY = this.imageHeight - (menu.getLayout().isLegacy() ? 103 : 94);

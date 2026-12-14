@@ -145,7 +145,10 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     private static final int ARROW_BOX_WIDTH = 46;
     private static final int ARROW_BOX_HEIGHT = 23;
 
-    private final NullTheme theme = NullTheme.current().forTier(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.CREATIVE);
+    private final NullTheme baseTheme = NullTheme.current().forTier(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.CREATIVE);
+    /** {@link #baseTheme}, with Modern and Legacy Reimagined accents in the glass colour of the Null in the Null slot. */
+    private NullTheme theme = baseTheme;
+    private int themeGlass = -1;
     private WorkbenchTab activeTab = WorkbenchTab.CRAFT;
     private StyleTarget selectedStyleTarget = StyleTarget.FRAME;
     private Button backupButton;
@@ -373,8 +376,19 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         return -1;
     }
 
+    private void refreshTheme() {
+        ItemStack nullStack = menu.getNullStack();
+        int glass = nullStack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem
+                ? DeepNullInventory.getGlassOverride(nullStack) : -1;
+        if (glass != themeGlass) {
+            themeGlass = glass;
+            theme = baseTheme.withAccent(glass);
+        }
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        refreshTheme();
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         renderCustomTooltips(graphics, mouseX, mouseY);
     }

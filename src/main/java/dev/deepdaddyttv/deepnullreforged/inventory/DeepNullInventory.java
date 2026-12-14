@@ -247,6 +247,20 @@ public class DeepNullInventory extends ItemStackHandler {
         );
     }
 
+    /** The Style glass colour set on this Null, or -1 when it keeps its default glass. */
+    public static int getGlassOverride(ItemStack stack) {
+        CompoundTag root = getRootTagView(stack);
+        if (root == null || !hasNumeric(root, GLASS_COLOR_TAG)) {
+            return -1;
+        }
+        return sanitizeStyleColor(root.getIntOr(GLASS_COLOR_TAG, DEFAULT_STYLE_COLOR)) & 0xFFFFFF;
+    }
+
+    /** {@link #getGlassOverride(ItemStack)} for the Null this inventory belongs to. */
+    public int getGlassOverride() {
+        return backingStack == null || backingStack.isEmpty() ? -1 : getGlassOverride(backingStack);
+    }
+
     public static boolean hasCustomStyle(ItemStack stack) {
         return hasColorOverrides(stack) || getStyleVariant(stack) != StyleGlassVariant.DEFAULT;
     }

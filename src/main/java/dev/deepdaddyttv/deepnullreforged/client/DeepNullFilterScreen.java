@@ -44,7 +44,7 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
     public DeepNullFilterScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, imageWidthFor(menu), menu.getLayout().height(FILTER_ROWS));
         this.playerInventory = playerInventory;
-        this.theme = ThemeSwitch.themeFor(menu.getLayout(), menu.getTier());
+        this.theme = ThemeSwitch.themeFor(menu);
         this.integratedEnergyGui = menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade();
         this.backgroundTexture = integratedEnergyGui ? ENERGY_BACKGROUND_TEXTURE : BACKGROUND_TEXTURE;
         if (menu.getLayout().isLegacy()) {

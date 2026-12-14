@@ -144,6 +144,19 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 NullLayout.client()
         );
         this.controllerPos = buffer.isReadable() && buffer.readBoolean() ? buffer.readBlockPos() : null;
+        this.syncedGlassOverride = buffer.isReadable() ? buffer.readVarInt() - 1 : NO_SYNCED_GLASS;
+    }
+
+    private static final int NO_SYNCED_GLASS = Integer.MIN_VALUE;
+    /** The Null's Style glass colour as the server saw it when the menu opened (-1 = default glass). */
+    private int syncedGlassOverride = NO_SYNCED_GLASS;
+
+    /** The Null's Style glass colour, or -1 when it keeps its default glass; themed screens tint their accents with it. */
+    public int getGlassOverride() {
+        if (syncedGlassOverride != NO_SYNCED_GLASS) {
+            return syncedGlassOverride;
+        }
+        return dankInventory == null ? -1 : dankInventory.getGlassOverride();
     }
 
     private DeepNullMenu(

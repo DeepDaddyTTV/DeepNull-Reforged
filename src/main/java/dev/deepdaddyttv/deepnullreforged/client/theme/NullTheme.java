@@ -52,8 +52,16 @@ public final class NullTheme {
     private final int bodyColor;
     private final int mutedColor;
     private final int faintColor;
+    /** The Null's Style glass colour (RGB) this theme's accents follow, or -1 for the theme's own colours. */
+    private final int accentRgb;
 
     private NullTheme(UiTheme theme, String folder, int titleColor, int labelColor, int bodyColor, int mutedColor, int faintColor) {
+        this(theme, folder, titleColor, labelColor, bodyColor, mutedColor, faintColor, -1);
+    }
+
+    private NullTheme(UiTheme theme, String folder, int titleColor, int labelColor, int bodyColor, int mutedColor, int faintColor,
+                      int accentRgb) {
+        this.accentRgb = accentRgb;
         this.theme = theme;
         this.folder = folder;
         this.titleColor = titleColor;
@@ -81,6 +89,45 @@ public final class NullTheme {
     /** This theme in a tier's colours. Only Legacy Reimagined changes; every other theme returns itself. */
     public NullTheme forTier(DeepNullTier tier) {
         return theme == UiTheme.REIMAGINED && tier != null ? REIMAGINED_BY_TIER.get(tier) : this;
+    }
+
+    /**
+     * This theme with its accents (slot rings, panel border, header traces, rail icons) in a Null's Style glass colour.
+     * Only Modern and Legacy Reimagined have accents of their own; the other themes, and {@code glassRgb < 0} (a Null
+     * with the default glass), return this theme unchanged. Very dark glass is lifted so the outlines stay readable.
+     */
+    public NullTheme withAccent(int glassRgb) {
+        if (glassRgb < 0 || (theme != UiTheme.MODERN && theme != UiTheme.REIMAGINED)) {
+            return this;
+        }
+        int rgb = liftAccent(glassRgb & 0xFFFFFF);
+        String tintFolder = theme == UiTheme.MODERN ? "modern_tint" : "reimagined_tint";
+        return new NullTheme(theme, tintFolder, titleColor, labelColor, bodyColor, mutedColor, faintColor, rgb);
+    }
+
+    /** True when the accents follow a glass colour rather than the theme's own. */
+    public boolean hasGlassAccent() {
+        return accentRgb >= 0;
+    }
+
+    /** Scales a colour up so its brightest channel is at least 75%, keeping its hue; black becomes a light grey. */
+    static int liftAccent(int rgb) {
+        int r = (rgb >> 16) & 0xFF;
+        int g = (rgb >> 8) & 0xFF;
+        int b = rgb & 0xFF;
+        int max = Math.max(r, Math.max(g, b));
+        int floor = 191;
+        if (max >= floor) {
+            return rgb;
+        }
+        if (max == 0) {
+            return 0xBFBFBF;
+        }
+        float scale = floor / (float) max;
+        r = Math.min(255, Math.round(r * scale));
+        g = Math.min(255, Math.round(g * scale));
+        b = Math.min(255, Math.round(b * scale));
+        return (r << 16) | (g << 8) | b;
     }
 
     public boolean isReimagined() {
@@ -185,10 +232,31 @@ public final class NullTheme {
 
     public void blit(GuiGraphicsExtractor graphics, String name, int x, int y, int width, int height) {
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(name), x, y, width, height);
+        blitAccent(graphics, name, x, y, width, height, 0xFFFFFFFF);
     }
 
     public void blit(GuiGraphicsExtractor graphics, String name, int x, int y, int width, int height, int color) {
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(name), x, y, width, height, color);
+        blitAccent(graphics, name, x, y, width, height, color);
+    }
+
+    /** With a glass accent, the sprite's accent layer (white, alpha = how much accent) drawn over it in the glass colour. */
+    private void blitAccent(GuiGraphicsExtractor graphics, String name, int x, int y, int width, int height, int color) {
+        if (accentRgb < 0) {
+            return;
+        }
+        int accent = 0xFF000000 | accentRgb;
+        int tinted = multiply(accent, color);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, DeepNullReforged.id("theme/" + folder + "_accent/" + name),
+                x, y, width, height, tinted);
+    }
+
+    private static int multiply(int a, int b) {
+        int al = ((a >>> 24) * (b >>> 24)) / 255;
+        int r = (((a >> 16) & 0xFF) * ((b >> 16) & 0xFF)) / 255;
+        int g = (((a >> 8) & 0xFF) * ((b >> 8) & 0xFF)) / 255;
+        int bl = ((a & 0xFF) * (b & 0xFF)) / 255;
+        return (al << 24) | (r << 16) | (g << 8) | bl;
     }
 
     public void panel(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
@@ -228,7 +296,7 @@ public final class NullTheme {
 
     /** Draws a glyph centred in the given box. */
     public void glyph(GuiGraphicsExtractor graphics, String name, int width, int height, int boxX, int boxY, int boxWidth, int boxHeight) {
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, glyph(name), boxX + (boxWidth - width) / 2, boxY + (boxHeight - height) / 2, width, height);
+        blit(graphics, "glyph/" + name, boxX + (boxWidth - width) / 2, boxY + (boxHeight - height) / 2, width, height);
     }
 
     // ---- side rail ----
@@ -296,6 +364,10 @@ public final class NullTheme {
      * dark grey), shared by the circuit header so it reads as one piece with the slots.
      */
     public int accentColor() {
+        if (accentRgb >= 0) {
+            return 0xFF000000 | (mix(30, (accentRgb >> 16) & 0xFF) << 16) | (mix(32, (accentRgb >> 8) & 0xFF) << 8)
+                    | mix(36, accentRgb & 0xFF);
+        }
         DeepNullTier tier = tier();
         int rgb = switch (tier == null ? DeepNullTier.GOLD : tier) {
             case REDSTONE -> 0xA60808;
