@@ -359,12 +359,14 @@ final class NullShortcutController {
      */
     static Anchor visibleAnchor(Anchor anchor, int left, int top, int width, int height, int count, int rightTabClearance,
                                 @Nullable Rect2i panel) {
-        // Legacy keeps its rail on the left even under an open side popup, which draws over it (Ryan's call).
-        if (anchor == Anchor.TOP && usesHeaderRail(top) && left >= CHIP_WIDTH + EDGE_GAP
-                && (wideChips || !overlaps(railArea(Anchor.LEFT, left, top, width, height, count, rightTabClearance), panel))) {
+        // With no room above the screen the rail goes to the left in every theme, even under an open side popup,
+        // which draws over it while it is open (Ryan 12-14: hidden by a dialogue is fine, hidden behind the screen
+        // is not). Only a screen with room above it trades a covered rail for the Top row.
+        boolean cramped = usesHeaderRail(top);
+        if (anchor == Anchor.TOP && cramped && left >= CHIP_WIDTH + EDGE_GAP) {
             return Anchor.LEFT;
         }
-        if (overlaps(railArea(anchor, left, top, width, height, count, rightTabClearance), panel)) {
+        if (!cramped && overlaps(railArea(anchor, left, top, width, height, count, rightTabClearance), panel)) {
             return Anchor.TOP;
         }
         return anchor;
