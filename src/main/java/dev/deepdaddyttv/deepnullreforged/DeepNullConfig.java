@@ -84,6 +84,7 @@ public final class DeepNullConfig {
     private static final ModConfigSpec.IntValue COMMON_DEFAULT_STONEWORKS_AMOUNT;
     private static final ModConfigSpec.BooleanValue COMMON_ENABLE_CRAFTINGTWEAKS_RETURN_INTEGRATION;
     private static final ModConfigSpec.BooleanValue COMMON_ENABLE_JEI_CRAFTING_TRANSFER;
+    private static final ModConfigSpec.BooleanValue COMMON_REPLACE_BLOCKS_WITH_LEGACY;
 
     private static final ModConfigSpec.BooleanValue SERVER_DISABLE_TAG_MATCHING;
     private static final ModConfigSpec.ConfigValue<List<? extends String>> SERVER_TAG_BLACKLIST;
@@ -138,6 +139,7 @@ public final class DeepNullConfig {
     private static volatile int defaultStoneworksAmount = 1;
     private static volatile boolean enableCraftingTweaksReturnIntegration = true;
     private static volatile boolean enableJeiCraftingTransfer = true;
+    private static volatile boolean replaceBlocksWithLegacy = false;
 
     private static volatile boolean tagMatchingDisabled;
     private static volatile Set<Identifier> tagBlacklist = Set.of();
@@ -235,6 +237,13 @@ public final class DeepNullConfig {
                         "Set to false to leave crafting grids to JEI's own transfer, for example when it misbehaves with modded crafting tables.",
                         "Takes effect the next time you join a world. The Null Workbench keeps its own JEI transfer either way.")
                 .define("enableJeiCraftingTransfer", true);
+        COMMON_BUILDER.pop();
+
+        COMMON_BUILDER.push("blocks");
+        COMMON_REPLACE_BLOCKS_WITH_LEGACY = COMMON_BUILDER.comment(
+                        "Use the original (pre-4.4.0) Dock and Null Workbench: their old models, shapes, placement and crafting recipes.",
+                        "Set the same value on the server and every client. Takes effect after a restart.")
+                .define("replaceBlocksWithLegacy", false);
         COMMON_BUILDER.pop();
         COMMON_SPEC = COMMON_BUILDER.build();
 
@@ -455,6 +464,20 @@ public final class DeepNullConfig {
         return defaultStoneworksAmount;
     }
 
+    /**
+     * True when the original Dock and Null Workbench (models, shapes, placement, recipes) replace the 4.4.0 ones.
+     * Reads the spec directly when it is loaded, so recipe conditions and the client pack finder see it at startup.
+     */
+    public static boolean replaceBlocksWithLegacy() {
+        try {
+            if (COMMON_SPEC.isLoaded()) {
+                return COMMON_REPLACE_BLOCKS_WITH_LEGACY.getAsBoolean();
+            }
+        } catch (IllegalStateException ignored) {
+        }
+        return replaceBlocksWithLegacy;
+    }
+
     public static boolean enableJeiCraftingTransfer() {
         return enableJeiCraftingTransfer;
     }
@@ -644,6 +667,7 @@ public final class DeepNullConfig {
         defaultStoneworksAmount = COMMON_DEFAULT_STONEWORKS_AMOUNT.getAsInt();
         enableCraftingTweaksReturnIntegration = COMMON_ENABLE_CRAFTINGTWEAKS_RETURN_INTEGRATION.getAsBoolean();
         enableJeiCraftingTransfer = COMMON_ENABLE_JEI_CRAFTING_TRANSFER.getAsBoolean();
+        replaceBlocksWithLegacy = COMMON_REPLACE_BLOCKS_WITH_LEGACY.getAsBoolean();
     }
 
     private static void bakeServer() {
