@@ -35,7 +35,7 @@ Put a linked Ender Upgrade in the **Card** slot to get at its channel's items, f
 
 - Click an item to take a stack. Shift-click fills your inventory with it
 - **Take All** moves everything you have room for into your inventory
-- Pick a linked Null with **<** and **>** and press **Move** to send the items into that Null instead
+- Pick a linked Null with the left and right arrow buttons and press **Move** to send the items into that Null instead
 - Once the channel is empty, the card turns blank and can be used again. **Back** shows the dock list while the card stays in the slot
 
 ## Dock Access
