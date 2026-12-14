@@ -73,7 +73,7 @@ public class ControllerMenu extends AbstractContainerMenu {
         this.serverPlayer = playerInventory.player instanceof ServerPlayer player ? player : null;
         IItemHandler upgrades = controller != null ? controller.getUpgrades() : new ItemStackHandler(2);
         addSlot(new UpgradeSlot(upgrades, NullControllerBlockEntity.RANGE_SLOT, upgradeX, RANGE_Y));
-        addSlot(new UpgradeSlot(upgrades, NullControllerBlockEntity.ENDER_SLOT, upgradeX, ENDER_Y));
+        addSlot(new UpgradeSlot(upgrades, NullControllerBlockEntity.CARD_SLOT, upgradeX, ENDER_Y));
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
                 addSlot(new Slot(playerInventory, column + row * 9 + 9, inventoryX + column * pitch, inventoryY + row * pitch));
@@ -147,23 +147,24 @@ public class ControllerMenu extends AbstractContainerMenu {
     /** Builds the rows: linked docks in priority order, then the docks the last scan found that are free to link. */
     public static List<ControllerMemberView> views(NullControllerBlockEntity controller) {
         List<ControllerMemberView> rows = new ArrayList<>();
-        var level = controller.getLevel();
         List<NullControllerBlockEntity.Member> linked = new ArrayList<>(controller.getMembers());
         linked.sort((a, b) -> Integer.compare(b.priority(), a.priority()));
         for (NullControllerBlockEntity.Member member : linked) {
             ItemStack icon = ItemStack.EMPTY;
-            if (level != null && level.isLoaded(member.dock()) && level.getBlockEntity(member.dock()) instanceof DeepNullDockBlockEntity dock) {
+            DeepNullDockBlockEntity dock = controller.dockAt(member.dock());
+            if (dock != null) {
                 icon = dock.getStoredDeepNull().copyWithCount(1);
             }
             rows.add(new ControllerMemberView(member.dock(), member.name(), controller.stateOf(member).ordinal(),
                     member.priority(), member.mayExtract(), icon));
         }
-        for (BlockPos pos : controller.getLastScan()) {
+        for (net.minecraft.core.GlobalPos pos : controller.getLastScan()) {
             if (controller.member(pos).isPresent()) {
                 continue;
             }
-            if (level != null && level.isLoaded(pos) && level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock
-                    && (dock.getControllerPos() == null || dock.getControllerPos().equals(controller.getBlockPos()))) {
+            DeepNullDockBlockEntity dock = controller.dockAt(pos);
+            if (dock != null && controller.dockAllows(dock)
+                    && (dock.getControllerLink() == null || dock.isLinkedTo(controller.globalPos()))) {
                 rows.add(new ControllerMemberView(pos, "", ControllerMemberView.UNLINKED, 0, true, dock.getStoredDeepNull().copyWithCount(1)));
             }
         }
@@ -187,14 +188,19 @@ public class ControllerMenu extends AbstractContainerMenu {
         }
         List<ControllerMemberView> rows = views(controller);
         boolean isOwner = serverPlayer.getUUID().equals(controller.getOwner());
-        int hash = Objects.hash(rows.stream().map(row -> List.of(row.pos(), row.name(), row.state(), row.priority(), row.mayExtract(),
-                        row.icon().getItem())).toList(), controller.getRange(), controller.getAccessMode(), isOwner);
+        int hash = Objects.hash(rows.stream().map(row -> List.of(row.dock(), row.name(), row.state(), row.priority(), row.mayExtract(),
+                        row.icon().getItem())).toList(), syncedRange(controller), controller.getAccessMode(), isOwner);
         if (!force && hash == lastSyncHash) {
             return;
         }
         lastSyncHash = hash;
         PacketDistributor.sendToPlayer(serverPlayer, new ControllerPayloads.ControllerListPayload(containerId, rows,
-                controller.getRange(), controller.getAccessMode().ordinal(), isOwner));
+                syncedRange(controller), controller.getAccessMode().ordinal(), isOwner));
+    }
+
+    /** The range the screen shows: blocks, or -1 for the Controller Ender upgrade's unlimited range. */
+    private static int syncedRange(NullControllerBlockEntity controller) {
+        return controller.isUnlimited() ? -1 : controller.getRange();
     }
 
     @Override

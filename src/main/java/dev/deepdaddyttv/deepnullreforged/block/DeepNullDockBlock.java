@@ -254,11 +254,22 @@ public class DeepNullDockBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        if (level instanceof net.minecraft.server.level.ServerLevel serverLevel && !oldState.is(this)) {
+            dev.deepdaddyttv.deepnullreforged.controller.DockRegistry.add(serverLevel, pos);
+        }
+    }
+
+    @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable net.minecraft.world.entity.LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         // A floor or ceiling dock's Top face points the way its placer was facing.
         if (placer != null && level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock) {
             dock.setTopDirection(placer.getDirection());
+            if (placer instanceof net.minecraft.world.entity.player.Player player) {
+                dock.setOwner(player.getUUID());
+            }
         }
     }
 
