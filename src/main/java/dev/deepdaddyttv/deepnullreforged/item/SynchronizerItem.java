@@ -69,24 +69,30 @@ public class SynchronizerItem extends Item {
 
     private static final String DOCK_SIDES_TAG = "DockSides";
     private static final String DOCK_LIMIT_TAG = "DockLimit";
+    private static final String DOCK_FLUID_LIMIT_TAG = "DockFluidLimit";
 
     /** Stores a dock's side settings (packed as {@code DeepNullDockBlockEntity.packSideModes}); the item then glows. */
     public static void storeDockSides(ItemStack stack, int packed) {
-        storeDockSides(stack, packed, 64);
+        storeDockSides(stack, packed, 64, 1000);
     }
 
-    /** Stores a dock's side settings and transfer limit; the item then glows. */
-    public static void storeDockSides(ItemStack stack, int packed, int limit) {
+    /** Stores a dock's side settings and both Transfer Rates; the item then glows. */
+    public static void storeDockSides(ItemStack stack, int packed, int itemLimit, int fluidLimit) {
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
             CompoundTag root = tag.getCompound(ROOT_TAG).map(CompoundTag::copy).orElseGet(CompoundTag::new);
             root.putInt(DOCK_SIDES_TAG, packed);
-            root.putInt(DOCK_LIMIT_TAG, limit);
+            root.putInt(DOCK_LIMIT_TAG, itemLimit);
+            root.putInt(DOCK_FLUID_LIMIT_TAG, fluidLimit);
             tag.put(ROOT_TAG, root);
         });
     }
 
     public static int getDockLimit(ItemStack stack) {
         return getRootTag(stack).getIntOr(DOCK_LIMIT_TAG, 64);
+    }
+
+    public static int getDockFluidLimit(ItemStack stack) {
+        return getRootTag(stack).getIntOr(DOCK_FLUID_LIMIT_TAG, 1000);
     }
 
     public static @org.jetbrains.annotations.Nullable Integer getDockSides(ItemStack stack) {

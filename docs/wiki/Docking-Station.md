@@ -35,10 +35,12 @@ From 4.4.0, Auto-Export is replaced by Dock Sides. Open a docked Null and click 
 Left-click a face to step forward through the modes, right-click to step back:
 
 - **Neutral** (gray): touching blocks can put things in and take things out, but the dock does nothing on its own. New docks start Neutral on every face.
-- **Pull** (blue): the dock pulls items from the inventory there, fluid from the tank there (DampNull) and energy from the block there, up to 64 items and 1,000 mB per face every tick, and energy at the Null's transfer rate.
+- **Pull** (blue): the dock pulls items from the inventory there, fluid from the tank there (DampNull) and energy from the block there, up to the dock's Transfer Rate per face every tick, and energy at the Null's transfer rate.
 - **Push** (orange): the dock pushes stored items, fluid, energy and a generator DampNull's output into the block there. Each slot's extraction setting still holds, so Keep 1 leaves one item and Keep All pushes nothing.
 - **Push/Pull** (purple): both. For energy a Push/Pull face only pushes, so a battery is never filled and drained through the same face.
 - **Blocked** (red X): the face exposes nothing at all.
+
+The **Transfer Rate** row at the bottom of the panel sets how much each Push or Pull face moves a tick. With a DeepNull docked it is items, 1 to 64 (default 64). With a DampNull docked it is millibuckets, 1 to 1,000 (default 1,000). Type a value, or use - and + (1 item or 10 mB at a time; Shift jumps to the minimum or maximum). The dock keeps both values, and the Synchronizer copies them with the sides.
 
 Every face that isn't Blocked lets hoppers, pipes and storage buses in and out. Energy only comes in through Neutral and Pull faces, so a battery the dock pushes into can't hand the energy straight back. Other Docking Stations are never pushed into or pulled from.
 

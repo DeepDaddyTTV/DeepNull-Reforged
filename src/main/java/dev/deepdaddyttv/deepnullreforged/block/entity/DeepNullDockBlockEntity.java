@@ -54,8 +54,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private static final String SIDES_TAG = "SideModes";
     private static final String TOP_TAG = "Top";
     private static final String LIMIT_TAG = "TransferLimit";
+    private static final String FLUID_LIMIT_TAG = "FluidTransferLimit";
     public static final int MIN_TRANSFER_LIMIT = 1;
     public static final int MAX_TRANSFER_LIMIT = 64;
+    public static final int MIN_FLUID_TRANSFER_LIMIT = 1;
+    public static final int MAX_FLUID_TRANSFER_LIMIT = 1000;
     private static final String CONTROLLER_TAG = "Controller";
     private static final int EMPTY_DOCK_SLOT = 0;
     private static final int GENERATOR_BUFFER_SLOT = 0;
@@ -66,8 +69,10 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private final DockSideMode[] sideModes = defaultSideModes();
     // A floor or ceiling dock's Top face: the direction its placer faced. Wall docks use straight up.
     private Direction topDirection = Direction.NORTH;
-    // Items each Push or Pull face moves per tick (1-64); fluid scales with it, 64 = 1,000 mB.
+    // Transfer Rate: items a docked DeepNull moves per Push or Pull face each tick (1-64), and millibuckets a
+    // docked DampNull moves (1-1,000). Each is kept, so swapping Null types keeps both settings.
     private int transferLimit = MAX_TRANSFER_LIMIT;
+    private int fluidTransferLimit = MAX_FLUID_TRANSFER_LIMIT;
     @SuppressWarnings("unchecked")
     private final ResourceHandler<ItemResource>[] sidedItemHandlers = new ResourceHandler[6];
     @SuppressWarnings("unchecked")
@@ -300,13 +305,22 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         }
     }
 
-    /** Fluid each Push or Pull face moves per tick: the item limit scaled so 64 is 1,000 mB. */
+    /** Millibuckets a docked DampNull moves through each Push or Pull face per tick. */
     public int fluidTransferLimit() {
-        return fluidLimitFor(transferLimit);
+        return fluidTransferLimit;
     }
 
-    public static int fluidLimitFor(int itemLimit) {
-        return Math.max(1, Math.round(itemLimit * (float) FLUID_PER_SIDE / MAX_TRANSFER_LIMIT));
+    public void setFluidTransferLimit(int limit) {
+        int clamped = Math.clamp(limit, MIN_FLUID_TRANSFER_LIMIT, MAX_FLUID_TRANSFER_LIMIT);
+        if (clamped != fluidTransferLimit) {
+            fluidTransferLimit = clamped;
+            setChangedAndSync(false);
+        }
+    }
+
+    /** True when the docked Null is a DampNull, so the Transfer Rate is in millibuckets. */
+    public boolean hasFluidNull() {
+        return storedDeepNull.getItem() instanceof DampNullItem;
     }
 
     public Direction getFacing() {
@@ -534,6 +548,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         output.putInt(SIDES_TAG, packSideModes());
         output.putInt(TOP_TAG, topDirection.get3DDataValue());
         output.putInt(LIMIT_TAG, transferLimit);
+        output.putInt(FLUID_LIMIT_TAG, fluidTransferLimit);
         if (controllerPos != null) {
             output.putLong(CONTROLLER_TAG, controllerPos.asLong());
         }
@@ -556,6 +571,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         Direction top = Direction.from3DDataValue(input.getIntOr(TOP_TAG, Direction.NORTH.get3DDataValue()));
         topDirection = top.getAxis().isHorizontal() ? top : Direction.NORTH;
         transferLimit = Math.clamp(input.getIntOr(LIMIT_TAG, MAX_TRANSFER_LIMIT), MIN_TRANSFER_LIMIT, MAX_TRANSFER_LIMIT);
+        fluidTransferLimit = Math.clamp(input.getIntOr(FLUID_LIMIT_TAG, MAX_FLUID_TRANSFER_LIMIT), MIN_FLUID_TRANSFER_LIMIT, MAX_FLUID_TRANSFER_LIMIT);
         controllerPos = input.getLong(CONTROLLER_TAG).map(BlockPos::of).orElse(null);
     }
 
