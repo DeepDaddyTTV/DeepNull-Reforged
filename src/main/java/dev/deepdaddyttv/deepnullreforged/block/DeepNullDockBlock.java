@@ -75,6 +75,16 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             EMPTY_SHAPE,
             box(2.0D, 3.0D, 4.0D, 14.0D, 12.0D, 12.0D),
             box(4.0D, 3.0D, 2.0D, 12.0D, 12.0D, 14.0D));
+    // replaceBlocksWithLegacy: the original dock, a 1 px base plate and the 10x10 cradle, 3 px tall in all.
+    private static final VoxelShape LEGACY_EMPTY_SHAPE = Shapes.or(
+            box(0.0D, 0.0D, 0.0D, 16.0D, 1.0D, 16.0D),
+            box(3.0D, 1.0D, 3.0D, 13.0D, 3.0D, 13.0D));
+    private static final VoxelShape LEGACY_FILLED_SHAPE = Shapes.or(
+            LEGACY_EMPTY_SHAPE,
+            box(2.0D, 3.0D, 4.0D, 14.0D, 12.0D, 12.0D),
+            box(4.0D, 3.0D, 2.0D, 12.0D, 12.0D, 14.0D));
+    private static final Map<Direction, VoxelShape> LEGACY_EMPTY_SHAPES = DockFacing.shapes(LEGACY_EMPTY_SHAPE);
+    private static final Map<Direction, VoxelShape> LEGACY_FILLED_SHAPES = DockFacing.shapes(LEGACY_FILLED_SHAPE);
     private static final VoxelShape FULL_SUPPORT_SHAPE = Shapes.block();
     private static final Map<Direction, VoxelShape> EMPTY_SHAPES = DockFacing.shapes(EMPTY_SHAPE);
     private static final Map<Direction, VoxelShape> FILLED_SHAPES = DockFacing.shapes(FILLED_SHAPE);
@@ -128,10 +138,11 @@ public class DeepNullDockBlock extends BaseEntityBlock {
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         BlockEntity blockEntity = level.getBlockEntity(pos);
         Direction facing = state.getValue(FACING);
+        boolean legacy = dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy();
         if (blockEntity instanceof DeepNullDockBlockEntity dock && dock.hasStoredDeepNull()) {
-            return FILLED_SHAPES.get(facing);
+            return (legacy ? LEGACY_FILLED_SHAPES : FILLED_SHAPES).get(facing);
         }
-        return EMPTY_SHAPES.get(facing);
+        return (legacy ? LEGACY_EMPTY_SHAPES : EMPTY_SHAPES).get(facing);
     }
 
     @Override

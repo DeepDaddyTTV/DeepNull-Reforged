@@ -43,6 +43,7 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `defaultStoneworksAmount` | Sets the initial Stoneworks monitor value for new DeepNulls. |
 | `enableCraftingTweaksReturnIntegration` | When Crafting Tweaks clears a grid that JEI filled from a DeepNull, the ingredients go back into the DeepNull. |
 | `enableJeiCraftingTransfer` | Lets JEI's transfer button pull ingredients out of carried DeepNulls into crafting grids. Set to `false` to leave crafting grids to JEI's own transfer. Takes effect the next time you join a world. |
+| `replaceBlocksWithLegacy` | (From 4.4.0, `blocks` section.) Brings back the original Dock and Null Workbench: their old models, click shapes, placement and crafting recipes. Defaults to `false`. Set the same value on the server and every client, then restart. |
 
 ## Server Feature Toggles
 

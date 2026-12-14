@@ -715,4 +715,16 @@ public final class NullWorkbenchRegressionGameTests {
             case CREATIVE -> throw new IllegalArgumentException("Creative tier has no crafting recipe");
         };
     }
+
+    public static void legacy_block_recipes_stay_off_by_default(GameTestHelper helper) {
+        var recipes = helper.getLevel().getServer().getRecipeManager();
+        java.util.function.Predicate<String> present = id -> recipes.byKey(net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.RECIPE, net.minecraft.resources.Identifier.parse(id))).isPresent();
+        helper.assertFalse(dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy(), "replaceBlocksWithLegacy defaults to false");
+        helper.assertTrue(present.test("deepnullreforged:deepnull_dock"), "The 4.4.0 Dock recipe is loaded");
+        helper.assertTrue(present.test("deepnullreforged:null_workbench"), "The 4.4.0 Workbench recipe is loaded");
+        helper.assertFalse(present.test("deepnullreforged:deepnull_dock_legacy"), "The original Dock recipe stays off");
+        helper.assertFalse(present.test("deepnullreforged:null_workbench_legacy"), "The original Workbench recipe stays off");
+        helper.succeed();
+    }
 }

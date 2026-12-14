@@ -65,6 +65,20 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
     );
     private static final Map<Direction, VoxelShape> MAIN_SHAPES = createShapes(MAIN_NORTH_SHAPE);
     private static final Map<Direction, VoxelShape> EXTENSION_SHAPES = createShapes(EXTENSION_NORTH_SHAPE);
+    // replaceBlocksWithLegacy: the original (pre-4.4.0) table, wooden top on steel legs.
+    private static final VoxelShape LEGACY_MAIN_NORTH_SHAPE = Shapes.or(
+            box(0.0D, 11.0D, 1.0D, 16.0D, 12.0D, 13.0D),
+            box(1.0D, 0.0D, 2.0D, 3.0D, 12.0D, 4.0D),
+            box(1.0D, 0.0D, 10.0D, 3.0D, 12.0D, 12.0D),
+            box(1.0D, 12.0D, 3.0D, 9.0D, 13.0D, 11.0D)
+    );
+    private static final VoxelShape LEGACY_EXTENSION_NORTH_SHAPE = Shapes.or(
+            box(0.0D, 11.0D, 1.0D, 16.0D, 12.0D, 13.0D),
+            box(13.0D, 0.0D, 2.0D, 15.0D, 12.0D, 4.0D),
+            box(13.0D, 0.0D, 10.0D, 15.0D, 12.0D, 12.0D)
+    );
+    private static final Map<Direction, VoxelShape> LEGACY_MAIN_SHAPES = createShapes(LEGACY_MAIN_NORTH_SHAPE);
+    private static final Map<Direction, VoxelShape> LEGACY_EXTENSION_SHAPES = createShapes(LEGACY_EXTENSION_NORTH_SHAPE);
 
     public NullWorkbenchBlock(BlockBehaviour.Properties properties) {
         super(properties);
@@ -102,6 +116,14 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
         // Facing follows the player's look, so the designed front faces them. The clicked block becomes the left
         // half (the extension, with the corner Null panel) and the main half is added on the player's right
         // (Ryan 12-14: primary on the left, secondary on the right, front facing you).
+        if (dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy()) {
+            // Original placement: the clicked block is the main half, facing the player, extension on its left.
+            Direction legacyFacing = context.getHorizontalDirection().getOpposite();
+            BlockPos extensionPos = context.getClickedPos().relative(extensionDirection(legacyFacing));
+            return context.getLevel().getBlockState(extensionPos).canBeReplaced(context)
+                    ? defaultBlockState().setValue(FACING, legacyFacing).setValue(PART, NullWorkbenchPart.MAIN)
+                    : null;
+        }
         Direction facing = context.getHorizontalDirection();
         BlockPos mainPos = context.getClickedPos().relative(extensionDirection(facing).getOpposite());
         Level level = context.getLevel();
@@ -127,6 +149,11 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         Direction facing = state.getValue(FACING).getOpposite();
+        if (dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy()) {
+            return state.getValue(PART) == NullWorkbenchPart.MAIN
+                    ? LEGACY_MAIN_SHAPES.getOrDefault(facing, LEGACY_MAIN_NORTH_SHAPE)
+                    : LEGACY_EXTENSION_SHAPES.getOrDefault(facing, LEGACY_EXTENSION_NORTH_SHAPE);
+        }
         return state.getValue(PART) == NullWorkbenchPart.MAIN
                 ? MAIN_SHAPES.getOrDefault(facing, MAIN_NORTH_SHAPE)
                 : EXTENSION_SHAPES.getOrDefault(facing, EXTENSION_NORTH_SHAPE);

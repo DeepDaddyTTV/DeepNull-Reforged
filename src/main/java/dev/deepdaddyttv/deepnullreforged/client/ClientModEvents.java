@@ -66,7 +66,23 @@ public final class ClientModEvents {
         modEventBus.addListener(ClientModEvents::registerKeyMappings);
         modEventBus.addListener(ClientModEvents::registerItemModels);
         modEventBus.addListener(ClientModEvents::registerRenderers);
+        modEventBus.addListener(ClientModEvents::addLegacyBlocksPack);
         registerItemColorListener(modEventBus);
+    }
+
+    /** replaceBlocksWithLegacy: a built-in, always-on resource pack puts the original Dock and Workbench models back. */
+    public static void addLegacyBlocksPack(net.neoforged.neoforge.event.AddPackFindersEvent event) {
+        if (event.getPackType() != net.minecraft.server.packs.PackType.CLIENT_RESOURCES
+                || !dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy()) {
+            return;
+        }
+        event.addPackFinders(
+                dev.deepdaddyttv.deepnullreforged.DeepNullReforged.id("resourcepacks/legacy_blocks"),
+                net.minecraft.server.packs.PackType.CLIENT_RESOURCES,
+                net.minecraft.network.chat.Component.literal("DeepNull Reforged: original Dock and Workbench"),
+                net.minecraft.server.packs.repository.PackSource.BUILT_IN,
+                true,
+                net.minecraft.server.packs.repository.Pack.Position.TOP);
     }
 
     public static void registerScreens(RegisterMenuScreensEvent event) {
