@@ -23,12 +23,16 @@ The Null Workbench is the dedicated block for special Null crafting, Synchronize
 
 Pattern:
 
+From 4.4.0:
+
 ```text
- F
-PPP
-I I
+FFF
+III
+O O
 ```
 
-- `F`: any Null frame
-- `P`: any wooden planks
+- `F`: any Null pane (any tier)
 - `I`: iron block
+- `O`: obsidian
+
+Before 4.4.0 the recipe was one Null pane over three wooden planks, with an iron block in each bottom corner.

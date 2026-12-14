@@ -2,15 +2,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "ICI",
-    "PDP",
-    "ICI"
+    "ONO",
+    "CDC",
+    "OHO"
   ],
   "key": {
-    "I": "minecraft:iron_block",
+    "O": "minecraft:obsidian",
+    "N": "#deepnullreforged:deepnulls",
     "C": "minecraft:comparator",
-    "P": "minecraft:ender_pearl",
-    "D": "deepnullreforged:deepnull_dock"
+    "D": "minecraft:diamond",
+    "H": "minecraft:hopper"
   },
   "result": {
     "id": "deepnullreforged:null_controller",
