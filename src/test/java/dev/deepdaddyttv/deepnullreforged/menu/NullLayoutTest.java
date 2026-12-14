@@ -43,7 +43,7 @@ class NullLayoutTest {
         assertSame(NullLayout.VANILLA, NullLayout.of(UiTheme.VANILLA));
         assertSame(NullLayout.VANILLA, NullLayout.of(UiTheme.VANILLA_DARK));
         assertSame(NullLayout.VANILLA, NullLayout.of(UiTheme.MODERN));
-        assertSame(NullLayout.VANILLA, NullLayout.of(UiTheme.VANILLA_RAIL));
+        assertSame(NullLayout.VANILLA, NullLayout.of(UiTheme.VANILLA_EXTRA_DARK));
     }
 
     @Test
@@ -57,7 +57,7 @@ class NullLayoutTest {
         assertEquals(UiTheme.MODERN, UiTheme.LEGACY.next());
         assertEquals(UiTheme.VANILLA, UiTheme.MODERN.next());
         assertEquals(UiTheme.VANILLA_DARK, UiTheme.VANILLA.next());
-        assertEquals(UiTheme.VANILLA_RAIL, UiTheme.VANILLA_DARK.next());
-        assertEquals(UiTheme.REIMAGINED, UiTheme.VANILLA_RAIL.next());
+        assertEquals(UiTheme.VANILLA_EXTRA_DARK, UiTheme.VANILLA_DARK.next());
+        assertEquals(UiTheme.REIMAGINED, UiTheme.VANILLA_EXTRA_DARK.next());
     }
 }
