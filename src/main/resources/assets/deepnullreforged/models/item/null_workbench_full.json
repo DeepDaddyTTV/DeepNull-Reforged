@@ -8,8 +8,8 @@
   "top": "deepnullreforged:block/null_workbench/frame",
   "core": "deepnullreforged:block/null_controller/core",
   "glass": "deepnullreforged:block/null_workbench/glass_creative",
-  "pane": "deepnullreforged:item/deepnull/glass_diamond",
-  "nullframe": "deepnullreforged:item/deepnull/frame",
+  "pane": "deepnullreforged:block/null_workbench/pane_diamond",
+  "nullframe": "deepnullreforged:block/null_workbench/null_frame",
   "panelframe": "deepnullreforged:block/null_workbench/panel_frame",
   "particle": "deepnullreforged:block/null_workbench/frame"
  },
