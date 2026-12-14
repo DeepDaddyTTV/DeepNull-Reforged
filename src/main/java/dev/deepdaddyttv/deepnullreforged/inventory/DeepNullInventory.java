@@ -94,6 +94,8 @@ public class DeepNullInventory extends ItemStackHandler {
     private static final String FRAME_COLOR_TAG = "FrameColor";
     private static final String GLASS_COLOR_TAG = "GlassColor";
     private static final String STYLE_VARIANT_TAG = "StyleVariant";
+    private static final String TRIM_PATTERN_TAG = "TrimPattern";
+    private static final String TRIM_COLOR_TAG = "TrimColor";
     private static final String SPONGE_ENABLED_TAG = "SpongeEnabled";
     private static final int FILTER_SLOT_COUNT = 27;
     private static final int CREATIVE_DISPLAY_ENERGY = Integer.MAX_VALUE / 2;
@@ -157,6 +159,8 @@ public class DeepNullInventory extends ItemStackHandler {
     private int frameColor = DEFAULT_STYLE_COLOR;
     private int glassColor = DEFAULT_STYLE_COLOR;
     private StyleGlassVariant styleVariant = StyleGlassVariant.DEFAULT;
+    private NullTrimPattern trimPattern = NullTrimPattern.NONE;
+    private int trimColor = NullTrimPattern.DEFAULT_COLOR;
     private boolean pendingLinkCleanup;
     // The channel this Null started from a dock, if any. A Null with a linked card uses the card's channel instead.
     private @Nullable UUID originChannel;
@@ -237,7 +241,9 @@ public class DeepNullInventory extends ItemStackHandler {
                 hasFrameOverride || hasGlassOverride,
                 root == null ? StyleGlassVariant.DEFAULT : StyleGlassVariant.byId(root.getStringOr(STYLE_VARIANT_TAG, StyleGlassVariant.DEFAULT.id())),
                 hasFrameOverride ? sanitizeStyleColor(root.getIntOr(FRAME_COLOR_TAG, defaultFrameColor(tier, fluidOnly))) : defaultFrameColor(tier, fluidOnly),
-                hasGlassOverride ? sanitizeStyleColor(root.getIntOr(GLASS_COLOR_TAG, defaultGlassColor(tier, fluidOnly))) : defaultGlassColor(tier, fluidOnly)
+                hasGlassOverride ? sanitizeStyleColor(root.getIntOr(GLASS_COLOR_TAG, defaultGlassColor(tier, fluidOnly))) : defaultGlassColor(tier, fluidOnly),
+                root == null ? NullTrimPattern.NONE : NullTrimPattern.byId(root.getStringOr(TRIM_PATTERN_TAG, NullTrimPattern.NONE.id())),
+                root == null ? NullTrimPattern.DEFAULT_COLOR : sanitizeStyleColor(root.getIntOr(TRIM_COLOR_TAG, NullTrimPattern.DEFAULT_COLOR))
         );
     }
 
@@ -251,6 +257,14 @@ public class DeepNullInventory extends ItemStackHandler {
             return false;
         }
         return hasNumeric(root, FRAME_COLOR_TAG) || hasNumeric(root, GLASS_COLOR_TAG);
+    }
+
+    public static NullTrimPattern getTrimPattern(ItemStack stack) {
+        CompoundTag root = getRootTagView(stack);
+        if (root == null) {
+            return NullTrimPattern.NONE;
+        }
+        return NullTrimPattern.byId(root.getStringOr(TRIM_PATTERN_TAG, NullTrimPattern.NONE.id()));
     }
 
     public static StyleGlassVariant getStyleVariant(ItemStack stack) {
@@ -1333,8 +1347,29 @@ public class DeepNullInventory extends ItemStackHandler {
         save();
     }
 
+    public NullTrimPattern getTrimPattern() {
+        return trimPattern;
+    }
+
+    public int getTrimColor() {
+        return trimColor;
+    }
+
+    /** Sets the trim drawn on the frame ring. A trim colour is only kept while there is a pattern to colour. */
+    public void setTrim(NullTrimPattern pattern, int color) {
+        NullTrimPattern nextPattern = pattern == null ? NullTrimPattern.NONE : pattern;
+        int nextColor = nextPattern == NullTrimPattern.NONE ? NullTrimPattern.DEFAULT_COLOR : sanitizeStyleColor(color);
+        if (trimPattern == nextPattern && trimColor == nextColor) {
+            return;
+        }
+        trimPattern = nextPattern;
+        trimColor = nextColor;
+        save();
+    }
+
     public void resetStyleColors() {
         setStyle(defaultFrameColor(), defaultGlassColor(), StyleGlassVariant.DEFAULT);
+        setTrim(NullTrimPattern.NONE, NullTrimPattern.DEFAULT_COLOR);
     }
 
     public CompoundTag exportConfiguration() {
@@ -1405,6 +1440,10 @@ public class DeepNullInventory extends ItemStackHandler {
         if (!styleVariant.supports(fluidOnly)) {
             styleVariant = StyleGlassVariant.DEFAULT;
         }
+        trimPattern = NullTrimPattern.byId(configuration.getStringOr(TRIM_PATTERN_TAG, NullTrimPattern.NONE.id()));
+        trimColor = trimPattern == NullTrimPattern.NONE
+                ? NullTrimPattern.DEFAULT_COLOR
+                : sanitizeStyleColor(configuration.getIntOr(TRIM_COLOR_TAG, NullTrimPattern.DEFAULT_COLOR));
         sanitizeState();
         save();
         return true;
@@ -2970,6 +3009,10 @@ public class DeepNullInventory extends ItemStackHandler {
         if (!styleVariant.supports(fluidOnly)) {
             styleVariant = StyleGlassVariant.DEFAULT;
         }
+        trimPattern = NullTrimPattern.byId(root.getStringOr(TRIM_PATTERN_TAG, NullTrimPattern.NONE.id()));
+        trimColor = trimPattern == NullTrimPattern.NONE
+                ? NullTrimPattern.DEFAULT_COLOR
+                : sanitizeStyleColor(root.getIntOr(TRIM_COLOR_TAG, NullTrimPattern.DEFAULT_COLOR));
 
         EnderChannels.Channel channel = resolveChannel(true);
         if (channel != null) {
@@ -3201,6 +3244,14 @@ public class DeepNullInventory extends ItemStackHandler {
             root.putString(STYLE_VARIANT_TAG, styleVariant.id());
         } else {
             root.remove(STYLE_VARIANT_TAG);
+        }
+
+        if (trimPattern != NullTrimPattern.NONE) {
+            root.putString(TRIM_PATTERN_TAG, trimPattern.id());
+            root.putInt(TRIM_COLOR_TAG, trimColor);
+        } else {
+            root.remove(TRIM_PATTERN_TAG);
+            root.remove(TRIM_COLOR_TAG);
         }
     }
 
@@ -3858,6 +3909,30 @@ public class DeepNullInventory extends ItemStackHandler {
         ItemStack modifier = readItemValue(data.copyTag(), STYLE_MODIFIER_TAG);
         CustomData.update(DataComponents.CUSTOM_DATA, nullStack, tag -> tag.remove(STYLE_MODIFIER_TAG));
         return modifier;
+    }
+
+    /** The smithing template that unlocked this Null's trim, kept so a style Reset can hand it back. */
+    private static final String TRIM_TEMPLATE_TAG = "DeepNullTrimTemplate";
+
+    public static void rememberTrimTemplate(ItemStack nullStack, ItemStack template) {
+        CustomData.update(DataComponents.CUSTOM_DATA, nullStack, tag -> {
+            if (template.isEmpty()) {
+                tag.remove(TRIM_TEMPLATE_TAG);
+            } else {
+                storeItemValue(tag, TRIM_TEMPLATE_TAG, template.copyWithCount(1));
+            }
+        });
+    }
+
+    /** Removes and returns the remembered trim template, or EMPTY when the Null has none. */
+    public static ItemStack takeTrimTemplate(ItemStack nullStack) {
+        CustomData data = nullStack.get(DataComponents.CUSTOM_DATA);
+        if (data == null || !data.copyTag().contains(TRIM_TEMPLATE_TAG)) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack template = readItemValue(data.copyTag(), TRIM_TEMPLATE_TAG);
+        CustomData.update(DataComponents.CUSTOM_DATA, nullStack, tag -> tag.remove(TRIM_TEMPLATE_TAG));
+        return template;
     }
 
     private static ItemStack readItemValue(CompoundTag tag, String key) {
@@ -4824,7 +4899,14 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    public record StyleRenderData(boolean hasColorOverrides, StyleGlassVariant styleVariant, int frameColor, int glassColor) {
+    public record StyleRenderData(
+            boolean hasColorOverrides,
+            StyleGlassVariant styleVariant,
+            int frameColor,
+            int glassColor,
+            NullTrimPattern trimPattern,
+            int trimColor
+    ) {
         public boolean hasCustomStyle() {
             return hasColorOverrides || styleVariant != StyleGlassVariant.DEFAULT;
         }
