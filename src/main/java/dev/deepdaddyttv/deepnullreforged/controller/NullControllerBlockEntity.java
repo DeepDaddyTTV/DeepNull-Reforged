@@ -5,6 +5,13 @@ import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -34,38 +41,43 @@ import java.util.UUID;
  */
 public class NullControllerBlockEntity extends BlockEntity {
     public static final int RANGE_SLOT = 0;
-    public static final int ENDER_SLOT = 1;
+    /** Holds an Ender card whose channel's items can be taken out from the controller screen. */
+    public static final int CARD_SLOT = 1;
     private static final String DATA_TAG = "Controller";
+    // Members saved before cross-dimension links carry no dimension: they are in the controller's own.
+    private static final ResourceKey<Level> OWN_DIMENSION = ResourceKey.create(Registries.DIMENSION,
+            Identifier.fromNamespaceAndPath(dev.deepdaddyttv.deepnullreforged.DeepNullReforged.MODID, "own_dimension"));
 
     public enum AccessMode { PRIVATE, MEMBERS, PUBLIC }
 
     /** A linked dock. Priority: higher goes first. */
     public static final class Member {
-        private final BlockPos dock;
+        private final GlobalPos dock;
         private String name;
         private int priority;
         private boolean mayExtract;
 
-        Member(BlockPos dock, String name, int priority, boolean mayExtract) {
-            this.dock = dock.immutable();
+        Member(GlobalPos dock, String name, int priority, boolean mayExtract) {
+            this.dock = GlobalPos.of(dock.dimension(), dock.pos().immutable());
             this.name = name;
             this.priority = priority;
             this.mayExtract = mayExtract;
         }
 
-        public BlockPos dock() { return dock; }
+        public GlobalPos dock() { return dock; }
+        public BlockPos pos() { return dock.pos(); }
         public String name() { return name; }
         public int priority() { return priority; }
         public boolean mayExtract() { return mayExtract; }
     }
 
-    public enum LinkResult { LINKED, NOT_A_DOCK, OUT_OF_RANGE, LINKED_ELSEWHERE, ALREADY_LINKED, FULL }
+    public enum LinkResult { LINKED, NOT_A_DOCK, OUT_OF_RANGE, LINKED_ELSEWHERE, ALREADY_LINKED, FULL, NO_ACCESS }
 
     private @Nullable UUID owner;
     private AccessMode accessMode = AccessMode.PRIVATE;
     private final Set<UUID> accessList = new HashSet<>();
     private final List<Member> members = new ArrayList<>();
-    private final List<BlockPos> lastScan = new ArrayList<>();
+    private final List<GlobalPos> lastScan = new ArrayList<>();
     private final ItemStackHandler upgrades = new ItemStackHandler(2) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
@@ -81,6 +93,9 @@ public class NullControllerBlockEntity extends BlockEntity {
         protected void onContentsChanged(int slot) {
             invalidateParts();
             setChanged();
+            if (slot == RANGE_SLOT && level != null && !level.isClientSide()) {
+                level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            }
         }
     };
 
@@ -96,12 +111,43 @@ public class NullControllerBlockEntity extends BlockEntity {
         super(ModBlockEntities.NULL_CONTROLLER.get(), pos, state);
     }
 
-    /** Range upgrades go in the range slot, the Controller Ender upgrade in the other. */
+    /** The range slot takes a Range upgrade or the Controller Ender upgrade; the card slot takes a linked Ender card. */
     public static boolean acceptsUpgrade(int slot, ItemStack stack) {
-        if (!(stack.getItem() instanceof ControllerUpgradeItem upgrade)) {
-            return false;
+        if (slot == RANGE_SLOT) {
+            return stack.getItem() instanceof ControllerUpgradeItem;
         }
-        return slot == RANGE_SLOT ? upgrade.isRange() : !upgrade.isRange();
+        return stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem
+                && dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.getChannel(stack) != null;
+    }
+
+    public GlobalPos globalPos() {
+        return GlobalPos.of(level != null ? level.dimension() : Level.OVERWORLD, worldPosition);
+    }
+
+    /** A position in this controller's own dimension. */
+    public GlobalPos here(BlockPos pos) {
+        return GlobalPos.of(level != null ? level.dimension() : Level.OVERWORLD, pos);
+    }
+
+    /** The level a dock lives in: any loaded dimension on the server, only this one on the client. */
+    public @Nullable Level levelOf(GlobalPos pos) {
+        if (level == null) {
+            return null;
+        }
+        if (pos.dimension().equals(level.dimension())) {
+            return level;
+        }
+        MinecraftServer server = level.getServer();
+        return server == null ? null : server.getLevel(pos.dimension());
+    }
+
+    /** The dock at {@code pos} if its chunk is loaded. */
+    public @Nullable DeepNullDockBlockEntity dockAt(GlobalPos pos) {
+        Level dockLevel = levelOf(pos);
+        if (dockLevel == null || !dockLevel.isLoaded(pos.pos())) {
+            return null;
+        }
+        return dockLevel.getBlockEntity(pos.pos()) instanceof DeepNullDockBlockEntity dock ? dock : null;
     }
 
     // ---- owner and access ----
@@ -136,25 +182,39 @@ public class NullControllerBlockEntity extends BlockEntity {
         };
     }
 
+    /** Whether the dock's own access setting lets this controller list and use it. */
+    public boolean dockAllows(DeepNullDockBlockEntity dock) {
+        return dock.allowsController(owner);
+    }
+
     /**
      * Whether a player standing by the controller at {@code controllerPos} can still reach the linked dock at
-     * {@code dockPos} through it: near the controller, allowed to use it, and the dock still linked and in range.
+     * {@code dockPos} through it: near the controller, allowed to use it, and the dock still linked, in range and
+     * allowing this controller.
      */
-    public static boolean reaches(net.minecraft.world.entity.player.Player player, BlockPos controllerPos, BlockPos dockPos) {
-        net.minecraft.world.level.Level level = player.level();
-        return level.getBlockEntity(controllerPos) instanceof NullControllerBlockEntity controller
-                && player.distanceToSqr(controllerPos.getCenter()) <= 64.0D
-                && controller.canUse(player.getUUID())
-                && controller.member(dockPos).isPresent()
-                && controller.inRange(dockPos)
-                && level.getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock
-                && controllerPos.equals(dock.getControllerPos());
+    public static boolean reaches(net.minecraft.world.entity.player.Player player, BlockPos controllerPos, GlobalPos dockPos) {
+        Level level = player.level();
+        if (!(level.getBlockEntity(controllerPos) instanceof NullControllerBlockEntity controller)
+                || player.distanceToSqr(controllerPos.getCenter()) > 64.0D
+                || !controller.canUse(player.getUUID())
+                || controller.member(dockPos).isEmpty()
+                || !controller.inRange(dockPos)) {
+            return false;
+        }
+        DeepNullDockBlockEntity dock = controller.dockAt(dockPos);
+        return dock != null && dock.isLinkedTo(controller.globalPos()) && controller.dockAllows(dock);
     }
 
     // ---- range and upgrades ----
 
     public ItemStackHandler getUpgrades() { return upgrades; }
 
+    /** True with the Controller Ender upgrade in the range slot: no range limit, every dimension. */
+    public boolean isUnlimited() {
+        return upgrades.getStackInSlot(RANGE_SLOT).getItem() instanceof ControllerUpgradeItem upgrade && !upgrade.isRange();
+    }
+
+    /** The range in blocks; meaningless when {@link #isUnlimited()}. */
     public int getRange() {
         ItemStack range = upgrades.getStackInSlot(RANGE_SLOT);
         int tier = range.getItem() instanceof ControllerUpgradeItem upgrade && upgrade.isRange() ? upgrade.rangeTier() : -1;
@@ -162,55 +222,96 @@ public class NullControllerBlockEntity extends BlockEntity {
     }
 
     public boolean inRange(BlockPos pos) {
+        return inRange(here(pos));
+    }
+
+    public boolean inRange(GlobalPos pos) {
+        if (isUnlimited()) {
+            return true;
+        }
+        if (level == null || !pos.dimension().equals(level.dimension())) {
+            return false;
+        }
         int range = getRange();
-        return Math.abs(pos.getX() - worldPosition.getX()) <= range
-                && Math.abs(pos.getY() - worldPosition.getY()) <= range
-                && Math.abs(pos.getZ() - worldPosition.getZ()) <= range;
+        BlockPos at = pos.pos();
+        return Math.abs(at.getX() - worldPosition.getX()) <= range
+                && Math.abs(at.getY() - worldPosition.getY()) <= range
+                && Math.abs(at.getZ() - worldPosition.getZ()) <= range;
     }
 
     // ---- scan and membership ----
 
     /**
-     * Finds every dock in range by walking the block entities of the loaded chunks the range covers. Runs on
-     * placement and on Rescan, never every tick. Nothing joins until the player links it.
+     * Finds every dock in range that lets this controller see it. A ranged controller walks the block entities of
+     * the loaded chunks its range covers; an unlimited one reads the server's dock list. Runs on placement and on
+     * Rescan, never every tick. Nothing joins until the player links it.
      */
-    public List<BlockPos> scan() {
+    public List<GlobalPos> scan() {
         lastScan.clear();
         if (level == null) {
             return List.of();
         }
-        int range = getRange();
-        int minChunkX = (worldPosition.getX() - range) >> 4;
-        int maxChunkX = (worldPosition.getX() + range) >> 4;
-        int minChunkZ = (worldPosition.getZ() - range) >> 4;
-        int maxChunkZ = (worldPosition.getZ() + range) >> 4;
-        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
-            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
-                if (!level.hasChunk(chunkX, chunkZ)) {
+        if (isUnlimited() && level instanceof ServerLevel serverLevel) {
+            DockRegistry registry = DockRegistry.get(serverLevel);
+            for (GlobalPos pos : registry.all()) {
+                Level dockLevel = levelOf(pos);
+                if (dockLevel == null || !dockLevel.isLoaded(pos.pos())) {
                     continue;
                 }
-                LevelChunk chunk = level.getChunk(chunkX, chunkZ);
-                for (BlockEntity blockEntity : chunk.getBlockEntities().values()) {
-                    if (blockEntity instanceof DeepNullDockBlockEntity && inRange(blockEntity.getBlockPos())) {
-                        lastScan.add(blockEntity.getBlockPos().immutable());
+                if (dockLevel.getBlockEntity(pos.pos()) instanceof DeepNullDockBlockEntity dock) {
+                    if (dockAllows(dock)) {
+                        lastScan.add(pos);
+                    }
+                } else {
+                    registry.forget(pos);
+                }
+            }
+        } else {
+            int range = getRange();
+            int minChunkX = (worldPosition.getX() - range) >> 4;
+            int maxChunkX = (worldPosition.getX() + range) >> 4;
+            int minChunkZ = (worldPosition.getZ() - range) >> 4;
+            int maxChunkZ = (worldPosition.getZ() + range) >> 4;
+            for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+                for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                    if (!level.hasChunk(chunkX, chunkZ)) {
+                        continue;
+                    }
+                    LevelChunk chunk = level.getChunk(chunkX, chunkZ);
+                    for (BlockEntity blockEntity : chunk.getBlockEntities().values()) {
+                        if (blockEntity instanceof DeepNullDockBlockEntity dock && inRange(blockEntity.getBlockPos()) && dockAllows(dock)) {
+                            lastScan.add(here(blockEntity.getBlockPos().immutable()));
+                        }
                     }
                 }
             }
         }
-        lastScan.sort(Comparator.comparingDouble(pos -> pos.distSqr(worldPosition)));
+        GlobalPos self = globalPos();
+        lastScan.sort(Comparator.comparing((GlobalPos pos) -> !pos.dimension().equals(self.dimension()))
+                .thenComparing(pos -> pos.dimension().identifier().toString())
+                .thenComparingDouble(pos -> pos.pos().distSqr(worldPosition)));
         return List.copyOf(lastScan);
     }
 
-    public List<BlockPos> getLastScan() { return List.copyOf(lastScan); }
+    public List<GlobalPos> getLastScan() { return List.copyOf(lastScan); }
 
     public List<Member> getMembers() { return List.copyOf(members); }
 
-    public Optional<Member> member(BlockPos dock) {
+    public Optional<Member> member(GlobalPos dock) {
         return members.stream().filter(member -> member.dock.equals(dock)).findFirst();
     }
 
+    public Optional<Member> member(BlockPos dock) {
+        return member(here(dock));
+    }
+
     public LinkResult link(BlockPos dockPos) {
-        if (level == null || !(level.getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock)) {
+        return link(here(dockPos));
+    }
+
+    public LinkResult link(GlobalPos dockPos) {
+        DeepNullDockBlockEntity dock = dockAt(dockPos);
+        if (dock == null) {
             return LinkResult.NOT_A_DOCK;
         }
         if (member(dockPos).isPresent()) {
@@ -219,34 +320,42 @@ public class NullControllerBlockEntity extends BlockEntity {
         if (!inRange(dockPos)) {
             return LinkResult.OUT_OF_RANGE;
         }
-        BlockPos linkedTo = dock.getControllerPos();
-        if (linkedTo != null && !linkedTo.equals(worldPosition) && stillClaims(linkedTo, dockPos)) {
+        if (!dockAllows(dock)) {
+            return LinkResult.NO_ACCESS;
+        }
+        GlobalPos linkedTo = dock.getControllerLink();
+        if (linkedTo != null && !linkedTo.equals(globalPos()) && stillClaims(linkedTo, dockPos)) {
             return LinkResult.LINKED_ELSEWHERE;
         }
         if (members.size() >= DeepNullConfig.controllerMemberCap()) {
             return LinkResult.FULL;
         }
         members.add(new Member(dockPos, "", 0, true));
-        dock.setControllerPos(worldPosition);
+        dock.setControllerLink(globalPos());
         invalidateParts();
         setChanged();
         return LinkResult.LINKED;
     }
 
     /** Whether the controller at {@code controllerPos} still lists {@code dockPos}; a dead link can be taken over. */
-    private boolean stillClaims(BlockPos controllerPos, BlockPos dockPos) {
-        if (level == null || !level.isLoaded(controllerPos)) {
+    private boolean stillClaims(GlobalPos controllerPos, GlobalPos dockPos) {
+        Level controllerLevel = levelOf(controllerPos);
+        if (controllerLevel == null || !controllerLevel.isLoaded(controllerPos.pos())) {
             return true; // can't tell; don't steal from an unloaded controller
         }
-        return level.getBlockEntity(controllerPos) instanceof NullControllerBlockEntity other && other.member(dockPos).isPresent();
+        return controllerLevel.getBlockEntity(controllerPos.pos()) instanceof NullControllerBlockEntity other && other.member(dockPos).isPresent();
     }
 
     public boolean unlink(BlockPos dockPos) {
+        return unlink(here(dockPos));
+    }
+
+    public boolean unlink(GlobalPos dockPos) {
         boolean removed = members.removeIf(member -> member.dock.equals(dockPos));
         if (removed) {
-            if (level != null && level.isLoaded(dockPos) && level.getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock
-                    && worldPosition.equals(dock.getControllerPos())) {
-                dock.setControllerPos(null);
+            DeepNullDockBlockEntity dock = dockAt(dockPos);
+            if (dock != null && dock.isLinkedTo(globalPos())) {
+                dock.setControllerLink(null);
             }
             invalidateParts();
             setChanged();
@@ -254,30 +363,40 @@ public class NullControllerBlockEntity extends BlockEntity {
         return removed;
     }
 
-    public void setPriority(BlockPos dock, int priority) {
+    public void setPriority(BlockPos dock, int priority) { setPriority(here(dock), priority); }
+
+    public void setPriority(GlobalPos dock, int priority) {
         member(dock).ifPresent(member -> { member.priority = priority; invalidateParts(); setChanged(); });
     }
 
-    public void setMayExtract(BlockPos dock, boolean mayExtract) {
+    public void setMayExtract(BlockPos dock, boolean mayExtract) { setMayExtract(here(dock), mayExtract); }
+
+    public void setMayExtract(GlobalPos dock, boolean mayExtract) {
         member(dock).ifPresent(member -> { member.mayExtract = mayExtract; invalidateParts(); setChanged(); });
     }
 
-    public void rename(BlockPos dock, String name) {
+    public void rename(BlockPos dock, String name) { rename(here(dock), name); }
+
+    public void rename(GlobalPos dock, String name) {
         member(dock).ifPresent(member -> { member.name = name.length() > 32 ? name.substring(0, 32) : name; setChanged(); });
     }
 
     /** Where a member stands right now. */
-    public enum MemberState { ACTIVE, UNLOADED, OUT_OF_RANGE, EMPTY, LINK_LOST, DUPLICATE_CHANNEL }
+    public enum MemberState { ACTIVE, UNLOADED, OUT_OF_RANGE, EMPTY, LINK_LOST, DUPLICATE_CHANNEL, NO_ACCESS }
 
     public MemberState stateOf(Member member) {
-        if (level == null || !level.isLoaded(member.dock)) {
+        Level dockLevel = levelOf(member.dock);
+        if (dockLevel == null || !dockLevel.isLoaded(member.dock.pos())) {
             return MemberState.UNLOADED;
         }
-        if (!(level.getBlockEntity(member.dock) instanceof DeepNullDockBlockEntity dock) || !worldPosition.equals(dock.getControllerPos())) {
+        if (!(dockLevel.getBlockEntity(member.dock.pos()) instanceof DeepNullDockBlockEntity dock) || !dock.isLinkedTo(globalPos())) {
             return MemberState.LINK_LOST;
         }
         if (!inRange(member.dock)) {
             return MemberState.OUT_OF_RANGE;
+        }
+        if (!dockAllows(dock)) {
+            return MemberState.NO_ACCESS;
         }
         return dock.hasStoredDeepNull() ? MemberState.ACTIVE : MemberState.EMPTY;
     }
@@ -288,15 +407,20 @@ public class NullControllerBlockEntity extends BlockEntity {
      */
     public List<DeepNullDockBlockEntity> activeDocks() {
         List<Member> ordered = new ArrayList<>(members);
+        GlobalPos self = globalPos();
         ordered.sort(Comparator.comparingInt((Member member) -> -member.priority)
-                .thenComparingDouble(member -> member.dock.distSqr(worldPosition)));
+                .thenComparing(member -> !member.dock.dimension().equals(self.dimension()))
+                .thenComparingDouble(member -> member.dock.pos().distSqr(worldPosition)));
         List<DeepNullDockBlockEntity> docks = new ArrayList<>();
         Set<UUID> channels = new HashSet<>();
         for (Member member : ordered) {
             if (stateOf(member) != MemberState.ACTIVE) {
                 continue;
             }
-            DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) level.getBlockEntity(member.dock);
+            DeepNullDockBlockEntity dock = dockAt(member.dock);
+            if (dock == null) {
+                continue;
+            }
             DeepNullInventory inventory = dock.createInventory();
             UUID channel = inventory == null ? null : inventory.getEnderChannelId();
             if (channel != null && !channels.add(channel)) {
@@ -321,7 +445,7 @@ public class NullControllerBlockEntity extends BlockEntity {
         List<ControllerResourceHandler.Part<FluidResource>> fluids = new ArrayList<>();
         List<ControllerEnergyHandler.Part> energy = new ArrayList<>();
         for (DeepNullDockBlockEntity dock : activeDocks()) {
-            boolean mayExtract = member(dock.getBlockPos()).map(Member::mayExtract).orElse(false);
+            boolean mayExtract = member(GlobalPos.of(dock.getLevel().dimension(), dock.getBlockPos())).map(Member::mayExtract).orElse(false);
             items.add(new ControllerResourceHandler.Part<>(dock.getTransferItemHandler(null), mayExtract));
             ResourceHandler<FluidResource> fluid = dock.getTransferFluidHandler(null);
             if (fluid != null) {
@@ -363,7 +487,8 @@ public class NullControllerBlockEntity extends BlockEntity {
         ListTag list = new ListTag();
         for (Member member : members) {
             CompoundTag entry = new CompoundTag();
-            entry.putLong("Dock", member.dock.asLong());
+            entry.putLong("Dock", member.dock.pos().asLong());
+            entry.putString("Dimension", member.dock.dimension().identifier().toString());
             entry.putString("Name", member.name);
             entry.putInt("Priority", member.priority);
             entry.putBoolean("MayExtract", member.mayExtract);
@@ -391,12 +516,32 @@ public class NullControllerBlockEntity extends BlockEntity {
         members.clear();
         for (Tag tag : data.getListOrEmpty("Members")) {
             if (tag instanceof CompoundTag entry) {
-                members.add(new Member(BlockPos.of(entry.getLongOr("Dock", 0L)), entry.getStringOr("Name", ""),
+                ResourceKey<Level> dimension = entry.getString("Dimension").map(Identifier::tryParse)
+                        .map(id -> ResourceKey.create(Registries.DIMENSION, id)).orElse(null);
+                members.add(new Member(GlobalPos.of(dimension != null ? dimension : OWN_DIMENSION, BlockPos.of(entry.getLongOr("Dock", 0L))),
+                        entry.getStringOr("Name", ""),
                         entry.getIntOr("Priority", 0), entry.getBooleanOr("MayExtract", true)));
             }
         }
         upgrades.deserialize(input.childOrEmpty("Upgrades"));
+        // Before the card slot, the second slot held the Controller Ender upgrade: move it to the range slot.
+        ItemStack second = upgrades.getStackInSlot(CARD_SLOT);
+        if (second.getItem() instanceof ControllerUpgradeItem && upgrades.getStackInSlot(RANGE_SLOT).isEmpty()) {
+            upgrades.setStackInSlot(RANGE_SLOT, second);
+            upgrades.setStackInSlot(CARD_SLOT, ItemStack.EMPTY);
+        }
         invalidateParts();
+    }
+
+    @Override
+    public void setLevel(Level newLevel) {
+        super.setLevel(newLevel);
+        for (int i = 0; i < members.size(); i++) {
+            Member member = members.get(i);
+            if (member.dock.dimension().equals(OWN_DIMENSION)) {
+                members.set(i, new Member(GlobalPos.of(newLevel.dimension(), member.dock.pos()), member.name, member.priority, member.mayExtract));
+            }
+        }
     }
 
     /** Breaking the controller hands its docks back: each linked dock forgets it. */
@@ -405,10 +550,11 @@ public class NullControllerBlockEntity extends BlockEntity {
         if (level == null) {
             return;
         }
+        GlobalPos self = globalPos();
         for (Member member : List.copyOf(members)) {
-            if (level.isLoaded(member.dock) && level.getBlockEntity(member.dock) instanceof DeepNullDockBlockEntity dock
-                    && worldPosition.equals(dock.getControllerPos())) {
-                dock.setControllerPos(null);
+            DeepNullDockBlockEntity dock = dockAt(member.dock);
+            if (dock != null && dock.isLinkedTo(self)) {
+                dock.setControllerLink(null);
             }
         }
         // Upgrades stay inside the dropped controller (loot table copies minecraft:container).
