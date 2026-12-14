@@ -212,8 +212,10 @@ public final class NullWorkbenchRegressionGameTests {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().clearContent();
         var handler = workbench.getItemHandler();
-        helper.assertFalse(handler.isItemValid(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.EYE_ARMOR_TRIM_SMITHING_TEMPLATE)),
-                "Templates without a Null trim are refused");
+        helper.assertFalse(handler.isItemValid(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE)),
+                "The Netherite upgrade template is not a trim");
+        helper.assertTrue(handler.isItemValid(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.EYE_ARMOR_TRIM_SMITHING_TEMPLATE)),
+                "The Eye template is accepted");
         helper.assertFalse(handler.isItemValid(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.CREEPER_HEAD)),
                 "Only smithing templates go in the Template slot");
         helper.assertTrue(handler.isItemValid(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE)),
@@ -248,6 +250,21 @@ public final class NullWorkbenchRegressionGameTests {
         helper.assertValueEqual(countInInventory(player, Items.BOLT_ARMOR_TRIM_SMITHING_TEMPLATE), 1, "Reset hands back the Bolt template");
         helper.assertTrue(workbench.resetStyleColors(player), "A second Reset");
         helper.assertValueEqual(countInInventory(player, Items.BOLT_ARMOR_TRIM_SMITHING_TEMPLATE), 1, "A second Reset refunds nothing more");
+        helper.succeed();
+    }
+
+    public static void every_vanilla_trim_template_has_its_own_null_trim(GameTestHelper helper) {
+        for (NullTrimPattern pattern : NullTrimPattern.values()) {
+            if (pattern == NullTrimPattern.NONE || pattern == NullTrimPattern.GENERIC) {
+                continue;
+            }
+            var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                    net.minecraft.resources.Identifier.withDefaultNamespace(pattern.id() + "_armor_trim_smithing_template"));
+            helper.assertValueEqual(NullTrimPattern.fromTemplate(new ItemStack(item)), pattern, pattern.id() + " template");
+        }
+        helper.assertValueEqual(NullTrimPattern.values().length, 20, "NONE, 18 vanilla trims and the generic fallback");
+        helper.assertValueEqual(NullTrimPattern.fromTemplate(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE)), NullTrimPattern.NONE,
+                "The Netherite upgrade is not a trim");
         helper.succeed();
     }
 
