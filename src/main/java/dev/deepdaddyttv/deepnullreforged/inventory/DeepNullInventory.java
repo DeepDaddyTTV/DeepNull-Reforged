@@ -3833,7 +3833,16 @@ public class DeepNullInventory extends ItemStackHandler {
         if (!supportsAutoSmeltFiltering() || stack.isEmpty()) {
             return true;
         }
+        // An empty Whitelist smelts everything (Ryan 12-14): a fresh Auto-Smelt upgrade works before it is set up.
+        if (autoSmeltFilterStacks.stream().allMatch(ItemStack::isEmpty)) {
+            return true;
+        }
         return passesGhostSlotFilter(autoSmeltFilterStacks, normalizeAutoSmeltFilterMode(autoSmeltFilterMode), stack);
+    }
+
+    /** Whether Auto-Smelt would smelt {@code stack} under its filter (for tests and the filter screen). */
+    public boolean autoSmeltFilterAllows(ItemStack stack) {
+        return passesAutoSmeltFilter(stack);
     }
 
     private boolean passesGhostSlotFilter(NonNullList<ItemStack> configuredStacks, DeepNullFilterMode mode, ItemStack stack) {
