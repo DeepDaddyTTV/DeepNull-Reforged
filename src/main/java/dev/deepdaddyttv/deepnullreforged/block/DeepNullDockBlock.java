@@ -60,10 +60,14 @@ public class DeepNullDockBlock extends BaseEntityBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
 
     // Shapes below are for a floor dock (FACING UP); the others are turned to match the blockstate model.
-    // Follows deepnull_dock.json: a 1 px base plate and the 10x10 cradle on top of it, 3 px tall in all.
+    // Follows deepnull_dock.json: a 2 px base with its rim, the 9x9 cradle (3 px tall in all) and four low corner posts.
     public static final VoxelShape EMPTY_SHAPE = Shapes.or(
-            box(0.0D, 0.0D, 0.0D, 16.0D, 1.0D, 16.0D),
-            box(3.0D, 1.0D, 3.0D, 13.0D, 3.0D, 13.0D));
+            box(0.0D, 0.0D, 0.0D, 16.0D, 2.0D, 16.0D),
+            box(3.5D, 2.0D, 3.5D, 12.5D, 3.0D, 12.5D),
+            box(0.25D, 2.0D, 0.25D, 2.75D, 5.5D, 2.75D),
+            box(13.25D, 2.0D, 0.25D, 15.75D, 5.5D, 2.75D),
+            box(0.25D, 2.0D, 13.25D, 2.75D, 5.5D, 15.75D),
+            box(13.25D, 2.0D, 13.25D, 15.75D, 5.5D, 15.75D));
     // The docked Null is an upright 8 px cube centred 7.7 px up, turning around its vertical axis. Block shapes
     // can't turn with it, so this cross covers every angle of the spin and leaves the four corners open, so
     // clicks there reach whatever is behind the dock.

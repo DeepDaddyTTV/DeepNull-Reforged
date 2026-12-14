@@ -22,7 +22,8 @@ import net.minecraft.world.phys.Vec3;
 
 public final class NullWorkbenchRenderer implements BlockEntityRenderer<NullWorkbenchBlockEntity, NullWorkbenchRenderer.RenderState> {
     private static final float DISPLAY_SCALE = 0.85F;
-    private static final double TABLETOP_Y = 12.0D / 16.0D;
+    // The Null sits on the glass work surface of the main half.
+    private static final double TABLETOP_Y = 14.0D / 16.0D;
     private final ItemModelResolver itemModelResolver;
 
     public NullWorkbenchRenderer(BlockEntityRendererProvider.Context context) {
@@ -50,10 +51,9 @@ public final class NullWorkbenchRenderer implements BlockEntityRenderer<NullWork
             return;
         }
         Direction facing = workbench.getBlockState().getValue(NullWorkbenchBlock.FACING);
-        Direction extensionDirection = facing.getCounterClockWise();
         state.rotation = facing.toYRot();
-        state.offsetX = extensionDirection.getStepX();
-        state.offsetZ = extensionDirection.getStepZ();
+        state.offsetX = 0;
+        state.offsetZ = 0;
         itemModelResolver.updateForTopItem(
                 state.item,
                 stack,
