@@ -333,7 +333,7 @@ public class NullControllerBlockEntity extends BlockEntity {
         members.add(new Member(dockPos, "", 0, true));
         dock.setControllerLink(globalPos());
         invalidateParts();
-        setChanged();
+        syncToClients();
         return LinkResult.LINKED;
     }
 
@@ -358,7 +358,7 @@ public class NullControllerBlockEntity extends BlockEntity {
                 dock.setControllerLink(null);
             }
             invalidateParts();
-            setChanged();
+            syncToClients();
         }
         return removed;
     }
@@ -466,6 +466,25 @@ public class NullControllerBlockEntity extends BlockEntity {
     public ResourceHandler<FluidResource> getFluidHandler() { return fluidHandler; }
 
     public net.neoforged.neoforge.transfer.energy.EnergyHandler getEnergyHandler() { return energyHandler; }
+
+    // ---- client sync (the range outline draws the range and the linked docks) ----
+
+    private void syncToClients() {
+        setChanged();
+        if (level != null && !level.isClientSide()) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
+    }
+
+    @Override
+    public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
 
     // ---- saving ----
 
