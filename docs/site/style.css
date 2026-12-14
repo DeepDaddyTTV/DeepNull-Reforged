@@ -215,3 +215,14 @@ td[data-tier]::before { content: ""; display: inline-block; width: 10px; height:
 .craft-tabs button[aria-selected=true] { background: #2b1840; border-color: var(--tc); box-shadow: 0 0 0 1px var(--tc); }
 .craft-set { display: flex; flex-wrap: wrap; gap: 14px; }
 .craft-set[hidden] { display: none; }
+
+/* 3D model view on item pages */
+.model3d { float: right; width: 220px; margin: 0 0 18px 24px; position: relative; aspect-ratio: 1; cursor: grab; touch-action: pan-y; -webkit-tap-highlight-color: transparent; user-select: none; --t: var(--mag); border: 1px solid var(--line); border-radius: 12px; background: radial-gradient(circle at 50% 45%, var(--bg2) 0%, var(--slot) 75%); }
+.model3d:active { cursor: grabbing; }
+.model3d:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.model3d::before { content: ""; position: absolute; inset: 18%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--t) 40%, transparent) 0%, transparent 68%); filter: blur(18px); transition: background .8s; }
+.model3d canvas { position: relative; width: 100% !important; height: 100% !important; display: block; }
+.model3d figcaption { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: 700 12px "Pixelify Sans", sans-serif; color: var(--mute); pointer-events: none; }
+.m3-tier { color: var(--t); transition: color .8s; text-shadow: 0 1px 0 #000; }
+.doc h2, .doc .tbl, .doc .crafts, .doc .craft-set { clear: both; }
+@media (max-width: 560px) { .model3d { float: none; width: 200px; margin: 4px auto 18px; } }
