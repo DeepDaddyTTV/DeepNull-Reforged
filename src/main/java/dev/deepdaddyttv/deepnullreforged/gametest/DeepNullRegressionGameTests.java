@@ -1727,14 +1727,12 @@ public final class DeepNullRegressionGameTests {
         player.setShiftKeyDown(true);
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
         try {
-            helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export must start off");
-            helper.assertTrue(player.gameMode.useItemOn(player, helper.getLevel(), ItemStack.EMPTY,
-                    InteractionHand.MAIN_HAND, hit).consumesAction(), "Empty-hand toggle must consume the actual block interaction");
-            helper.assertTrue(dock.isAutoExportEnabled(), "First crouch click must enable Auto-Export");
-            player.gameMode.useItemOn(player, helper.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
-            helper.assertFalse(dock.isAutoExportEnabled(), "Second crouch click must disable Auto-Export");
-            helper.assertValueEqual(dock.hasStoredDeepNull(), filled, "Toggle must not eject the docked Null");
-            helper.assertTrue(player.getInventory().isEmpty(), "Toggle must not move the docked Null to the player");
+            boolean consumed = player.gameMode.useItemOn(player, helper.getLevel(), ItemStack.EMPTY,
+                    InteractionHand.MAIN_HAND, hit).consumesAction();
+            helper.assertValueEqual(consumed, filled, "Crouch empty-hand click acts only on a filled dock");
+            helper.assertFalse(dock.hasStoredDeepNull(), "Crouch empty-hand click takes the docked Null back");
+            helper.assertValueEqual(player.getInventory().isEmpty(), !filled, "The docked Null goes to the player");
+            helper.assertFalse(dock.isAutoExportEnabled(), "Crouch click no longer changes what the sides push");
         } finally {
             player.setShiftKeyDown(false);
         }
@@ -1828,7 +1826,8 @@ public final class DeepNullRegressionGameTests {
         ResourceHandler<FluidResource> southHandler = helper.getLevel().getCapability(Capabilities.Fluid.BLOCK, absoluteDockPos, Direction.SOUTH);
         helper.assertTrue(northHandler != null, "Dock should expose a fluid capability for the stored DampNull");
         helper.assertTrue(southHandler != null, "Dock should expose a fluid capability on multiple sides");
-        helper.assertTrue(northHandler == southHandler, "Dock fluid side queries should reuse one live transfer handler");
+        helper.assertTrue(northHandler == helper.getLevel().getCapability(Capabilities.Fluid.BLOCK, absoluteDockPos, Direction.NORTH),
+                "Dock fluid side queries should reuse one live transfer handler per side");
 
         try (Transaction transaction = Transaction.openRoot()) {
             int extracted = northHandler.extract(0, FluidResource.of(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME)), FluidType.BUCKET_VOLUME, transaction);
@@ -1857,13 +1856,15 @@ public final class DeepNullRegressionGameTests {
             return;
         }
         inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.STONE_GENERATOR.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.STONE_GENERATOR));
-        dock.restoreState(new DeepNullDockBlockEntity.DockState(dock.getStoredDeepNull().copy(), new ItemStack(Items.COBBLESTONE, 20), true));
+        dock.restoreState(new DeepNullDockBlockEntity.DockState(dock.getStoredDeepNull().copy(), new ItemStack(Items.COBBLESTONE, 20)));
+        dock.setAutoExportEnabled(true);
 
         ResourceHandler<ItemResource> northTransfer = helper.getLevel().getCapability(Capabilities.Item.BLOCK, absoluteDockPos, Direction.NORTH);
         ResourceHandler<ItemResource> southTransfer = helper.getLevel().getCapability(Capabilities.Item.BLOCK, absoluteDockPos, Direction.SOUTH);
         helper.assertTrue(northTransfer != null, "Dock should expose an item transfer capability while the generator buffer is visible");
         helper.assertTrue(southTransfer != null, "Dock should expose the generator buffer item capability on multiple sides");
-        helper.assertTrue(northTransfer == southTransfer, "Dock item side queries should reuse one live transfer handler");
+        helper.assertTrue(northTransfer == helper.getLevel().getCapability(Capabilities.Item.BLOCK, absoluteDockPos, Direction.NORTH),
+                "Dock item side queries should reuse one live transfer handler per side");
 
         IItemHandler legacyHandler = LegacyCapabilityBridge.getItemHandler(helper.getLevel(), absoluteDockPos, Direction.NORTH);
         helper.assertTrue(legacyHandler != null, "Legacy item capability adapter should be available for automation mods");
@@ -1925,7 +1926,8 @@ public final class DeepNullRegressionGameTests {
         ItemStack enderUpgrade = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
         EnderUpgradeItem.setLink(enderUpgrade, helper.getLevel().dimension(), preservedLinkPos, false, DeepNullTier.EMERALD);
         storedInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), enderUpgrade);
-        dock.restoreState(new DeepNullDockBlockEntity.DockState(storedNull, new ItemStack(Items.COBBLESTONE, 20), false));
+        dock.restoreState(new DeepNullDockBlockEntity.DockState(storedNull, new ItemStack(Items.COBBLESTONE, 20)));
+        dock.setAutoExportEnabled(false);
         ItemStack expectedNull = dock.getStoredDeepNull().copy();
 
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);

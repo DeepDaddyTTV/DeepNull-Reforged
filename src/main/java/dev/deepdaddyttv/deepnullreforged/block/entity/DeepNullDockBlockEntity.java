@@ -13,6 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.deepdaddyttv.deepnullreforged.block.DockSideMode;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.CustomData;
@@ -46,14 +47,22 @@ import java.util.List;
 public class DeepNullDockBlockEntity extends BlockEntity {
     private static final String STORED_DANK_TAG = "StoredDeepNull";
     private static final String GENERATOR_BUFFER_TAG = "GeneratorBuffer";
+    // Read only to migrate docks saved before side modes: Auto-Export on became Push/Pull on every side.
     private static final String AUTO_EXPORT_TAG = "AutoExport";
+    private static final String SIDES_TAG = "Sides";
     private static final String CONTROLLER_TAG = "Controller";
     private static final int EMPTY_DOCK_SLOT = 0;
     private static final int GENERATOR_BUFFER_SLOT = 0;
 
     private ItemStack storedDeepNull = ItemStack.EMPTY;
     private ItemStack generatorBuffer = ItemStack.EMPTY;
-    private boolean autoExportEnabled;
+    // What each side does, by Direction ordinal. New docks let every side pull, as docks always have.
+    private final DockSideMode[] sideModes = defaultSideModes();
+    @SuppressWarnings("unchecked")
+    private final ResourceHandler<ItemResource>[] sidedItemHandlers = new ResourceHandler[6];
+    @SuppressWarnings("unchecked")
+    private final ResourceHandler<FluidResource>[] sidedFluidHandlers = new ResourceHandler[6];
+    private final EnergyHandler[] sidedEnergyHandlers = new EnergyHandler[6];
     // The Null Controller this dock is linked to, if any. A dock belongs to one controller at most.
     private @Nullable BlockPos controllerPos;
     private final RootCommitJournal syncContents = new RootCommitJournal(() -> syncImmediately(false));
@@ -106,12 +115,13 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             this::createInventory,
             this::snapshotState,
             this::restoreState,
-            // Machines may always draw energy from a docked Null; Auto-Export only turns on the dock's own push.
+            // Each side's mode decides what goes in and out; see energyFor.
             () -> true,
-            // While the dock pushes, it takes no energy in: a battery that sends to its neighbours (a Powah cell)
-            // would hand every bit straight back, and neither would ever fill.
-            () -> !isAutoExportEnabled()
+            () -> true
     );
+    // A side-less lookup (some energy mods) takes no energy in while any side pushes: a battery that sends to its
+    // neighbours (a Powah cell) would hand every bit straight back, and neither would ever fill.
+    private final EnergyHandler unsidedEnergyHandler = new GatedEnergy(transferEnergyHandler, () -> true, () -> !isAutoExportEnabled());
 
     public DeepNullDockBlockEntity(BlockPos pos, BlockState blockState) {
         super(ModBlockEntities.DEEP_NULL_DOCK.get(), pos, blockState);
@@ -186,18 +196,62 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return inventory;
     }
 
-    public ResourceHandler<ItemResource> getTransferItemHandler(@Nullable Direction side) {
+    /** The dock's full item view, with no side rules. For the dock's own pushes and side-less callers. */
+    public ResourceHandler<ItemResource> getTransferItemHandler() {
         return transferItemHandler;
+    }
+
+    public @Nullable ResourceHandler<ItemResource> getTransferItemHandler(@Nullable Direction side) {
+        if (side == null) {
+            return transferItemHandler;
+        }
+        if (!getSideMode(side).allowsInsert()) {
+            return null;
+        }
+        ResourceHandler<ItemResource> handler = sidedItemHandlers[side.ordinal()];
+        if (handler == null) {
+            handler = new GatedResources<>(transferItemHandler, () -> getSideMode(side).allowsInsert(), () -> getSideMode(side).allowsExtract());
+            sidedItemHandlers[side.ordinal()] = handler;
+        }
+        return handler;
     }
 
     public @Nullable ResourceHandler<FluidResource> getTransferFluidHandler(@Nullable Direction side) {
         DeepNullInventory inventory = createInventory();
-        return inventory != null && inventory.supportsFluidStorage() ? transferFluidHandler : null;
+        if (inventory == null || !inventory.supportsFluidStorage()) {
+            return null;
+        }
+        if (side == null) {
+            return transferFluidHandler;
+        }
+        if (!getSideMode(side).allowsInsert()) {
+            return null;
+        }
+        ResourceHandler<FluidResource> handler = sidedFluidHandlers[side.ordinal()];
+        if (handler == null) {
+            handler = new GatedResources<>(transferFluidHandler, () -> getSideMode(side).allowsInsert(), () -> getSideMode(side).allowsExtract());
+            sidedFluidHandlers[side.ordinal()] = handler;
+        }
+        return handler;
     }
 
     public @Nullable EnergyHandler getTransferEnergyHandler(@Nullable Direction side) {
         DeepNullInventory inventory = createInventory();
-        return inventory != null && inventory.hasEnergyUpgrade() ? transferEnergyHandler : null;
+        if (inventory == null || !inventory.hasEnergyUpgrade()) {
+            return null;
+        }
+        if (side == null) {
+            return unsidedEnergyHandler;
+        }
+        if (getSideMode(side) == DockSideMode.DISABLED) {
+            return null;
+        }
+        EnergyHandler handler = sidedEnergyHandlers[side.ordinal()];
+        if (handler == null) {
+            handler = new GatedEnergy(transferEnergyHandler, () -> getSideMode(side).allowsExtract(), () -> getSideMode(side).allowsEnergyIn());
+            sidedEnergyHandlers[side.ordinal()] = handler;
+        }
+        return handler;
     }
 
     public boolean exposesGeneratorBuffer() {
@@ -209,31 +263,77 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return generatorBuffer;
     }
 
+    /** True when any side pushes, which is what Auto-Export used to mean. */
     public boolean isAutoExportEnabled() {
-        return autoExportEnabled;
+        for (DockSideMode mode : sideModes) {
+            if (mode.pushes()) {
+                return true;
+            }
+        }
+        return false;
     }
 
+    /** Sets every side to Push/Pull (on) or Pull (off), the same as an old dock with Auto-Export on or off. */
     public void setAutoExportEnabled(boolean enabled) {
-        if (autoExportEnabled == enabled) {
+        setAllSideModes(enabled ? DockSideMode.PUSH_PULL : DockSideMode.PULL);
+    }
+
+    public DockSideMode getSideMode(Direction side) {
+        return sideModes[side.ordinal()];
+    }
+
+    public void setSideMode(Direction side, DockSideMode mode) {
+        if (sideModes[side.ordinal()] == mode) {
             return;
         }
-        autoExportEnabled = enabled;
+        sideModes[side.ordinal()] = mode;
         setChangedAndSync(true);
     }
 
-    public boolean toggleAutoExport() {
-        setAutoExportEnabled(!autoExportEnabled);
-        return autoExportEnabled;
+    public void setAllSideModes(DockSideMode mode) {
+        boolean changed = false;
+        for (int i = 0; i < sideModes.length; i++) {
+            changed |= sideModes[i] != mode;
+            sideModes[i] = mode;
+        }
+        if (changed) {
+            setChangedAndSync(true);
+        }
+    }
+
+    public DockSideMode cycleSideMode(Direction side, boolean forward) {
+        DockSideMode mode = forward ? getSideMode(side).next() : getSideMode(side).previous();
+        setSideMode(side, mode);
+        return mode;
+    }
+
+    private static DockSideMode[] defaultSideModes() {
+        DockSideMode[] modes = new DockSideMode[Direction.values().length];
+        java.util.Arrays.fill(modes, DockSideMode.PULL);
+        return modes;
+    }
+
+    private int packSideModes() {
+        int packed = 0;
+        for (int i = 0; i < sideModes.length; i++) {
+            packed |= sideModes[i].ordinal() << (i * 2);
+        }
+        return packed;
+    }
+
+    private void unpackSideModes(int packed) {
+        for (int i = 0; i < sideModes.length; i++) {
+            sideModes[i] = DockSideMode.byId((packed >> (i * 2)) & 3);
+        }
     }
 
     public DockState snapshotState() {
-        return new DockState(storedDeepNull.copy(), generatorBuffer.copy(), autoExportEnabled);
+        return new DockState(storedDeepNull.copy(), generatorBuffer.copy());
     }
 
     public void restoreState(DockState state) {
         this.storedDeepNull = state.storedDeepNull().copy();
         this.generatorBuffer = state.generatorBuffer().copy();
-        this.autoExportEnabled = state.autoExportEnabled();
         setChangedAndSync(false);
     }
 
@@ -288,11 +388,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         ItemStack storedDeepNull = dock.getStoredDeepNull();
         boolean fluidOnly = storedDeepNull.getItem() instanceof DampNullItem;
 
-        if (dock.autoExportEnabled && DeepNullInventory.peekHasAnyUpgrade(storedDeepNull, DeepNullUpgradeType.ENERGY, DeepNullUpgradeType.DEEP_ENERGY)) {
+        if (dock.isAutoExportEnabled() && DeepNullInventory.peekHasAnyUpgrade(storedDeepNull, DeepNullUpgradeType.ENERGY, DeepNullUpgradeType.DEEP_ENERGY)) {
             dock.pushEnergy(level, pos);
         }
 
-        if (!fluidOnly && dock.autoExportEnabled && level.getGameTime() % ITEM_PUSH_INTERVAL == Math.floorMod(pos.hashCode(), ITEM_PUSH_INTERVAL)) {
+        if (!fluidOnly && dock.isAutoExportEnabled() && level.getGameTime() % ITEM_PUSH_INTERVAL == Math.floorMod(pos.hashCode(), ITEM_PUSH_INTERVAL)) {
             dock.pushItems(level, pos);
         }
 
@@ -351,7 +451,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         super.saveAdditional(output);
         storeItem(output, STORED_DANK_TAG, storedDeepNull);
         storeItem(output, GENERATOR_BUFFER_TAG, generatorBuffer);
-        output.putBoolean(AUTO_EXPORT_TAG, autoExportEnabled);
+        output.putInt(SIDES_TAG, packSideModes());
         if (controllerPos != null) {
             output.putLong(CONTROLLER_TAG, controllerPos.asLong());
         }
@@ -362,7 +462,12 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         super.loadAdditional(input);
         storedDeepNull = readItem(input, STORED_DANK_TAG);
         generatorBuffer = readItem(input, GENERATOR_BUFFER_TAG);
-        autoExportEnabled = input.getBooleanOr(AUTO_EXPORT_TAG, false);
+        java.util.Optional<Integer> sides = input.getInt(SIDES_TAG);
+        if (sides.isPresent()) {
+            unpackSideModes(sides.get());
+        } else {
+            java.util.Arrays.fill(sideModes, input.getBooleanOr(AUTO_EXPORT_TAG, false) ? DockSideMode.PUSH_PULL : DockSideMode.PULL);
+        }
         controllerPos = input.getLong(CONTROLLER_TAG).map(BlockPos::of).orElse(null);
     }
 
@@ -524,6 +629,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         }
         List<EnergyHandler> targets = new ArrayList<>(6);
         for (Direction direction : Direction.values()) {
+            if (!getSideMode(direction).pushes()) {
+                continue;
+            }
             @SuppressWarnings("unchecked")
             EnergyHandler target = ((BlockCapabilityCache<EnergyHandler, Direction>) energyTargets[direction.ordinal()]).getCapability();
             if (target == null) {
@@ -559,6 +667,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         }
         int moved = 0;
         for (Direction direction : Direction.values()) {
+            if (!getSideMode(direction).pushes()) {
+                continue;
+            }
             @SuppressWarnings("unchecked")
             ResourceHandler<ItemResource> target =
                     ((BlockCapabilityCache<ResourceHandler<ItemResource>, Direction>) itemTargets[direction.ordinal()]).getCapability();
@@ -625,12 +736,15 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     private void pushGeneratorBuffer(Level level, BlockPos pos) {
-        if (!autoExportEnabled || !exposesGeneratorBuffer() || generatorBuffer.isEmpty()) {
+        if (!isAutoExportEnabled() || !exposesGeneratorBuffer() || generatorBuffer.isEmpty()) {
             return;
         }
 
         ItemStack remaining = generatorBuffer.copy();
         for (Direction direction : Direction.values()) {
+            if (!getSideMode(direction).pushes()) {
+                continue;
+            }
             IItemHandler target = LegacyCapabilityBridge.getItemHandler(level, pos.relative(direction), direction.getOpposite());
             if (target == null) {
                 target = LegacyCapabilityBridge.getItemHandler(level, pos.relative(direction), null);
@@ -674,7 +788,64 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return inventory.hasStoneGeneratorUpgrade() || inventory.hasObsidianGeneratorUpgrade();
     }
 
-    public record DockState(ItemStack storedDeepNull, ItemStack generatorBuffer, boolean autoExportEnabled) {
+    public record DockState(ItemStack storedDeepNull, ItemStack generatorBuffer) {
+    }
+
+    /** A side's view of a resource handler: inserts and extracts pass only while that side's mode allows them. */
+    private static final class GatedResources<T extends net.neoforged.neoforge.transfer.resource.Resource>
+            extends net.neoforged.neoforge.transfer.DelegatingResourceHandler<T> {
+        private final java.util.function.BooleanSupplier canInsert;
+        private final java.util.function.BooleanSupplier canExtract;
+
+        GatedResources(ResourceHandler<T> delegate, java.util.function.BooleanSupplier canInsert, java.util.function.BooleanSupplier canExtract) {
+            super(delegate);
+            this.canInsert = canInsert;
+            this.canExtract = canExtract;
+        }
+
+        @Override
+        public int insert(int index, T resource, int amount, TransactionContext transaction) {
+            return canInsert.getAsBoolean() ? super.insert(index, resource, amount, transaction) : 0;
+        }
+
+        @Override
+        public int insert(T resource, int amount, TransactionContext transaction) {
+            return canInsert.getAsBoolean() ? super.insert(resource, amount, transaction) : 0;
+        }
+
+        @Override
+        public int extract(int index, T resource, int amount, TransactionContext transaction) {
+            return canExtract.getAsBoolean() ? super.extract(index, resource, amount, transaction) : 0;
+        }
+
+        @Override
+        public int extract(T resource, int amount, TransactionContext transaction) {
+            return canExtract.getAsBoolean() ? super.extract(resource, amount, transaction) : 0;
+        }
+    }
+
+    /** A side's view of the docked Null's energy, gated the same way. */
+    private record GatedEnergy(EnergyHandler delegate, java.util.function.BooleanSupplier canExtract,
+                               java.util.function.BooleanSupplier canInsert) implements EnergyHandler {
+        @Override
+        public long getAmountAsLong() {
+            return delegate.getAmountAsLong();
+        }
+
+        @Override
+        public long getCapacityAsLong() {
+            return delegate.getCapacityAsLong();
+        }
+
+        @Override
+        public int insert(int amount, TransactionContext transaction) {
+            return canInsert.getAsBoolean() ? delegate.insert(amount, transaction) : 0;
+        }
+
+        @Override
+        public int extract(int amount, TransactionContext transaction) {
+            return canExtract.getAsBoolean() ? delegate.extract(amount, transaction) : 0;
+        }
     }
 
     private static final class DockAutomationHandler implements IItemHandlerModifiable, TransferCapabilityAdapters.PreferredItemInsert {

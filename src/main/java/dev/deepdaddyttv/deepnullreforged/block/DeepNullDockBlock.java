@@ -233,15 +233,17 @@ public class DeepNullDockBlock extends BaseEntityBlock {
         }
 
         if (player.isShiftKeyDown()) {
-            if (!level.isClientSide()) {
-                boolean enabled = dock.toggleAutoExport();
-                Component message = Component.translatable(
-                        enabled ? "message.deepnullreforged.auto_export_on" : "message.deepnullreforged.auto_export_off"
-                );
-                if (player instanceof ServerPlayer serverPlayer) {
-                    serverPlayer.sendOverlayMessage(message);
-                } else {
-                    player.sendSystemMessage(message);
+            // Crouch with an empty hand takes the docked Null back, as it does with an item in hand. What each side
+            // pushes or lets through is set in the Dock Sides panel.
+            if (!dock.hasStoredDeepNull()) {
+                return InteractionResult.PASS;
+            }
+            if (level.isClientSide()) {
+                dock.setStoredDeepNullClient(ItemStack.EMPTY);
+            } else {
+                ItemStack stored = dock.removeStoredDeepNull();
+                if (!player.addItem(stored)) {
+                    player.drop(stored, false);
                 }
             }
             return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
