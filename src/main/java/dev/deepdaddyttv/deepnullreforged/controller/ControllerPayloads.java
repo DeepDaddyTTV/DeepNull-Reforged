@@ -57,7 +57,7 @@ public final class ControllerPayloads {
             return false;
         }
         NullControllerBlockEntity controller = menu.getController();
-        BlockPos pos = payload.pos();
+        net.minecraft.core.GlobalPos pos = payload.dock();
         Action action = Action.values()[Math.floorMod(payload.action(), Action.values().length)];
         switch (action) {
             case LINK -> {
@@ -74,8 +74,8 @@ public final class ControllerPayloads {
             case RESCAN -> controller.scan();
             case OPEN -> {
                 var member = controller.member(pos);
-                if (member.isPresent() && controller.stateOf(member.get()) == NullControllerBlockEntity.MemberState.ACTIVE
-                        && player.level().getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock) {
+                DeepNullDockBlockEntity dock = controller.dockAt(pos);
+                if (member.isPresent() && controller.stateOf(member.get()) == NullControllerBlockEntity.MemberState.ACTIVE && dock != null) {
                     DeepNullMenuOpener.openDockViaController(player, dock, controller.getBlockPos());
                     return true;
                 }
@@ -118,18 +118,18 @@ public final class ControllerPayloads {
         }
     }
 
-    public record ControllerActionPayload(int containerId, int action, BlockPos pos, int value, String text) implements CustomPacketPayload {
+    public record ControllerActionPayload(int containerId, int action, net.minecraft.core.GlobalPos dock, int value, String text) implements CustomPacketPayload {
         public static final Type<ControllerActionPayload> TYPE = payloadType("controller_action");
         public static final StreamCodec<RegistryFriendlyByteBuf, ControllerActionPayload> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, ControllerActionPayload::containerId,
                 ByteBufCodecs.VAR_INT, ControllerActionPayload::action,
-                BlockPos.STREAM_CODEC, ControllerActionPayload::pos,
+                net.minecraft.core.GlobalPos.STREAM_CODEC, ControllerActionPayload::dock,
                 ByteBufCodecs.VAR_INT, ControllerActionPayload::value,
                 ByteBufCodecs.stringUtf8(32), ControllerActionPayload::text,
                 ControllerActionPayload::new);
 
-        public ControllerActionPayload(int containerId, Action action, BlockPos pos, int value, String text) {
-            this(containerId, action.ordinal(), pos, value, text);
+        public ControllerActionPayload(int containerId, Action action, net.minecraft.core.GlobalPos dock, int value, String text) {
+            this(containerId, action.ordinal(), dock, value, text);
         }
 
         @Override

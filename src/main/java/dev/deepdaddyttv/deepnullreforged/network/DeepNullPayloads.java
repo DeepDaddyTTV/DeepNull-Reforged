@@ -192,7 +192,7 @@ public final class DeepNullPayloads {
                 context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof DeepNullMenu menu
                             && menu.getDockPos() != null && menu.stillValid(player)
-                            && player.level().getBlockEntity(menu.getDockPos()) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
+                            && menu.getDock(player) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
                         dock.cycleSideMode(dev.deepdaddyttv.deepnullreforged.block.DockFace.byId(payload.face()), payload.forward());
                     }
                 }));
@@ -200,7 +200,7 @@ public final class DeepNullPayloads {
                 context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof DeepNullMenu menu
                             && menu.getDockPos() != null && menu.stillValid(player)
-                            && player.level().getBlockEntity(menu.getDockPos()) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
+                            && menu.getDock(player) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
                         if (dock.hasFluidNull()) {
                             dock.setFluidTransferLimit(payload.limit());
                         } else {
@@ -292,7 +292,7 @@ public final class DeepNullPayloads {
             return;
         }
 
-        if (menu.getDockPos() != null && player.level().getBlockEntity(menu.getDockPos()) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
+        if (menu.getDockPos() != null && menu.getDock(player) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
             syncDockContentMode(dock, viewMode);
             DeepNullMenuOpener.openDock(player, dock, viewMode, menu.getControllerPos());
         }
