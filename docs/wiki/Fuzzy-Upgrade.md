@@ -14,7 +14,7 @@ Lets a DeepNull slot claim more than its exact item. Use it to void unwanted var
 With the upgrade installed, a Fuzzy tab appears on the side rail. Pick a slot with the arrows (it starts on the Null's selected slot), then set:
 
 - **Components: Exact / Ignore.** Exact is the normal behaviour: only the same item with the same damage, enchantments and name goes in this slot. Ignore makes the slot claim the same item with any damage, enchantments or name
-- **Tag.** Click to step through the tags of the slot's item, right-click to step back, Shift-click to clear. With a tag set, the slot claims every other item in that tag
+- **Tag.** A box with a list under it. While the box is empty (or shows the saved tag), the list shows the slot item's own tags; typing searches every item tag in the game, with the item's own tags first in gold. Click a row, or pick one with the arrow keys and press Enter. Tab copies the highlighted tag into the box, and Enter on an empty box clears the tag. With a tag set, the slot claims every other item in that tag
 
 Each setting explains itself in the tab, and hovering a button shows more.
 
