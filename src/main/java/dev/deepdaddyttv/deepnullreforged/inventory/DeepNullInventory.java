@@ -3522,6 +3522,30 @@ public class DeepNullInventory extends ItemStackHandler {
         return channel.id();
     }
 
+    /** The stored item stacks of a channel, one per slot (counts can be past a stack). Used by the Null Controller's Card view. */
+    public static NonNullList<ItemStack> channelItems(HolderLookup.Provider registries, EnderChannels.Channel channel) {
+        NonNullList<ItemStack> stacks = NonNullList.withSize(channel.tier().slotCount(), ItemStack.EMPTY);
+        readStoredItemList(registries, channel.storage().getListOrEmpty(ITEMS_TAG), stacks);
+        return stacks;
+    }
+
+    /** Writes a channel's item stacks back, keeping its fluids and chemicals. */
+    public static void setChannelItems(HolderLookup.Provider registries, EnderChannels.Channel channel, NonNullList<ItemStack> stacks) {
+        CompoundTag storage = channel.storage().copy();
+        ListTag list = writeStoredItemList(registries, stacks);
+        if (list.isEmpty()) {
+            storage.remove(ITEMS_TAG);
+        } else {
+            storage.put(ITEMS_TAG, list);
+        }
+        channel.setStorage(storage);
+    }
+
+    /** True when the channel stores nothing at all (items, fluids and chemicals). */
+    public static boolean channelEmpty(EnderChannels.Channel channel) {
+        return isStorageEmpty(channel.storage());
+    }
+
     /** Result of {@link #unlinkChannel}. */
     public enum UnlinkResult {
         UNLINKED_TO_ORIGINAL,
