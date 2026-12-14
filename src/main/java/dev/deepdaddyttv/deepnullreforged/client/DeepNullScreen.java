@@ -166,7 +166,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     public DeepNullScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, imageWidthFor(menu), imageHeightFor(menu));
-        this.theme = ThemeSwitch.themeFor(menu.getLayout(), menu.getTier());
+        this.theme = ThemeSwitch.themeFor(menu);
         this.shortcutController.setTheme(theme, menu.getTier());
         this.integratedEnergyGui = menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade();
         this.baseImageWidth = menu.getLayout().width(integratedEnergyGui);

@@ -44,7 +44,7 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
 
     public DeepNullUpgradeScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, imageWidthFor(menu), menu.getLayout().height(menu.getUpgradeRows()));
-        this.theme = ThemeSwitch.themeFor(menu.getLayout(), menu.getTier());
+        this.theme = ThemeSwitch.themeFor(menu);
         this.integratedEnergyGui = menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade();
         this.backgroundTexture = integratedEnergyGui ? ENERGY_BACKGROUND_TEXTURE : BACKGROUND_TEXTURE;
         this.inventoryLabelX = integratedEnergyGui ? ENERGY_LABEL_X : 7;

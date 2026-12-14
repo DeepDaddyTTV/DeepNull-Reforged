@@ -36,6 +36,15 @@ public final class ThemeSwitch {
         return themeFor(layout).forTier(tier);
     }
 
+    /**
+     * The theme for a Null's own screen: its tier's colours, and in Modern and Legacy Reimagined the accents follow the
+     * Null's Style glass colour when it has one.
+     */
+    public static NullTheme themeFor(dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu menu) {
+        NullTheme theme = themeFor(menu.getLayout(), menu.getTier());
+        return theme.withAccent(menu.getGlassOverride());
+    }
+
     public static void renderButton(GuiGraphicsExtractor graphics, NullTheme theme, int railX, int y) {
         if (theme.isLegacy()) {
             graphics.blit(RenderPipelines.GUI_TEXTURED, LEGACY_BUTTON, railX, y, 0.0F, 0.0F,

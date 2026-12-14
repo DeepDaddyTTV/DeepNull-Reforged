@@ -55,6 +55,7 @@ public final class DeepNullMenuOpener {
             buffer.writeBoolean(deepNullInventory.isChargingEnabled());
             ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, new ItemStack(stack.getItem()));
             buffer.writeBoolean(false);
+            buffer.writeVarInt(DeepNullInventory.getGlassOverride(stack) + 1);
         });
     }
 
@@ -100,6 +101,7 @@ public final class DeepNullMenuOpener {
             if (controllerPos != null) {
                 buffer.writeBlockPos(controllerPos);
             }
+            buffer.writeVarInt(DeepNullInventory.getGlassOverride(dock.getStoredDeepNull()) + 1);
         });
     }
 
