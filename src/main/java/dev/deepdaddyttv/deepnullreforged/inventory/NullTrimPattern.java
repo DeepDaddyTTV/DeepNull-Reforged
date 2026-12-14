@@ -3,6 +3,7 @@ package dev.deepdaddyttv.deepnullreforged.inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SmithingTemplateItem;
 
 import java.util.function.Supplier;
 
@@ -13,10 +14,25 @@ import java.util.function.Supplier;
 public enum NullTrimPattern {
     NONE("none", () -> Items.AIR),
     SENTRY("sentry", () -> Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE),
-    RIB("rib", () -> Items.RIB_ARMOR_TRIM_SMITHING_TEMPLATE),
+    DUNE("dune", () -> Items.DUNE_ARMOR_TRIM_SMITHING_TEMPLATE),
     COAST("coast", () -> Items.COAST_ARMOR_TRIM_SMITHING_TEMPLATE),
+    WILD("wild", () -> Items.WILD_ARMOR_TRIM_SMITHING_TEMPLATE),
+    WARD("ward", () -> Items.WARD_ARMOR_TRIM_SMITHING_TEMPLATE),
+    EYE("eye", () -> Items.EYE_ARMOR_TRIM_SMITHING_TEMPLATE),
+    VEX("vex", () -> Items.VEX_ARMOR_TRIM_SMITHING_TEMPLATE),
+    TIDE("tide", () -> Items.TIDE_ARMOR_TRIM_SMITHING_TEMPLATE),
+    SNOUT("snout", () -> Items.SNOUT_ARMOR_TRIM_SMITHING_TEMPLATE),
+    RIB("rib", () -> Items.RIB_ARMOR_TRIM_SMITHING_TEMPLATE),
+    SPIRE("spire", () -> Items.SPIRE_ARMOR_TRIM_SMITHING_TEMPLATE),
+    WAYFINDER("wayfinder", () -> Items.WAYFINDER_ARMOR_TRIM_SMITHING_TEMPLATE),
+    SHAPER("shaper", () -> Items.SHAPER_ARMOR_TRIM_SMITHING_TEMPLATE),
+    SILENCE("silence", () -> Items.SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE),
+    RAISER("raiser", () -> Items.RAISER_ARMOR_TRIM_SMITHING_TEMPLATE),
+    HOST("host", () -> Items.HOST_ARMOR_TRIM_SMITHING_TEMPLATE),
+    FLOW("flow", () -> Items.FLOW_ARMOR_TRIM_SMITHING_TEMPLATE),
     BOLT("bolt", () -> Items.BOLT_ARMOR_TRIM_SMITHING_TEMPLATE),
-    SILENCE("silence", () -> Items.SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE);
+    /** Any other smithing trim template, such as one from another mod: a plain outline. */
+    GENERIC("generic", () -> Items.AIR);
 
     /** Gold, the trim colour a fresh trim starts with. */
     public static final int DEFAULT_COLOR = 0xE3BC3F;
@@ -48,11 +64,19 @@ public enum NullTrimPattern {
             return NONE;
         }
         for (NullTrimPattern pattern : values()) {
-            if (pattern != NONE && stack.is(pattern.template.get())) {
+            if (pattern != NONE && pattern != GENERIC && stack.is(pattern.template.get())) {
                 return pattern;
             }
         }
-        return NONE;
+        return isOtherTrimTemplate(stack) ? GENERIC : NONE;
+    }
+
+    /**
+     * A trim template this enum has no art for, usually from another mod. Minecraft has no tag for trim
+     * templates, so this takes any smithing template except the Netherite upgrade.
+     */
+    private static boolean isOtherTrimTemplate(ItemStack stack) {
+        return stack.getItem() instanceof SmithingTemplateItem && !stack.is(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE);
     }
 
     public static boolean isTemplate(ItemStack stack) {
