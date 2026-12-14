@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "deepnullreforged:keep_null_shaped",
   "category": "misc",
   "pattern": [
     "ONO",
