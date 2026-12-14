@@ -283,4 +283,87 @@ public final class AutomationTransferGameTests {
             helper.succeed();
         });
     }
+
+    public static void dock_side_modes_gate_what_each_side_lets_through(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 20));
+        dock.setSideMode(net.minecraft.core.Direction.NORTH, dev.deepdaddyttv.deepnullreforged.block.DockSideMode.DISABLED);
+        dock.setSideMode(net.minecraft.core.Direction.EAST, dev.deepdaddyttv.deepnullreforged.block.DockSideMode.PUSH);
+        dock.setSideMode(net.minecraft.core.Direction.WEST, dev.deepdaddyttv.deepnullreforged.block.DockSideMode.PUSH_PULL);
+        BlockPos pos = helper.absolutePos(DOCK);
+        var level = helper.getLevel();
+        helper.assertTrue(level.getCapability(Capabilities.Item.BLOCK, pos, net.minecraft.core.Direction.NORTH) == null, "A Disabled side exposes nothing");
+        ResourceHandler<ItemResource> push = level.getCapability(Capabilities.Item.BLOCK, pos, net.minecraft.core.Direction.EAST);
+        ResourceHandler<ItemResource> pull = level.getCapability(Capabilities.Item.BLOCK, pos, net.minecraft.core.Direction.SOUTH);
+        ResourceHandler<ItemResource> both = level.getCapability(Capabilities.Item.BLOCK, pos, net.minecraft.core.Direction.WEST);
+        try (var tx = Transaction.openRoot()) {
+            helper.assertValueEqual(push.extract(ItemResource.of(Items.COBBLESTONE), 64, tx), 0, "Nothing can be taken through a Push side");
+            helper.assertValueEqual(push.insert(ItemResource.of(Items.COBBLESTONE), 5, tx), 5, "A Push side still accepts items put in");
+            helper.assertValueEqual(pull.extract(ItemResource.of(Items.COBBLESTONE), 4, tx), 4, "A Pull side lets items be taken");
+            helper.assertValueEqual(both.extract(ItemResource.of(Items.COBBLESTONE), 4, tx), 4, "A Push/Pull side lets items be taken");
+        }
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 20, "The test transaction changed nothing");
+        dock.setSideMode(net.minecraft.core.Direction.NORTH, dev.deepdaddyttv.deepnullreforged.block.DockSideMode.PULL);
+        helper.assertTrue(level.getCapability(Capabilities.Item.BLOCK, pos, net.minecraft.core.Direction.NORTH) != null, "Turning a side back on exposes it again");
+        helper.assertTrue(dock.isAutoExportEnabled(), "A dock with a pushing side counts as exporting");
+        helper.succeed();
+    }
+
+    public static void dock_takes_energy_in_only_through_pull_sides(GameTestHelper helper) {
+        ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.DIAMOND);
+        var dock = dock(helper, nullStack);
+        dock.createInventory().getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENERGY.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENERGY));
+        dock.markStoredDeepNullChanged();
+        dock.setSideMode(net.minecraft.core.Direction.EAST, dev.deepdaddyttv.deepnullreforged.block.DockSideMode.PUSH);
+        dock.setSideMode(net.minecraft.core.Direction.WEST, dev.deepdaddyttv.deepnullreforged.block.DockSideMode.DISABLED);
+        BlockPos pos = helper.absolutePos(DOCK);
+        var level = helper.getLevel();
+        var push = level.getCapability(Capabilities.Energy.BLOCK, pos, net.minecraft.core.Direction.EAST);
+        var pull = level.getCapability(Capabilities.Energy.BLOCK, pos, net.minecraft.core.Direction.SOUTH);
+        helper.assertTrue(push != null && pull != null, "Energy is exposed on Push and Pull sides");
+        helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, pos, net.minecraft.core.Direction.WEST) == null, "No energy through a Disabled side");
+        try (var tx = Transaction.openRoot()) {
+            helper.assertValueEqual(push.insert(1000, tx), 0, "A Push side takes no energy in, so a battery can't bounce it back");
+            helper.assertTrue(pull.insert(1000, tx) > 0, "A Pull side takes energy in");
+        }
+        helper.succeed();
+    }
+
+    public static void dock_pushes_items_only_out_of_push_sides(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        helper.setBlock(DOCK.east(), Blocks.CHEST);
+        helper.setBlock(DOCK.west(), Blocks.CHEST);
+        var east = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(DOCK.east()));
+        var west = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(DOCK.west()));
+        dock.setSideMode(net.minecraft.core.Direction.EAST, dev.deepdaddyttv.deepnullreforged.block.DockSideMode.PUSH);
+        helper.runAfterDelay(DeepNullDockBlockEntity.ITEM_PUSH_INTERVAL * 3, () -> {
+            helper.assertValueEqual(count(east, Items.COBBLESTONE), 39, "The Push side gets everything above Keep 1");
+            helper.assertTrue(west.isEmpty(), "A Pull side gets nothing pushed into it");
+            helper.succeed();
+        });
+    }
+
+    public static void docks_saved_with_auto_export_load_with_every_side_push_pull(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        var registries = helper.getLevel().registryAccess();
+        net.minecraft.nbt.CompoundTag old = new net.minecraft.nbt.CompoundTag();
+        old.putBoolean("AutoExport", true);
+        dock.loadCustomOnly(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, old));
+        for (var side : net.minecraft.core.Direction.values()) {
+            helper.assertValueEqual(dock.getSideMode(side), dev.deepdaddyttv.deepnullreforged.block.DockSideMode.PUSH_PULL, "Auto-Export on becomes Push/Pull on " + side);
+        }
+        old.putBoolean("AutoExport", false);
+        dock.loadCustomOnly(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, old));
+        for (var side : net.minecraft.core.Direction.values()) {
+            helper.assertValueEqual(dock.getSideMode(side), dev.deepdaddyttv.deepnullreforged.block.DockSideMode.PULL, "Auto-Export off becomes Pull on " + side);
+        }
+        dock.setSideMode(net.minecraft.core.Direction.UP, dev.deepdaddyttv.deepnullreforged.block.DockSideMode.DISABLED);
+        net.minecraft.nbt.CompoundTag saved = dock.saveCustomOnly(registries);
+        dock.setAllSideModes(dev.deepdaddyttv.deepnullreforged.block.DockSideMode.PUSH);
+        dock.loadCustomOnly(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, saved));
+        helper.assertValueEqual(dock.getSideMode(net.minecraft.core.Direction.UP), dev.deepdaddyttv.deepnullreforged.block.DockSideMode.DISABLED, "Side modes survive a save");
+        helper.assertValueEqual(dock.getSideMode(net.minecraft.core.Direction.DOWN), dev.deepdaddyttv.deepnullreforged.block.DockSideMode.PULL, "Other sides survive a save");
+        helper.succeed();
+    }
 }
