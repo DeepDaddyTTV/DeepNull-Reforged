@@ -560,9 +560,16 @@ public class NullWorkbenchBlockEntity extends TileEntity implements ITickableTil
             }
         }
         if (source.isEmpty()) return null;
-        DeepNullItemHandler contents = ((DeepNullItem) source.getItem()).createHandler(source.copy());
-        for (int slot = 0; slot < contents.getSlots(); slot++) {
-            if (!contents.getStackInSlot(slot).isEmpty()) return null;
+        if (EnderLink.isOnChannel(source)) {
+            // A Null on an Ender channel shows the channel's items, but they stay on the channel: its card comes back
+            // still linked, so only the Null's own storage has to be empty.
+            CompoundNBT own = source.getTagElement(EnderLink.ownStorageTag(source));
+            if (own != null && !EnderLink.isStorageEmpty(own)) return null;
+        } else {
+            DeepNullItemHandler contents = ((DeepNullItem) source.getItem()).createHandler(source.copy());
+            for (int slot = 0; slot < contents.getSlots(); slot++) {
+                if (!contents.getStackInSlot(slot).isEmpty()) return null;
+            }
         }
         ItemStack result = recipe.result().copy();
         DeepNullTier tier = ((DampNullItem) result.getItem()).getTier();

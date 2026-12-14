@@ -2039,7 +2039,10 @@ public final class OpenIssueRegressions implements IDataProvider {
             when(player.isShiftKeyDown()).thenReturn(true);
             DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
             when(level.getBlockEntity(BlockPos.ZERO)).thenReturn(dock);
-            require(dock.insertNull(new ItemStack(ModContent.DEEP_NULLS[2].get())), "dock refused the Null");
+            // The docked Null holds items, so the channel does too, as in game.
+            ItemStack docked = new ItemStack(ModContent.DEEP_NULLS[2].get());
+            ((DeepNullItem) docked.getItem()).createHandler(docked).insertItem(0, new ItemStack(Items.COBBLESTONE, 12), false);
+            require(dock.insertNull(docked), "dock refused the Null");
             ItemStack card = enderCard();
             require(card.getItem().useOn(dockClick(player, level, card)).consumesAction(), "the card did not link");
             UUID channel = EnderUpgradeItem.getChannel(card);
@@ -2076,6 +2079,16 @@ public final class OpenIssueRegressions implements IDataProvider {
                 if (DeepNullUpgrades.typeOf(stack) == DeepNullUpgradeType.FILTER) filterBack = true;
             }
             require(cardBack && filterBack && handedBack.size() == 2, "expected the card on its channel and the Filter back, got " + handedBack);
+            EnderChannels.Channel stored = EnderChannels.get().channel(channel);
+            require(stored != null && EnderLink.readItems(stored.storage().getList("Items", 10), 27).get(0).getCount() == 12,
+                    "the channel lost its items when the Null became a DampNull");
+            // A Null with items of its own is still refused.
+            ItemStack holding = new ItemStack(ModContent.DEEP_NULLS[2].get());
+            ((DeepNullItem) holding.getItem()).createHandler(holding).insertItem(0, new ItemStack(Items.DIRT, 3), false);
+            items.setStackInSlot(0, holding);
+            items.setStackInSlot(1, new ItemStack(ModContent.UPGRADES.get("fluid_upgrade").get()));
+            tick(bench, 80);
+            require(items.getStackInSlot(4).isEmpty(), "made a DampNull from a Null that holds items");
         } finally {
             EnderChannels.useForTests(null);
         }
