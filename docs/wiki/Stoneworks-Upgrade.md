@@ -24,4 +24,4 @@ Stoneworks keeps processed stone materials stocked by converting stored cobblest
 
 ## Crafting
 
-See JEI or GuideME for the current recipe.
+Recipe viewers such as JEI show this recipe in game too.

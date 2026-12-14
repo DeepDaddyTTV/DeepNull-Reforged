@@ -17,4 +17,4 @@ Preset modes now include a `Connections` option for common cables, pipes, ducts,
 
 ## Crafting
 
-See JEI or GuideME for the current recipe.
+Recipe viewers such as JEI show this recipe in game too.

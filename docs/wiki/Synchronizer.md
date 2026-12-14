@@ -25,14 +25,4 @@ It does **not** copy stored items, fluids, chemicals, or energy.
 
 ## Crafting
 
-Pattern:
-
-```text
- G
- F
- U
-```
-
-- `G`: gold ingot
-- `F`: any Null frame
-- `U`: Upgrade Core
+Recipe viewers such as JEI show this recipe in game too.

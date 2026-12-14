@@ -139,3 +139,24 @@
   });
   apply();
 })();
+
+// Crafting grids: tier tabs, and tag slots that cycle through their options like a recipe viewer.
+(() => {
+  document.querySelectorAll(".craft-tiers").forEach(box => {
+    const tabs = box.querySelectorAll("[data-tier-tab]");
+    tabs.forEach(t => t.addEventListener("click", () => {
+      tabs.forEach(o => o.setAttribute("aria-selected", o === t));
+      box.querySelectorAll("[data-tier-pane]").forEach(p => { p.hidden = p.dataset.tierPane !== t.dataset.tierTab; });
+    }));
+  });
+  const cyc = document.querySelectorAll(".slot[data-cycle]");
+  if (!cyc.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let i = 0;
+  setInterval(() => {
+    i++;
+    cyc.forEach(s => {
+      const imgs = s.querySelectorAll("img");
+      imgs.forEach((im, k) => { im.hidden = k !== i % imgs.length; });
+    });
+  }, 1200);
+})();

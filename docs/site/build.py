@@ -1,7 +1,7 @@
 """Builds the DeepNull Reforged documentation site from docs/wiki.
 
 Usage: python docs/site/build.py [output-dir]   (default: _site)
-Needs: markdown, pillow
+Needs: markdown, pillow. Downloads the Minecraft client jar once for vanilla item textures (cached in ~/.cache/deepnull-site, or DN_MC_CACHE).
 """
 import html
 import json
@@ -13,6 +13,9 @@ from pathlib import Path
 
 import markdown
 from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from recipes import Grids  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 WIKI = ROOT / "docs" / "wiki"
@@ -233,6 +236,7 @@ def main():
     titles = {slug: title for title, slug, _ in nav}
     pages = sorted(x.stem for x in WIKI.glob("*.md") if not x.stem.startswith("_"))
     icons = {slug: icon_file(spec) for slug, spec in ICONS.items()}
+    grids = Grids(ROOT, OUT, mc)
     index = []
 
     for slug in pages:
@@ -258,6 +262,11 @@ def main():
         body, toc = render_md(src)
         body = rewrite_links(body, rel)
         body = edition_notes(body)
+        crafts = grids.html_for(slug, rel)
+        if crafts:
+            body, n = re.subn(r'(<h2 id="crafting">.*?</h2>)', lambda m: m.group(1) + crafts, body, count=1, flags=re.S)
+            if not n:
+                body += '<h2 id="crafting">Crafting</h2>' + crafts
         body = body.replace("<table>", '<div class="tbl"><table>').replace("</table>", "</table></div>")
         for name, _, colour in TIER_INFO:
             body = body.replace(f"<td>{name}</td>", f'<td data-tier style="--tc:{colour}">{name}</td>')

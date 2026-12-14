@@ -20,14 +20,4 @@ The Null Workbench is the dedicated block for special Null crafting, Synchronize
 
 ## Crafting
 
-Pattern:
-
-```text
- F
-PPP
-I I
-```
-
-- `F`: any Null frame
-- `P`: any wooden planks
-- `I`: iron block
+Recipe viewers such as JEI show this recipe in game too.

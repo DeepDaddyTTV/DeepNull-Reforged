@@ -25,4 +25,9 @@ Adds Mekanism chemical support to DampNulls when Mekanism is installed.
 
 ## Crafting
 
-See JEI or GuideME for the current recipe.
+Recipe viewers such as JEI show this recipe in game too.
+
+The recipe only exists when Mekanism is installed.
+
+> [!edition fabric]
+> Mekanism isn't on Fabric, so this upgrade can't be crafted there.

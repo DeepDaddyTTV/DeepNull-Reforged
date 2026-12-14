@@ -22,4 +22,4 @@ Deep Energy is the stronger FE storage option for DeepNulls.
 
 ## Crafting
 
-See JEI or GuideME for the current recipe.
+Recipe viewers such as JEI show this recipe in game too.

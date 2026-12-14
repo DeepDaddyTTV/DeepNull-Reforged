@@ -55,7 +55,7 @@ All DampNull tiers support:
 
 DampNulls can be crafted directly, upgraded from the previous DampNull tier, or converted inside the Null Workbench from a same-tier DeepNull plus a Bucket Upgrade.
 
-See JEI or GuideME for the exact tier recipes.
+Pick a tier to see the new DampNull and the upgrade from the tier before. Recipe viewers such as JEI show these in game too.
 
 ## Related Pages
 
