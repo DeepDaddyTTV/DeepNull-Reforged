@@ -207,6 +207,23 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
 
         super.extractContents(graphics, mouseX, mouseY, partialTick);
 
+        // Chips first: an open side popup draws over a Left rail and takes its clicks (as on the item screen).
+        graphics.nextStratum();
+        shortcutAnimations.render(graphics, font);
+        shortcutController.render(
+                graphics,
+                font,
+                mouseX,
+                mouseY,
+                leftPos,
+                topPos,
+                imageWidth,
+                imageHeight,
+                SHORTCUT_ACTIONS,
+                getInfoPanelArea(),
+                this::hasPendingAction
+        );
+
         if (infoPanelOpen) {
             graphics.nextStratum();
             renderInfoPanel(graphics);
@@ -236,21 +253,6 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
                 graphics.setTooltipForNextFrame(font, font.split(accessTip, 180), mouseX, mouseY);
             }
         }
-        graphics.nextStratum();
-        shortcutAnimations.render(graphics, font);
-        shortcutController.render(
-                graphics,
-                font,
-                mouseX,
-                mouseY,
-                leftPos,
-                topPos,
-                imageWidth,
-                imageHeight,
-                SHORTCUT_ACTIONS,
-                getInfoPanelArea(),
-                this::hasPendingAction
-        );
         if (clearConfirm.isOpen()) {
             graphics.nextStratum();
             clearConfirm.layout(font, leftPos, topPos, imageWidth, imageHeight);
@@ -309,7 +311,9 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             }
             return true;
         }
-        NullShortcutController.Action chip = shortcutController.handleClick(event.x(), event.y(), event.button(), SHORTCUT_ACTIONS);
+        Rect2i popup = getInfoPanelArea();
+        NullShortcutController.Action chip = popup != null && isWithin(event.x(), event.y(), popup.getX(), popup.getY(), popup.getWidth(), popup.getHeight())
+                ? null : shortcutController.handleClick(event.x(), event.y(), event.button(), SHORTCUT_ACTIONS);
         if (chip != null) {
             if (shortcutController.isArmed(chip)) {
                 cancelPendingExcept(chip);
