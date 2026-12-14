@@ -95,10 +95,24 @@ public final class ThemedParts {
     public static void button(GuiGraphicsExtractor graphics, NullTheme theme, net.minecraft.client.gui.Font font,
                               int x, int y, int width, int height, String label, boolean hovered, boolean active) {
         theme.button(graphics, x, y, width, height, hovered, active);
-        String text = font.width(label) > width - 6 ? font.plainSubstrByWidth(label, width - 6) : label;
         dev.deepdaddyttv.deepnullreforged.UiTheme t = theme.theme();
         boolean shadow = t != dev.deepdaddyttv.deepnullreforged.UiTheme.MODERN && t != dev.deepdaddyttv.deepnullreforged.UiTheme.REIMAGINED;
-        graphics.text(font, text, x + (width - font.width(text) + 1) / 2, y + (height - (theme.isLegacy() ? 8 : 7)) / 2, theme.buttonTextColor(active), shadow);
+        int textY = y + (height - (theme.isLegacy() ? 8 : 7)) / 2;
+        int room = width - 6;
+        int full = font.width(label);
+        if (full <= room) {
+            graphics.text(font, label, x + (width - full + 1) / 2, textY, theme.buttonTextColor(active), shadow);
+            return;
+        }
+        // Too long: shrink the label (down to 60%) before cutting it, so long names such as tags stay readable.
+        float scale = Math.max(0.6F, (float) room / full);
+        String text = full * scale > room ? font.plainSubstrByWidth(label, (int) (room / scale)) : label;
+        float drawnWidth = font.width(text) * scale;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x + (width - drawnWidth) / 2F, textY + font.lineHeight * (1F - scale) / 2F);
+        graphics.pose().scale(scale, scale);
+        graphics.text(font, text, 0, 0, theme.buttonTextColor(active), shadow);
+        graphics.pose().popMatrix();
     }
 
     /** Close box size: Legacy's box has a rim and a right/bottom shadow, so it is one pixel bigger to centre the X. */
