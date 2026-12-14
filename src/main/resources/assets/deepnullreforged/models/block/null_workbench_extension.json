@@ -8,6 +8,7 @@
   "core": "deepnullreforged:block/null_controller/core",
   "glass": "deepnullreforged:block/null_workbench/glass_creative",
   "pane": "deepnullreforged:item/deepnull/glass_diamond",
+  "nullframe": "deepnullreforged:item/deepnull/frame",
   "particle": "deepnullreforged:block/null_workbench/frame"
  },
  "elements": [
@@ -1071,326 +1072,326 @@
    }
   },
   {
-   "name": "Tray-N",
+   "name": "Panel-N",
    "from": [
     6.5,
     13.75,
-    4.5
+    2.5
    ],
    "to": [
-    13.5,
     14.5,
-    5.5
+    14.5,
+    4.0
    ],
    "faces": {
     "north": {
      "uv": [
-      2.5,
+      1.5,
       1.5,
       9.5,
       2.25
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
     },
     "south": {
      "uv": [
       6.5,
       1.5,
-      13.5,
+      14.5,
       2.25
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
     },
     "east": {
      "uv": [
-      10.5,
+      12.0,
       1.5,
-      11.5,
+      13.5,
       2.25
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
     },
     "west": {
-     "uv": [
-      4.5,
-      1.5,
-      5.5,
-      2.25
-     ],
-     "texture": "#black"
-    },
-    "up": {
-     "uv": [
-      6.5,
-      4.5,
-      13.5,
-      5.5
-     ],
-     "texture": "#black"
-    },
-    "down": {
-     "uv": [
-      6.5,
-      10.5,
-      13.5,
-      11.5
-     ],
-     "texture": "#black"
-    }
-   }
-  },
-  {
-   "name": "Tray-S",
-   "from": [
-    6.5,
-    13.75,
-    10.5
-   ],
-   "to": [
-    13.5,
-    14.5,
-    11.5
-   ],
-   "faces": {
-    "north": {
      "uv": [
       2.5,
       1.5,
-      9.5,
+      4.0,
       2.25
      ],
-     "texture": "#black"
-    },
-    "south": {
-     "uv": [
-      6.5,
-      1.5,
-      13.5,
-      2.25
-     ],
-     "texture": "#black"
-    },
-    "east": {
-     "uv": [
-      4.5,
-      1.5,
-      5.5,
-      2.25
-     ],
-     "texture": "#black"
-    },
-    "west": {
-     "uv": [
-      10.5,
-      1.5,
-      11.5,
-      2.25
-     ],
-     "texture": "#black"
+     "texture": "#nullframe"
     },
     "up": {
      "uv": [
-      6.5,
-      10.5,
-      13.5,
-      11.5
+      0.0,
+      0.0,
+      16.0,
+      3.0
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
     },
     "down": {
      "uv": [
       6.5,
-      4.5,
-      13.5,
-      5.5
+      12.0,
+      14.5,
+      13.5
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
     }
    }
   },
   {
-   "name": "Tray-W",
+   "name": "Panel-S",
    "from": [
     6.5,
     13.75,
-    5.5
+    9.0
    ],
    "to": [
-    7.5,
+    14.5,
     14.5,
     10.5
    ],
    "faces": {
     "north": {
      "uv": [
-      8.5,
+      1.5,
       1.5,
       9.5,
       2.25
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
     },
     "south": {
      "uv": [
       6.5,
       1.5,
-      7.5,
+      14.5,
       2.25
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
     },
     "east": {
      "uv": [
       5.5,
       1.5,
-      10.5,
+      7.0,
       2.25
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
     },
     "west": {
      "uv": [
-      5.5,
+      9.0,
       1.5,
       10.5,
       2.25
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
     },
     "up": {
      "uv": [
-      6.5,
-      5.5,
-      7.5,
-      10.5
+      0.0,
+      13.0,
+      16.0,
+      16.0
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
     },
     "down": {
      "uv": [
       6.5,
       5.5,
-      7.5,
-      10.5
+      14.5,
+      7.0
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
     }
    }
   },
   {
-   "name": "Tray-E",
+   "name": "Panel-W",
    "from": [
-    12.5,
+    6.5,
     13.75,
-    5.5
+    4.0
    ],
    "to": [
-    13.5,
+    8.0,
     14.5,
-    10.5
+    9.0
    ],
    "faces": {
     "north": {
      "uv": [
-      2.5,
+      8.0,
       1.5,
-      3.5,
+      9.5,
       2.25
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
     },
     "south": {
      "uv": [
-      12.5,
+      6.5,
       1.5,
-      13.5,
+      8.0,
       2.25
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
     },
     "east": {
      "uv": [
-      5.5,
+      7.0,
       1.5,
-      10.5,
+      12.0,
       2.25
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
     },
     "west": {
      "uv": [
-      5.5,
+      4.0,
       1.5,
-      10.5,
+      9.0,
       2.25
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
     },
     "up": {
      "uv": [
-      12.5,
-      5.5,
-      13.5,
-      10.5
+      0.0,
+      3.0,
+      3.0,
+      13.0
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
     },
     "down": {
      "uv": [
-      12.5,
-      5.5,
-      13.5,
-      10.5
+      6.5,
+      7.0,
+      8.0,
+      12.0
      ],
-     "texture": "#black"
+     "texture": "#nullframe"
+    }
+   }
+  },
+  {
+   "name": "Panel-E",
+   "from": [
+    13.0,
+    13.75,
+    4.0
+   ],
+   "to": [
+    14.5,
+    14.5,
+    9.0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      1.5,
+      1.5,
+      3.0,
+      2.25
+     ],
+     "texture": "#nullframe"
+    },
+    "south": {
+     "uv": [
+      13.0,
+      1.5,
+      14.5,
+      2.25
+     ],
+     "texture": "#nullframe"
+    },
+    "east": {
+     "uv": [
+      7.0,
+      1.5,
+      12.0,
+      2.25
+     ],
+     "texture": "#nullframe"
+    },
+    "west": {
+     "uv": [
+      4.0,
+      1.5,
+      9.0,
+      2.25
+     ],
+     "texture": "#nullframe"
+    },
+    "up": {
+     "uv": [
+      13.0,
+      3.0,
+      16.0,
+      13.0
+     ],
+     "texture": "#nullframe"
+    },
+    "down": {
+     "uv": [
+      13.0,
+      7.0,
+      14.5,
+      12.0
+     ],
+     "texture": "#nullframe"
     }
    }
   },
   {
    "name": "Pane",
    "from": [
-    7.5,
+    8.0,
     13.75,
-    5.5
+    4.0
    ],
    "to": [
-    12.5,
+    13.0,
     14.25,
-    10.5
+    9.0
    ],
    "faces": {
     "north": {
      "uv": [
-      3.5,
+      3.0,
       1.75,
-      8.5,
+      8.0,
       2.25
      ],
      "texture": "#pane"
     },
     "south": {
      "uv": [
-      7.5,
+      8.0,
       1.75,
-      12.5,
+      13.0,
       2.25
      ],
      "texture": "#pane"
     },
     "east": {
      "uv": [
-      5.5,
+      7.0,
       1.75,
-      10.5,
+      12.0,
       2.25
      ],
      "texture": "#pane"
     },
     "west": {
      "uv": [
-      5.5,
+      4.0,
       1.75,
-      10.5,
+      9.0,
       2.25
      ],
      "texture": "#pane"
