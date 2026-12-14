@@ -1389,7 +1389,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         Component componentsLabel = Component.translatable("dn.fuzzy.components",
                 Component.translatable(ignore ? "dn.fuzzy.components.ignore" : "dn.fuzzy.components.exact"));
         fuzzyButton(graphics, mouseX, mouseY, textX, panelY + FUZZY_COMPONENTS_Y, FUZZY_TEXT_WIDTH, componentsLabel.getString());
-        drawWrapped(graphics, Component.translatable(ignore ? "dn.fuzzy.components.help.ignore" : "dn.fuzzy.components.help.exact"),
+        boolean tagged = !inventory.getFuzzyTag(fuzzySlot).isEmpty();
+        drawWrapped(graphics, Component.translatable((ignore ? "dn.fuzzy.components.help.ignore" : "dn.fuzzy.components.help.exact") + (tagged ? "_tag" : "")),
                 textX, panelY + FUZZY_COMPONENTS_Y + 17, theme.text(0xFFC9D0DB));
 
         String tag = inventory.getFuzzyTag(fuzzySlot);

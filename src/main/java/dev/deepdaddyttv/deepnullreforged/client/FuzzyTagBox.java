@@ -259,7 +259,7 @@ final class FuzzyTagBox {
                 set("");
             } else if (highlight >= 0 && highlight < suggestions.size()) {
                 set(suggestions.get(highlight));
-            } else if (net.minecraft.resources.Identifier.tryParse(typed) != null) {
+            } else if (isKnownTag(typed)) {
                 set(typed);
             }
             return true;
@@ -271,6 +271,14 @@ final class FuzzyTagBox {
         }
         box.keyPressed(event);
         return true;
+    }
+
+    /** Only a tag the game knows can be set by typing it out; a typo or stray keys set nothing. */
+    private static boolean isKnownTag(String typed) {
+        var id = net.minecraft.resources.Identifier.tryParse(typed);
+        var level = Minecraft.getInstance().level;
+        return id != null && level != null && level.registryAccess().lookupOrThrow(Registries.ITEM)
+                .get(net.minecraft.tags.TagKey.create(Registries.ITEM, id)).isPresent();
     }
 
     boolean charTyped(CharacterEvent event) {

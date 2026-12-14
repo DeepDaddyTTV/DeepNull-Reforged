@@ -410,6 +410,8 @@
   "dn.fuzzy.components.ignore": "Ignore",
   "dn.fuzzy.components.help.exact": "Only this exact item goes here.",
   "dn.fuzzy.components.help.ignore": "Also takes this item with any damage or name, and voids it.",
+  "dn.fuzzy.components.help.exact_tag": "Stores this exact item; voids other items in the tag.",
+  "dn.fuzzy.components.help.ignore_tag": "Voids this item with any damage or name, and other items in the tag.",
   "dn.fuzzy.tag": "Tag: %s",
   "dn.fuzzy.tag.none": "None",
   "dn.fuzzy.tag.box": "Fuzzy tag",

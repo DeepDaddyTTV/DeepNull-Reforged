@@ -679,6 +679,8 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         graphics.pose().scale(2.0F, 2.0F);
         graphics.item(stack, 0, 0);
         graphics.pose().popMatrix();
+        // Count (and durability) at normal size in the big slot's bottom-right corner, like any slot.
+        graphics.itemDecorations(font, stack, x + 17, y + 17);
     }
 
     private void renderLargeSlotFrame(GuiGraphicsExtractor graphics, int x, int y) {
