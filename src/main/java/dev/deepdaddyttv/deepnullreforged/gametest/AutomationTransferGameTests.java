@@ -406,6 +406,7 @@ public final class AutomationTransferGameTests {
         var target = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(otherPos));
         source.setSideMode(dev.deepdaddyttv.deepnullreforged.block.DockFace.LEFT, dev.deepdaddyttv.deepnullreforged.block.DockSideMode.PULL);
         source.setSideMode(dev.deepdaddyttv.deepnullreforged.block.DockFace.BACK, dev.deepdaddyttv.deepnullreforged.block.DockSideMode.BLOCKED);
+        source.setTransferLimit(20);
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack sync = new ItemStack(dev.deepdaddyttv.deepnullreforged.registry.ModItems.SYNCHRONIZER.get());
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sync);
@@ -424,11 +425,36 @@ public final class AutomationTransferGameTests {
         helper.assertValueEqual(target.getSideMode(dev.deepdaddyttv.deepnullreforged.block.DockFace.LEFT), dev.deepdaddyttv.deepnullreforged.block.DockSideMode.PULL, "Right-click pastes Left");
         helper.assertValueEqual(target.getSideMode(dev.deepdaddyttv.deepnullreforged.block.DockFace.BACK), dev.deepdaddyttv.deepnullreforged.block.DockSideMode.BLOCKED, "Right-click pastes Back");
         helper.assertValueEqual(target.getSideMode(dev.deepdaddyttv.deepnullreforged.block.DockFace.FRONT), dev.deepdaddyttv.deepnullreforged.block.DockSideMode.NEUTRAL, "Right-click pastes Front");
+        helper.assertValueEqual(target.getTransferLimit(), 20, "Right-click pastes the transfer limit");
         player.setShiftKeyDown(true);
         held.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
         player.setShiftKeyDown(false);
         helper.assertFalse(dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem.hasDockSides(player.getMainHandItem()), "Crouch right-click in the air clears it");
         helper.assertFalse(player.getMainHandItem().hasFoil(), "A cleared Synchronizer stops glowing");
+        helper.succeed();
+    }
+
+    public static void dock_transfer_limit_caps_each_face_per_tick(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        helper.setBlock(DOCK.east(), Blocks.CHEST);
+        var east = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(DOCK.east()));
+        dock.setTransferLimit(5);
+        dock.setSideMode(net.minecraft.core.Direction.EAST, dev.deepdaddyttv.deepnullreforged.block.DockSideMode.PUSH);
+        helper.assertValueEqual(dock.pushItems(helper.getLevel(), helper.absolutePos(DOCK)), 5, "One move sends the limit, not more");
+        helper.assertValueEqual(count(east, Items.COBBLESTONE) <= 10, true, "At most two moves have run");
+        dock.setTransferLimit(0);
+        helper.assertValueEqual(dock.getTransferLimit(), 1, "The limit stops at 1");
+        dock.setTransferLimit(100);
+        helper.assertValueEqual(dock.getTransferLimit(), 64, "The limit stops at 64");
+        helper.assertValueEqual(DeepNullDockBlockEntity.fluidLimitFor(64), 1000, "64 items match 1,000 mB");
+        helper.assertValueEqual(DeepNullDockBlockEntity.fluidLimitFor(1), 16, "1 item matches 16 mB");
+        dock.setTransferLimit(12);
+        var registries = helper.getLevel().registryAccess();
+        var saved = dock.saveCustomOnly(registries);
+        dock.setTransferLimit(64);
+        dock.loadCustomOnly(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, saved));
+        helper.assertValueEqual(dock.getTransferLimit(), 12, "The limit survives a save");
         helper.succeed();
     }
 }

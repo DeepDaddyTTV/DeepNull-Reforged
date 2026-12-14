@@ -265,6 +265,8 @@
   "dn.dock_side.pasted": "Dock Sides pasted",
   "dn.dock_side.title": "Dock Sides",
   "dn.dock_side.help": "Click a side to change it",
+  "dn.dock_side.rate": "Per tick",
+  "dn.dock_side.rate.tooltip": "Each Push or Pull face moves up to %s items and %s mB of fluid a tick. Type 1 to 64, or use - and + (Shift: 8 at a time).",
   "dn.dock_side.tab": "Dock Sides",
   "dn.dock_side.nothing": "Nothing touching",
   "dn.dock_side.face.front": "Front",

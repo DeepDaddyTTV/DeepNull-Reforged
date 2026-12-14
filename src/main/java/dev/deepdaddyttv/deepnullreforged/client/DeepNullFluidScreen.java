@@ -351,6 +351,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
                 && isWithin(event.x(), event.y(), infoButtonX(), dockSidesButtonY(), theme.railWidth(), theme.railHeight())) {
             cancelAllPendingActions();
             dockSidesOpen = !dockSidesOpen;
+            dockSidesPanel.stopEditing();
             if (dockSidesOpen) {
                 infoPanelOpen = false;
                 stonePanelOpen = false;
@@ -401,7 +402,18 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     @Override
+    public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+        if (dockSidesOpen && dockSidesPanel.charTyped(event)) {
+            return true;
+        }
+        return super.charTyped(event);
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent event) {
+        if (dockSidesOpen && dockSidesPanel.keyPressed(menu.getDockPos(), event)) {
+            return true;
+        }
         if (clearConfirm.isOpen()) {
             if (event.isConfirmation()) {
                 confirmPendingClear();
