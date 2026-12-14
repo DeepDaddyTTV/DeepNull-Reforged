@@ -48,6 +48,10 @@ On a wall dock, Top is up. On a floor or ceiling dock, Top is the direction you 
 
 A Synchronizer copies Dock Sides: crouch right-click a dock to copy its faces (the Synchronizer glows), right-click other docks to paste them, and crouch right-click the air to clear it.
 
+## Dock Access (from 4.4.0)
+
+The Dock Access tab on a docked Null's screen sets which Null Controllers can list the dock: Only me (default), My team (FTB Teams) or Everyone. It also shows the owner and the linked controller, with Unlink. See [Null Controller](Null-Controller).
+
 ## Crafting
 
 See JEI or GuideME for the current recipe.
