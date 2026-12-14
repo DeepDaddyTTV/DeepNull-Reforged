@@ -13,6 +13,9 @@ on:
       - "src/main/resources/assets/deepnullreforged/lang/en_us.json"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
+  # Picks up wiki changes on the unreleased mod versions listed in docs/site/versions.json.
+  schedule:
+    - cron: "17 6 * * *"
 
 permissions:
   contents: read
