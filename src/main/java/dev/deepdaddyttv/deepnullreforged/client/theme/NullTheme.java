@@ -316,8 +316,32 @@ public final class NullTheme {
 
     /** Draws a themed rail tab behind the panel's right edge, then its glyph. Call before drawing the panel. */
     public void railTab(GuiGraphicsExtractor graphics, int railX, int y, RailGlyph glyph) {
+        if (leftTab) {
+            // Left column: the tab hangs out past the panel's left edge and tucks under it on its right side.
+            blit(graphics, "rail_tab", railX, y, RAIL_DRAWN_WIDTH, RAIL_HEIGHT);
+            glyph(graphics, glyph.sprite(), glyph.width(), glyph.height(), railX + 1, y, RAIL_WIDTH - 1, RAIL_HEIGHT);
+            return;
+        }
         blit(graphics, "rail_tab", railX - RAIL_TUCK, y, RAIL_DRAWN_WIDTH, RAIL_HEIGHT);
         glyph(graphics, glyph.sprite(), glyph.width(), glyph.height(), railX, y, RAIL_WIDTH - 1, RAIL_HEIGHT);
+    }
+
+    private static boolean leftTab;
+
+    /** While set, rail tabs are drawn for the left overflow column (Legacy tab art mirrored). Render thread only. */
+    public static void setLeftTab(boolean left) {
+        leftTab = left;
+    }
+
+    /** Draws a Legacy rail tab texture, mirrored for the left overflow column. */
+    public static void legacyTab(GuiGraphicsExtractor graphics, net.minecraft.resources.Identifier texture, int x, int y, float u, float v,
+                                 int width, int height, int textureWidth, int textureHeight) {
+        if (leftTab) {
+            graphics.blit(texture, x, y, x + width, y + height, (u + width) / textureWidth, u / textureWidth,
+                    v / textureHeight, (v + height) / textureHeight);
+        } else {
+            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, u, v, width, height, textureWidth, textureHeight);
+        }
     }
 
     /** Glyph sprite sizes, as cut from the legacy buttons. */

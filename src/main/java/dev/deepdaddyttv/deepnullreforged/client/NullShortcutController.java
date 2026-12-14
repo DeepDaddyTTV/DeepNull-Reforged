@@ -49,6 +49,8 @@ final class NullShortcutController {
     private boolean clickConsumed;
 
     private final int rightTabClearance;
+    /** Width of a side tab column on the panel's left (tabs that overflow a short screen), kept clear by Left chips. */
+    private int leftTabClearance;
 
     NullShortcutController(int rightTabClearance) {
         this.rightTabClearance = rightTabClearance;
@@ -166,6 +168,10 @@ final class NullShortcutController {
     private dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier chipTier = dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.GOLD;
 
     /** The theme the chips are drawn in: themed buttons, or for Legacy, slot-style boxes in the tier's colours. */
+    void setLeftTabClearance(int clearance) {
+        leftTabClearance = Math.max(0, clearance);
+    }
+
     void setTheme(dev.deepdaddyttv.deepnullreforged.client.theme.NullTheme theme, dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier tier) {
         this.chipTheme = theme;
         this.chipTier = tier;
@@ -279,11 +285,11 @@ final class NullShortcutController {
 
     private void layout(int left, int top, int screenWidth, int screenHeight, List<Action> actions) {
         for (int i = 0; i < actions.size(); i++) {
-            bounds.put(actions.get(i), chipBounds(displayedAnchor, left, top, screenWidth, screenHeight, actions.size(), i, rightTabClearance));
+            bounds.put(actions.get(i), chipBounds(displayedAnchor, left, top, screenWidth, screenHeight, actions.size(), i, rightTabClearance, leftTabClearance));
         }
     }
 
-    private static Bounds chipBounds(Anchor anchor, int left, int top, int screenWidth, int screenHeight, int count, int index, int rightTabClearance) {
+    private static Bounds chipBounds(Anchor anchor, int left, int top, int screenWidth, int screenHeight, int count, int index, int rightTabClearance, int leftTabClearance) {
         boolean header = anchor == Anchor.TOP && usesHeaderRail(top);
         int titleWidth = header ? headerTitleWidth(screenWidth) + HEADER_TITLE_GAP : 0;
         int available = screenWidth - titleWidth;
@@ -294,7 +300,7 @@ final class NullShortcutController {
         int h = header ? CHIP_HEIGHT : chipHeight;
         int totalHeight = count * h + (count - 1) * CHIP_GAP;
         int x = switch (anchor) {
-            case LEFT -> left - CHIP_WIDTH - EDGE_GAP;
+            case LEFT -> left - CHIP_WIDTH - EDGE_GAP - leftTabClearance;
             case TOP -> wide
                     // Legacy chips sit centred over the panel itself, even when the row is wider than the panel.
                     ? Math.max(0, left + (screenWidth - totalWidth) / 2)
@@ -379,12 +385,16 @@ final class NullShortcutController {
     }
 
     Rect2i railArea(int left, int top, int width, int height, List<Action> actions, @Nullable Rect2i panel) {
-        return railArea(visibleAnchor(anchor, left, top, width, height, actions, panel), left, top, width, height, actions.size(), rightTabClearance);
+        return railArea(visibleAnchor(anchor, left, top, width, height, actions, panel), left, top, width, height, actions.size(), rightTabClearance, leftTabClearance);
     }
 
     static Rect2i railArea(Anchor anchor, int left, int top, int width, int height, int count, int rightTabClearance) {
-        Bounds first = chipBounds(anchor, left, top, width, height, count, 0, rightTabClearance);
-        Bounds last = anchorButton(anchor, chipBounds(anchor, left, top, width, height, count, count - 1, rightTabClearance));
+        return railArea(anchor, left, top, width, height, count, rightTabClearance, 0);
+    }
+
+    static Rect2i railArea(Anchor anchor, int left, int top, int width, int height, int count, int rightTabClearance, int leftTabClearance) {
+        Bounds first = chipBounds(anchor, left, top, width, height, count, 0, rightTabClearance, leftTabClearance);
+        Bounds last = anchorButton(anchor, chipBounds(anchor, left, top, width, height, count, count - 1, rightTabClearance, leftTabClearance));
         return new Rect2i(first.x(), first.y(), last.x() + last.width() - first.x(),
                 last.y() + last.height() - first.y());
     }
