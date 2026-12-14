@@ -1555,8 +1555,9 @@ public final class DeepNullRegressionGameTests {
         DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(pos);
         var state = helper.getLevel().getBlockState(pos);
         var empty = state.getShape(helper.getLevel(), pos);
-        helper.assertValueEqual(empty.max(Direction.Axis.Y), 3.0D / 16.0D, "An empty dock is 3 px tall");
-        helper.assertFalse(containsPixel(empty, 1, 2, 1), "No outline over the empty corner of the base plate");
+        helper.assertValueEqual(empty.max(Direction.Axis.Y), 5.5D / 16.0D, "An empty dock's corner posts are 5.5 px tall");
+        helper.assertTrue(containsPixel(empty, 1, 3, 1), "The corner posts are inside the outline");
+        helper.assertFalse(containsPixel(empty, 8, 4, 1), "No outline over the open deck between the posts");
         helper.assertTrue(containsPixel(empty, 8, 2, 8), "The cradle is inside the outline");
 
         dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));

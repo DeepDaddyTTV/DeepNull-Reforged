@@ -49,16 +49,19 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
     public static final MapCodec<NullWorkbenchBlock> CODEC = simpleCodec(NullWorkbenchBlock::new);
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final EnumProperty<NullWorkbenchPart> PART = EnumProperty.create("part", NullWorkbenchPart.class);
+    // Follow null_workbench.json / null_workbench_extension.json: a cabinet pedestal, the shelf and the worktop on each half,
+    // plus the glass pane's bezel and the emitter on the extension.
     private static final VoxelShape MAIN_NORTH_SHAPE = Shapes.or(
-            box(0.0D, 11.0D, 1.0D, 16.0D, 12.0D, 13.0D),
-            box(1.0D, 0.0D, 2.0D, 3.0D, 12.0D, 4.0D),
-            box(1.0D, 0.0D, 10.0D, 3.0D, 12.0D, 12.0D),
-            box(1.0D, 12.0D, 3.0D, 9.0D, 13.0D, 11.0D)
+            box(0.5D, 0.0D, 1.5D, 7.5D, 12.0D, 14.5D),
+            box(7.0D, 2.0D, 3.0D, 16.0D, 3.0D, 13.0D),
+            box(0.0D, 12.0D, 1.0D, 16.0D, 14.0D, 15.0D)
     );
     private static final VoxelShape EXTENSION_NORTH_SHAPE = Shapes.or(
-            box(0.0D, 11.0D, 1.0D, 16.0D, 12.0D, 13.0D),
-            box(13.0D, 0.0D, 2.0D, 15.0D, 12.0D, 4.0D),
-            box(13.0D, 0.0D, 10.0D, 15.0D, 12.0D, 12.0D)
+            box(8.5D, 0.0D, 1.5D, 15.5D, 12.0D, 14.5D),
+            box(0.0D, 2.0D, 3.0D, 9.0D, 3.0D, 13.0D),
+            box(0.0D, 12.0D, 1.0D, 16.0D, 14.0D, 15.0D),
+            box(2.0D, 14.0D, 2.0D, 14.0D, 14.5D, 14.0D),
+            box(14.1D, 14.0D, 11.6D, 14.9D, 16.0D, 12.4D)
     );
     private static final Map<Direction, VoxelShape> MAIN_SHAPES = createShapes(MAIN_NORTH_SHAPE);
     private static final Map<Direction, VoxelShape> EXTENSION_SHAPES = createShapes(EXTENSION_NORTH_SHAPE);
