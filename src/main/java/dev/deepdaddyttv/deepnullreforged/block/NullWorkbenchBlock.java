@@ -49,20 +49,68 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
     public static final MapCodec<NullWorkbenchBlock> CODEC = simpleCodec(NullWorkbenchBlock::new);
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final EnumProperty<NullWorkbenchPart> PART = EnumProperty.create("part", NullWorkbenchPart.class);
-    // Follow null_workbench.json / null_workbench_extension.json: a cabinet pedestal, the shelf and the worktop on each half,
-    // plus the small Null panel (frame round a DeepNull pane) and the emitter on the extension.
+    // Hug null_workbench.json / null_workbench_extension.json element for element (Ryan 12-14).
     private static final VoxelShape MAIN_NORTH_SHAPE = Shapes.or(
-            box(0.5D, 0.0D, 1.5D, 7.5D, 12.0D, 14.5D),
-            box(7.0D, 2.0D, 3.0D, 16.0D, 3.0D, 13.0D),
-            box(0.0D, 12.0D, 1.0D, 16.0D, 14.0D, 15.0D)
-    );
+            Shapes.empty(),
+            box(0.5D, 0.0D, 1.5D, 7.5D, 1.0D, 14.5D), // Plinth-L
+            box(1.0D, 1.0D, 2.0D, 7.0D, 11.0D, 14.0D), // Cabinet-L
+            box(2.5D, 3.0D, 1.5D, 5.5D, 9.0D, 2.0D), // Window-N-L
+            box(2.5D, 3.0D, 14.0D, 5.5D, 9.0D, 14.5D), // Window-S-L
+            box(2.0D, 9.0D, 1.25D, 6.0D, 9.5D, 2.0D), // Lip-N-T-L
+            box(2.0D, 2.5D, 1.25D, 6.0D, 3.0D, 2.0D), // Lip-N-B-L
+            box(2.0D, 3.0D, 1.25D, 2.5D, 9.0D, 2.0D), // Lip-N-L-L
+            box(5.5D, 3.0D, 1.25D, 6.0D, 9.0D, 2.0D), // Lip-N-R-L
+            box(2.0D, 9.0D, 14.0D, 6.0D, 9.5D, 14.75D), // Lip-S-T-L
+            box(2.0D, 2.5D, 14.0D, 6.0D, 3.0D, 14.75D), // Lip-S-B-L
+            box(2.0D, 3.0D, 14.0D, 2.5D, 9.0D, 14.75D), // Lip-S-L-L
+            box(5.5D, 3.0D, 14.0D, 6.0D, 9.0D, 14.75D), // Lip-S-R-L
+            box(0.75D, 11.0D, 1.75D, 7.25D, 12.0D, 14.25D), // Cap-L
+            box(7.0D, 2.0D, 3.0D, 16.0D, 3.0D, 13.0D), // Shelf
+            box(7.0D, 8.0D, 7.0D, 16.0D, 9.0D, 9.0D), // Stretcher
+            box(0.0D, 12.0D, 1.0D, 16.0D, 13.5D, 15.0D), // Top
+            box(0.0D, 13.5D, 1.0D, 16.0D, 14.0D, 2.0D), // Top-Edge-N
+            box(0.0D, 13.5D, 14.0D, 16.0D, 14.0D, 15.0D), // Top-Edge-S
+            box(0.0D, 13.5D, 2.0D, 1.0D, 14.0D, 14.0D), // Top-Edge-W
+            box(1.0D, 13.5D, 2.0D, 16.0D, 13.75D, 14.0D), // Top-Rim
+            box(2.0D, 13.75D, 2.5D, 16.0D, 14.5D, 3.5D), // Bezel-N-Surface
+            box(2.0D, 13.75D, 12.5D, 16.0D, 14.5D, 13.5D), // Bezel-S-Surface
+            box(2.0D, 13.75D, 3.5D, 3.0D, 14.5D, 12.5D), // Bezel-W-Surface
+            box(3.0D, 13.75D, 3.5D, 16.0D, 14.0D, 12.5D) // Work-Surface
+    ).optimize();
     private static final VoxelShape EXTENSION_NORTH_SHAPE = Shapes.or(
-            box(8.5D, 0.0D, 1.5D, 15.5D, 12.0D, 14.5D),
-            box(0.0D, 2.0D, 3.0D, 9.0D, 3.0D, 13.0D),
-            box(0.0D, 12.0D, 1.0D, 16.0D, 14.0D, 15.0D),
-            box(6.5D, 14.0D, 2.5D, 14.5D, 14.5D, 10.5D),
-            box(13.75D, 14.0D, 12.0D, 15.25D, 16.0D, 13.5D)
-    );
+            Shapes.empty(),
+            box(8.5D, 0.0D, 1.5D, 15.5D, 1.0D, 14.5D), // Plinth-R
+            box(9.0D, 1.0D, 2.0D, 15.0D, 11.0D, 14.0D), // Cabinet-R
+            box(10.5D, 3.0D, 1.5D, 13.5D, 9.0D, 2.0D), // Window-N-R
+            box(10.5D, 3.0D, 14.0D, 13.5D, 9.0D, 14.5D), // Window-S-R
+            box(10.0D, 9.0D, 1.25D, 14.0D, 9.5D, 2.0D), // Lip-N-T-R
+            box(10.0D, 2.5D, 1.25D, 14.0D, 3.0D, 2.0D), // Lip-N-B-R
+            box(10.0D, 3.0D, 1.25D, 10.5D, 9.0D, 2.0D), // Lip-N-L-R
+            box(13.5D, 3.0D, 1.25D, 14.0D, 9.0D, 2.0D), // Lip-N-R-R
+            box(10.0D, 9.0D, 14.0D, 14.0D, 9.5D, 14.75D), // Lip-S-T-R
+            box(10.0D, 2.5D, 14.0D, 14.0D, 3.0D, 14.75D), // Lip-S-B-R
+            box(10.0D, 3.0D, 14.0D, 10.5D, 9.0D, 14.75D), // Lip-S-L-R
+            box(13.5D, 3.0D, 14.0D, 14.0D, 9.0D, 14.75D), // Lip-S-R-R
+            box(8.75D, 11.0D, 1.75D, 15.25D, 12.0D, 14.25D), // Cap-R
+            box(0.0D, 2.0D, 3.0D, 9.0D, 3.0D, 13.0D), // Shelf
+            box(0.0D, 8.0D, 7.0D, 9.0D, 9.0D, 9.0D), // Stretcher
+            box(0.0D, 12.0D, 1.0D, 16.0D, 13.5D, 15.0D), // Top
+            box(0.0D, 13.5D, 1.0D, 16.0D, 14.0D, 2.0D), // Top-Edge-N
+            box(0.0D, 13.5D, 14.0D, 16.0D, 14.0D, 15.0D), // Top-Edge-S
+            box(15.0D, 13.5D, 2.0D, 16.0D, 14.0D, 14.0D), // Top-Edge-E
+            box(0.0D, 13.5D, 2.0D, 15.0D, 13.75D, 14.0D), // Top-Rim
+            box(0.0D, 13.75D, 2.5D, 6.0D, 14.5D, 3.5D), // Bezel-N-Surface
+            box(0.0D, 13.75D, 12.5D, 6.0D, 14.5D, 13.5D), // Bezel-S-Surface
+            box(5.0D, 13.75D, 3.5D, 6.0D, 14.5D, 12.5D), // Bezel-E-Surface
+            box(0.0D, 13.75D, 3.5D, 5.0D, 14.0D, 12.5D), // Work-Surface
+            box(6.5D, 13.75D, 2.5D, 14.5D, 14.5D, 4.0D), // Panel-N
+            box(6.5D, 13.75D, 9.0D, 14.5D, 14.5D, 10.5D), // Panel-S
+            box(6.5D, 13.75D, 4.0D, 8.0D, 14.5D, 9.0D), // Panel-W
+            box(13.0D, 13.75D, 4.0D, 14.5D, 14.5D, 9.0D), // Panel-E
+            box(8.0D, 13.75D, 4.0D, 13.0D, 14.25D, 9.0D), // Pane
+            box(13.75D, 14.0D, 12.0D, 15.25D, 14.5D, 13.5D), // Emitter-Base
+            box(14.1D, 14.5D, 12.35D, 14.9D, 16.0D, 13.15D) // Emitter
+    ).optimize();
     private static final Map<Direction, VoxelShape> MAIN_SHAPES = createShapes(MAIN_NORTH_SHAPE);
     private static final Map<Direction, VoxelShape> EXTENSION_SHAPES = createShapes(EXTENSION_NORTH_SHAPE);
     // replaceBlocksWithLegacy: the original (pre-4.4.0) table, wooden top on steel legs.

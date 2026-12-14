@@ -60,21 +60,35 @@ public class DeepNullDockBlock extends BaseEntityBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
 
     // Shapes below are for a floor dock (FACING UP); the others are turned to match the blockstate model.
-    // Follows deepnull_dock.json: a 2 px base with its rim, the 9x9 cradle (3 px tall in all) and four low corner posts.
+    // Hugs deepnull_dock.json element for element (the side lights, which sit outside the block, left out).
     public static final VoxelShape EMPTY_SHAPE = Shapes.or(
-            box(0.0D, 0.0D, 0.0D, 16.0D, 2.0D, 16.0D),
-            box(3.5D, 2.0D, 3.5D, 12.5D, 3.0D, 12.5D),
-            box(0.25D, 2.0D, 0.25D, 2.75D, 5.5D, 2.75D),
-            box(13.25D, 2.0D, 0.25D, 15.75D, 5.5D, 2.75D),
-            box(0.25D, 2.0D, 13.25D, 2.75D, 5.5D, 15.75D),
-            box(13.25D, 2.0D, 13.25D, 15.75D, 5.5D, 15.75D));
-    // The docked Null is an upright 8 px cube centred 7.7 px up, turning around its vertical axis. Block shapes
-    // can't turn with it, so this cross covers every angle of the spin and leaves the four corners open, so
-    // clicks there reach whatever is behind the dock.
+            Shapes.empty(),
+            box(0.0D, 0.0D, 0.0D, 16.0D, 1.5D, 16.0D), // Base
+            box(0.0D, 1.5D, 0.0D, 16.0D, 2.0D, 1.0D), // Rim-N
+            box(0.0D, 1.5D, 15.0D, 16.0D, 2.0D, 16.0D), // Rim-S
+            box(0.0D, 1.5D, 1.0D, 1.0D, 2.0D, 15.0D), // Rim-W
+            box(15.0D, 1.5D, 1.0D, 16.0D, 2.0D, 15.0D), // Rim-E
+            box(1.0D, 1.5D, 1.0D, 15.0D, 1.75D, 15.0D), // Deck
+            box(0.5D, 1.75D, 0.5D, 2.5D, 5.0D, 2.5D), // Post-NW
+            box(0.25D, 5.0D, 0.25D, 2.75D, 5.5D, 2.75D), // Post-Cap-NW
+            box(13.5D, 1.75D, 0.5D, 15.5D, 5.0D, 2.5D), // Post-NE
+            box(13.25D, 5.0D, 0.25D, 15.75D, 5.5D, 2.75D), // Post-Cap-NE
+            box(0.5D, 1.75D, 13.5D, 2.5D, 5.0D, 15.5D), // Post-SW
+            box(0.25D, 5.0D, 13.25D, 2.75D, 5.5D, 15.75D), // Post-Cap-SW
+            box(13.5D, 1.75D, 13.5D, 15.5D, 5.0D, 15.5D), // Post-SE
+            box(13.25D, 5.0D, 13.25D, 15.75D, 5.5D, 15.75D), // Post-Cap-SE
+            box(3.5D, 1.75D, 3.5D, 12.5D, 2.75D, 12.5D), // Cradle
+            box(3.5D, 2.75D, 3.5D, 12.5D, 3.0D, 4.5D), // Cradle-Ring-N
+            box(3.5D, 2.75D, 11.5D, 12.5D, 3.0D, 12.5D), // Cradle-Ring-S
+            box(3.5D, 2.75D, 4.5D, 4.5D, 3.0D, 11.5D), // Cradle-Ring-W
+            box(11.5D, 2.75D, 4.5D, 12.5D, 3.0D, 11.5D), // Cradle-Ring-E
+            box(4.5D, 2.75D, 4.5D, 11.5D, 2.9D, 11.5D) // Core-Plate
+    ).optimize();
+    // The docked Null is an 8 px cube centred 7.68 px up, turning around its vertical axis. Its outline is the cube
+    // itself (Ryan 12-14), so the empty space round the spinning corners shows and clicks there reach past it.
     public static final VoxelShape FILLED_SHAPE = Shapes.or(
             EMPTY_SHAPE,
-            box(2.0D, 3.0D, 4.0D, 14.0D, 12.0D, 12.0D),
-            box(4.0D, 3.0D, 2.0D, 12.0D, 12.0D, 14.0D));
+            box(4.0D, 3.68D, 4.0D, 12.0D, 11.68D, 12.0D)).optimize();
     // replaceBlocksWithLegacy: the original dock, a 1 px base plate and the 10x10 cradle, 3 px tall in all.
     private static final VoxelShape LEGACY_EMPTY_SHAPE = Shapes.or(
             box(0.0D, 0.0D, 0.0D, 16.0D, 1.0D, 16.0D),

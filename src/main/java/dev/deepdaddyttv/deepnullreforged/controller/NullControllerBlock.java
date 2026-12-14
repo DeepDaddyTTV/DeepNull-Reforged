@@ -40,10 +40,38 @@ public class NullControllerBlock extends BaseEntityBlock {
         return CODEC;
     }
 
+    // Hugs null_controller.json element for element (Ryan 12-14: outlines follow the model exactly).
     private static final net.minecraft.world.phys.shapes.VoxelShape SHAPE = net.minecraft.world.phys.shapes.Shapes.or(
-            Block.box(0, 0, 0, 16, 3, 16),
-            Block.box(1, 3, 1, 15, 14, 15),
-            Block.box(7, 14, 7, 9, 15, 9));
+            net.minecraft.world.phys.shapes.Shapes.empty(),
+            Block.box(0.0D, 0.0D, 0.0D, 16.0D, 2.0D, 16.0D), // Base
+            Block.box(1.0D, 2.0D, 1.0D, 15.0D, 3.0D, 15.0D), // Base-Trim
+            Block.box(1.0D, 3.0D, 1.0D, 3.0D, 13.0D, 3.0D), // Pillar
+            Block.box(0.75D, 12.5D, 0.75D, 3.25D, 13.5D, 3.25D), // Pillar-Cap
+            Block.box(13.0D, 3.0D, 1.0D, 15.0D, 13.0D, 3.0D), // Pillar
+            Block.box(12.75D, 12.5D, 0.75D, 15.25D, 13.5D, 3.25D), // Pillar-Cap
+            Block.box(1.0D, 3.0D, 13.0D, 3.0D, 13.0D, 15.0D), // Pillar
+            Block.box(0.75D, 12.5D, 12.75D, 3.25D, 13.5D, 15.25D), // Pillar-Cap
+            Block.box(13.0D, 3.0D, 13.0D, 15.0D, 13.0D, 15.0D), // Pillar
+            Block.box(12.75D, 12.5D, 12.75D, 15.25D, 13.5D, 15.25D), // Pillar-Cap
+            Block.box(3.0D, 3.0D, 1.5D, 13.0D, 6.0D, 2.5D), // Panel-N
+            Block.box(3.0D, 3.0D, 13.5D, 13.0D, 6.0D, 14.5D), // Panel-S
+            Block.box(1.5D, 3.0D, 3.0D, 2.5D, 6.0D, 13.0D), // Panel-W
+            Block.box(13.5D, 3.0D, 3.0D, 14.5D, 6.0D, 13.0D), // Panel-E
+            Block.box(4.0D, 3.0D, 4.0D, 12.0D, 4.0D, 12.0D), // Core-Seat
+            Block.box(5.0D, 4.0D, 5.0D, 11.0D, 10.0D, 11.0D), // Core
+            Block.box(4.5D, 4.0D, 4.5D, 5.5D, 10.0D, 5.5D), // Core-Bar
+            Block.box(10.5D, 4.0D, 4.5D, 11.5D, 10.0D, 5.5D), // Core-Bar
+            Block.box(4.5D, 4.0D, 10.5D, 5.5D, 10.0D, 11.5D), // Core-Bar
+            Block.box(10.5D, 4.0D, 10.5D, 11.5D, 10.0D, 11.5D), // Core-Bar
+            Block.box(4.5D, 10.0D, 4.5D, 11.5D, 10.5D, 11.5D), // Core-Ring
+            Block.box(2.0D, 13.0D, 2.0D, 14.0D, 14.0D, 3.0D), // Top-N
+            Block.box(2.0D, 13.0D, 13.0D, 14.0D, 14.0D, 14.0D), // Top-S
+            Block.box(2.0D, 13.0D, 3.0D, 3.0D, 14.0D, 13.0D), // Top-W
+            Block.box(13.0D, 13.0D, 3.0D, 14.0D, 14.0D, 13.0D), // Top-E
+            Block.box(6.0D, 10.5D, 6.0D, 10.0D, 11.5D, 10.0D), // Emitter-Base
+            Block.box(7.0D, 11.5D, 7.0D, 9.0D, 14.0D, 9.0D), // Emitter
+            Block.box(7.5D, 14.0D, 7.5D, 8.5D, 15.0D, 8.5D) // Emitter-Tip
+    ).optimize();
 
     @Override
     protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos,
