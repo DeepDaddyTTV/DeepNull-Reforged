@@ -67,6 +67,8 @@ public class DeepNullMenu extends AbstractContainerMenu {
     private final @Nullable BlockPos dockPos;
     /** Set when a docked Null was opened through a Null Controller: the player stands at the controller, not the dock. */
     private @Nullable BlockPos controllerPos;
+    // The dock's level on the server; a dock opened through a Null Controller may be in another dimension.
+    private net.minecraft.world.level.@Nullable Level dockLevel;
     private final int storageSlotCount;
     private final int upgradeSlotStartIndex;
     private final int upgradeSlotCount;
@@ -113,7 +115,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
 
     public static DeepNullMenu forDock(int containerId, Inventory playerInventory, DeepNullDockBlockEntity dock, ViewMode viewMode) {
         DeepNullInventory inventory = dock.createInventory();
-        return new DeepNullMenu(
+        DeepNullMenu menu = new DeepNullMenu(
                 containerId,
                 playerInventory,
                 SourceType.DOCK,
@@ -126,6 +128,8 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 inventory == null ? 0 : inventory.getEnergyStored(),
                 inventory != null && inventory.isChargingEnabled(), ItemStack.EMPTY
         );
+        menu.dockLevel = dock.getLevel();
+        return menu;
     }
 
     public DeepNullMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buffer) {
@@ -328,6 +332,15 @@ public class DeepNullMenu extends AbstractContainerMenu {
         return dockPos;
     }
 
+    /** The open dock on the server side, looked up in the dock's own dimension. */
+    public @Nullable DeepNullDockBlockEntity getDock(Player player) {
+        if (dockPos == null) {
+            return null;
+        }
+        net.minecraft.world.level.Level at = dockLevel != null ? dockLevel : player.level();
+        return at.isLoaded(dockPos) && at.getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock ? dock : null;
+    }
+
     public int getStorageSlotCount() {
         return storageSlotCount;
     }
@@ -361,8 +374,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
                     && inventorySlot < serverPlayer.getInventory().getContainerSize()
                     && serverPlayer.getInventory().getItem(inventorySlot) == dankInventory.backingStack();
         }
-        return dockPos != null
-                && serverPlayer.level().getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock
+        return getDock(serverPlayer) instanceof DeepNullDockBlockEntity dock
                 && dock.getStoredDeepNull() == dankInventory.backingStack();
     }
 
@@ -891,13 +903,14 @@ public class DeepNullMenu extends AbstractContainerMenu {
             return false;
         }
 
-        if (!(player.level().getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock)) {
+        if (!(getDock(player) instanceof DeepNullDockBlockEntity dock)) {
             return false;
         }
 
         if (controllerPos != null) {
             return dock.hasStoredDeepNull()
-                    && dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity.reaches(player, controllerPos, dockPos);
+                    && dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity.reaches(player, controllerPos,
+                    net.minecraft.core.GlobalPos.of(dock.getLevel().dimension(), dockPos));
         }
         return player.distanceToSqr(dockPos.getCenter()) <= 64.0D && dock.hasStoredDeepNull();
     }

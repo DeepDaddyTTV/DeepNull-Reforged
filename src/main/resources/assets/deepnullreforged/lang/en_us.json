@@ -338,7 +338,7 @@
   "block.deepnullreforged.null_controller": "Null Controller",
   "item.deepnullreforged.controller_ender_upgrade": "Controller Ender Upgrade",
   "dn.controller.range_upgrade.desc": "Null Controller range: %s blocks",
-  "dn.controller.ender_upgrade.desc": "Lets a Null Controller list Ender-linked members in any dimension",
+  "dn.controller.ender_upgrade.desc": "Goes in a Null Controller's Range slot: no range limit, and it reaches docks in every dimension",
   "item.deepnullreforged.controller_range_upgrade_redstone": "Controller Range Upgrade (Redstone)",
   "item.deepnullreforged.controller_range_upgrade_lapis": "Controller Range Upgrade (Lapis)",
   "item.deepnullreforged.controller_range_upgrade_iron": "Controller Range Upgrade (Iron)",
@@ -355,7 +355,7 @@
   "screen.deepnullreforged.controller.access.owner_only": "Only the controller's owner can change access.",
   "screen.deepnullreforged.controller.range": "Range %s",
   "screen.deepnullreforged.controller.range_slot": "Range",
-  "screen.deepnullreforged.controller.ender_slot": "Ender",
+  "screen.deepnullreforged.controller.ender_slot": "Card",
   "screen.deepnullreforged.controller.rename": "Name",
   "screen.deepnullreforged.controller.priority.tooltip": "Priority: new items go to higher numbers first. Shift-click changes it by 10.",
   "screen.deepnullreforged.controller.extract.on": "The controller may take items out of this Null (keep rules still apply). Click to turn off.",
@@ -400,5 +400,11 @@
   "dn.fuzzy.void_note": "Claimed items are destroyed, not stored, so nothing turns into another item. Items with their own slot still go there first.",
   "dn.fuzzy.needs_upgrade": "Install the Fuzzy Upgrade to use this tab.",
   "dn.fuzzy.tag.tooltip": "Tag #%s. Click for the next tag, right-click for the previous one, Shift-click to clear.",
-  "dn.fuzzy.components.tooltip": "Claimed items are destroyed, not stored, so nothing turns into another item or gets repaired. Items with a slot of their own still go there first."
+  "dn.fuzzy.components.tooltip": "Claimed items are destroyed, not stored, so nothing turns into another item or gets repaired. Items with a slot of their own still go there first.",
+  "screen.deepnullreforged.controller.range_any": "Range: Any",
+  "screen.deepnullreforged.controller.state.no_access": "No access",
+  "message.deepnullreforged.controller.link.no_access": "That dock's owner hasn't shared it with this controller.",
+  "dimension.deepnullreforged.overworld": "Overworld",
+  "dimension.deepnullreforged.the_nether": "Nether",
+  "dimension.deepnullreforged.the_end": "End"
 }

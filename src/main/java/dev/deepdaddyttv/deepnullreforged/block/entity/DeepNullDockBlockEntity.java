@@ -60,6 +60,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     public static final int MIN_FLUID_TRANSFER_LIMIT = 1;
     public static final int MAX_FLUID_TRANSFER_LIMIT = 1000;
     private static final String CONTROLLER_TAG = "Controller";
+    private static final String CONTROLLER_DIMENSION_TAG = "ControllerDimension";
+    private static final String OWNER_TAG = "Owner";
+    private static final String ACCESS_TAG = "Access";
     private static final int EMPTY_DOCK_SLOT = 0;
     private static final int GENERATOR_BUFFER_SLOT = 0;
 
@@ -80,6 +83,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private final EnergyHandler[] sidedEnergyHandlers = new EnergyHandler[6];
     // The Null Controller this dock is linked to, if any. A dock belongs to one controller at most.
     private @Nullable BlockPos controllerPos;
+    // The controller's dimension; null means the dock's own (docks linked before 4.4.0 cross-dimension links).
+    private net.minecraft.resources.@Nullable ResourceKey<Level> controllerDimension;
+    // The player who placed the dock. Docks placed before 4.4.0 have none and stay visible to every Controller.
+    private java.util.@Nullable UUID owner;
+    private dev.deepdaddyttv.deepnullreforged.block.DockAccess access = dev.deepdaddyttv.deepnullreforged.block.DockAccess.OWNER;
     private final RootCommitJournal syncContents = new RootCommitJournal(() -> syncImmediately(false));
     private final RootCommitJournal syncCapabilities = new RootCommitJournal(() -> syncImmediately(true));
     private final IItemHandler automationHandler = new DockAutomationHandler(this);
@@ -551,7 +559,14 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         output.putInt(FLUID_LIMIT_TAG, fluidTransferLimit);
         if (controllerPos != null) {
             output.putLong(CONTROLLER_TAG, controllerPos.asLong());
+            if (controllerDimension != null) {
+                output.putString(CONTROLLER_DIMENSION_TAG, controllerDimension.identifier().toString());
+            }
         }
+        if (owner != null) {
+            output.putString(OWNER_TAG, owner.toString());
+        }
+        output.putInt(ACCESS_TAG, access.ordinal());
     }
 
     @Override
@@ -573,16 +588,85 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         transferLimit = Math.clamp(input.getIntOr(LIMIT_TAG, MAX_TRANSFER_LIMIT), MIN_TRANSFER_LIMIT, MAX_TRANSFER_LIMIT);
         fluidTransferLimit = Math.clamp(input.getIntOr(FLUID_LIMIT_TAG, MAX_FLUID_TRANSFER_LIMIT), MIN_FLUID_TRANSFER_LIMIT, MAX_FLUID_TRANSFER_LIMIT);
         controllerPos = input.getLong(CONTROLLER_TAG).map(BlockPos::of).orElse(null);
+        controllerDimension = input.getString(CONTROLLER_DIMENSION_TAG)
+                .map(net.minecraft.resources.Identifier::tryParse)
+                .map(id -> net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, id))
+                .orElse(null);
+        owner = input.getString(OWNER_TAG).map(dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels::parseUuidPublic).orElse(null);
+        access = dev.deepdaddyttv.deepnullreforged.block.DockAccess.byId(input.getIntOr(ACCESS_TAG, 0));
     }
 
-    /** The Null Controller this dock is linked to, or null. */
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel serverLevel) {
+            dev.deepdaddyttv.deepnullreforged.controller.DockRegistry.add(serverLevel, worldPosition);
+        }
+    }
+
+    /** The Null Controller this dock is linked to (its position in {@link #getControllerLink()}'s dimension), or null. */
     public @Nullable BlockPos getControllerPos() {
         return controllerPos;
     }
 
+    /** The linked controller with its dimension, or null when the dock is not linked. */
+    public net.minecraft.core.@Nullable GlobalPos getControllerLink() {
+        if (controllerPos == null) {
+            return null;
+        }
+        var dimension = controllerDimension != null ? controllerDimension : level != null ? level.dimension() : Level.OVERWORLD;
+        return net.minecraft.core.GlobalPos.of(dimension, controllerPos);
+    }
+
+    public boolean isLinkedTo(net.minecraft.core.GlobalPos controller) {
+        return controller.equals(getControllerLink());
+    }
+
+    public void setControllerLink(net.minecraft.core.@Nullable GlobalPos link) {
+        controllerPos = link == null ? null : link.pos().immutable();
+        controllerDimension = link == null || (level != null && link.dimension().equals(level.dimension())) ? null : link.dimension();
+        setChangedAndSync(false);
+    }
+
+    /** Same-dimension link, kept for callers that only know a position. */
     public void setControllerPos(@Nullable BlockPos pos) {
-        controllerPos = pos;
-        setChanged();
+        setControllerLink(pos == null ? null : net.minecraft.core.GlobalPos.of(level != null ? level.dimension() : Level.OVERWORLD, pos));
+    }
+
+    public java.util.@Nullable UUID getOwner() {
+        return owner;
+    }
+
+    public void setOwner(java.util.@Nullable UUID owner) {
+        this.owner = owner;
+        setChangedAndSync(false);
+    }
+
+    public dev.deepdaddyttv.deepnullreforged.block.DockAccess getAccess() {
+        return access;
+    }
+
+    public void setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess access) {
+        this.access = access;
+        setChangedAndSync(false);
+    }
+
+    /**
+     * Whether a Null Controller owned by {@code controllerOwner} may list and use this dock. Docks with no owner
+     * (placed before 4.4.0) are open to every Controller.
+     */
+    public boolean allowsController(java.util.@Nullable UUID controllerOwner) {
+        if (owner == null || access == dev.deepdaddyttv.deepnullreforged.block.DockAccess.EVERYONE) {
+            return true;
+        }
+        if (controllerOwner == null) {
+            return false;
+        }
+        if (owner.equals(controllerOwner)) {
+            return true;
+        }
+        return access == dev.deepdaddyttv.deepnullreforged.block.DockAccess.TEAM
+                && dev.deepdaddyttv.deepnullreforged.integration.ftbteams.FtbTeamsCompat.sameTeam(owner, controllerOwner);
     }
 
     @Override
@@ -597,6 +681,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level instanceof ServerLevel serverLevel) {
+            dev.deepdaddyttv.deepnullreforged.controller.DockRegistry.remove(serverLevel, pos);
+        }
         if (level != null) {
             if (!storedDeepNull.isEmpty()) {
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), storedDeepNull.copy());

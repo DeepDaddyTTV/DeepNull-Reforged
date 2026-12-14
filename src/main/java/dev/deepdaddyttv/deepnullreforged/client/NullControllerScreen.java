@@ -46,7 +46,8 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
     private final NullTheme theme;
     private int scroll;
     private @Nullable EditBox renameBox;
-    private @Nullable BlockPos renaming;
+    private static final net.minecraft.core.GlobalPos NONE = net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, BlockPos.ZERO);
+    private @Nullable net.minecraft.core.GlobalPos renaming;
 
     public NullControllerScreen(ControllerMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, ControllerMenu.WIDTH, menu.height());
@@ -238,7 +239,9 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
                     Component.translatable("screen.deepnullreforged.controller.rescan").getString(), true);
             button(graphics, mouseX, mouseY, leftPos + ACCESS_X, y, ACCESS_WIDTH, accessLabel(), menu.isOwner());
         }
-        String range = Component.translatable("screen.deepnullreforged.controller.range", menu.getRange()).getString();
+        String range = menu.getRange() < 0
+                ? Component.translatable("screen.deepnullreforged.controller.range_any").getString()
+                : Component.translatable("screen.deepnullreforged.controller.range", menu.getRange()).getString();
         graphics.text(font, range, leftPos + LIST_X + LIST_WIDTH - font.width(range), y + 3, theme.mutedColor(), false);
     }
 
@@ -265,12 +268,24 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
     private String statusLine(ControllerMemberView row) {
         BlockPos pos = row.pos();
         BlockPos here = menu.getControllerPos();
-        int distance = (int) Math.round(Math.sqrt(pos.distSqr(here)));
+        var minecraft = net.minecraft.client.Minecraft.getInstance();
+        boolean sameDimension = minecraft.level == null || row.dock().dimension().equals(minecraft.level.dimension());
+        String where = sameDimension ? (int) Math.round(Math.sqrt(pos.distSqr(here))) + "m" : dimensionName(row.dock().dimension());
         String state = row.linked()
                 ? Component.translatable("screen.deepnullreforged.controller.state."
                         + NullControllerBlockEntity.MemberState.values()[row.state()].name().toLowerCase(java.util.Locale.ROOT)).getString()
                 : Component.translatable("screen.deepnullreforged.controller.state.unlinked").getString();
-        return state + " · " + distance + "m";
+        return state + " · " + where;
+    }
+
+    /** A short name for a dimension: the vanilla three by name, others from their id's path. */
+    private static String dimensionName(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension) {
+        String key = "dimension.deepnullreforged." + dimension.identifier().getPath();
+        if (net.minecraft.client.resources.language.I18n.exists(key)) {
+            return Component.translatable(key).getString();
+        }
+        String path = dimension.identifier().getPath().replace('_', ' ');
+        return path.isEmpty() ? path : Character.toUpperCase(path.charAt(0)) + path.substring(1);
     }
 
     private int statusColor(ControllerMemberView row) {
@@ -350,11 +365,11 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
                 finishRename(true);
             }
             if (renaming == null && inside(event.x(), event.y(), leftPos + LIST_X, topPos + BAR_Y, RESCAN_WIDTH, BAR_HEIGHT)) {
-                send(Action.RESCAN, BlockPos.ZERO, 0, "");
+                send(Action.RESCAN, NONE, 0, "");
                 return true;
             }
             if (renaming == null && menu.isOwner() && inside(event.x(), event.y(), leftPos + ACCESS_X, topPos + BAR_Y, ACCESS_WIDTH, BAR_HEIGHT)) {
-                send(Action.ACCESS, BlockPos.ZERO, 0, "");
+                send(Action.ACCESS, NONE, 0, "");
                 return true;
             }
             int index = rowAt(event.x(), event.y());
@@ -372,22 +387,22 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
         int step = event.hasShiftDown() ? 10 : 1;
         if (!row.linked()) {
             if (inside(event.x(), event.y(), x + UNLINK_X, controlY, CONTROL_SIZE, CONTROL_SIZE)) {
-                send(Action.LINK, row.pos(), 0, "");
+                send(Action.LINK, row.dock(), 0, "");
             }
             return;
         }
         if (inside(event.x(), event.y(), x + MINUS_X, controlY, CONTROL_SIZE, CONTROL_SIZE)) {
-            send(Action.PRIORITY, row.pos(), row.priority() - step, "");
+            send(Action.PRIORITY, row.dock(), row.priority() - step, "");
         } else if (inside(event.x(), event.y(), x + PLUS_X, controlY, CONTROL_SIZE, CONTROL_SIZE)) {
-            send(Action.PRIORITY, row.pos(), row.priority() + step, "");
+            send(Action.PRIORITY, row.dock(), row.priority() + step, "");
         } else if (inside(event.x(), event.y(), x + EXTRACT_X, controlY, CONTROL_SIZE, CONTROL_SIZE)) {
-            send(Action.EXTRACT, row.pos(), row.mayExtract() ? 0 : 1, "");
+            send(Action.EXTRACT, row.dock(), row.mayExtract() ? 0 : 1, "");
         } else if (inside(event.x(), event.y(), x + UNLINK_X, controlY, CONTROL_SIZE, CONTROL_SIZE)) {
-            send(Action.UNLINK, row.pos(), 0, "");
+            send(Action.UNLINK, row.dock(), 0, "");
         } else if (event.hasShiftDown()) {
             startRename(row);
         } else if (row.active()) {
-            send(Action.OPEN, row.pos(), 0, "");
+            send(Action.OPEN, row.dock(), 0, "");
         }
     }
 
@@ -395,7 +410,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
         if (renameBox == null) {
             return;
         }
-        renaming = row.pos();
+        renaming = row.dock();
         renameBox.setValue(row.name());
         renameBox.setVisible(true);
         setFocused(renameBox);
@@ -439,7 +454,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    private void send(Action action, BlockPos pos, int value, String text) {
+    private void send(Action action, net.minecraft.core.GlobalPos pos, int value, String text) {
         ClientPacketDistributor.sendToServer(new ControllerPayloads.ControllerActionPayload(menu.containerId, action, pos, value, text));
     }
 
