@@ -47,9 +47,9 @@ public final class DockSidesPanel {
     // The transfer limit field: typing replaces the shown value until Enter, a click elsewhere, or Escape.
     private boolean editing;
     private String typed = "";
-    private static final int RATE_LABEL_W = 42;
+    private static final int RATE_LABEL_W = 66;
     private static final int RATE_BUTTON = 12;
-    private static final int RATE_FIELD_W = 26;
+    private static final int RATE_FIELD_W = 30;
 
     private static int rateY(int panelY) {
         return panelY + GRID_Y + 3 * (TILE + GAP) + 3 + 36;
@@ -153,12 +153,15 @@ public final class DockSidesPanel {
             graphics.text(font, Component.translatable(mode.translationKey()), lx + 10, ly, theme.bodyColor(), false);
         }
         int rateY = rateY(panelY);
-        int limit = dock.getTransferLimit();
+        boolean fluid = dock.hasFluidNull();
+        int limit = fluid ? dock.fluidTransferLimit() : dock.getTransferLimit();
+        int min = fluid ? DeepNullDockBlockEntity.MIN_FLUID_TRANSFER_LIMIT : DeepNullDockBlockEntity.MIN_TRANSFER_LIMIT;
+        int max = fluid ? DeepNullDockBlockEntity.MAX_FLUID_TRANSFER_LIMIT : DeepNullDockBlockEntity.MAX_TRANSFER_LIMIT;
         graphics.text(font, Component.translatable("dn.dock_side.rate"), panelX + 14, rateY + 2, theme.bodyColor(), false);
         dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts.button(graphics, theme, font, minusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON, "-",
-                within(mouseX, mouseY, minusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON), limit > DeepNullDockBlockEntity.MIN_TRANSFER_LIMIT);
+                within(mouseX, mouseY, minusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON), limit > min);
         dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts.button(graphics, theme, font, plusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON, "+",
-                within(mouseX, mouseY, plusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON), limit < DeepNullDockBlockEntity.MAX_TRANSFER_LIMIT);
+                within(mouseX, mouseY, plusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON), limit < max);
         int fx = fieldX(panelX);
         if (theme.isLegacy()) {
             graphics.fill(fx, rateY, fx + RATE_FIELD_W, rateY + RATE_BUTTON, 0xFF262626);
@@ -172,8 +175,8 @@ public final class DockSidesPanel {
         String shown = editing ? typed + ((System.currentTimeMillis() / 400) % 2 == 0 ? "_" : "") : Integer.toString(limit);
         graphics.text(font, shown, fx + (RATE_FIELD_W - font.width(editing ? typed : shown)) / 2, rateY + 2, 0xFFFFFFFF, true);
         if (within(mouseX, mouseY, minusX(panelX), rateY, plusX(panelX) + RATE_BUTTON - minusX(panelX), RATE_BUTTON)) {
-            graphics.setTooltipForNextFrame(font, font.split(Component.translatable("dn.dock_side.rate.tooltip", limit,
-                    DeepNullDockBlockEntity.fluidLimitFor(limit)), 180), mouseX, mouseY);
+            graphics.setTooltipForNextFrame(font, font.split(Component.translatable(
+                    fluid ? "dn.dock_side.rate.tooltip.fluid" : "dn.dock_side.rate.tooltip.items", limit), 180), mouseX, mouseY);
         }
 
         if (over != null && System.currentTimeMillis() - hoverStart >= TOOLTIP_DELAY_MS && level != null) {
@@ -198,20 +201,22 @@ public final class DockSidesPanel {
             if (within(mouseX, mouseY, fieldX(panelX), rateY, RATE_FIELD_W, RATE_BUTTON)) {
                 if (!editing) {
                     editing = true;
-                    typed = Integer.toString(rateDock.getTransferLimit());
+                    typed = Integer.toString(rateOf(rateDock));
                 }
                 return true;
             }
             if (editing) {
                 commit(rateDock);
             }
-            int step = Minecraft.getInstance().hasShiftDown() ? 8 : 1;
+            // Shift jumps straight to the minimum or maximum.
+            boolean shift = Minecraft.getInstance().hasShiftDown();
+            int step = shift ? 100_000 : (rateDock.hasFluidNull() ? 10 : 1);
             if (within(mouseX, mouseY, minusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON)) {
-                sendLimit(rateDock.getTransferLimit() - step);
+                sendLimit(rateDock, rateOf(rateDock) - step);
                 return true;
             }
             if (within(mouseX, mouseY, plusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON)) {
-                sendLimit(rateDock.getTransferLimit() + step);
+                sendLimit(rateDock, rateOf(rateDock) + step);
                 return true;
             }
         } else if (editing && rateDock != null) {
@@ -253,7 +258,7 @@ public final class DockSidesPanel {
             return false;
         }
         int c = event.codepoint();
-        if (c >= '0' && c <= '9' && typed.length() < 2) {
+        if (c >= '0' && c <= '9' && typed.length() < 4) {
             typed = typed + (char) c;
         }
         return true;
@@ -275,13 +280,19 @@ public final class DockSidesPanel {
         } catch (NumberFormatException e) {
             return;
         }
-        if (value != dock.getTransferLimit()) {
-            sendLimit(value);
+        if (value != rateOf(dock)) {
+            sendLimit(dock, value);
         }
     }
 
-    private static void sendLimit(int value) {
-        int clamped = Math.clamp(value, DeepNullDockBlockEntity.MIN_TRANSFER_LIMIT, DeepNullDockBlockEntity.MAX_TRANSFER_LIMIT);
+    private static int rateOf(DeepNullDockBlockEntity dock) {
+        return dock.hasFluidNull() ? dock.fluidTransferLimit() : dock.getTransferLimit();
+    }
+
+    private static void sendLimit(DeepNullDockBlockEntity dock, int value) {
+        int clamped = dock.hasFluidNull()
+                ? Math.clamp(value, DeepNullDockBlockEntity.MIN_FLUID_TRANSFER_LIMIT, DeepNullDockBlockEntity.MAX_FLUID_TRANSFER_LIMIT)
+                : Math.clamp(value, DeepNullDockBlockEntity.MIN_TRANSFER_LIMIT, DeepNullDockBlockEntity.MAX_TRANSFER_LIMIT);
         ClientPacketDistributor.sendToServer(new DeepNullPayloads.MenuDockLimitPayload(clamped));
     }
 

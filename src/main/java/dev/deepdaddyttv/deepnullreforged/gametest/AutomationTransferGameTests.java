@@ -447,14 +447,17 @@ public final class AutomationTransferGameTests {
         helper.assertValueEqual(dock.getTransferLimit(), 1, "The limit stops at 1");
         dock.setTransferLimit(100);
         helper.assertValueEqual(dock.getTransferLimit(), 64, "The limit stops at 64");
-        helper.assertValueEqual(DeepNullDockBlockEntity.fluidLimitFor(64), 1000, "64 items match 1,000 mB");
-        helper.assertValueEqual(DeepNullDockBlockEntity.fluidLimitFor(1), 16, "1 item matches 16 mB");
+        helper.assertValueEqual(dock.fluidTransferLimit(), 1000, "The fluid Transfer Rate is separate and starts at 1,000 mB");
+        dock.setFluidTransferLimit(5000);
+        helper.assertValueEqual(dock.fluidTransferLimit(), 1000, "The fluid Transfer Rate stops at 1,000 mB");
+        dock.setFluidTransferLimit(250);
         dock.setTransferLimit(12);
         var registries = helper.getLevel().registryAccess();
         var saved = dock.saveCustomOnly(registries);
         dock.setTransferLimit(64);
         dock.loadCustomOnly(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, saved));
         helper.assertValueEqual(dock.getTransferLimit(), 12, "The limit survives a save");
+        helper.assertValueEqual(dock.fluidTransferLimit(), 250, "The fluid Transfer Rate survives a save");
         helper.succeed();
     }
 }

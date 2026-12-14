@@ -201,7 +201,11 @@ public final class DeepNullPayloads {
                     if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof DeepNullMenu menu
                             && menu.getDockPos() != null && menu.stillValid(player)
                             && player.level().getBlockEntity(menu.getDockPos()) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
-                        dock.setTransferLimit(payload.limit());
+                        if (dock.hasFluidNull()) {
+                            dock.setFluidTransferLimit(payload.limit());
+                        } else {
+                            dock.setTransferLimit(payload.limit());
+                        }
                     }
                 }));
         registrar.playToServer(MenuStoneworksTogglePayload.TYPE, MenuStoneworksTogglePayload.STREAM_CODEC, (payload, context) ->
@@ -1200,7 +1204,7 @@ public final class DeepNullPayloads {
         }
     }
 
-    /** Sets how many items (and the matching fluid) each Push or Pull face of the open dock moves per tick. */
+    /** Sets the open dock's Transfer Rate: items for a docked DeepNull, millibuckets for a docked DampNull. */
     public record MenuDockLimitPayload(int limit) implements CustomPacketPayload {
         public static final Type<MenuDockLimitPayload> TYPE = payloadType("menu_dock_limit");
         public static final StreamCodec<RegistryFriendlyByteBuf, MenuDockLimitPayload> STREAM_CODEC =
