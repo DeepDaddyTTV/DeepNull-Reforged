@@ -343,4 +343,25 @@ public final class NullControllerGameTests {
         }
         helper.succeed();
     }
+
+    public static void controller_recipe_hands_the_deepnull_back(GameTestHelper helper) {
+        ItemStack deepNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
+        new DeepNullInventory(DeepNullTier.GOLD, deepNull, helper.getLevel().registryAccess(), null)
+                .setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        ItemStack obsidian = new ItemStack(Items.OBSIDIAN);
+        net.minecraft.world.item.crafting.CraftingInput input = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, java.util.List.of(
+                obsidian, deepNull, obsidian,
+                new ItemStack(Items.COMPARATOR), new ItemStack(Items.DIAMOND), new ItemStack(Items.COMPARATOR),
+                obsidian, new ItemStack(Items.HOPPER), obsidian));
+        var recipe = CraftingTransferRegressionGameTests.recipe(helper.getLevel(), "deepnullreforged:null_controller").value();
+        helper.assertTrue(recipe.matches(input, helper.getLevel()), "Controller recipe should accept a filled DeepNull");
+        helper.assertValueEqual(recipe.assemble(input).getItem(), ModBlocks.NULL_CONTROLLER.get().asItem(), "Controller recipe output");
+        var remaining = recipe.getRemainingItems(input);
+        ItemStack returned = remaining.get(1);
+        helper.assertTrue(ItemStack.isSameItemSameComponents(returned, deepNull) && returned.getCount() == 1, "The DeepNull should come back in the grid unchanged");
+        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(
+                new DeepNullInventory(DeepNullTier.GOLD, returned, helper.getLevel().registryAccess(), null), Items.COBBLESTONE), 40, "Returned DeepNull keeps its contents");
+        helper.assertTrue(remaining.get(0).isEmpty(), "Obsidian is used up");
+        helper.succeed();
+    }
 }

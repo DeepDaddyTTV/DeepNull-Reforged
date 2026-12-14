@@ -28,4 +28,4 @@ The Null Controller links Docking Stations around it and works them as one stora
 
 ## Crafting
 
-See JEI or GuideME for the current recipes.
+See JEI or GuideME for the current recipes. The Controller recipe uses a DeepNull of any tier, which comes back in the grid with everything in it, like a bucket.
