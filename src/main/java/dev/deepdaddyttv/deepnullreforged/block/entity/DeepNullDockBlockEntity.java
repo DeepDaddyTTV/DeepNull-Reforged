@@ -78,9 +78,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private DeepNullInventory cachedInventory;
     private BlockCapabilityCache<?, ?> @Nullable [] energyTargets;
     private BlockCapabilityCache<?, ?> @Nullable [] itemTargets;
-    /** Auto-Export pushes stored items every this many ticks... */
-    public static final int ITEM_PUSH_INTERVAL = 10;
-    /** ...and at most this many items into each neighbour per push. */
+    /** Push and Pull faces move items and fluid every this many ticks... */
+    public static final int ITEM_PUSH_INTERVAL = 1;
+    /** ...and at most this many items through each face per move (64 a tick). */
     public static final int ITEM_PUSH_PER_SIDE = 64;
     private @Nullable ItemStack energyCacheStack;
     private @Nullable CustomData energyCacheData;
@@ -772,7 +772,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return moved;
     }
 
-    /** Fluids a docked DampNull moves through each Push or Pull face per transfer. */
+    /** Fluid a docked DampNull moves through each Push or Pull face per move (1,000 mB a tick). */
     public static final int FLUID_PER_SIDE = 1000;
 
     /**

@@ -47,7 +47,7 @@ Open a docked Null and click the Dock Sides tab on its side rail. The panel show
 Left-click a face to step forward through the modes, right-click to step back:
 
 - **Neutral** (gray): touching blocks can put things in and take things out, but the dock does nothing on its own. New docks start Neutral on every face.
-- **Pull** (blue): the dock pulls items from the inventory there, fluid from the tank there (DampNull) and energy from the block there, up to 64 items or 1,000 mB per face every half second, and energy at the Null's transfer rate.
+- **Pull** (blue): the dock pulls items from the inventory there, fluid from the tank there (DampNull) and energy from the block there, up to 64 items and 1,000 mB per face every tick, and energy at the Null's transfer rate.
 - **Push** (orange): the dock pushes stored items, fluid, energy and a generator DampNull's output into the block there. Each slot's extraction setting still holds, so Keep 1 leaves one item and Keep All pushes nothing.
 - **Push/Pull** (purple): both. For energy a Push/Pull face only pushes, so a battery is never filled and drained through the same face.
 - **Blocked** (red X): the face exposes nothing at all.
