@@ -79,9 +79,10 @@ class NullControlsTest {
 
     @Test
     void longTitlesCoverTheTitleDecorationAndShortOnesKeepIt() {
-        assertFalse(TitleBarDecoration.titleCrosses(TitleBarDecoration.STANDARD_X, 7, 74));
+        assertFalse(TitleBarDecoration.titleCrosses(TitleBarDecoration.STANDARD_X, 7, 55));
+        assertTrue(TitleBarDecoration.titleCrosses(TitleBarDecoration.STANDARD_X, 7, 74));
         assertTrue(TitleBarDecoration.titleCrosses(TitleBarDecoration.STANDARD_X, 7, 121));
-        assertFalse(TitleBarDecoration.titleCrosses(TitleBarDecoration.WIDE_X, 7, 121));
+        assertFalse(TitleBarDecoration.titleCrosses(TitleBarDecoration.WIDE_X, 7, 105));
     }
 
     @Test

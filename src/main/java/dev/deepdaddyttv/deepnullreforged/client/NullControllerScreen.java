@@ -157,7 +157,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
             } else {
                 fitRowText(graphics, displayName(row), x + 22, y + 3, PENCIL_X - 26, textColor);
             }
-            fitRowText(graphics, statusLine(row), x + 22, y + 12, PENCIL_X - 22, statusColor(row));
+            fitRowText(graphics, statusLine(row), x + 22, y + 12, PENCIL_X - 26, statusColor(row));
             control(graphics, mouseX, mouseY, x + PENCIL_X, y, PENCIL, !row.icon().isEmpty());
             if (row.linked()) {
                 control(graphics, mouseX, mouseY, x + MINUS_X, y, "-", true);
@@ -598,7 +598,10 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
         String tier = Character.toUpperCase(tierName.charAt(0)) + tierName.substring(1);
         String header = Component.translatable("screen.deepnullreforged.controller.card.title",
                 channel == null ? "" : dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.shortChannelCode(channel), tier).getString();
-        graphics.text(font, font.plainSubstrByWidth(header, LIST_WIDTH - 50), x + 4, y + 4, theme.bodyColor(), false);
+        fitRowText(graphics, header, x + 4, y + 4, LIST_WIDTH - 48, theme.bodyColor());
+        if (inside(mouseX, mouseY, x + 4, y + 2, LIST_WIDTH - 48, 12) && font.width(header) > LIST_WIDTH - 48) {
+            graphics.setTooltipForNextFrame(font, Component.literal(header), mouseX, mouseY);
+        }
         button(graphics, mouseX, mouseY, x + LIST_WIDTH - 40, y + 1, 38,
                 Component.translatable("screen.deepnullreforged.controller.back").getString(), true);
         cardScroll = Mth.clamp(cardScroll, 0, cardMaxScroll());
@@ -655,7 +658,11 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
                     TARGET_WIDTH - 4), leftPos + TARGET_X + 3, y + 4, theme.faintColor(), false);
         } else {
             ControllerMemberView target = targets.get(cardTarget);
-            graphics.text(font, font.plainSubstrByWidth(displayName(target), TARGET_WIDTH - 6), leftPos + TARGET_X + 3, y + 4, theme.bodyColor(), false);
+            String targetName = displayName(target);
+            fitRowText(graphics, targetName, leftPos + TARGET_X + 3, y + 4, TARGET_WIDTH - 6, theme.bodyColor());
+            if (inside(mouseX, mouseY, leftPos + TARGET_X, y, TARGET_WIDTH, BAR_HEIGHT)) {
+                graphics.setTooltipForNextFrame(font, Component.literal(targetName), mouseX, mouseY);
+            }
         }
         control(graphics, mouseX, mouseY, leftPos + NEXT_X, y + 1 - (ROW_HEIGHT - CONTROL_SIZE) / 2, ">", targets.size() > 1);
         button(graphics, mouseX, mouseY, leftPos + MOVE_X, y, MOVE_WIDTH,

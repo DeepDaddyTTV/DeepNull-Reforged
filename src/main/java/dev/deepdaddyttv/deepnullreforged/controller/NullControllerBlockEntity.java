@@ -79,6 +79,8 @@ public class NullControllerBlockEntity extends BlockEntity {
     private final Set<UUID> accessList = new HashSet<>();
     private final List<Member> members = new ArrayList<>();
     private final List<GlobalPos> lastScan = new ArrayList<>();
+    /** The scan result isn't saved, so the first screen opening after a load scans again (DeepPC ccf7529). */
+    private boolean scannedSinceLoad;
     private final ItemStackHandler upgrades = new ItemStackHandler(2) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
@@ -258,6 +260,7 @@ public class NullControllerBlockEntity extends BlockEntity {
      * Rescan, never every tick. Nothing joins until the player links it.
      */
     public List<GlobalPos> scan() {
+        scannedSinceLoad = true;
         lastScan.clear();
         if (level == null) {
             return List.of();
@@ -305,6 +308,13 @@ public class NullControllerBlockEntity extends BlockEntity {
     }
 
     public List<GlobalPos> getLastScan() { return List.copyOf(lastScan); }
+
+    /** Scans once if nothing has since this controller was loaded, so the list isn't empty after a reload. */
+    public void scanIfStale() {
+        if (!scannedSinceLoad) {
+            scan();
+        }
+    }
 
     public List<Member> getMembers() { return List.copyOf(members); }
 

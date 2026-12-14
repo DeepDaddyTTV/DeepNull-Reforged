@@ -108,6 +108,7 @@ public class ControllerMenu extends AbstractContainerMenu {
     }
 
     public static void open(ServerPlayer player, NullControllerBlockEntity controller) {
+        controller.scanIfStale();
         BlockPos pos = controller.getBlockPos();
         player.openMenu(new SimpleMenuProvider(
                 (containerId, inventory, ignored) -> new ControllerMenu(containerId, inventory, pos, controller),

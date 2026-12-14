@@ -411,6 +411,20 @@ public final class NullControllerGameTests {
         helper.succeed();
     }
 
+    public static void a_reloaded_controller_lists_its_docks_without_a_rescan(GameTestHelper helper) {
+        // DeepPC ccf7529: after a reload the list read "No docks found" until Rescan, because scans aren't saved.
+        var controller = controller(helper);
+        dock(helper, new BlockPos(3, 1, 1), true);
+        var found = controller.here(helper.absolutePos(new BlockPos(3, 1, 1)));
+        helper.assertTrue(controller.getLastScan().isEmpty(), "A freshly loaded controller has no scan yet");
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        controller.setOwner(player.getUUID());
+        dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu.open(player, controller);
+        helper.assertTrue(controller.getLastScan().contains(found), "Opening the screen scans once, so the dock is listed");
+        player.closeContainer();
+        helper.succeed();
+    }
+
     public static void controller_rename_packet_carries_a_full_length_name(GameTestHelper helper) {
         // DeepPC ccf7529: a 42-character rename kicked the player because the packet stopped at 32 characters.
         String name = "x".repeat(dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerActionPayload.MAX_TEXT);
