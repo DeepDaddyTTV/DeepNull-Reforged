@@ -122,6 +122,7 @@ public final class ClientModEvents {
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModBlockEntities.DEEP_NULL_DOCK.get(), DeepNullDockRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.NULL_WORKBENCH.get(), NullWorkbenchRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.NULL_CONTROLLER.get(), dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer::new);
     }
 
     private static AbstractContainerScreen<DeepNullMenu> createDeepNullScreen(DeepNullMenu menu, Inventory inventory, Component title) {

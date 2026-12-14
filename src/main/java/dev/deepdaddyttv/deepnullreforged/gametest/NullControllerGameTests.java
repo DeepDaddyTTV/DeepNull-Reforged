@@ -166,7 +166,11 @@ public final class NullControllerGameTests {
         act(helper, player, Action.EXTRACT, dockA.getBlockPos(), 0, "");
         helper.assertValueEqual(controller.getMembers().size(), 2, "Both docks linked from the screen");
         helper.assertValueEqual(controller.member(dockB.getBlockPos()).orElseThrow().priority(), ControllerPayloads.MAX_PRIORITY, "Priority is capped");
-        helper.assertValueEqual(controller.member(dockA.getBlockPos()).orElseThrow().name(), "Ores", "Rename trims spaces");
+        helper.assertValueEqual(dockA.getStoredDeepNull().getHoverName().getString(), "Ores", "Rename names the docked Null itself, trimmed");
+        act(helper, player, Action.RENAME, dockA.getBlockPos(), "", "");
+        helper.assertFalse(dockA.getStoredDeepNull().has(net.minecraft.core.component.DataComponents.CUSTOM_NAME), "A blank name clears it");
+        act(helper, player, Action.OUTLINE, BlockPos.ZERO, 0, "");
+        helper.assertTrue(controller.showsOutline(), "The box button turns the range outline on");
         helper.assertFalse(controller.member(dockA.getBlockPos()).orElseThrow().mayExtract(), "The extract switch turns off");
         views = dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu.views(controller);
         helper.assertValueEqual(views.get(0).pos(), dockB.getBlockPos(), "Rows list the highest priority first");
@@ -209,6 +213,42 @@ public final class NullControllerGameTests {
         controller.link(far.getBlockPos());
         player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 1, 30.5)));
         helper.assertFalse(remote.stillValid(player), "It closes when the player walks away from the controller");
+        helper.succeed();
+    }
+
+    public static void an_ender_card_in_the_card_slot_gives_its_items_back(GameTestHelper helper) {
+        var controller = controller(helper);
+        var target = dock(helper, new BlockPos(3, 1, 1), true);
+        controller.link(target.getBlockPos());
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5, 1, 2.5)));
+        controller.setOwner(player.getUUID());
+        var menu = new dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu(7, player.getInventory(), controller.getBlockPos(), controller);
+        player.containerMenu = menu;
+
+        var channels = dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels.get();
+        var channel = channels.create(false, DeepNullTier.GOLD, null, null);
+        var stacks = net.minecraft.core.NonNullList.withSize(DeepNullTier.GOLD.slotCount(), ItemStack.EMPTY);
+        stacks.set(0, new ItemStack(Items.COBBLESTONE, 200));
+        stacks.set(1, new ItemStack(Items.DIRT, 30));
+        DeepNullInventory.setChannelItems(helper.getLevel().registryAccess(), channel, stacks);
+        ItemStack card = new ItemStack(ModItems.ENDER_UPGRADE.get());
+        dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.setChannel(card, channel.id(), false, DeepNullTier.GOLD);
+        helper.assertTrue(controller.getUpgrades().isItemValid(NullControllerBlockEntity.CARD_SLOT, card), "A linked card goes in the Card slot");
+        controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.CARD_SLOT, card);
+
+        var contents = dev.deepdaddyttv.deepnullreforged.controller.ControllerCards.contents(controller);
+        helper.assertValueEqual(contents.size(), 2, "The Card view lists both stored stacks");
+        act(helper, player, Action.CARD_TAKE, BlockPos.ZERO, 0, "");
+        helper.assertValueEqual(player.getInventory().countItem(Items.COBBLESTONE), 64, "Click takes one stack");
+        act(helper, player, Action.CARD_TAKE, BlockPos.ZERO, 0, "fill");
+        helper.assertValueEqual(player.getInventory().countItem(Items.COBBLESTONE), 200, "Shift-click takes the rest while it fits");
+        act(helper, player, Action.CARD_MOVE, target.getBlockPos(), 0, "");
+        helper.assertValueEqual(count(target, Items.DIRT), 30, "Move puts the card's items into the chosen Null");
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.getChannel(
+                controller.getUpgrades().getStackInSlot(NullControllerBlockEntity.CARD_SLOT)) == null, "An emptied card turns blank");
+        channels.remove(channel.id());
         helper.succeed();
     }
 
