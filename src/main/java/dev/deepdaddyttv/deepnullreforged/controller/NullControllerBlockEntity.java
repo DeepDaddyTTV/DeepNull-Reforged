@@ -75,6 +75,7 @@ public class NullControllerBlockEntity extends BlockEntity {
 
     private @Nullable UUID owner;
     private AccessMode accessMode = AccessMode.PRIVATE;
+    private boolean showOutline;
     private final Set<UUID> accessList = new HashSet<>();
     private final List<Member> members = new ArrayList<>();
     private final List<GlobalPos> lastScan = new ArrayList<>();
@@ -160,6 +161,16 @@ public class NullControllerBlockEntity extends BlockEntity {
     }
 
     public AccessMode getAccessMode() { return accessMode; }
+
+    /** Whether the range outline stays on without holding a Controller or a Range upgrade (the box button). */
+    public boolean showsOutline() { return showOutline; }
+
+    public void setShowOutline(boolean show) {
+        if (showOutline != show) {
+            showOutline = show;
+            syncToClients();
+        }
+    }
 
     public void setAccessMode(AccessMode mode) {
         accessMode = mode;
@@ -384,6 +395,32 @@ public class NullControllerBlockEntity extends BlockEntity {
     /** Where a member stands right now. */
     public enum MemberState { ACTIVE, UNLOADED, OUT_OF_RANGE, EMPTY, LINK_LOST, DUPLICATE_CHANNEL, NO_ACCESS }
 
+    /**
+     * Renames the Null in a dock this controller lists (linked, or found by the last scan and allowed to list it):
+     * its item name, as an anvil would. A blank name clears it. The row's own label is cleared so the Null's name shows.
+     */
+    public boolean renameNull(GlobalPos dockPos, String name) {
+        DeepNullDockBlockEntity dock = dockAt(dockPos);
+        if (dock == null || !dockAllows(dock) || (member(dockPos).isEmpty() && !lastScan.contains(dockPos))) {
+            return false;
+        }
+        ItemStack stored = dock.getStoredDeepNull();
+        if (stored.isEmpty()) {
+            return false;
+        }
+        String clean = name.length() > 50 ? name.substring(0, 50) : name;
+        if (clean.isBlank()) {
+            stored.remove(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+        } else {
+            stored.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(clean));
+        }
+        dock.markStoredDeepNullChanged();
+        if (member(dockPos).isPresent()) {
+            rename(dockPos, "");
+        }
+        return true;
+    }
+
     public MemberState stateOf(Member member) {
         Level dockLevel = levelOf(member.dock);
         if (dockLevel == null || !dockLevel.isLoaded(member.dock.pos())) {
@@ -496,6 +533,9 @@ public class NullControllerBlockEntity extends BlockEntity {
             data.putString("Owner", owner.toString());
         }
         data.putString("Access", accessMode.name());
+        if (showOutline) {
+            data.putBoolean("ShowOutline", true);
+        }
         ListTag access = new ListTag();
         for (UUID id : accessList) {
             CompoundTag entry = new CompoundTag();
@@ -523,6 +563,7 @@ public class NullControllerBlockEntity extends BlockEntity {
         super.loadAdditional(input);
         CompoundTag data = input.read(DATA_TAG, CompoundTag.CODEC).orElseGet(CompoundTag::new);
         owner = data.getString("Owner").map(UUID::fromString).orElse(null);
+        showOutline = data.getBooleanOr("ShowOutline", false);
         accessMode = data.getString("Access").map(name -> {
             try { return AccessMode.valueOf(name); } catch (IllegalArgumentException e) { return AccessMode.PRIVATE; }
         }).orElse(AccessMode.PRIVATE);

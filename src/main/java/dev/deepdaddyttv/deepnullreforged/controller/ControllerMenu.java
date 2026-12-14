@@ -45,8 +45,11 @@ public class ControllerMenu extends AbstractContainerMenu {
     private int range;
     private NullControllerBlockEntity.AccessMode accessMode = NullControllerBlockEntity.AccessMode.PRIVATE;
     private boolean owner;
+    private boolean outline;
+    private List<ControllerCards.Entry> card = List.of();
     private int syncCountdown;
     private int lastSyncHash;
+    private int lastCardHash;
     private final boolean legacyLook;
 
     public ControllerMenu(int containerId, Inventory playerInventory, BlockPos controllerPos) {
@@ -136,8 +139,22 @@ public class ControllerMenu extends AbstractContainerMenu {
         return owner;
     }
 
+    public boolean showsOutline() {
+        return outline;
+    }
+
+    /** Client side: the Card slot channel's stored stacks. */
+    public List<ControllerCards.Entry> getCard() {
+        return card;
+    }
+
+    public void acceptCard(List<ControllerCards.Entry> entries) {
+        this.card = List.copyOf(entries);
+    }
+
     /** Client side: the server's latest list. */
-    public void accept(List<ControllerMemberView> members, int range, int accessModeId, boolean owner) {
+    public void accept(List<ControllerMemberView> members, int range, int accessModeId, boolean owner, boolean outline) {
+        this.outline = outline;
         this.members = List.copyOf(members);
         this.range = range;
         this.accessMode = NullControllerBlockEntity.AccessMode.values()[Math.floorMod(accessModeId, NullControllerBlockEntity.AccessMode.values().length)];
@@ -189,13 +206,20 @@ public class ControllerMenu extends AbstractContainerMenu {
         List<ControllerMemberView> rows = views(controller);
         boolean isOwner = serverPlayer.getUUID().equals(controller.getOwner());
         int hash = Objects.hash(rows.stream().map(row -> List.of(row.dock(), row.name(), row.state(), row.priority(), row.mayExtract(),
-                        row.icon().getItem())).toList(), syncedRange(controller), controller.getAccessMode(), isOwner);
+                        row.icon().getHoverName().getString(), row.icon().getItem())).toList(), syncedRange(controller), controller.getAccessMode(),
+                isOwner, controller.showsOutline());
+        List<ControllerCards.Entry> entries = ControllerCards.contents(controller);
+        int cardHash = Objects.hash(entries.stream().map(entry -> List.of(entry.slot(), entry.count(), entry.item().getItem())).toList());
+        if (force || cardHash != lastCardHash) {
+            lastCardHash = cardHash;
+            PacketDistributor.sendToPlayer(serverPlayer, new ControllerPayloads.ControllerCardPayload(containerId, entries));
+        }
         if (!force && hash == lastSyncHash) {
             return;
         }
         lastSyncHash = hash;
         PacketDistributor.sendToPlayer(serverPlayer, new ControllerPayloads.ControllerListPayload(containerId, rows,
-                syncedRange(controller), controller.getAccessMode().ordinal(), isOwner));
+                syncedRange(controller), controller.getAccessMode().ordinal(), isOwner, controller.showsOutline()));
     }
 
     /** The range the screen shows: blocks, or -1 for the Controller Ender upgrade's unlimited range. */
