@@ -263,6 +263,7 @@ public final class NullTheme {
         STONE_GENERATOR("stone_generator", 8, 8),
         THEME("theme", 8, 8),
         FUZZY("fuzzy", 8, 8),
+        DOCK_SIDES("dock_sides", 9, 9),
         PLUS("plus", 10, 9),
         MINUS("minus", 10, 3);
 

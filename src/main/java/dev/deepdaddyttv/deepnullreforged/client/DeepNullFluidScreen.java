@@ -95,6 +95,9 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     private final List<Rect2i> tankWindows;
     private final TankHitboxes tankHitboxes;
     private boolean infoPanelOpen;
+    private boolean dockSidesOpen;
+    private final DockSidesPanel dockSidesPanel = new DockSidesPanel();
+    private static final Identifier DOCK_SIDES_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_dock_sides_button.png");
     private boolean stonePanelOpen;
     private int hoveredTankIndex = -1;
     private final NullShortcutController shortcutController = new NullShortcutController(0);
@@ -207,6 +210,15 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         } else if (stonePanelOpen) {
             graphics.nextStratum();
             renderStoneGeneratorPanel(graphics, mouseX, mouseY);
+        } else if (dockSidesOpen && isDocked()) {
+            graphics.nextStratum();
+            int panelX = infoPanelX();
+            ThemedParts.sidePanel(graphics, theme, INFO_TAB_TEXTURE, panelX, topPos + 4, INFO_TAB_WIDTH);
+            graphics.text(font, Component.translatable("dn.dock_side.title"), panelX + 14, topPos + 16, theme.titleColor(), false);
+            int closeX = panelX + INFO_TAB_WIDTH - ThemedParts.closeSize(theme) - 8;
+            ThemedParts.closeButton(graphics, theme, closeX, topPos + 15,
+                    isWithin(mouseX, mouseY, closeX, topPos + 15, ThemedParts.closeSize(theme), ThemedParts.closeSize(theme)));
+            dockSidesPanel.render(graphics, theme, font, menu.getDockPos(), panelX, topPos + 4, INFO_TAB_WIDTH, mouseX, mouseY);
         }
         graphics.nextStratum();
         shortcutAnimations.render(graphics, font);
@@ -310,6 +322,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             infoScroll.reset();
             if (infoPanelOpen) {
                 stonePanelOpen = false;
+                dockSidesOpen = false;
             }
             return true;
         }
@@ -330,8 +343,31 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             stonePanelOpen = !stonePanelOpen;
             if (stonePanelOpen) {
                 infoPanelOpen = false;
+                dockSidesOpen = false;
             }
             return true;
+        }
+        if (isDocked() && ClientModEvents.isPrimaryGuiButton(event.button())
+                && isWithin(event.x(), event.y(), infoButtonX(), dockSidesButtonY(), theme.railWidth(), theme.railHeight())) {
+            cancelAllPendingActions();
+            dockSidesOpen = !dockSidesOpen;
+            if (dockSidesOpen) {
+                infoPanelOpen = false;
+                stonePanelOpen = false;
+            }
+            return true;
+        }
+        if (dockSidesOpen && isDocked()) {
+            int closeX = infoPanelX() + INFO_TAB_WIDTH - ThemedParts.closeSize(theme) - 8;
+            if (ClientModEvents.isPrimaryGuiButton(event.button())
+                    && isWithin(event.x(), event.y(), closeX, topPos + 15, ThemedParts.closeSize(theme), ThemedParts.closeSize(theme))) {
+                dockSidesOpen = false;
+                return true;
+            }
+            if (dockSidesPanel.click(menu.getDockPos(), infoPanelX(), topPos + 4, INFO_TAB_WIDTH, event.x(), event.y(), event.button())
+                    || isWithin(event.x(), event.y(), infoPanelX(), topPos + 4, INFO_TAB_WIDTH, INFO_TAB_HEIGHT)) {
+                return true;
+            }
         }
 
         if (stonePanelOpen && ClientModEvents.isPrimaryGuiButton(event.button())
@@ -790,8 +826,15 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             if (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR)) {
                 theme.railTab(graphics, x, railTop() + 63, NullTheme.RailGlyph.STONE_GENERATOR);
             }
+            if (isDocked()) {
+                theme.railTab(graphics, x, dockSidesButtonY(), NullTheme.RailGlyph.DOCK_SIDES);
+            }
             ThemeSwitch.renderButton(graphics, theme, x, themeButtonY());
             return;
+        }
+        if (isDocked()) {
+            graphics.blit(RenderPipelines.GUI_TEXTURED, DOCK_SIDES_BUTTON_TEXTURE, infoButtonX(), dockSidesButtonY(), 0.0F, 0.0F,
+                    NullTheme.LEGACY_RAIL_WIDTH, NullTheme.LEGACY_RAIL_HEIGHT, NullTheme.LEGACY_RAIL_WIDTH, NullTheme.LEGACY_RAIL_HEIGHT);
         }
         ThemeSwitch.renderButton(graphics, theme, infoButtonX(), themeButtonY());
         graphics.blit(RenderPipelines.GUI_TEXTURED, INFO_BUTTON_TEXTURE, infoButtonX(), railTop(), TAB_BUTTON_U, INFO_BUTTON_V, TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT, 256, 256);
@@ -825,6 +868,8 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
         } else if (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR)
                 && isWithin(mouseX, mouseY, infoButtonX(), railTop() + 63, theme.railWidth(), theme.railHeight())) {
             graphics.setTooltipForNextFrame(font, Component.translatable("upgrade.stone_generator_upgrade.installed"), mouseX, mouseY);
+        } else if (isDocked() && isWithin(mouseX, mouseY, infoButtonX(), dockSidesButtonY(), theme.railWidth(), theme.railHeight())) {
+            graphics.setTooltipForNextFrame(font, Component.translatable("dn.dock_side.tab"), mouseX, mouseY);
         }
     }
 
@@ -955,14 +1000,23 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
      * (short Nulls with many tabs).
      */
     private int railTop() {
-        int tabs = 3 + (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR) ? 1 : 0) + 1;
+        int tabs = 3 + (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR) ? 1 : 0) + (isDocked() ? 1 : 0) + 1;
         int column = (tabs - 1) * 21 + theme.railHeight();
         int offset = 38 + column > imageHeight - 3 ? (imageHeight - column) / 2 : 38;
         return topPos + offset;
     }
 
     private int themeButtonY() {
+        return dockSidesButtonY() + (isDocked() ? 21 : 0);
+    }
+
+    /** The Dock Sides tab follows the Stone Generator tab, on docked DampNulls only. */
+    private int dockSidesButtonY() {
         return railTop() + (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR) ? 84 : 63);
+    }
+
+    private boolean isDocked() {
+        return menu.getDockPos() != null;
     }
 
     private int infoPanelX() {
@@ -998,7 +1052,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     public Rect2i getInfoPanelArea() {
-        if (!infoPanelOpen && !stonePanelOpen) {
+        if (!infoPanelOpen && !stonePanelOpen && !(dockSidesOpen && isDocked())) {
             return null;
         }
         if (infoPanelOpen) return InfoPanelScroll.bounds(width, leftPos, imageWidth, topPos + 4, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, railReach());

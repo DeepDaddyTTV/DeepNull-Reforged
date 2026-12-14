@@ -174,6 +174,25 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
         }
 
+        if (stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem) {
+            // Crouch right-click copies this dock's side settings onto the Synchronizer; right-click pastes them.
+            if (player.isShiftKeyDown()) {
+                if (!level.isClientSide()) {
+                    dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem.storeDockSides(stack, dock.packSideModes());
+                    tellOverlay(player, Component.translatable("dn.dock_side.copied").withStyle(ChatFormatting.AQUA));
+                }
+                return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
+            }
+            Integer sides = dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem.getDockSides(stack);
+            if (sides != null) {
+                if (!level.isClientSide()) {
+                    dock.applySideModes(sides);
+                    tellOverlay(player, Component.translatable("dn.dock_side.pasted").withStyle(ChatFormatting.AQUA));
+                }
+                return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
+            }
+        }
+
         if (player.isShiftKeyDown() && stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem) {
             return InteractionResult.PASS; // the Ender Upgrade's own crouch-click links the docked Null
         }
@@ -224,6 +243,21 @@ public class DeepNullDockBlock extends BaseEntityBlock {
         }
 
         return InteractionResult.PASS;
+    }
+
+    private static void tellOverlay(Player player, Component message) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.sendOverlayMessage(message);
+        }
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable net.minecraft.world.entity.LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        // A floor or ceiling dock's Top face points the way its placer was facing.
+        if (placer != null && level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock) {
+            dock.setTopDirection(placer.getDirection());
+        }
     }
 
     @Override

@@ -31,7 +31,7 @@ public class SynchronizerItem extends Item {
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand usedHand) {
         ItemStack stack = player.getItemInHand(usedHand);
-        if (!player.isShiftKeyDown() || !hasConfiguration(stack)) {
+        if (!player.isShiftKeyDown() || (!hasConfiguration(stack) && !hasDockSides(stack))) {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide()) {
@@ -44,7 +44,13 @@ public class SynchronizerItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag tooltipFlag) {
         CompoundTag root = getRootTag(stack);
+        if (root.getInt(DOCK_SIDES_TAG).isPresent()) {
+            builder.accept(Component.translatable("item.deepnullreforged.synchronizer.dock_sides").withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
         if (!root.getCompound(CONFIGURATION_TAG).isPresent()) {
+            if (root.getInt(DOCK_SIDES_TAG).isPresent()) {
+                return;
+            }
             builder.accept(Component.translatable("item.deepnullreforged.synchronizer.empty").withStyle(ChatFormatting.GRAY));
             return;
         }
@@ -59,6 +65,30 @@ public class SynchronizerItem extends Item {
         } else {
             builder.accept(Component.translatable("item.deepnullreforged.synchronizer.stored_tiered", kind, formatTierName(tier)).withStyle(ChatFormatting.AQUA));
         }
+    }
+
+    private static final String DOCK_SIDES_TAG = "DockSides";
+
+    /** Stores a dock's side settings (packed as {@code DeepNullDockBlockEntity.packSideModes}); the item then glows. */
+    public static void storeDockSides(ItemStack stack, int packed) {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+            CompoundTag root = tag.getCompound(ROOT_TAG).map(CompoundTag::copy).orElseGet(CompoundTag::new);
+            root.putInt(DOCK_SIDES_TAG, packed);
+            tag.put(ROOT_TAG, root);
+        });
+    }
+
+    public static @org.jetbrains.annotations.Nullable Integer getDockSides(ItemStack stack) {
+        return getRootTag(stack).getInt(DOCK_SIDES_TAG).orElse(null);
+    }
+
+    public static boolean hasDockSides(ItemStack stack) {
+        return getDockSides(stack) != null;
+    }
+
+    @Override
+    public boolean isFoil(ItemStack stack) {
+        return hasDockSides(stack) || super.isFoil(stack);
     }
 
     public static boolean hasConfiguration(ItemStack stack) {
