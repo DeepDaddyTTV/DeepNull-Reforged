@@ -32,14 +32,24 @@ public final class ThemedParts {
         theme.blit(graphics, "energy_well", well.getX(), well.getY(), well.getWidth(), well.getHeight());
         int capacity = menu.getDisplayedEnergyCapacity();
         int stored = menu.getDisplayedEnergyStored();
-        if (capacity <= 0 || stored <= 0) {
-            return;
+        if (capacity > 0 && stored > 0) {
+            int innerHeight = well.getHeight() - 2;
+            int fill = Math.max(1, Math.round(innerHeight * Math.min(1.0F, stored / (float) capacity)));
+            theme.blit(graphics, "energy_fill", well.getX() + 1, well.getY() + 1 + innerHeight - fill, well.getWidth() - 2, fill,
+                    NullTheme.energyTint(menu.getTier()));
         }
-        int innerHeight = well.getHeight() - 2;
-        int fill = Math.max(1, Math.round(innerHeight * Math.min(1.0F, stored / (float) capacity)));
-        theme.blit(graphics, "energy_fill", well.getX() + 1, well.getY() + 1 + innerHeight - fill, well.getWidth() - 2, fill,
-                NullTheme.energyTint(menu.getTier()));
+        if (!theme.isLegacy()) {
+            // A faint bolt in the middle of the well, over the fill.
+            // Wide wells (Legacy Reimagined's 50 px column) get the bolt at double size.
+            int scale = well.getWidth() >= 30 ? 2 : 1;
+            int w = BOLT_WIDTH * scale;
+            int h = BOLT_HEIGHT * scale;
+            theme.blit(graphics, "energy_bolt", well.getX() + (well.getWidth() - w) / 2, well.getY() + (well.getHeight() - h) / 2, w, h);
+        }
     }
+
+    private static final int BOLT_WIDTH = 6;
+    private static final int BOLT_HEIGHT = 8;
 
     /**
      * Legacy Reimagined's header: a line under the title the width of the panel, and one right-angle circuit cluster
