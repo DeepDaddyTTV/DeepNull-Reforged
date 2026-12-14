@@ -44,7 +44,7 @@ final class FuzzyTagBox {
         this.font = font;
         this.onSet = onSet;
         this.box = new EditBox(font, 0, 0, width - 6, BOX_HEIGHT - 4, Component.translatable("dn.fuzzy.tag.box"));
-        box.setMaxLength(200);
+        box.setMaxLength(dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads.MenuFuzzyPayload.MAX_TAG);
         box.setBordered(false);
         box.setHint(Component.translatable("dn.fuzzy.tag.hint"));
         box.setFilter(value -> value.chars().noneMatch(Character::isWhitespace));

@@ -1185,11 +1185,13 @@ public final class DeepNullPayloads {
     }
 
     public record MenuFuzzyPayload(int slot, boolean ignoreComponents, String tag) implements CustomPacketPayload {
+        /** Longest tag id the packet carries; the Fuzzy tag box stops there too. */
+        public static final int MAX_TAG = 256;
         public static final Type<MenuFuzzyPayload> TYPE = payloadType("menu_fuzzy");
         public static final StreamCodec<RegistryFriendlyByteBuf, MenuFuzzyPayload> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, MenuFuzzyPayload::slot,
                 ByteBufCodecs.BOOL, MenuFuzzyPayload::ignoreComponents,
-                ByteBufCodecs.stringUtf8(256), MenuFuzzyPayload::tag,
+                ByteBufCodecs.stringUtf8(MAX_TAG), MenuFuzzyPayload::tag,
                 MenuFuzzyPayload::new);
 
         @Override

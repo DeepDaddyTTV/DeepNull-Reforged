@@ -84,7 +84,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
         super.init();
         renameBox = addRenderableWidget(new EditBox(font, leftPos + LIST_X + 22, topPos + LIST_Y + 3, PENCIL_X - 26, 10,
                 Component.translatable("screen.deepnullreforged.controller.rename")));
-        renameBox.setMaxLength(50);
+        renameBox.setMaxLength(dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerActionPayload.MAX_TEXT);
         renameBox.setBordered(false);
         renameBox.setTextColor(theme.bodyColor());
         renameBox.setVisible(false);
@@ -535,7 +535,10 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
     }
 
     private void send(Action action, net.minecraft.core.GlobalPos pos, int value, String text) {
-        ClientPacketDistributor.sendToServer(new ControllerPayloads.ControllerActionPayload(menu.containerId, action, pos, value, text));
+        // Never hand the codec more than it carries: an oversized string kicks the player.
+        String safe = text.length() > ControllerPayloads.ControllerActionPayload.MAX_TEXT
+                ? text.substring(0, ControllerPayloads.ControllerActionPayload.MAX_TEXT) : text;
+        ClientPacketDistributor.sendToServer(new ControllerPayloads.ControllerActionPayload(menu.containerId, action, pos, value, safe));
     }
 
     private static boolean inside(double mouseX, double mouseY, int x, int y, int width, int height) {
