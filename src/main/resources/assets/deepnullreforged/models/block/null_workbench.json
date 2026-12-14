@@ -7,6 +7,7 @@
   "black": "deepnullreforged:block/null_controller/black",
   "core": "deepnullreforged:block/null_controller/core",
   "glass": "deepnullreforged:block/null_workbench/glass_creative",
+  "pane": "deepnullreforged:item/deepnull/glass_diamond",
   "particle": "deepnullreforged:block/null_workbench/frame"
  },
  "elements": [
