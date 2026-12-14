@@ -196,6 +196,14 @@ public final class DeepNullPayloads {
                         dock.cycleSideMode(dev.deepdaddyttv.deepnullreforged.block.DockFace.byId(payload.face()), payload.forward());
                     }
                 }));
+        registrar.playToServer(MenuDockLimitPayload.TYPE, MenuDockLimitPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof DeepNullMenu menu
+                            && menu.getDockPos() != null && menu.stillValid(player)
+                            && player.level().getBlockEntity(menu.getDockPos()) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
+                        dock.setTransferLimit(payload.limit());
+                    }
+                }));
         registrar.playToServer(MenuStoneworksTogglePayload.TYPE, MenuStoneworksTogglePayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player) {
@@ -1185,6 +1193,18 @@ public final class DeepNullPayloads {
                 ByteBufCodecs.VAR_INT, MenuDockSidePayload::face,
                 ByteBufCodecs.BOOL, MenuDockSidePayload::forward,
                 MenuDockSidePayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Sets how many items (and the matching fluid) each Push or Pull face of the open dock moves per tick. */
+    public record MenuDockLimitPayload(int limit) implements CustomPacketPayload {
+        public static final Type<MenuDockLimitPayload> TYPE = payloadType("menu_dock_limit");
+        public static final StreamCodec<RegistryFriendlyByteBuf, MenuDockLimitPayload> STREAM_CODEC =
+                StreamCodec.composite(ByteBufCodecs.VAR_INT, MenuDockLimitPayload::limit, MenuDockLimitPayload::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

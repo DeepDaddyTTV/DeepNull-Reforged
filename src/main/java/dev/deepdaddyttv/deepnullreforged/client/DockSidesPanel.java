@@ -44,6 +44,36 @@ public final class DockSidesPanel {
 
     private @Nullable DockFace hovered;
     private long hoverStart;
+    // The transfer limit field: typing replaces the shown value until Enter, a click elsewhere, or Escape.
+    private boolean editing;
+    private String typed = "";
+    private static final int RATE_LABEL_W = 42;
+    private static final int RATE_BUTTON = 12;
+    private static final int RATE_FIELD_W = 26;
+
+    private static int rateY(int panelY) {
+        return panelY + GRID_Y + 3 * (TILE + GAP) + 3 + 36;
+    }
+
+    private static int minusX(int panelX) {
+        return panelX + 14 + RATE_LABEL_W;
+    }
+
+    private static int fieldX(int panelX) {
+        return minusX(panelX) + RATE_BUTTON + 2;
+    }
+
+    private static int plusX(int panelX) {
+        return fieldX(panelX) + RATE_FIELD_W + 2;
+    }
+
+    private static boolean within(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    public boolean isEditing() {
+        return editing;
+    }
 
     private static int gridX(int panelX, int panelWidth) {
         return panelX + (panelWidth - (3 * TILE + 2 * GAP)) / 2;
@@ -122,10 +152,28 @@ public final class DockSidesPanel {
             }
             graphics.text(font, Component.translatable(mode.translationKey()), lx + 10, ly, theme.bodyColor(), false);
         }
-        int helpY = legendY + 36;
-        for (FormattedCharSequence line : font.split(Component.translatable("dn.dock_side.help"), panelWidth - 18)) {
-            graphics.text(font, line, panelX + 14, helpY, theme.faintColor(), false);
-            helpY += font.lineHeight;
+        int rateY = rateY(panelY);
+        int limit = dock.getTransferLimit();
+        graphics.text(font, Component.translatable("dn.dock_side.rate"), panelX + 14, rateY + 2, theme.bodyColor(), false);
+        dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts.button(graphics, theme, font, minusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON, "-",
+                within(mouseX, mouseY, minusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON), limit > DeepNullDockBlockEntity.MIN_TRANSFER_LIMIT);
+        dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts.button(graphics, theme, font, plusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON, "+",
+                within(mouseX, mouseY, plusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON), limit < DeepNullDockBlockEntity.MAX_TRANSFER_LIMIT);
+        int fx = fieldX(panelX);
+        if (theme.isLegacy()) {
+            graphics.fill(fx, rateY, fx + RATE_FIELD_W, rateY + RATE_BUTTON, 0xFF262626);
+            graphics.outline(fx, rateY, RATE_FIELD_W, RATE_BUTTON, editing ? 0xFFFFFFFF : 0xFF7C7C7C);
+        } else {
+            theme.blit(graphics, "slot", fx, rateY, RATE_FIELD_W, RATE_BUTTON);
+            if (editing) {
+                graphics.outline(fx, rateY, RATE_FIELD_W, RATE_BUTTON, 0xFFFFFFFF);
+            }
+        }
+        String shown = editing ? typed + ((System.currentTimeMillis() / 400) % 2 == 0 ? "_" : "") : Integer.toString(limit);
+        graphics.text(font, shown, fx + (RATE_FIELD_W - font.width(editing ? typed : shown)) / 2, rateY + 2, 0xFFFFFFFF, true);
+        if (within(mouseX, mouseY, minusX(panelX), rateY, plusX(panelX) + RATE_BUTTON - minusX(panelX), RATE_BUTTON)) {
+            graphics.setTooltipForNextFrame(font, font.split(Component.translatable("dn.dock_side.rate.tooltip", limit,
+                    DeepNullDockBlockEntity.fluidLimitFor(limit)), 180), mouseX, mouseY);
         }
 
         if (over != null && System.currentTimeMillis() - hoverStart >= TOOLTIP_DELAY_MS && level != null) {
@@ -142,8 +190,33 @@ public final class DockSidesPanel {
         }
     }
 
-    /** Left-click steps the face forward, right-click back. True when the click hit a face. */
+    /** Left-click steps the face forward, right-click back; the rate row's buttons and field. True when handled. */
     public boolean click(@Nullable BlockPos dockPos, int panelX, int panelY, int panelWidth, double mouseX, double mouseY, int button) {
+        DeepNullDockBlockEntity rateDock = dock(dockPos);
+        int rateY = rateY(panelY);
+        if (rateDock != null && button == 0) {
+            if (within(mouseX, mouseY, fieldX(panelX), rateY, RATE_FIELD_W, RATE_BUTTON)) {
+                if (!editing) {
+                    editing = true;
+                    typed = Integer.toString(rateDock.getTransferLimit());
+                }
+                return true;
+            }
+            if (editing) {
+                commit(rateDock);
+            }
+            int step = Minecraft.getInstance().hasShiftDown() ? 8 : 1;
+            if (within(mouseX, mouseY, minusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON)) {
+                sendLimit(rateDock.getTransferLimit() - step);
+                return true;
+            }
+            if (within(mouseX, mouseY, plusX(panelX), rateY, RATE_BUTTON, RATE_BUTTON)) {
+                sendLimit(rateDock.getTransferLimit() + step);
+                return true;
+            }
+        } else if (editing && rateDock != null) {
+            commit(rateDock);
+        }
         if (button != 0 && button != 1) {
             return false;
         }
@@ -154,6 +227,62 @@ public final class DockSidesPanel {
         ClientPacketDistributor.sendToServer(new DeepNullPayloads.MenuDockSidePayload(face.ordinal(), button == 0));
         hoverStart = System.currentTimeMillis();
         return true;
+    }
+
+    /** Typing in the rate field: digits, Backspace, Enter to apply, Escape to cancel. True when the key was used. */
+    public boolean keyPressed(@Nullable BlockPos dockPos, net.minecraft.client.input.KeyEvent event) {
+        if (!editing) {
+            return false;
+        }
+        if (event.isEscape()) {
+            editing = false;
+        } else if (event.isConfirmation()) {
+            DeepNullDockBlockEntity dock = dock(dockPos);
+            if (dock != null) {
+                commit(dock);
+            }
+            editing = false;
+        } else if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE && !typed.isEmpty()) {
+            typed = typed.substring(0, typed.length() - 1);
+        }
+        return true;
+    }
+
+    public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+        if (!editing) {
+            return false;
+        }
+        int c = event.codepoint();
+        if (c >= '0' && c <= '9' && typed.length() < 2) {
+            typed = typed + (char) c;
+        }
+        return true;
+    }
+
+    /** Ends typing without applying, e.g. when the panel closes. */
+    public void stopEditing() {
+        editing = false;
+    }
+
+    private void commit(DeepNullDockBlockEntity dock) {
+        editing = false;
+        if (typed.isEmpty()) {
+            return;
+        }
+        int value;
+        try {
+            value = Integer.parseInt(typed);
+        } catch (NumberFormatException e) {
+            return;
+        }
+        if (value != dock.getTransferLimit()) {
+            sendLimit(value);
+        }
+    }
+
+    private static void sendLimit(int value) {
+        int clamped = Math.clamp(value, DeepNullDockBlockEntity.MIN_TRANSFER_LIMIT, DeepNullDockBlockEntity.MAX_TRANSFER_LIMIT);
+        ClientPacketDistributor.sendToServer(new DeepNullPayloads.MenuDockLimitPayload(clamped));
     }
 
     private static ItemStack touching(DeepNullDockBlockEntity dock, DockFace face) {

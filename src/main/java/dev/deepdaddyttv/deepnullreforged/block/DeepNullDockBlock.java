@@ -178,7 +178,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             // Crouch right-click copies this dock's side settings onto the Synchronizer; right-click pastes them.
             if (player.isShiftKeyDown()) {
                 if (!level.isClientSide()) {
-                    dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem.storeDockSides(stack, dock.packSideModes());
+                    dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem.storeDockSides(stack, dock.packSideModes(), dock.getTransferLimit());
                     tellOverlay(player, Component.translatable("dn.dock_side.copied").withStyle(ChatFormatting.AQUA));
                 }
                 return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
@@ -187,6 +187,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             if (sides != null) {
                 if (!level.isClientSide()) {
                     dock.applySideModes(sides);
+                    dock.setTransferLimit(dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem.getDockLimit(stack));
                     tellOverlay(player, Component.translatable("dn.dock_side.pasted").withStyle(ChatFormatting.AQUA));
                 }
                 return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;

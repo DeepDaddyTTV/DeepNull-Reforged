@@ -53,6 +53,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private static final String AUTO_EXPORT_TAG = "AutoExport";
     private static final String SIDES_TAG = "SideModes";
     private static final String TOP_TAG = "Top";
+    private static final String LIMIT_TAG = "TransferLimit";
+    public static final int MIN_TRANSFER_LIMIT = 1;
+    public static final int MAX_TRANSFER_LIMIT = 64;
     private static final String CONTROLLER_TAG = "Controller";
     private static final int EMPTY_DOCK_SLOT = 0;
     private static final int GENERATOR_BUFFER_SLOT = 0;
@@ -63,6 +66,8 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private final DockSideMode[] sideModes = defaultSideModes();
     // A floor or ceiling dock's Top face: the direction its placer faced. Wall docks use straight up.
     private Direction topDirection = Direction.NORTH;
+    // Items each Push or Pull face moves per tick (1-64); fluid scales with it, 64 = 1,000 mB.
+    private int transferLimit = MAX_TRANSFER_LIMIT;
     @SuppressWarnings("unchecked")
     private final ResourceHandler<ItemResource>[] sidedItemHandlers = new ResourceHandler[6];
     @SuppressWarnings("unchecked")
@@ -281,6 +286,27 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     /** Sets every face to Push (on) or Neutral (off), the same as an old dock with Auto-Export on or off. */
     public void setAutoExportEnabled(boolean enabled) {
         setAllSideModes(enabled ? DockSideMode.PUSH : DockSideMode.NEUTRAL);
+    }
+
+    public int getTransferLimit() {
+        return transferLimit;
+    }
+
+    public void setTransferLimit(int limit) {
+        int clamped = Math.clamp(limit, MIN_TRANSFER_LIMIT, MAX_TRANSFER_LIMIT);
+        if (clamped != transferLimit) {
+            transferLimit = clamped;
+            setChangedAndSync(false);
+        }
+    }
+
+    /** Fluid each Push or Pull face moves per tick: the item limit scaled so 64 is 1,000 mB. */
+    public int fluidTransferLimit() {
+        return fluidLimitFor(transferLimit);
+    }
+
+    public static int fluidLimitFor(int itemLimit) {
+        return Math.max(1, Math.round(itemLimit * (float) FLUID_PER_SIDE / MAX_TRANSFER_LIMIT));
     }
 
     public Direction getFacing() {
@@ -507,6 +533,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         storeItem(output, GENERATOR_BUFFER_TAG, generatorBuffer);
         output.putInt(SIDES_TAG, packSideModes());
         output.putInt(TOP_TAG, topDirection.get3DDataValue());
+        output.putInt(LIMIT_TAG, transferLimit);
         if (controllerPos != null) {
             output.putLong(CONTROLLER_TAG, controllerPos.asLong());
         }
@@ -528,6 +555,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         }
         Direction top = Direction.from3DDataValue(input.getIntOr(TOP_TAG, Direction.NORTH.get3DDataValue()));
         topDirection = top.getAxis().isHorizontal() ? top : Direction.NORTH;
+        transferLimit = Math.clamp(input.getIntOr(LIMIT_TAG, MAX_TRANSFER_LIMIT), MIN_TRANSFER_LIMIT, MAX_TRANSFER_LIMIT);
         controllerPos = input.getLong(CONTROLLER_TAG).map(BlockPos::of).orElse(null);
     }
 
@@ -738,7 +766,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
             try (Transaction transfer = Transaction.openRoot()) {
                 int sent = net.neoforged.neoforge.transfer.ResourceHandlerUtil.moveStacking(
-                        transferItemHandler, target, resource -> true, ITEM_PUSH_PER_SIDE, transfer);
+                        transferItemHandler, target, resource -> true, transferLimit, transfer);
                 transfer.commit();
                 moved += sent;
             }
@@ -764,7 +792,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 continue;
             }
             try (Transaction transfer = Transaction.openRoot()) {
-                int got = net.neoforged.neoforge.transfer.ResourceHandlerUtil.move(source, transferItemHandler, resource -> true, ITEM_PUSH_PER_SIDE, transfer);
+                int got = net.neoforged.neoforge.transfer.ResourceHandlerUtil.move(source, transferItemHandler, resource -> true, transferLimit, transfer);
                 transfer.commit();
                 moved += got;
             }
@@ -794,13 +822,13 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
             if (mode.pulls()) {
                 try (Transaction transfer = Transaction.openRoot()) {
-                    moved += net.neoforged.neoforge.transfer.ResourceHandlerUtil.move(other, transferFluidHandler, resource -> true, FLUID_PER_SIDE, transfer);
+                    moved += net.neoforged.neoforge.transfer.ResourceHandlerUtil.move(other, transferFluidHandler, resource -> true, fluidTransferLimit(), transfer);
                     transfer.commit();
                 }
             }
             if (mode.pushes()) {
                 try (Transaction transfer = Transaction.openRoot()) {
-                    moved += net.neoforged.neoforge.transfer.ResourceHandlerUtil.move(transferFluidHandler, other, resource -> true, FLUID_PER_SIDE, transfer);
+                    moved += net.neoforged.neoforge.transfer.ResourceHandlerUtil.move(transferFluidHandler, other, resource -> true, fluidTransferLimit(), transfer);
                     transfer.commit();
                 }
             }

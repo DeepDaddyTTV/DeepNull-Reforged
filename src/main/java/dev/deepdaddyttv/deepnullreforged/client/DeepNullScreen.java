@@ -529,6 +529,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (dockSidesOpen && dockSidesPanel.keyPressed(menu.getDockPos(), event)) {
+            return true;
+        }
         if (clearConfirm.isOpen()) {
             if (event.isConfirmation()) {
                 confirmPendingClear();
@@ -614,6 +617,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     @Override
     public boolean charTyped(CharacterEvent event) {
+        if (dockSidesOpen && dockSidesPanel.charTyped(event)) {
+            return true;
+        }
         if (customExtractionBox != null && customExtractionBox.isFocused()) {
             return customExtractionBox.charTyped(event);
         }
@@ -1186,6 +1192,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         }
         if (isDocked() && isWithin(event.x(), event.y(), x, dockSidesButtonY(), railW(), railH())) {
             dockSidesOpen = !dockSidesOpen;
+            dockSidesPanel.stopEditing();
             if (dockSidesOpen) {
                 infoPanelOpen = false;
                 fuzzyPanelOpen = false;

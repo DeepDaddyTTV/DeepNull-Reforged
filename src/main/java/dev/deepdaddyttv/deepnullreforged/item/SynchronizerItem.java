@@ -68,14 +68,25 @@ public class SynchronizerItem extends Item {
     }
 
     private static final String DOCK_SIDES_TAG = "DockSides";
+    private static final String DOCK_LIMIT_TAG = "DockLimit";
 
     /** Stores a dock's side settings (packed as {@code DeepNullDockBlockEntity.packSideModes}); the item then glows. */
     public static void storeDockSides(ItemStack stack, int packed) {
+        storeDockSides(stack, packed, 64);
+    }
+
+    /** Stores a dock's side settings and transfer limit; the item then glows. */
+    public static void storeDockSides(ItemStack stack, int packed, int limit) {
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
             CompoundTag root = tag.getCompound(ROOT_TAG).map(CompoundTag::copy).orElseGet(CompoundTag::new);
             root.putInt(DOCK_SIDES_TAG, packed);
+            root.putInt(DOCK_LIMIT_TAG, limit);
             tag.put(ROOT_TAG, root);
         });
+    }
+
+    public static int getDockLimit(ItemStack stack) {
+        return getRootTag(stack).getIntOr(DOCK_LIMIT_TAG, 64);
     }
 
     public static @org.jetbrains.annotations.Nullable Integer getDockSides(ItemStack stack) {
