@@ -139,6 +139,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private boolean fuzzyPanelOpen;
     private boolean dockSidesOpen;
     private final DockSidesPanel dockSidesPanel = new DockSidesPanel();
+    private boolean dockAccessOpen;
+    private final DockAccessPanel dockAccessPanel = new DockAccessPanel();
+    private static final Identifier DOCK_ACCESS_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_dock_access_button.png");
     private static final Identifier DOCK_SIDES_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_dock_sides_button.png");
     private int fuzzySlot = -1;
     private static final Identifier FUZZY_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_fuzzy_button.png");
@@ -288,6 +291,16 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             graphics.text(font, Component.translatable("dn.dock_side.title"), infoPanelX() + 14, infoPanelY() + 12, theme.titleColor(), false);
             renderPopupClose(graphics, mouseX, mouseY);
             dockSidesPanel.render(graphics, theme, font, menu.getDockPos(), infoPanelX(), infoPanelY(), INFO_TAB_WIDTH, mouseX, mouseY);
+        } else if (dockAccessOpen && isDocked()) {
+            graphics.nextStratum();
+            ThemedParts.sidePanel(graphics, theme, INFO_TAB_TEXTURE, infoPanelX(), infoPanelY(), INFO_TAB_WIDTH);
+            graphics.text(font, Component.translatable("dn.dock_access.title"), infoPanelX() + 14, infoPanelY() + 12, theme.titleColor(), false);
+            renderPopupClose(graphics, mouseX, mouseY);
+            dockAccessPanel.render(graphics, theme, font, menu.getDockPos(), infoPanelX(), infoPanelY(), INFO_TAB_WIDTH, mouseX, mouseY);
+            Component accessTip = dockAccessPanel.tooltip(menu.getDockPos(), infoPanelX(), infoPanelY(), INFO_TAB_WIDTH, mouseX, mouseY);
+            if (accessTip != null) {
+                graphics.setTooltipForNextFrame(font, font.split(accessTip, 180), mouseX, mouseY);
+            }
         } else if (fuzzyPanelOpen && menu.hasUpgrade(DeepNullUpgradeType.FUZZY)) {
             graphics.nextStratum();
             renderFuzzyPanel(graphics, mouseX, mouseY);
@@ -415,10 +428,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         if (handleIconButtonClick(event)) {
             return true;
         }
-        if ((fuzzyPanelOpen || stoneworksPanelOpen || dockSidesOpen) && ClientModEvents.isPrimaryGuiButton(event.button())
+        if ((fuzzyPanelOpen || stoneworksPanelOpen || dockSidesOpen || dockAccessOpen) && ClientModEvents.isPrimaryGuiButton(event.button())
                 && isWithin(event.x(), event.y(), popupCloseX(), popupCloseY(), ThemedParts.closeSize(theme), ThemedParts.closeSize(theme))) {
             fuzzyPanelOpen = false;
             dockSidesOpen = false;
+            dockAccessOpen = false;
             if (stoneworksPanelOpen) {
                 stoneworksPanelOpen = false;
                 if (stoneworksAmountBox != null) {
@@ -433,6 +447,14 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         }
         if (dockSidesOpen && isDocked()) {
             if (dockSidesPanel.click(menu.getDockPos(), infoPanelX(), infoPanelY(), INFO_TAB_WIDTH, event.x(), event.y(), event.button())) {
+                return true;
+            }
+            if (isWithin(event.x(), event.y(), infoPanelX(), infoPanelY(), INFO_TAB_WIDTH, INFO_TAB_HEIGHT)) {
+                return true;
+            }
+        }
+        if (dockAccessOpen && isDocked()) {
+            if (dockAccessPanel.click(menu.getDockPos(), infoPanelX(), infoPanelY(), INFO_TAB_WIDTH, event.x(), event.y())) {
                 return true;
             }
             if (isWithin(event.x(), event.y(), infoPanelX(), infoPanelY(), INFO_TAB_WIDTH, INFO_TAB_HEIGHT)) {
@@ -1047,6 +1069,12 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             } else {
                 theme.railTab(graphics, x, dockSidesButtonY(), NullTheme.RailGlyph.DOCK_SIDES);
             }
+            if (theme.isLegacy()) {
+                graphics.blit(RenderPipelines.GUI_TEXTURED, DOCK_ACCESS_BUTTON_TEXTURE, x, dockAccessButtonY(), 0.0F, 0.0F,
+                        NullTheme.LEGACY_RAIL_WIDTH, NullTheme.LEGACY_RAIL_HEIGHT, NullTheme.LEGACY_RAIL_WIDTH, NullTheme.LEGACY_RAIL_HEIGHT);
+            } else {
+                theme.railTab(graphics, x, dockAccessButtonY(), NullTheme.RailGlyph.DOCK_ACCESS);
+            }
         }
         ThemeSwitch.renderButton(graphics, theme, x, themeButtonY());
     }
@@ -1058,6 +1086,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     /** The Dock Sides tab sits under Fuzzy (or where it would be), on docked Nulls only. */
     private int dockSidesButtonY() {
         return menu.hasUpgrade(DeepNullUpgradeType.FUZZY) ? fuzzyButtonY() + 21 : fuzzyButtonY();
+    }
+
+    /** The Dock Access tab sits under Dock Sides. */
+    private int dockAccessButtonY() {
+        return dockSidesButtonY() + 21;
     }
 
     private void renderIconButton(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int v, NullTheme.RailGlyph glyph) {
@@ -1092,14 +1125,14 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
      */
     private int railTop() {
         int tabs = 3 + (menu.hasEnergyUpgrade() ? 1 : 0) + (menu.hasUpgrade(DeepNullUpgradeType.STONEWORKS) ? 1 : 0) + (menu.hasUpgrade(DeepNullUpgradeType.FUZZY) ? 1 : 0)
-                + (isDocked() ? 1 : 0) + 1;
+                + (isDocked() ? 2 : 0) + 1;
         int column = (tabs - 1) * 21 + railH();
         int offset = 38 + column > imageHeight - 3 ? (imageHeight - column) / 2 : 38;
         return topPos + offset;
     }
 
     private int themeButtonY() {
-        return isDocked() ? dockSidesButtonY() + 21 : dockSidesButtonY();
+        return isDocked() ? dockAccessButtonY() + 21 : dockSidesButtonY();
     }
 
     /** The Fuzzy tab follows Stoneworks, or takes its place. */
@@ -1140,6 +1173,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             graphics.setTooltipForNextFrame(font, Component.translatable("upgrade.fuzzy_upgrade.installed"), mouseX, mouseY);
         } else if (isDocked() && isWithin(mouseX, mouseY, x, dockSidesButtonY(), railW(), railH())) {
             graphics.setTooltipForNextFrame(font, Component.translatable("dn.dock_side.tab"), mouseX, mouseY);
+        } else if (isDocked() && isWithin(mouseX, mouseY, x, dockAccessButtonY(), railW(), railH())) {
+            graphics.setTooltipForNextFrame(font, Component.translatable("dn.dock_access.tab"), mouseX, mouseY);
         }
     }
 
@@ -1159,6 +1194,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 stoneworksPanelOpen = false;
                 fuzzyPanelOpen = false;
                 dockSidesOpen = false;
+                dockAccessOpen = false;
             }
             return true;
         }
@@ -1181,6 +1217,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             if (fuzzyPanelOpen) {
                 infoPanelOpen = false;
                 dockSidesOpen = false;
+                dockAccessOpen = false;
                 stoneworksPanelOpen = false;
                 if (stoneworksAmountBox != null) {
                     stoneworksAmountBox.setFocused(false);
@@ -1194,6 +1231,22 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             dockSidesOpen = !dockSidesOpen;
             dockSidesPanel.stopEditing();
             if (dockSidesOpen) {
+                dockAccessOpen = false;
+                infoPanelOpen = false;
+                fuzzyPanelOpen = false;
+                stoneworksPanelOpen = false;
+                if (stoneworksAmountBox != null) {
+                    stoneworksAmountBox.setFocused(false);
+                }
+                updateStoneworksAmountBox();
+            }
+            return true;
+        }
+        if (isDocked() && isWithin(event.x(), event.y(), x, dockAccessButtonY(), railW(), railH())) {
+            dockAccessOpen = !dockAccessOpen;
+            if (dockAccessOpen) {
+                dockSidesOpen = false;
+                dockSidesPanel.stopEditing();
                 infoPanelOpen = false;
                 fuzzyPanelOpen = false;
                 stoneworksPanelOpen = false;
@@ -1210,6 +1263,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 infoPanelOpen = false;
                 fuzzyPanelOpen = false;
                 dockSidesOpen = false;
+                dockAccessOpen = false;
                 syncStoneworksAmountBox();
             } else if (stoneworksAmountBox != null) {
                 stoneworksAmountBox.setFocused(false);
@@ -1243,7 +1297,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     public Rect2i getInfoPanelArea() {
-        if (!infoPanelOpen && !stoneworksPanelOpen && !(fuzzyPanelOpen && menu.hasUpgrade(DeepNullUpgradeType.FUZZY)) && !(dockSidesOpen && isDocked())) {
+        if (!infoPanelOpen && !stoneworksPanelOpen && !(fuzzyPanelOpen && menu.hasUpgrade(DeepNullUpgradeType.FUZZY)) && !(dockSidesOpen && isDocked()) && !(dockAccessOpen && isDocked())) {
             return null;
         }
         if (infoPanelOpen) return InfoPanelScroll.bounds(width, leftPos, baseImageWidth, infoPanelY(), INFO_TAB_WIDTH, INFO_TAB_HEIGHT, railReach());

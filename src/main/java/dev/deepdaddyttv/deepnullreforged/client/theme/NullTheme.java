@@ -333,6 +333,7 @@ public final class NullTheme {
         THEME("theme", 8, 8),
         FUZZY("fuzzy", 8, 8),
         DOCK_SIDES("dock_sides", 9, 9),
+        DOCK_ACCESS("dock_access", 9, 9),
         PLUS("plus", 10, 9),
         MINUS("minus", 10, 3);
 

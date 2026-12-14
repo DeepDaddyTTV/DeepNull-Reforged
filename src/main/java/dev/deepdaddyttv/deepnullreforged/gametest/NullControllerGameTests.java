@@ -323,6 +323,33 @@ public final class NullControllerGameTests {
         helper.succeed();
     }
 
+    public static void the_dock_access_tab_sets_access_and_unlinks(GameTestHelper helper) {
+        var controller = controller(helper);
+        var dock = dock(helper, new BlockPos(3, 1, 1), true);
+        net.minecraft.world.entity.player.Player owner = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        dock.setOwner(null);
+        controller.setOwner(owner.getUUID());
+        var pos = controller.here(dock.getBlockPos());
+        int set = dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads.MenuDockAccessPayload.SET_ACCESS;
+        int unlink = dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads.MenuDockAccessPayload.UNLINK;
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads.applyDockAccess(dock, owner, set,
+                dev.deepdaddyttv.deepnullreforged.block.DockAccess.TEAM.ordinal()), "Anyone may set access on a dock with no owner");
+        helper.assertValueEqual(dock.getOwner(), owner.getUUID(), "Which makes them its owner");
+        helper.assertValueEqual(dock.getAccess(), dev.deepdaddyttv.deepnullreforged.block.DockAccess.TEAM, "Access is My team");
+        net.minecraft.world.entity.player.Player stranger = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        if (!stranger.getUUID().equals(owner.getUUID())) {
+            helper.assertFalse(dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads.applyDockAccess(dock, stranger, set,
+                    dev.deepdaddyttv.deepnullreforged.block.DockAccess.EVERYONE.ordinal()), "Another player can't change it");
+            helper.assertValueEqual(dock.getAccess(), dev.deepdaddyttv.deepnullreforged.block.DockAccess.TEAM, "Access is unchanged");
+        }
+        helper.assertFalse(dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads.applyDockAccess(dock, owner, set, 9), "Bad values are refused");
+        helper.assertValueEqual(controller.link(pos), LinkResult.LINKED, "The owner's controller links it");
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads.applyDockAccess(dock, owner, unlink, 0), "Unlink from the dock");
+        helper.assertTrue(dock.getControllerLink() == null, "The dock forgets its controller");
+        helper.assertTrue(controller.member(pos).isEmpty(), "And the controller drops the dock");
+        helper.succeed();
+    }
+
     public static void a_dock_only_shows_in_controllers_its_access_allows(GameTestHelper helper) {
         var controller = controller(helper);
         var dock = dock(helper, new BlockPos(3, 1, 1), true);
