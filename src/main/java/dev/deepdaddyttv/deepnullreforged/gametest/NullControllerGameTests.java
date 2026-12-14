@@ -411,6 +411,22 @@ public final class NullControllerGameTests {
         helper.succeed();
     }
 
+    public static void controller_rename_packet_carries_a_full_length_name(GameTestHelper helper) {
+        // DeepPC ccf7529: a 42-character rename kicked the player because the packet stopped at 32 characters.
+        String name = "x".repeat(dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerActionPayload.MAX_TEXT);
+        var payload = new dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerActionPayload(3, 4,
+                net.minecraft.core.GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(net.minecraft.core.BlockPos.ZERO)), 0, name);
+        var buffer = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());
+        try {
+            dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerActionPayload.STREAM_CODEC.encode(buffer, payload);
+            var decoded = dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerActionPayload.STREAM_CODEC.decode(buffer);
+            helper.assertValueEqual(decoded, payload, "A full-length rename survives the trip");
+        } finally {
+            buffer.release();
+        }
+        helper.succeed();
+    }
+
     public static void controller_recipe_hands_the_deepnull_back(GameTestHelper helper) {
         ItemStack deepNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
         new DeepNullInventory(DeepNullTier.GOLD, deepNull, helper.getLevel().registryAccess(), null)

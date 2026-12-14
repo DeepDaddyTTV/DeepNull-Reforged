@@ -143,13 +143,15 @@ public final class ControllerPayloads {
     }
 
     public record ControllerActionPayload(int containerId, int action, net.minecraft.core.GlobalPos dock, int value, String text) implements CustomPacketPayload {
+        /** Longest text the packet carries: the anvil's name limit, which the rename box also uses. */
+        public static final int MAX_TEXT = 50;
         public static final Type<ControllerActionPayload> TYPE = payloadType("controller_action");
         public static final StreamCodec<RegistryFriendlyByteBuf, ControllerActionPayload> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, ControllerActionPayload::containerId,
                 ByteBufCodecs.VAR_INT, ControllerActionPayload::action,
                 net.minecraft.core.GlobalPos.STREAM_CODEC, ControllerActionPayload::dock,
                 ByteBufCodecs.VAR_INT, ControllerActionPayload::value,
-                ByteBufCodecs.stringUtf8(32), ControllerActionPayload::text,
+                ByteBufCodecs.stringUtf8(MAX_TEXT), ControllerActionPayload::text,
                 ControllerActionPayload::new);
 
         public ControllerActionPayload(int containerId, Action action, net.minecraft.core.GlobalPos dock, int value, String text) {
