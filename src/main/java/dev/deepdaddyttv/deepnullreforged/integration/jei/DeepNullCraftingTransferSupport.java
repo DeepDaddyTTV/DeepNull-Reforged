@@ -236,7 +236,7 @@ public final class DeepNullCraftingTransferSupport {
             return new CraftingContext(craftMatrix, resultContainer, craftSlotIndices, resultSlotIndex, craftingMenu.getGridWidth(), craftingMenu.getGridHeight());
         }
 
-        return null;
+        return CraftingStationCompat.resolveContext(menu);
     }
 
     private static @Nullable Ingredient[] buildLayout(CraftingRecipe recipe, int gridWidth, int gridHeight) {

@@ -168,6 +168,8 @@ The crafting transfer button can fill a crafting grid from:
 
 It works with the player `2x2` grid, crafting tables, and modded crafting menus that use a normal crafting grid. The Null Workbench has its own recipe category for its reduced-cost recipes.
 
+From 4.4.0 (NeoForge 26.1) it also works with the Crafting Station mod. The station's own + button runs first and uses your inventory and the containers beside the station. If that can't complete the recipe, the button fills the grid from your carried Nulls instead.
+
 If this causes trouble with a modded crafting table, set `enableJeiCraftingTransfer` to `false` in the common config.
 
 > [!edition neoforge forge]
