@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "deepnullreforged:item/upgrade_core"
+    "model": "deepnullreforged:item/controller_range_upgrade_emerald"
   }
 }

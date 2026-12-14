@@ -107,7 +107,12 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
         well(graphics, x - 1, topPos + LIST_Y - 1, LIST_WIDTH + 2, VISIBLE_ROWS * ROW_HEIGHT + 2);
         if (rows.isEmpty()) {
             String text = Component.translatable("screen.deepnullreforged.controller.empty").getString();
-            graphics.text(font, text, x + (LIST_WIDTH - font.width(text)) / 2, topPos + LIST_Y + 48, theme.mutedColor(), false);
+            java.util.List<String> lines = wrap(text, LIST_WIDTH - 12);
+            int lineY = topPos + LIST_Y + (VISIBLE_ROWS * ROW_HEIGHT - lines.size() * 10) / 2;
+            for (String line : lines) {
+                graphics.text(font, line, x + (LIST_WIDTH - font.width(line)) / 2, lineY, theme.mutedColor(), false);
+                lineY += 10;
+            }
             return;
         }
         for (int i = 0; i < VISIBLE_ROWS && scroll + i < rows.size(); i++) {
@@ -460,5 +465,24 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
 
     private static boolean inside(double mouseX, double mouseY, int x, int y, int width, int height) {
         return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+    }
+
+    /** Word-wraps a message so it stays inside the list box. */
+    private java.util.List<String> wrap(String text, int maxWidth) {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            String next = line.isEmpty() ? word : line + " " + word;
+            if (!line.isEmpty() && font.width(next) > maxWidth) {
+                lines.add(line.toString());
+                line = new StringBuilder(word);
+            } else {
+                line = new StringBuilder(next);
+            }
+        }
+        if (!line.isEmpty()) {
+            lines.add(line.toString());
+        }
+        return lines;
     }
 }
