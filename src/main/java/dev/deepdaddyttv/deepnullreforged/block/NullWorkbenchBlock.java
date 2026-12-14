@@ -99,13 +99,14 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        // Facing follows the player's look, so the side with the corner Null panel faces them and the extension
-        // (the panel half) lands on their left.
+        // Facing follows the player's look, so the designed front faces them. The clicked block becomes the left
+        // half (the extension, with the corner Null panel) and the main half is added on the player's right
+        // (Ryan 12-14: primary on the left, secondary on the right, front facing you).
         Direction facing = context.getHorizontalDirection();
-        BlockPos extensionPos = context.getClickedPos().relative(extensionDirection(facing));
+        BlockPos mainPos = context.getClickedPos().relative(extensionDirection(facing).getOpposite());
         Level level = context.getLevel();
-        return level.getBlockState(extensionPos).canBeReplaced(context)
-                ? defaultBlockState().setValue(FACING, facing).setValue(PART, NullWorkbenchPart.MAIN)
+        return level.getBlockState(mainPos).canBeReplaced(context)
+                ? defaultBlockState().setValue(FACING, facing).setValue(PART, NullWorkbenchPart.EXTENSION)
                 : null;
     }
 
@@ -115,8 +116,12 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
         if (level.isClientSide()) {
             return;
         }
-        BlockPos extensionPos = pos.relative(extensionDirection(state.getValue(FACING)));
-        level.setBlock(extensionPos, state.setValue(PART, NullWorkbenchPart.EXTENSION), 3);
+        Direction facing = state.getValue(FACING);
+        if (state.getValue(PART) == NullWorkbenchPart.EXTENSION) {
+            level.setBlock(pos.relative(extensionDirection(facing).getOpposite()), state.setValue(PART, NullWorkbenchPart.MAIN), 3);
+        } else {
+            level.setBlock(pos.relative(extensionDirection(facing)), state.setValue(PART, NullWorkbenchPart.EXTENSION), 3);
+        }
     }
 
     @Override

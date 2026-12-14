@@ -79,18 +79,23 @@ public final class NullWorkbenchRegressionGameTests {
                     net.minecraft.core.Direction.UP, absoluteBase, false);
             stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
 
-            var mainState = helper.getBlockState(mainPos);
-            helper.assertTrue(mainState.is(ModBlocks.NULL_WORKBENCH.get()), "The Workbench is placed (yaw " + yaw + ")");
-            var facing = mainState.getValue(NullWorkbenchBlock.FACING);
-            helper.assertValueEqual(mainState.getValue(NullWorkbenchBlock.PART), NullWorkbenchPart.MAIN, "The clicked block is the main half");
-            BlockPos extensionPos = mainPos.relative(facing.getCounterClockWise());
+            // Ryan 12-14: the clicked block is the left half (extension) and the main half is added on the player's right.
+            var look = net.minecraft.core.Direction.fromYRot(yaw);
+            BlockPos extensionPos = mainPos;
             var extensionState = helper.getBlockState(extensionPos);
-            helper.assertTrue(extensionState.is(ModBlocks.NULL_WORKBENCH.get()), "The second half is placed facing " + facing);
-            helper.assertValueEqual(extensionState.getValue(NullWorkbenchBlock.PART), NullWorkbenchPart.EXTENSION, "The second half is the extension, facing " + facing);
-            helper.assertValueEqual(extensionState.getValue(NullWorkbenchBlock.FACING), facing, "Both halves face the same way");
+            helper.assertTrue(extensionState.is(ModBlocks.NULL_WORKBENCH.get()), "The Workbench is placed (yaw " + yaw + ")");
+            helper.assertValueEqual(extensionState.getValue(NullWorkbenchBlock.PART), NullWorkbenchPart.EXTENSION, "The clicked block is the left half");
+            var facing = extensionState.getValue(NullWorkbenchBlock.FACING);
+            helper.assertValueEqual(facing, look, "The Workbench faces the way the player looks (yaw " + yaw + ")");
+            BlockPos realMainPos = extensionPos.relative(look.getClockWise());
+            var mainState = helper.getBlockState(realMainPos);
+            helper.assertTrue(mainState.is(ModBlocks.NULL_WORKBENCH.get()), "The main half is on the player's right, facing " + facing);
+            helper.assertValueEqual(mainState.getValue(NullWorkbenchBlock.PART), NullWorkbenchPart.MAIN, "The right half is the main half, facing " + facing);
+            helper.assertValueEqual(mainState.getValue(NullWorkbenchBlock.FACING), facing, "Both halves face the same way");
+            helper.assertValueEqual(realMainPos.relative(facing.getCounterClockWise()), extensionPos, "The halves join the way the model expects");
 
             helper.getLevel().destroyBlock(helper.absolutePos(extensionPos), false);
-            helper.assertBlockNotPresent(ModBlocks.NULL_WORKBENCH.get(), mainPos);
+            helper.assertBlockNotPresent(ModBlocks.NULL_WORKBENCH.get(), realMainPos);
             helper.assertBlockNotPresent(ModBlocks.NULL_WORKBENCH.get(), extensionPos);
         }
         helper.succeed();
@@ -100,7 +105,6 @@ public final class NullWorkbenchRegressionGameTests {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         BlockPos base = new BlockPos(2, 1, 2);
-        BlockPos mainPos = base.above();
         for (boolean breakMain : new boolean[]{true, false}) {
             helper.setBlock(base, net.minecraft.world.level.block.Blocks.STONE);
             player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 3.0D, 0.5D)));
@@ -110,9 +114,11 @@ public final class NullWorkbenchRegressionGameTests {
             stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
                     new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atBottomCenterOf(absoluteBase.above()),
                             net.minecraft.core.Direction.UP, absoluteBase, false)));
-            var facing = helper.getBlockState(mainPos).getValue(NullWorkbenchBlock.FACING);
-            BlockPos extensionPos = mainPos.relative(facing.getCounterClockWise());
-            helper.assertTrue(helper.getBlockState(extensionPos).is(ModBlocks.NULL_WORKBENCH.get()), "Both halves are placed");
+            // The clicked block is the left half; the main half sits on the placer's right.
+            BlockPos extensionPos = base.above();
+            var facing = helper.getBlockState(extensionPos).getValue(NullWorkbenchBlock.FACING);
+            BlockPos mainPos = extensionPos.relative(facing.getClockWise());
+            helper.assertTrue(helper.getBlockState(mainPos).is(ModBlocks.NULL_WORKBENCH.get()), "Both halves are placed");
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
             player.gameMode.destroyBlock(helper.absolutePos(breakMain ? mainPos : extensionPos));
             helper.assertBlockNotPresent(ModBlocks.NULL_WORKBENCH.get(), mainPos);
@@ -143,9 +149,9 @@ public final class NullWorkbenchRegressionGameTests {
         stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
                 new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atBottomCenterOf(absoluteBase.above()),
                         net.minecraft.core.Direction.UP, absoluteBase, false)));
-        BlockPos mainPos = base.above();
-        var facing = helper.getBlockState(mainPos).getValue(NullWorkbenchBlock.FACING);
-        BlockPos extensionPos = mainPos.relative(facing.getCounterClockWise());
+        BlockPos extensionPos = base.above();
+        var facing = helper.getBlockState(extensionPos).getValue(NullWorkbenchBlock.FACING);
+        BlockPos mainPos = extensionPos.relative(facing.getClockWise());
         for (BlockPos half : new BlockPos[]{mainPos, extensionPos}) {
             for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
                 helper.assertTrue(helper.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, helper.absolutePos(half), side) != null,
