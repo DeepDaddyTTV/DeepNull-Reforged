@@ -253,6 +253,25 @@ public final class NullWorkbenchRegressionGameTests {
         helper.succeed();
     }
 
+    public static void workbench_saved_before_the_template_slot_loads_and_keeps_items(GameTestHelper helper) {
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        // A 4.3.x Workbench saved 10 slots.
+        var old = new net.neoforged.neoforge.items.ItemStackHandler(10);
+        old.setStackInSlot(0, new ItemStack(Items.DIAMOND, 5));
+        old.setStackInSlot(9, new ItemStack(Items.EMERALD, 3));
+        var output = net.minecraft.world.level.storage.TagValueOutput.createWithContext(
+                net.minecraft.util.ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        old.serialize(output);
+        var input = net.minecraft.world.level.storage.TagValueInput.create(
+                net.minecraft.util.ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), output.buildResult());
+        workbench.getItemHandler().deserialize(input);
+        helper.assertValueEqual(workbench.getItemHandler().getSlots(), NullWorkbenchBlockEntity.SLOT_COUNT, "Old Workbench grows to the current slot count");
+        helper.assertValueEqual(workbench.getItemHandler().getStackInSlot(0).getCount(), 5, "Slot 0 keeps its items");
+        helper.assertValueEqual(workbench.getItemHandler().getStackInSlot(9).getCount(), 3, "Slot 9 keeps its items");
+        helper.assertTrue(workbench.getItemHandler().getStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT).isEmpty(), "The new Template slot is empty and readable");
+        helper.succeed();
+    }
+
     public static void every_vanilla_trim_template_has_its_own_null_trim(GameTestHelper helper) {
         for (NullTrimPattern pattern : NullTrimPattern.values()) {
             if (pattern == NullTrimPattern.NONE || pattern == NullTrimPattern.GENERIC) {

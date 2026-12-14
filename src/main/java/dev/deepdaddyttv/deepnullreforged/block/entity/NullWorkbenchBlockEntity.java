@@ -58,6 +58,15 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         public void deserialize(ValueInput input) {
             setSize(SLOT_COUNT);
             super.deserialize(input);
+            // The saved Size wins inside deserialize, so a Workbench saved before a slot was added
+            // (4.3.x had 10, the Template slot made 11) comes back too small. Grow it, keeping its items.
+            if (stacks.size() != SLOT_COUNT) {
+                net.minecraft.core.NonNullList<ItemStack> loaded = stacks;
+                stacks = net.minecraft.core.NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);
+                for (int slot = 0; slot < Math.min(loaded.size(), SLOT_COUNT); slot++) {
+                    stacks.set(slot, loaded.get(slot));
+                }
+            }
             onLoad();
         }
 
