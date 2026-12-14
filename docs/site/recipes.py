@@ -26,6 +26,8 @@ TAG_ITEMS = {
 TAG_NAMES = {
     "minecraft:planks": "Any Planks",
     f"{MOD}:null_frames": "Any DeepNull Panel",
+    f"{MOD}:deepnulls": "Any DeepNull",
+    "minecraft:wool": "Any Wool",
     "c:ingots/osmium": "Osmium Ingot",
     "forge:ingots/osmium": "Osmium Ingot",
     "mekanism:alloys/atomic": "Atomic Alloy",
@@ -55,6 +57,8 @@ PAGES = {
     "Ender-Upgrade-Core": ["ender_upgrade_core"],
     "Upgrade-Core": ["upgrade_core"],
     "Synchronizer": ["synchronizer", "synchronizer_clear"],
+    "Fuzzy-Upgrade": ["fuzzy_upgrade"],
+    "Null-Controller": ["null_controller"] + [f"controller_range_upgrade_{t}" for t in TIERS[:6]] + ["controller_ender_upgrade"],
     "Docking-Station": ["deepnull_dock"],
     "Null-Workbench": ["null_workbench"],
     "DeepNulls": ["tiers:deep"],
@@ -149,21 +153,22 @@ def iso(top, left, right, size=64):
 
 
 class Grids:
-    def __init__(self, root, out, mc):
+    def __init__(self, root, out, mc, blocks=None):
         self.root = Path(root)
         self.res = self.root / "src/main/resources"
         self.tex = self.res / f"assets/{MOD}/textures"
         self.out = Path(out) / "items"
         self.out.mkdir(parents=True, exist_ok=True)
         self.site = Path(__file__).resolve().parent
+        # Slot renders of 3D blocks, newest match first (see tools/render_blocks.mjs).
+        self.blocks = blocks or [self.site / "media" / "blocks"]
         cache = os.environ.get("DN_MC_CACHE", str(Path.home() / ".cache" / "deepnull-site"))
         self.vanilla = Vanilla(mc, cache)
         self.lang = json.loads((self.res / f"assets/{MOD}/lang/en_us.json").read_text())
         rdir = next(d for d in (self.res / f"data/{MOD}/recipe", self.res / f"data/{MOD}/recipes") if d.exists())
         self.recipes = {p.stem: json.loads(p.read_text()) for p in rdir.glob("*.json")}
-        tags = self.res / f"data/{MOD}/tags/item/null_frames.json"
-        if tags.exists():
-            TAG_ITEMS[f"{MOD}:null_frames"] = json.loads(tags.read_text())["values"]
+        for tag in (self.res / f"data/{MOD}/tags/item").glob("*.json"):
+            TAG_ITEMS[f"{MOD}:{tag.stem}"] = json.loads(tag.read_text())["values"]
         self.icons = {}
 
     # ---------- names and pictures ----------
@@ -204,9 +209,9 @@ class Grids:
         flat = self.tex / f"item/{p}.png"
         if flat.exists():
             return Image.open(flat).convert("RGBA")
-        block = self.site / "media" / "blocks" / f"{p}.png"
-        if block.exists():
-            return Image.open(block).convert("RGBA")
+        for d in self.blocks:
+            if (d / f"{p}.png").exists():
+                return Image.open(d / f"{p}.png").convert("RGBA")
         return None
 
     def vanilla_icon(self, p):
@@ -251,6 +256,10 @@ class Grids:
             return [], None
         if v.startswith("#"):
             tag = v[1:]
+            if tag not in TAG_ITEMS and tag.startswith("minecraft:"):
+                data = self.vanilla.json(f"data/minecraft/tags/item/{tag[10:]}.json")
+                if data:
+                    TAG_ITEMS[tag] = [x for x in data["values"] if isinstance(x, str) and not x.startswith("#")]
             return TAG_ITEMS.get(tag, [tag]), TAG_NAMES.get(tag, tag)
         return [v], None
 
@@ -273,7 +282,9 @@ class Grids:
         res = r.get("result", {})
         result = res.get("id") or res.get("item")
         count = res.get("count", 1)
-        if r["type"].endswith("crafting_shaped"):
+        if r["type"] == f"{MOD}:keep_null_shaped" and not caption:
+            caption = "The DeepNull comes back with everything in it, like a bucket"
+        if "pattern" in r:
             pat = r["pattern"]
             w, h = max(len(x) for x in pat), len(pat)
             # Centre small patterns the way the crafting table shows them in recipe viewers.
@@ -284,7 +295,7 @@ class Grids:
                     if ch != " ":
                         cells[(y + oy) * 3 + x + ox] = self.ingredient(r["key"][ch])
             return self.grid(rel, cells, result, count, caption)
-        if r["type"].endswith("crafting_shapeless"):
+        if "ingredients" in r:
             cells = [self.ingredient(v) for v in r["ingredients"]] + [([], None)] * 9
             return self.grid(rel, cells[:9], result, count, caption, shapeless=True)
         if key == "synchronizer_clear":

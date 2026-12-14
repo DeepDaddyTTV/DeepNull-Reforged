@@ -110,7 +110,7 @@
   function apply() {
     document.querySelectorAll(".edswitch").forEach(sw => {
       sw.querySelectorAll("[data-loader]").forEach(b => b.setAttribute("aria-pressed", b.dataset.loader === state.loader));
-      const sel = sw.querySelector("select");
+      const sel = sw.querySelector("select.mcver");
       sel.innerHTML = editions.filter(([l]) => l === state.loader).map(([, v]) => `<option value="${v}">Minecraft ${v}</option>`).join("");
       sel.value = state.mc;
       sw.querySelector(".all input").checked = state.all;
@@ -134,7 +134,7 @@
     apply();
   });
   document.addEventListener("change", e => {
-    if (e.target.matches(".edswitch select")) { state.mc = e.target.value; apply(); }
+    if (e.target.matches(".edswitch select.mcver")) { state.mc = e.target.value; apply(); }
     if (e.target.matches(".edswitch .all input")) { state.all = e.target.checked; apply(); }
   });
   apply();
@@ -159,4 +159,20 @@
       imgs.forEach((im, k) => { im.hidden = k !== i % imgs.length; });
     });
   }, 1200);
+})();
+
+// Mod-version picker: opens the same page in the chosen mod version's wiki, or its home if the page isn't there.
+(() => {
+  const vers = JSON.parse(document.body.dataset.modvers || "[]");
+  if (vers.length < 2) return;
+  const root = document.querySelector("script[data-root]").dataset.root || "";
+  document.addEventListener("change", e => {
+    const sel = e.target.closest(".edswitch select.modver");
+    if (!sel) return;
+    const me = vers[sel.querySelector("option[selected]").value];
+    const to = vers[sel.value];
+    const slug = document.body.dataset.slug;
+    const siteRoot = root + "../".repeat((me.d.match(/\//g) || []).length);
+    location.href = siteRoot + to.d + (slug && to.s.includes(slug) ? slug + "/" : "") + location.hash;
+  });
 })();
