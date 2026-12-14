@@ -47,7 +47,7 @@ public final class ThemeSwitch {
 
     public static void renderButton(GuiGraphicsExtractor graphics, NullTheme theme, int railX, int y) {
         if (theme.isLegacy()) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, LEGACY_BUTTON, railX, y, 0.0F, 0.0F,
+            NullTheme.legacyTab(graphics, LEGACY_BUTTON, railX, y, 0.0F, 0.0F,
                     NullTheme.LEGACY_RAIL_WIDTH, NullTheme.LEGACY_RAIL_HEIGHT, NullTheme.LEGACY_RAIL_WIDTH, NullTheme.LEGACY_RAIL_HEIGHT);
         } else {
             theme.railTab(graphics, railX, y, NullTheme.RailGlyph.THEME);
