@@ -196,6 +196,14 @@ public final class DeepNullPayloads {
                         dock.cycleSideMode(dev.deepdaddyttv.deepnullreforged.block.DockFace.byId(payload.face()), payload.forward());
                     }
                 }));
+        registrar.playToServer(MenuDockAccessPayload.TYPE, MenuDockAccessPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof DeepNullMenu menu
+                            && menu.getDockPos() != null && menu.stillValid(player)
+                            && menu.getDock(player) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
+                        applyDockAccess(dock, player, payload.action(), payload.value());
+                    }
+                }));
         registrar.playToServer(MenuDockLimitPayload.TYPE, MenuDockLimitPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof DeepNullMenu menu
@@ -1197,6 +1205,60 @@ public final class DeepNullPayloads {
                 ByteBufCodecs.VAR_INT, MenuDockSidePayload::face,
                 ByteBufCodecs.BOOL, MenuDockSidePayload::forward,
                 MenuDockSidePayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * Applies a Dock Access change from the docked Null's screen. Only the dock's owner may change it; a dock with no
+     * owner (placed before 4.4.0) can be changed by anyone, and setting its access makes them the owner.
+     */
+    public static boolean applyDockAccess(dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock,
+                                          net.minecraft.world.entity.player.Player player, int action, int value) {
+        java.util.UUID owner = dock.getOwner();
+        if (owner != null && !owner.equals(player.getUUID())) {
+            return false;
+        }
+        if (action == MenuDockAccessPayload.SET_ACCESS) {
+            dev.deepdaddyttv.deepnullreforged.block.DockAccess[] options = dev.deepdaddyttv.deepnullreforged.block.DockAccess.values();
+            if (value < 0 || value >= options.length) {
+                return false;
+            }
+            if (owner == null) {
+                dock.setOwner(player.getUUID());
+            }
+            dock.setAccess(options[value]);
+            return true;
+        }
+        if (action == MenuDockAccessPayload.UNLINK) {
+            net.minecraft.core.GlobalPos link = dock.getControllerLink();
+            if (link == null || dock.getLevel() == null || dock.getLevel().getServer() == null) {
+                return false;
+            }
+            net.minecraft.server.level.ServerLevel controllerLevel = dock.getLevel().getServer().getLevel(link.dimension());
+            net.minecraft.core.GlobalPos self = net.minecraft.core.GlobalPos.of(dock.getLevel().dimension(), dock.getBlockPos());
+            if (controllerLevel != null && controllerLevel.isLoaded(link.pos())
+                    && controllerLevel.getBlockEntity(link.pos()) instanceof dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity controller) {
+                controller.unlink(self);
+            }
+            dock.setControllerLink(null);
+            return true;
+        }
+        return false;
+    }
+
+    /** Changes the open dock's access (which Controllers may list it) or unlinks it from its Controller. */
+    public record MenuDockAccessPayload(int action, int value) implements CustomPacketPayload {
+        public static final int SET_ACCESS = 0;
+        public static final int UNLINK = 1;
+        public static final Type<MenuDockAccessPayload> TYPE = payloadType("menu_dock_access");
+        public static final StreamCodec<RegistryFriendlyByteBuf, MenuDockAccessPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, MenuDockAccessPayload::action,
+                ByteBufCodecs.VAR_INT, MenuDockAccessPayload::value,
+                MenuDockAccessPayload::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

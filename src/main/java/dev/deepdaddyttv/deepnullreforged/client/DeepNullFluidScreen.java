@@ -97,6 +97,9 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     private boolean infoPanelOpen;
     private boolean dockSidesOpen;
     private final DockSidesPanel dockSidesPanel = new DockSidesPanel();
+    private boolean dockAccessOpen;
+    private final DockAccessPanel dockAccessPanel = new DockAccessPanel();
+    private static final Identifier DOCK_ACCESS_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_dock_access_button.png");
     private static final Identifier DOCK_SIDES_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_dock_sides_button.png");
     private boolean stonePanelOpen;
     private int hoveredTankIndex = -1;
@@ -219,6 +222,19 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             ThemedParts.closeButton(graphics, theme, closeX, topPos + 15,
                     isWithin(mouseX, mouseY, closeX, topPos + 15, ThemedParts.closeSize(theme), ThemedParts.closeSize(theme)));
             dockSidesPanel.render(graphics, theme, font, menu.getDockPos(), panelX, topPos + 4, INFO_TAB_WIDTH, mouseX, mouseY);
+        } else if (dockAccessOpen && isDocked()) {
+            graphics.nextStratum();
+            int panelX = infoPanelX();
+            ThemedParts.sidePanel(graphics, theme, INFO_TAB_TEXTURE, panelX, topPos + 4, INFO_TAB_WIDTH);
+            graphics.text(font, Component.translatable("dn.dock_access.title"), panelX + 14, topPos + 16, theme.titleColor(), false);
+            int closeX = panelX + INFO_TAB_WIDTH - ThemedParts.closeSize(theme) - 8;
+            ThemedParts.closeButton(graphics, theme, closeX, topPos + 15,
+                    isWithin(mouseX, mouseY, closeX, topPos + 15, ThemedParts.closeSize(theme), ThemedParts.closeSize(theme)));
+            dockAccessPanel.render(graphics, theme, font, menu.getDockPos(), panelX, topPos + 4, INFO_TAB_WIDTH, mouseX, mouseY);
+            Component accessTip = dockAccessPanel.tooltip(menu.getDockPos(), panelX, topPos + 4, INFO_TAB_WIDTH, mouseX, mouseY);
+            if (accessTip != null) {
+                graphics.setTooltipForNextFrame(font, font.split(accessTip, 180), mouseX, mouseY);
+            }
         }
         graphics.nextStratum();
         shortcutAnimations.render(graphics, font);
@@ -323,6 +339,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             if (infoPanelOpen) {
                 stonePanelOpen = false;
                 dockSidesOpen = false;
+                dockAccessOpen = false;
             }
             return true;
         }
@@ -344,6 +361,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             if (stonePanelOpen) {
                 infoPanelOpen = false;
                 dockSidesOpen = false;
+                dockAccessOpen = false;
             }
             return true;
         }
@@ -353,10 +371,35 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             dockSidesOpen = !dockSidesOpen;
             dockSidesPanel.stopEditing();
             if (dockSidesOpen) {
+                dockAccessOpen = false;
                 infoPanelOpen = false;
                 stonePanelOpen = false;
             }
             return true;
+        }
+        if (isDocked() && ClientModEvents.isPrimaryGuiButton(event.button())
+                && isWithin(event.x(), event.y(), infoButtonX(), dockAccessButtonY(), theme.railWidth(), theme.railHeight())) {
+            cancelAllPendingActions();
+            dockAccessOpen = !dockAccessOpen;
+            if (dockAccessOpen) {
+                dockSidesOpen = false;
+                dockSidesPanel.stopEditing();
+                infoPanelOpen = false;
+                stonePanelOpen = false;
+            }
+            return true;
+        }
+        if (dockAccessOpen && isDocked()) {
+            int closeX = infoPanelX() + INFO_TAB_WIDTH - ThemedParts.closeSize(theme) - 8;
+            if (ClientModEvents.isPrimaryGuiButton(event.button())
+                    && isWithin(event.x(), event.y(), closeX, topPos + 15, ThemedParts.closeSize(theme), ThemedParts.closeSize(theme))) {
+                dockAccessOpen = false;
+                return true;
+            }
+            if ((ClientModEvents.isPrimaryGuiButton(event.button()) && dockAccessPanel.click(menu.getDockPos(), infoPanelX(), topPos + 4, INFO_TAB_WIDTH, event.x(), event.y()))
+                    || isWithin(event.x(), event.y(), infoPanelX(), topPos + 4, INFO_TAB_WIDTH, INFO_TAB_HEIGHT)) {
+                return true;
+            }
         }
         if (dockSidesOpen && isDocked()) {
             int closeX = infoPanelX() + INFO_TAB_WIDTH - ThemedParts.closeSize(theme) - 8;
@@ -840,12 +883,15 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             }
             if (isDocked()) {
                 theme.railTab(graphics, x, dockSidesButtonY(), NullTheme.RailGlyph.DOCK_SIDES);
+                theme.railTab(graphics, x, dockAccessButtonY(), NullTheme.RailGlyph.DOCK_ACCESS);
             }
             ThemeSwitch.renderButton(graphics, theme, x, themeButtonY());
             return;
         }
         if (isDocked()) {
             graphics.blit(RenderPipelines.GUI_TEXTURED, DOCK_SIDES_BUTTON_TEXTURE, infoButtonX(), dockSidesButtonY(), 0.0F, 0.0F,
+                    NullTheme.LEGACY_RAIL_WIDTH, NullTheme.LEGACY_RAIL_HEIGHT, NullTheme.LEGACY_RAIL_WIDTH, NullTheme.LEGACY_RAIL_HEIGHT);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, DOCK_ACCESS_BUTTON_TEXTURE, infoButtonX(), dockAccessButtonY(), 0.0F, 0.0F,
                     NullTheme.LEGACY_RAIL_WIDTH, NullTheme.LEGACY_RAIL_HEIGHT, NullTheme.LEGACY_RAIL_WIDTH, NullTheme.LEGACY_RAIL_HEIGHT);
         }
         ThemeSwitch.renderButton(graphics, theme, infoButtonX(), themeButtonY());
@@ -882,6 +928,8 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
             graphics.setTooltipForNextFrame(font, Component.translatable("upgrade.stone_generator_upgrade.installed"), mouseX, mouseY);
         } else if (isDocked() && isWithin(mouseX, mouseY, infoButtonX(), dockSidesButtonY(), theme.railWidth(), theme.railHeight())) {
             graphics.setTooltipForNextFrame(font, Component.translatable("dn.dock_side.tab"), mouseX, mouseY);
+        } else if (isDocked() && isWithin(mouseX, mouseY, infoButtonX(), dockAccessButtonY(), theme.railWidth(), theme.railHeight())) {
+            graphics.setTooltipForNextFrame(font, Component.translatable("dn.dock_access.tab"), mouseX, mouseY);
         }
     }
 
@@ -1012,19 +1060,23 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
      * (short Nulls with many tabs).
      */
     private int railTop() {
-        int tabs = 3 + (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR) ? 1 : 0) + (isDocked() ? 1 : 0) + 1;
+        int tabs = 3 + (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR) ? 1 : 0) + (isDocked() ? 2 : 0) + 1;
         int column = (tabs - 1) * 21 + theme.railHeight();
         int offset = 38 + column > imageHeight - 3 ? (imageHeight - column) / 2 : 38;
         return topPos + offset;
     }
 
     private int themeButtonY() {
-        return dockSidesButtonY() + (isDocked() ? 21 : 0);
+        return dockSidesButtonY() + (isDocked() ? 42 : 0);
     }
 
     /** The Dock Sides tab follows the Stone Generator tab, on docked DampNulls only. */
     private int dockSidesButtonY() {
         return railTop() + (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR) ? 84 : 63);
+    }
+
+    private int dockAccessButtonY() {
+        return dockSidesButtonY() + 21;
     }
 
     private boolean isDocked() {
@@ -1064,7 +1116,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
     }
 
     public Rect2i getInfoPanelArea() {
-        if (!infoPanelOpen && !stonePanelOpen && !(dockSidesOpen && isDocked())) {
+        if (!infoPanelOpen && !stonePanelOpen && !(dockSidesOpen && isDocked()) && !(dockAccessOpen && isDocked())) {
             return null;
         }
         if (infoPanelOpen) return InfoPanelScroll.bounds(width, leftPos, imageWidth, topPos + 4, INFO_TAB_WIDTH, INFO_TAB_HEIGHT, railReach());
