@@ -73,10 +73,14 @@ public enum NullTrimPattern {
 
     /**
      * A trim template this enum has no art for, usually from another mod. Minecraft has no tag for trim
-     * templates, so this takes any smithing template except the Netherite upgrade.
+     * templates, so this takes any smithing template whose id names a trim.
      */
     private static boolean isOtherTrimTemplate(ItemStack stack) {
-        return stack.getItem() instanceof SmithingTemplateItem && !stack.is(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE);
+        if (!(stack.getItem() instanceof SmithingTemplateItem) || stack.is(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE)) {
+            return false;
+        }
+        // Upgrade templates (Netherite, or modded ones such as AE2's) are smithing templates too; trims say so in their id.
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().contains("trim");
     }
 
     public static boolean isTemplate(ItemStack stack) {

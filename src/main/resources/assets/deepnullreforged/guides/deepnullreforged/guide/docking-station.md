@@ -52,7 +52,7 @@ Left-click a face to step forward through the modes, right-click to step back:
 - **Push/Pull** (purple): both. For energy a Push/Pull face only pushes, so a battery is never filled and drained through the same face.
 - **Blocked** (red X): the face exposes nothing at all.
 
-The **Transfer Rate** row at the bottom of the panel sets how much each Push or Pull face moves a tick. With a DeepNull docked it is items, 1 to 64 (default 64). With a DampNull docked it is millibuckets, 1 to 1,000 (default 1,000). Type a value, or use - and + (1 item or 10 mB at a time; Shift jumps to the minimum or maximum). The dock keeps both values, and the Synchronizer copies them with the sides.
+The **Transfer Rate** row at the bottom of the panel sets how much each Push or Pull face moves a tick. With a DeepNull docked it is items, 1 to 64 (default 64). With a DampNull docked it is millibuckets, 1 to 1,000 (default 1,000). Type a value, or use - and + (1 item or 10 mB at a time; Shift jumps to the minimum or maximum). The dock keeps both values, and the Synchronizer copies them with the sides. Energy isn't limited by the Transfer Rate: it always moves at the docked Null's own energy transfer rate.
 
 Every face that isn't Blocked lets hoppers, pipes and storage buses in and out. Energy only comes in through Neutral and Pull faces, so a battery the dock pushes into can't hand the energy straight back. Other Docking Stations are never pushed into or pulled from.
 

@@ -63,8 +63,8 @@ public final class DockAccessPanel {
         }
         boolean editable = mayChange(dock);
         graphics.text(font, Component.translatable("dn.dock_access.owner"), x, panelY + 26, theme.mutedColor(), false);
-        graphics.text(font, font.plainSubstrByWidth(ownerName(dock.getOwner()), width), x, panelY + 36, theme.text(0xFFFBE86B), false);
-        graphics.text(font, Component.translatable("dn.dock_access.who"), x, panelY + 47, theme.mutedColor(), false);
+        InfoPanelScroll.fittedText(graphics, font, Component.literal(ownerName(dock.getOwner())), x, panelY + 36, width, theme.text(0xFFFBE86B));
+        InfoPanelScroll.fittedText(graphics, font, Component.translatable("dn.dock_access.who"), x, panelY + 47, width, theme.mutedColor());
         DockAccess[] options = DockAccess.values();
         for (int i = 0; i < options.length; i++) {
             int y = optionY(panelY, i);
@@ -77,20 +77,20 @@ public final class DockAccessPanel {
             }
         }
         int linkY = linkY(panelY);
-        graphics.text(font, Component.translatable("dn.dock_access.linked"), x, linkY - 10, theme.mutedColor(), false);
+        InfoPanelScroll.fittedText(graphics, font, Component.translatable("dn.dock_access.linked"), x, linkY - 10, width, theme.mutedColor());
         GlobalPos link = dock.getControllerLink();
         if (link == null) {
-            graphics.text(font, Component.translatable("dn.dock_access.no_link"), x, linkY + 2, theme.faintColor(), false);
+            InfoPanelScroll.fittedText(graphics, font, Component.translatable("dn.dock_access.no_link"), x, linkY + 2, width, theme.faintColor());
             return;
         }
         BlockPos at = link.pos();
-        graphics.text(font, Component.translatable("block.deepnullreforged.null_controller"), x, linkY + 2, theme.bodyColor(), false);
+        InfoPanelScroll.fittedText(graphics, font, Component.translatable("block.deepnullreforged.null_controller"), x, linkY + 2, width, theme.bodyColor());
         String where = at.getX() + " " + at.getY() + " " + at.getZ();
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level != null && !link.dimension().equals(minecraft.level.dimension())) {
             where += " (" + link.dimension().identifier().getPath() + ")";
         }
-        graphics.text(font, font.plainSubstrByWidth(where, width), x, linkY + 12, theme.mutedColor(), false);
+        InfoPanelScroll.fittedText(graphics, font, Component.literal(where), x, linkY + 12, width, theme.mutedColor());
         int unlinkY = unlinkY(panelY);
         ThemedParts.button(graphics, theme, font, x, unlinkY, width, BUTTON_H, Component.translatable("dn.dock_access.unlink").getString(),
                 editable && within(mouseX, mouseY, x, unlinkY, width, BUTTON_H), editable);

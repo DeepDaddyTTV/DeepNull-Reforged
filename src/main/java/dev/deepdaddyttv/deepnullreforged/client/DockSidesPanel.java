@@ -49,7 +49,7 @@ public final class DockSidesPanel {
     private String typed = "";
     private static final int RATE_LABEL_W = 74;
     private static final int RATE_BUTTON = 12;
-    private static final int RATE_FIELD_W = 26;
+    private static final int RATE_FIELD_W = 28;
 
     private static int rateY(int panelY) {
         return panelY + GRID_Y + 3 * (TILE + GAP) + 3 + 36;
