@@ -144,6 +144,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private static final Identifier DOCK_ACCESS_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_dock_access_button.png");
     private static final Identifier DOCK_SIDES_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_dock_sides_button.png");
     private int fuzzySlot = -1;
+    private int fuzzyTagBoxSlot = -2;
+    private FuzzyTagBox fuzzyTagBox;
     private static final Identifier FUZZY_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_fuzzy_button.png");
     private EditBox stoneworksAmountBox;
     private EditBox customExtractionBox;
@@ -196,6 +198,13 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             addRenderableWidget(new ThemedButton(leftPos + (imageWidth - backWidth) / 2, Math.min(height - 16, topPos + imageHeight + 2), backWidth, 14, Component.translatable("screen.deepnullreforged.controller.back"), button -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
                             new dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerBackPayload()), () -> theme));
         }
+
+        fuzzyTagBox = new FuzzyTagBox(font, FUZZY_TEXT_WIDTH, tag -> {
+            if (fuzzySlotValid()) {
+                sendFuzzy(menu.getDankInventory().isFuzzyIgnoringComponents(fuzzySlot), tag);
+            }
+        });
+        fuzzyTagBoxSlot = -2;
 
         stoneworksAmountBox = addWidget(new EditBox(
                 font,
@@ -536,6 +545,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             setExtractionPreset(current + (scrollY > 0.0D ? 1 : -1));
             return true;
         }
+        if (scrollY != 0 && fuzzyPanelOpen && fuzzyTagBox != null && fuzzySlotValid()
+                && fuzzyTagBox.scroll(infoPanelX() + 14, infoPanelY() + FUZZY_TAG_Y, FUZZY_TEXT_WIDTH, mouseX, mouseY, scrollY)) {
+            return true;
+        }
         if (scrollY != 0 && infoPanelOpen && isWithin(getInfoPanelArea(), mouseX, mouseY)) {
             infoScroll.wheel(scrollY);
             return true;
@@ -551,6 +564,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (fuzzyPanelOpen && fuzzyTagBox != null && fuzzyTagBox.isFocused()) {
+            return fuzzyTagBox.keyPressed(event);
+        }
         if (dockSidesOpen && dockSidesPanel.keyPressed(menu.getDockPos(), event)) {
             return true;
         }
@@ -639,6 +655,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     @Override
     public boolean charTyped(CharacterEvent event) {
+        if (fuzzyPanelOpen && fuzzyTagBox != null && fuzzyTagBox.isFocused()) {
+            return fuzzyTagBox.charTyped(event);
+        }
         if (dockSidesOpen && dockSidesPanel.charTyped(event)) {
             return true;
         }
@@ -1214,6 +1233,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         }
         if (menu.hasUpgrade(DeepNullUpgradeType.FUZZY) && isWithin(event.x(), event.y(), x, fuzzyButtonY(), railW(), railH())) {
             fuzzyPanelOpen = !fuzzyPanelOpen;
+            fuzzyTagBox.setFocused(false);
+            fuzzyTagBoxSlot = -2;
             if (fuzzyPanelOpen) {
                 infoPanelOpen = false;
                 dockSidesOpen = false;
@@ -1313,7 +1334,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private static final int FUZZY_TEXT_WIDTH = INFO_TAB_WIDTH - 28;
     private static final int FUZZY_SELECT_Y = 28;
     private static final int FUZZY_COMPONENTS_Y = 50;
-    private static final int FUZZY_TAG_Y = 102;
+    private static final int FUZZY_TAG_Y = 98;
     private static final int FUZZY_BUTTON_HEIGHT = 14;
 
     private int firstFuzzySlot() {
@@ -1371,14 +1392,17 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 textX, panelY + FUZZY_COMPONENTS_Y + 17, theme.text(0xFFC9D0DB));
 
         String tag = inventory.getFuzzyTag(fuzzySlot);
-        String tagText = tag.isEmpty() ? Component.translatable("dn.fuzzy.tag.none").getString()
-                : "#" + (tag.startsWith("minecraft:") ? tag.substring("minecraft:".length()) : tag);
-        String tagLabel = Component.translatable("dn.fuzzy.tag", tagText).getString();
-        fuzzyButton(graphics, mouseX, mouseY, textX, panelY + FUZZY_TAG_Y, FUZZY_TEXT_WIDTH, tagLabel);
-        drawWrapped(graphics, Component.translatable(tag.isEmpty() ? "dn.fuzzy.tag.help.none" : "dn.fuzzy.tag.help.set"),
-                textX, panelY + FUZZY_TAG_Y + 17, theme.text(0xFFC9D0DB));
-        if (isWithin(mouseX, mouseY, textX, panelY + FUZZY_TAG_Y, FUZZY_TEXT_WIDTH, FUZZY_BUTTON_HEIGHT)) {
-            graphics.setTooltipForNextFrame(font, font.split(Component.translatable("dn.fuzzy.tag.tooltip", tag.isEmpty() ? "-" : tag), 180), mouseX, mouseY);
+        fuzzyTagBox.sync(inventory.fuzzyTagChoices(fuzzySlot), tag, fuzzyTagBoxSlot != fuzzySlot);
+        fuzzyTagBoxSlot = fuzzySlot;
+        fuzzyTagBox.render(graphics, theme, textX, panelY + FUZZY_TAG_Y, FUZZY_TEXT_WIDTH, mouseX, mouseY, 0.0F);
+        int hintY = panelY + FUZZY_TAG_Y + FuzzyTagBox.BOX_HEIGHT + 1 + FuzzyTagBox.LIST_HEIGHT + 3;
+        InfoPanelScroll.fittedText(graphics, font, Component.translatable(fuzzyTagBox.isFocused() ? "dn.fuzzy.tag.keys" : "dn.fuzzy.tag.help"),
+                textX, hintY, FUZZY_TEXT_WIDTH, theme.mutedColor());
+        String hoveredTag = fuzzyTagBox.hoveredTag(textX, panelY + FUZZY_TAG_Y, FUZZY_TEXT_WIDTH, mouseX, mouseY);
+        if (hoveredTag != null) {
+            graphics.setTooltipForNextFrame(font, font.split(Component.literal("#" + hoveredTag), 220), mouseX, mouseY);
+        } else if (isWithin(mouseX, mouseY, textX, panelY + FUZZY_TAG_Y, FUZZY_TEXT_WIDTH, FuzzyTagBox.BOX_HEIGHT)) {
+            graphics.setTooltipForNextFrame(font, font.split(Component.translatable(tag.isEmpty() ? "dn.fuzzy.tag.help.none" : "dn.fuzzy.tag.help.set"), 180), mouseX, mouseY);
         } else if (isWithin(mouseX, mouseY, textX, panelY + FUZZY_COMPONENTS_Y, FUZZY_TEXT_WIDTH, FUZZY_BUTTON_HEIGHT)) {
             graphics.setTooltipForNextFrame(font, font.split(Component.translatable("dn.fuzzy.components.tooltip"), 180), mouseX, mouseY);
         }
@@ -1413,6 +1437,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     private boolean handleFuzzyPanelClick(MouseButtonEvent event) {
         if (!menu.hasUpgrade(DeepNullUpgradeType.FUZZY) || !isWithin(event.x(), event.y(), infoPanelX(), infoPanelY(), INFO_TAB_WIDTH, INFO_TAB_HEIGHT)) {
+            fuzzyTagBox.setFocused(false);
             return false;
         }
         if (!fuzzySlotValid()) {
@@ -1437,16 +1462,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             sendFuzzy(!ignore, tag);
             return true;
         }
-        if (isWithin(event.x(), event.y(), textX, panelY + FUZZY_TAG_Y, FUZZY_TEXT_WIDTH, FUZZY_BUTTON_HEIGHT)) {
-            List<String> choices = inventory.fuzzyTagChoices(fuzzySlot);
-            String next = "";
-            if (!event.hasShiftDown() && !choices.isEmpty()) {
-                // Positions: -1 is "none", then each tag. Left-click goes forward, right-click back.
-                int index = choices.indexOf(tag);
-                int position = Math.floorMod(index + 1 + (right ? -1 : 1), choices.size() + 1) - 1;
-                next = position < 0 ? "" : choices.get(position);
-            }
-            sendFuzzy(ignore, next);
+        if (fuzzyTagBox.click(textX, panelY + FUZZY_TAG_Y, FUZZY_TEXT_WIDTH, event.x(), event.y())) {
             return true;
         }
         return true;
