@@ -17,7 +17,7 @@ import java.util.List;
 
 /** Network messages for the controller screen. */
 public final class ControllerPayloads {
-    public enum Action { LINK, UNLINK, PRIORITY, EXTRACT, RENAME, RESCAN, OPEN, ACCESS }
+    public enum Action { LINK, UNLINK, PRIORITY, EXTRACT, RENAME, RESCAN, OPEN, ACCESS, OUTLINE, CARD_TAKE, CARD_TAKE_ALL, CARD_MOVE }
 
     public static final int MAX_PRIORITY = 999;
 
@@ -33,7 +33,13 @@ public final class ControllerPayloads {
         registrar.playToClient(ControllerListPayload.TYPE, ControllerListPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
                     if (context.player().containerMenu instanceof ControllerMenu menu && menu.containerId == payload.containerId()) {
-                        menu.accept(payload.members(), payload.range(), payload.accessMode(), payload.owner());
+                        menu.accept(payload.members(), payload.range(), payload.accessMode(), payload.owner(), payload.outline());
+                    }
+                }));
+        registrar.playToClient(ControllerCardPayload.TYPE, ControllerCardPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (context.player().containerMenu instanceof ControllerMenu menu && menu.containerId == payload.containerId()) {
+                        menu.acceptCard(payload.entries());
                     }
                 }));
         registrar.playToServer(ControllerActionPayload.TYPE, ControllerActionPayload.STREAM_CODEC, (payload, context) ->
@@ -70,7 +76,7 @@ public final class ControllerPayloads {
             case UNLINK -> controller.unlink(pos);
             case PRIORITY -> controller.setPriority(pos, Math.max(-MAX_PRIORITY, Math.min(MAX_PRIORITY, payload.value())));
             case EXTRACT -> controller.setMayExtract(pos, payload.value() != 0);
-            case RENAME -> controller.rename(pos, payload.text().strip());
+            case RENAME -> controller.renameNull(pos, payload.text().strip());
             case RESCAN -> controller.scan();
             case OPEN -> {
                 var member = controller.member(pos);
@@ -80,6 +86,8 @@ public final class ControllerPayloads {
                     return true;
                 }
             }
+            case OUTLINE -> controller.setShowOutline(!controller.showsOutline());
+            case CARD_TAKE, CARD_TAKE_ALL, CARD_MOVE -> handleCard(action, controller, player, pos, payload.value(), payload.text());
             case ACCESS -> {
                 if (player.getUUID().equals(controller.getOwner())) {
                     var modes = NullControllerBlockEntity.AccessMode.values();
@@ -89,6 +97,20 @@ public final class ControllerPayloads {
         }
         menu.sendList(true);
         return true;
+    }
+
+    private static void handleCard(Action action, NullControllerBlockEntity controller, ServerPlayer player, net.minecraft.core.GlobalPos pos, int value, String text) {
+        switch (action) {
+            case CARD_TAKE -> ControllerCards.take(player, controller, value, "fill".equals(text));
+            case CARD_TAKE_ALL -> ControllerCards.takeAll(player, controller);
+            case CARD_MOVE -> {
+                if (ControllerCards.moveInto(controller, pos) == 0) {
+                    player.sendSystemMessage(Component.translatable("message.deepnullreforged.controller.card.nothing_moved"), true);
+                }
+            }
+            default -> {
+            }
+        }
     }
 
     /** From a Null opened through the controller, goes back to the controller screen. */
@@ -101,7 +123,8 @@ public final class ControllerPayloads {
         }
     }
 
-    public record ControllerListPayload(int containerId, List<ControllerMemberView> members, int range, int accessMode, boolean owner)
+    public record ControllerListPayload(int containerId, List<ControllerMemberView> members, int range, int accessMode, boolean owner,
+                                        boolean outline)
             implements CustomPacketPayload {
         public static final Type<ControllerListPayload> TYPE = payloadType("controller_list");
         public static final StreamCodec<RegistryFriendlyByteBuf, ControllerListPayload> STREAM_CODEC = StreamCodec.composite(
@@ -110,6 +133,7 @@ public final class ControllerPayloads {
                 ByteBufCodecs.VAR_INT, ControllerListPayload::range,
                 ByteBufCodecs.VAR_INT, ControllerListPayload::accessMode,
                 ByteBufCodecs.BOOL, ControllerListPayload::owner,
+                ByteBufCodecs.BOOL, ControllerListPayload::outline,
                 ControllerListPayload::new);
 
         @Override
@@ -131,6 +155,25 @@ public final class ControllerPayloads {
         public ControllerActionPayload(int containerId, Action action, net.minecraft.core.GlobalPos dock, int value, String text) {
             this(containerId, action.ordinal(), dock, value, text);
         }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** The Card slot's channel contents, for the Card view. */
+    public record ControllerCardPayload(int containerId, List<ControllerCards.Entry> entries) implements CustomPacketPayload {
+        public static final Type<ControllerCardPayload> TYPE = payloadType("controller_card");
+        private static final StreamCodec<RegistryFriendlyByteBuf, ControllerCards.Entry> ENTRY_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, ControllerCards.Entry::slot,
+                net.minecraft.world.item.ItemStack.STREAM_CODEC, ControllerCards.Entry::item,
+                ByteBufCodecs.VAR_INT, ControllerCards.Entry::count,
+                ControllerCards.Entry::new);
+        public static final StreamCodec<RegistryFriendlyByteBuf, ControllerCardPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, ControllerCardPayload::containerId,
+                ENTRY_CODEC.apply(ByteBufCodecs.list(512)), ControllerCardPayload::entries,
+                ControllerCardPayload::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

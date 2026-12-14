@@ -37,17 +37,36 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
     private static final int ACCESS_X = 61;
     private static final int ACCESS_WIDTH = 94;
     // Row controls, relative to the row's left edge.
+    private static final int PENCIL_X = 104;
     private static final int MINUS_X = 120;
     private static final int PLUS_X = 152;
     private static final int EXTRACT_X = 166;
     private static final int UNLINK_X = 182;
     private static final int CONTROL_SIZE = 12;
+    private static final int OUTLINE_X = 158;
+    // Card view
+    private static final int CARD_COLUMNS = 10;
+    private static final int CARD_ROWS = 4;
+    private static final int CARD_GRID_Y = 16;
+    private static final int TAKE_ALL_WIDTH = 50;
+    private static final int PREV_X = 61;
+    private static final int TARGET_X = 75;
+    private static final int TARGET_WIDTH = 68;
+    private static final int NEXT_X = 145;
+    private static final int MOVE_X = 160;
+    private static final int MOVE_WIDTH = 44;
+    private static final String PENCIL = "pencil";
+    private static final String BOX = "box";
 
     private final NullTheme theme;
     private int scroll;
     private @Nullable EditBox renameBox;
     private static final net.minecraft.core.GlobalPos NONE = net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, BlockPos.ZERO);
     private @Nullable net.minecraft.core.GlobalPos renaming;
+    private boolean cardDismissed;
+    private @Nullable java.util.UUID shownCard;
+    private int cardScroll;
+    private int cardTarget;
 
     public NullControllerScreen(ControllerMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, ControllerMenu.WIDTH, menu.height());
@@ -63,9 +82,9 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
     @Override
     protected void init() {
         super.init();
-        renameBox = addRenderableWidget(new EditBox(font, leftPos + LIST_X + 4, topPos + BAR_Y + 3, 136, 10,
+        renameBox = addRenderableWidget(new EditBox(font, leftPos + LIST_X + 22, topPos + LIST_Y + 3, PENCIL_X - 26, 10,
                 Component.translatable("screen.deepnullreforged.controller.rename")));
-        renameBox.setMaxLength(32);
+        renameBox.setMaxLength(50);
         renameBox.setBordered(false);
         renameBox.setTextColor(theme.bodyColor());
         renameBox.setVisible(false);
@@ -95,9 +114,14 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
                 theme.slot(graphics, leftPos + slot.x, topPos + slot.y);
             }
         }
-        renderRows(graphics, mouseX, mouseY);
-        renderScrollbar(graphics);
-        renderBar(graphics, mouseX, mouseY);
+        if (cardView()) {
+            renderCard(graphics, mouseX, mouseY);
+            renderCardBar(graphics, mouseX, mouseY);
+        } else {
+            renderRows(graphics, mouseX, mouseY);
+            renderScrollbar(graphics);
+            renderBar(graphics, mouseX, mouseY);
+        }
         super.extractContents(graphics, mouseX, mouseY, partialTick);
     }
 
@@ -125,8 +149,16 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
                 graphics.item(row.icon(), x + 3, y + 3);
             }
             int textColor = row.linked() ? theme.bodyColor() : theme.mutedColor();
-            graphics.text(font, font.plainSubstrByWidth(displayName(row), MINUS_X - 26), x + 22, y + 3, textColor, false);
-            graphics.text(font, font.plainSubstrByWidth(statusLine(row), MINUS_X - 26), x + 22, y + 12, statusColor(row), false);
+            boolean editing = row.dock().equals(renaming);
+            if (editing && renameBox != null) {
+                well(graphics, x + 20, y + 1, PENCIL_X - 22, 12);
+                renameBox.setX(x + 22);
+                renameBox.setY(y + 3);
+            } else {
+                graphics.text(font, font.plainSubstrByWidth(displayName(row), PENCIL_X - 26), x + 22, y + 3, textColor, false);
+            }
+            graphics.text(font, font.plainSubstrByWidth(statusLine(row), PENCIL_X - 22), x + 22, y + 12, statusColor(row), false);
+            control(graphics, mouseX, mouseY, x + PENCIL_X, y, PENCIL, !row.icon().isEmpty());
             if (row.linked()) {
                 control(graphics, mouseX, mouseY, x + MINUS_X, y, "-", true);
                 String priority = Integer.toString(row.priority());
@@ -144,7 +176,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
     private void control(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int rowY, String label, boolean active) {
         int y = rowY + (ROW_HEIGHT - CONTROL_SIZE) / 2;
         theme.button(graphics, x, y, CONTROL_SIZE, CONTROL_SIZE, inside(mouseX, mouseY, x, y, CONTROL_SIZE, CONTROL_SIZE), active);
-        if (menu.isLegacyLook()) {
+        if (menu.isLegacyLook() || label.length() > 1) {
             legacyGlyph(graphics, x, y, label, theme.buttonTextColor(active));
             return;
         }
@@ -158,7 +190,11 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
             "-", new String[]{".....", ".....", "#####", ".....", "....."},
             "+", new String[]{"..#..", "..#..", "#####", "..#..", "..#.."},
             "\u2191", new String[]{"..#..", ".###.", "#.#.#", "..#..", "..#.."},
-            "\u00d7", new String[]{"#...#", ".#.#.", "..#..", ".#.#.", "#...#"});
+            "\u00d7", new String[]{"#...#", ".#.#.", "..#..", ".#.#.", "#...#"},
+            PENCIL, new String[]{"...##", "..###", ".###.", "###..", "##..."},
+            BOX, new String[]{"#.#.#", ".....", "#...#", ".....", "#.#.#"},
+            "<", new String[]{"...#.", "..#..", ".#...", "..#..", "...#."},
+            ">", new String[]{".#...", "..#..", "...#.", "..#..", ".#..."});
 
     private void legacyGlyph(GuiGraphicsExtractor graphics, int x, int y, String label, int color) {
         String[] rows = LEGACY_GLYPHS.get(label);
@@ -232,22 +268,16 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
     }
 
     private void renderBar(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        boolean renamingNow = renaming != null;
         if (renameBox != null) {
-            renameBox.setVisible(renamingNow);
+            renameBox.setVisible(renaming != null && renamingRowVisible());
         }
         int y = topPos + BAR_Y;
-        if (renamingNow) {
-            well(graphics, leftPos + LIST_X, y, 144, BAR_HEIGHT);
-        } else {
-            button(graphics, mouseX, mouseY, leftPos + LIST_X, y, RESCAN_WIDTH,
-                    Component.translatable("screen.deepnullreforged.controller.rescan").getString(), true);
-            button(graphics, mouseX, mouseY, leftPos + ACCESS_X, y, ACCESS_WIDTH, accessLabel(), menu.isOwner());
-        }
-        String range = menu.getRange() < 0
-                ? Component.translatable("screen.deepnullreforged.controller.range_any").getString()
-                : Component.translatable("screen.deepnullreforged.controller.range", menu.getRange()).getString();
-        graphics.text(font, range, leftPos + LIST_X + LIST_WIDTH - font.width(range), y + 3, theme.mutedColor(), false);
+        button(graphics, mouseX, mouseY, leftPos + LIST_X, y, RESCAN_WIDTH,
+                Component.translatable("screen.deepnullreforged.controller.rescan").getString(), true);
+        button(graphics, mouseX, mouseY, leftPos + ACCESS_X, y, ACCESS_WIDTH, accessLabel(), menu.isOwner());
+        int boxX = leftPos + OUTLINE_X;
+        theme.button(graphics, boxX, y, BAR_HEIGHT, BAR_HEIGHT, inside(mouseX, mouseY, boxX, y, BAR_HEIGHT, BAR_HEIGHT), true);
+        legacyGlyph(graphics, boxX + 1, y + 1, BOX, menu.showsOutline() ? theme.text(0xFF55FF55) : theme.buttonTextColor(true));
     }
 
     private void button(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int width, String label, boolean active) {
@@ -308,6 +338,12 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
         String enderLabel = Component.translatable("screen.deepnullreforged.controller.ender_slot").getString();
         graphics.text(font, rangeLabel, menu.upgradeX() + 8 - font.width(rangeLabel) / 2, ControllerMenu.RANGE_Y - 10, theme.mutedColor(), false);
         graphics.text(font, enderLabel, menu.upgradeX() + 8 - font.width(enderLabel) / 2, ControllerMenu.ENDER_Y - 10, theme.mutedColor(), false);
+        String rangeTitle = Component.translatable("screen.deepnullreforged.controller.range_title").getString();
+        String rangeValue = menu.getRange() < 0
+                ? Component.translatable("screen.deepnullreforged.controller.range_value_any").getString()
+                : Integer.toString(menu.getRange());
+        graphics.text(font, rangeTitle, menu.upgradeX() + 8 - font.width(rangeTitle) / 2, ControllerMenu.ENDER_Y + 24, theme.mutedColor(), false);
+        graphics.text(font, rangeValue, menu.upgradeX() + 8 - font.width(rangeValue) / 2, ControllerMenu.ENDER_Y + 34, theme.bodyColor(), false);
     }
 
     @Override
@@ -321,6 +357,13 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
 
     private @Nullable Component tooltipAt(int mouseX, int mouseY) {
         int x = leftPos + LIST_X;
+        if (cardView()) {
+            return cardTooltip(mouseX, mouseY);
+        }
+        if (inside(mouseX, mouseY, leftPos + OUTLINE_X, topPos + BAR_Y, BAR_HEIGHT, BAR_HEIGHT)) {
+            return Component.translatable(menu.showsOutline()
+                    ? "screen.deepnullreforged.controller.outline.on" : "screen.deepnullreforged.controller.outline.off");
+        }
         if (inside(mouseX, mouseY, leftPos + ACCESS_X, topPos + BAR_Y, ACCESS_WIDTH, BAR_HEIGHT) && renaming == null) {
             return Component.translatable(menu.isOwner()
                     ? "screen.deepnullreforged.controller.access.tooltip" : "screen.deepnullreforged.controller.access.owner_only");
@@ -335,6 +378,9 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
         ControllerMemberView row = rows().get(index);
         int y = topPos + LIST_Y + (index - scroll) * ROW_HEIGHT;
         int controlY = y + (ROW_HEIGHT - CONTROL_SIZE) / 2;
+        if (inside(mouseX, mouseY, x + PENCIL_X, controlY, CONTROL_SIZE, CONTROL_SIZE)) {
+            return Component.translatable("screen.deepnullreforged.controller.rename.tooltip");
+        }
         if (row.linked()) {
             if (inside(mouseX, mouseY, x + MINUS_X, controlY, PLUS_X + CONTROL_SIZE - MINUS_X, CONTROL_SIZE)) {
                 return Component.translatable("screen.deepnullreforged.controller.priority.tooltip");
@@ -365,9 +411,17 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0) {
-            if (renaming != null && !inside(event.x(), event.y(), leftPos + LIST_X, topPos + BAR_Y, 144, BAR_HEIGHT)) {
+        if (event.button() == 0 && cardView()) {
+            if (clickCard(event)) {
+                return true;
+            }
+        } else if (event.button() == 0) {
+            if (renaming != null && renameBox != null && !renameBox.isMouseOver(event.x(), event.y())) {
                 finishRename(true);
+            }
+            if (inside(event.x(), event.y(), leftPos + OUTLINE_X, topPos + BAR_Y, BAR_HEIGHT, BAR_HEIGHT)) {
+                send(Action.OUTLINE, NONE, 0, "");
+                return true;
             }
             if (renaming == null && inside(event.x(), event.y(), leftPos + LIST_X, topPos + BAR_Y, RESCAN_WIDTH, BAR_HEIGHT)) {
                 send(Action.RESCAN, NONE, 0, "");
@@ -390,6 +444,12 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
         int x = leftPos + LIST_X;
         int controlY = topPos + LIST_Y + (index - scroll) * ROW_HEIGHT + (ROW_HEIGHT - CONTROL_SIZE) / 2;
         int step = event.hasShiftDown() ? 10 : 1;
+        if (inside(event.x(), event.y(), x + PENCIL_X, controlY, CONTROL_SIZE, CONTROL_SIZE)) {
+            if (!row.icon().isEmpty()) {
+                startRename(row);
+            }
+            return;
+        }
         if (!row.linked()) {
             if (inside(event.x(), event.y(), x + UNLINK_X, controlY, CONTROL_SIZE, CONTROL_SIZE)) {
                 send(Action.LINK, row.dock(), 0, "");
@@ -404,8 +464,6 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
             send(Action.EXTRACT, row.dock(), row.mayExtract() ? 0 : 1, "");
         } else if (inside(event.x(), event.y(), x + UNLINK_X, controlY, CONTROL_SIZE, CONTROL_SIZE)) {
             send(Action.UNLINK, row.dock(), 0, "");
-        } else if (event.hasShiftDown()) {
-            startRename(row);
         } else if (row.active()) {
             send(Action.OPEN, row.dock(), 0, "");
         }
@@ -416,7 +474,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
             return;
         }
         renaming = row.dock();
-        renameBox.setValue(row.name());
+        renameBox.setValue(row.icon().has(net.minecraft.core.component.DataComponents.CUSTOM_NAME) ? row.icon().getHoverName().getString() : "");
         renameBox.setVisible(true);
         setFocused(renameBox);
         renameBox.setFocused(true);
@@ -452,8 +510,15 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (cardView() && inside(mouseX, mouseY, leftPos + LIST_X, topPos + LIST_Y, LIST_WIDTH + 12, VISIBLE_ROWS * ROW_HEIGHT)) {
+            cardScroll = Mth.clamp(cardScroll - (int) Math.signum(scrollY), 0, cardMaxScroll());
+            return true;
+        }
         if (inside(mouseX, mouseY, leftPos + LIST_X, topPos + LIST_Y, LIST_WIDTH + 12, VISIBLE_ROWS * ROW_HEIGHT)) {
             scroll = Mth.clamp(scroll - (int) Math.signum(scrollY), 0, maxScroll());
+            if (renaming != null && !renamingRowVisible()) {
+                finishRename(true);
+            }
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
@@ -465,6 +530,184 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
 
     private static boolean inside(double mouseX, double mouseY, int x, int y, int width, int height) {
         return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+    }
+
+    private boolean renamingRowVisible() {
+        List<ControllerMemberView> rows = rows();
+        for (int i = 0; i < VISIBLE_ROWS && scroll + i < rows.size(); i++) {
+            if (rows.get(scroll + i).dock().equals(renaming)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ---- Card view: an Ender card in the Card slot shows its channel's items in place of the list ----
+
+    private net.minecraft.world.item.ItemStack cardStack() {
+        return menu.getSlot(NullControllerBlockEntity.CARD_SLOT).getItem();
+    }
+
+    private boolean cardView() {
+        java.util.UUID channel = dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.getChannel(cardStack());
+        if (channel == null) {
+            shownCard = null;
+            cardDismissed = false;
+            return false;
+        }
+        if (!channel.equals(shownCard)) {
+            shownCard = channel;
+            cardDismissed = false;
+            cardScroll = 0;
+            if (renaming != null) {
+                finishRename(false);
+            }
+        }
+        return !cardDismissed;
+    }
+
+    private List<ControllerMemberView> moveTargets() {
+        return rows().stream().filter(ControllerMemberView::active).toList();
+    }
+
+    private int cardMaxScroll() {
+        int rowsNeeded = (menu.getCard().size() + CARD_COLUMNS - 1) / CARD_COLUMNS;
+        return Math.max(0, rowsNeeded - CARD_ROWS);
+    }
+
+    private void renderCard(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        int x = leftPos + LIST_X;
+        int y = topPos + LIST_Y;
+        well(graphics, x - 1, y - 1, LIST_WIDTH + 2, VISIBLE_ROWS * ROW_HEIGHT + 2);
+        net.minecraft.world.item.ItemStack card = cardStack();
+        java.util.UUID channel = dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.getChannel(card);
+        String tierName = dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.linkedTier(card).name().toLowerCase(java.util.Locale.ROOT);
+        String tier = Character.toUpperCase(tierName.charAt(0)) + tierName.substring(1);
+        String header = Component.translatable("screen.deepnullreforged.controller.card.title",
+                channel == null ? "" : dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.shortChannelCode(channel), tier).getString();
+        graphics.text(font, font.plainSubstrByWidth(header, LIST_WIDTH - 50), x + 4, y + 4, theme.bodyColor(), false);
+        button(graphics, mouseX, mouseY, x + LIST_WIDTH - 40, y + 1, 38,
+                Component.translatable("screen.deepnullreforged.controller.back").getString(), true);
+        cardScroll = Mth.clamp(cardScroll, 0, cardMaxScroll());
+        List<dev.deepdaddyttv.deepnullreforged.controller.ControllerCards.Entry> entries = menu.getCard();
+        int gridX = x + (LIST_WIDTH - CARD_COLUMNS * 18) / 2;
+        for (int r = 0; r < CARD_ROWS; r++) {
+            for (int c = 0; c < CARD_COLUMNS; c++) {
+                int itemX = gridX + c * 18 + 1;
+                int itemY = y + CARD_GRID_Y + r * 18 + 1;
+                if (menu.isLegacyLook()) {
+                    graphics.fill(itemX - 1, itemY - 1, itemX + 17, itemY + 17, 0xFF8B8B8B);
+                    graphics.fill(itemX, itemY, itemX + 16, itemY + 16, 0xFF373737);
+                } else {
+                    theme.slot(graphics, itemX, itemY);
+                }
+                int index = (cardScroll + r) * CARD_COLUMNS + c;
+                if (index < entries.size()) {
+                    var entry = entries.get(index);
+                    graphics.item(entry.item(), itemX, itemY);
+                    String count = DeepNullCountFormatter.formatCompact(entry.count());
+                    int textWidth = font.width(count);
+                    float scale = Math.min(count.length() <= 3 ? 0.75F : 0.6F, 16.0F / Math.max(1, textWidth));
+                    graphics.pose().pushMatrix();
+                    graphics.pose().translate(itemX + 16 - Math.round(textWidth * scale), itemY + 16 - Math.round(font.lineHeight * scale));
+                    graphics.pose().scale(scale, scale);
+                    graphics.text(font, count, 0, 0, 0xFFFFFFFF, true);
+                    graphics.pose().popMatrix();
+                    if (inside(mouseX, mouseY, itemX, itemY, 16, 16)) {
+                        graphics.fill(itemX, itemY, itemX + 16, itemY + 16, 0x80FFFFFF);
+                    }
+                }
+            }
+        }
+        String hint = entries.isEmpty()
+                ? Component.translatable("screen.deepnullreforged.controller.card.empty").getString()
+                : Component.translatable("screen.deepnullreforged.controller.card.hint").getString();
+        graphics.text(font, font.plainSubstrByWidth(hint, LIST_WIDTH - 8), x + 4, y + CARD_GRID_Y + CARD_ROWS * 18 + 3, theme.mutedColor(), false);
+    }
+
+    private void renderCardBar(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (renameBox != null) {
+            renameBox.setVisible(false);
+        }
+        int y = topPos + BAR_Y;
+        List<ControllerMemberView> targets = moveTargets();
+        cardTarget = targets.isEmpty() ? 0 : Math.floorMod(cardTarget, targets.size());
+        boolean hasItems = !menu.getCard().isEmpty();
+        button(graphics, mouseX, mouseY, leftPos + LIST_X, y, TAKE_ALL_WIDTH,
+                Component.translatable("screen.deepnullreforged.controller.card.take_all").getString(), hasItems);
+        control(graphics, mouseX, mouseY, leftPos + PREV_X, y + 1 - (ROW_HEIGHT - CONTROL_SIZE) / 2, "<", targets.size() > 1);
+        well(graphics, leftPos + TARGET_X, y, TARGET_WIDTH, BAR_HEIGHT);
+        if (targets.isEmpty()) {
+            graphics.text(font, font.plainSubstrByWidth(Component.translatable("screen.deepnullreforged.controller.card.no_target").getString(),
+                    TARGET_WIDTH - 4), leftPos + TARGET_X + 3, y + 4, theme.faintColor(), false);
+        } else {
+            ControllerMemberView target = targets.get(cardTarget);
+            graphics.text(font, font.plainSubstrByWidth(displayName(target), TARGET_WIDTH - 6), leftPos + TARGET_X + 3, y + 4, theme.bodyColor(), false);
+        }
+        control(graphics, mouseX, mouseY, leftPos + NEXT_X, y + 1 - (ROW_HEIGHT - CONTROL_SIZE) / 2, ">", targets.size() > 1);
+        button(graphics, mouseX, mouseY, leftPos + MOVE_X, y, MOVE_WIDTH,
+                Component.translatable("screen.deepnullreforged.controller.card.move").getString(), hasItems && !targets.isEmpty());
+    }
+
+    private int cardEntryAt(double mouseX, double mouseY) {
+        int x = leftPos + LIST_X + (LIST_WIDTH - CARD_COLUMNS * 18) / 2;
+        int y = topPos + LIST_Y + CARD_GRID_Y;
+        if (!inside(mouseX, mouseY, x, y, CARD_COLUMNS * 18, CARD_ROWS * 18)) {
+            return -1;
+        }
+        int index = (cardScroll + (int) ((mouseY - y) / 18)) * CARD_COLUMNS + (int) ((mouseX - x) / 18);
+        return index < menu.getCard().size() ? index : -1;
+    }
+
+    private boolean clickCard(MouseButtonEvent event) {
+        int x = leftPos + LIST_X;
+        int y = topPos + BAR_Y;
+        if (inside(event.x(), event.y(), x + LIST_WIDTH - 40, topPos + LIST_Y + 1, 38, BAR_HEIGHT)) {
+            cardDismissed = true;
+            return true;
+        }
+        int index = cardEntryAt(event.x(), event.y());
+        if (index >= 0) {
+            send(Action.CARD_TAKE, NONE, menu.getCard().get(index).slot(), event.hasShiftDown() ? "fill" : "");
+            return true;
+        }
+        List<ControllerMemberView> targets = moveTargets();
+        if (inside(event.x(), event.y(), x, y, TAKE_ALL_WIDTH, BAR_HEIGHT)) {
+            send(Action.CARD_TAKE_ALL, NONE, 0, "");
+            return true;
+        }
+        if (inside(event.x(), event.y(), leftPos + PREV_X, y, CONTROL_SIZE, BAR_HEIGHT) && !targets.isEmpty()) {
+            cardTarget = Math.floorMod(cardTarget - 1, targets.size());
+            return true;
+        }
+        if (inside(event.x(), event.y(), leftPos + NEXT_X, y, CONTROL_SIZE, BAR_HEIGHT) && !targets.isEmpty()) {
+            cardTarget = Math.floorMod(cardTarget + 1, targets.size());
+            return true;
+        }
+        if (inside(event.x(), event.y(), leftPos + MOVE_X, y, MOVE_WIDTH, BAR_HEIGHT) && !targets.isEmpty()) {
+            send(Action.CARD_MOVE, targets.get(Math.floorMod(cardTarget, targets.size())).dock(), 0, "");
+            return true;
+        }
+        return false;
+    }
+
+    private @Nullable Component cardTooltip(int mouseX, int mouseY) {
+        int index = cardEntryAt(mouseX, mouseY);
+        if (index >= 0) {
+            var entry = menu.getCard().get(index);
+            return entry.item().getHoverName().copy().append(" \u00d7 " + entry.count());
+        }
+        int y = topPos + BAR_Y;
+        if (inside(mouseX, mouseY, leftPos + LIST_X, y, TAKE_ALL_WIDTH, BAR_HEIGHT)) {
+            return Component.translatable("screen.deepnullreforged.controller.card.take_all.tooltip");
+        }
+        if (inside(mouseX, mouseY, leftPos + MOVE_X, y, MOVE_WIDTH, BAR_HEIGHT)) {
+            return Component.translatable("screen.deepnullreforged.controller.card.move.tooltip");
+        }
+        if (inside(mouseX, mouseY, leftPos + LIST_X + LIST_WIDTH - 40, topPos + LIST_Y + 1, 38, BAR_HEIGHT)) {
+            return Component.translatable("screen.deepnullreforged.controller.card.back.tooltip");
+        }
+        return null;
     }
 
     /** Word-wraps a message so it stays inside the list box. */
