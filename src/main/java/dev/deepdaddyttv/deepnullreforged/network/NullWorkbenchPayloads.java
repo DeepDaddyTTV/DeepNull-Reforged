@@ -44,7 +44,7 @@ public final class NullWorkbenchPayloads {
         if (payload.reset()) {
             menu.resetStyleColors(player);
         } else {
-            menu.applyStyleColors(payload.frameColor(), payload.glassColor(), player);
+            menu.applyStyleColors(payload.frameColor(), payload.glassColor(), payload.trimColor(), player);
         }
         menu.broadcastChanges();
     }
@@ -62,7 +62,7 @@ public final class NullWorkbenchPayloads {
         }
     }
 
-    public record ApplyStylePayload(BlockPos blockPos, int frameColor, int glassColor, boolean reset) implements CustomPacketPayload {
+    public record ApplyStylePayload(BlockPos blockPos, int frameColor, int glassColor, int trimColor, boolean reset) implements CustomPacketPayload {
         public static final Type<ApplyStylePayload> TYPE = payloadType("null_workbench_apply_style");
         public static final StreamCodec<RegistryFriendlyByteBuf, ApplyStylePayload> STREAM_CODEC =
                 StreamCodec.composite(
@@ -72,6 +72,8 @@ public final class NullWorkbenchPayloads {
                         ApplyStylePayload::frameColor,
                         ByteBufCodecs.VAR_INT,
                         ApplyStylePayload::glassColor,
+                        ByteBufCodecs.VAR_INT,
+                        ApplyStylePayload::trimColor,
                         ByteBufCodecs.BOOL,
                         ApplyStylePayload::reset,
                         ApplyStylePayload::new

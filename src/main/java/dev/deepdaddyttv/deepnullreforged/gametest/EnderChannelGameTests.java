@@ -351,7 +351,7 @@ public final class EnderChannelGameTests {
         player.getInventory().setItem(10, DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER));
         NullWorkbenchMenu menu = new NullWorkbenchMenu(0, player.getInventory(), bench);
         menu.clickMenuButton(player, NullWorkbenchMenu.BUTTON_TAB_BASE + NullWorkbenchMenu.TAB_SYNC);
-        int playerStart = 10; // the ten Workbench slots come first
+        int playerStart = NullWorkbenchBlockEntity.SLOT_COUNT; // the Workbench slots come first
         menu.quickMoveStack(player, playerStart);
         menu.quickMoveStack(player, playerStart + 1);
         helper.assertTrue(EnderUpgradeItem.sameChannel(card, benchItems.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT)),

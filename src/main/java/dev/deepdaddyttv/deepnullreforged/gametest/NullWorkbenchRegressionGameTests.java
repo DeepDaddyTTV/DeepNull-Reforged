@@ -7,6 +7,7 @@ import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
 import dev.deepdaddyttv.deepnullreforged.integration.jei.NullWorkbenchTransferSupport;
 import dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem;
@@ -203,6 +204,61 @@ public final class NullWorkbenchRegressionGameTests {
         helper.assertValueEqual(countInInventory(player, Items.IRON_PICKAXE), 1, "Apply after Reset uses nothing");
         helper.assertTrue(workbench.resetStyleColors(player), "A second Reset");
         helper.assertValueEqual(countInInventory(player, Items.IRON_PICKAXE), 1, "A second Reset refunds nothing more");
+        helper.succeed();
+    }
+
+    public static void workbench_trim_template_sets_pattern_and_reset_refunds_it(GameTestHelper helper) {
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        var handler = workbench.getItemHandler();
+        helper.assertFalse(handler.isItemValid(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.EYE_ARMOR_TRIM_SMITHING_TEMPLATE)),
+                "Templates without a Null trim are refused");
+        helper.assertFalse(handler.isItemValid(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.CREEPER_HEAD)),
+                "Only smithing templates go in the Template slot");
+        helper.assertTrue(handler.isItemValid(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE)),
+                "The Sentry template is accepted");
+
+        handler.setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD));
+        handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE, 2));
+        helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, 0xCB2B18, player), "Apply with a Sentry template");
+        ItemStack trimmed = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
+        DeepNullInventory.StyleRenderData style = DeepNullInventory.readStyleRenderData(trimmed, DeepNullTier.GOLD, false);
+        helper.assertValueEqual(style.trimPattern(), NullTrimPattern.SENTRY, "The template sets the trim pattern");
+        helper.assertValueEqual(style.trimColor(), 0xCB2B18, "The trim colour is applied");
+        helper.assertValueEqual(workbench.getStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT).getCount(), 1, "One template is used");
+
+        // Recolouring alone keeps the pattern and uses no template.
+        handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, ItemStack.EMPTY);
+        helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, 0x3C68C7, player), "Recolour the trim");
+        style = DeepNullInventory.readStyleRenderData(workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT), DeepNullTier.GOLD, false);
+        helper.assertValueEqual(style.trimPattern(), NullTrimPattern.SENTRY, "Recolouring keeps the pattern");
+        helper.assertValueEqual(style.trimColor(), 0x3C68C7, "Recolouring changes the trim colour");
+
+        // A new pattern hands back the template it replaces.
+        handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.BOLT_ARMOR_TRIM_SMITHING_TEMPLATE));
+        helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, 0x3C68C7, player), "Apply with a Bolt template");
+        helper.assertValueEqual(DeepNullInventory.getTrimPattern(workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT)), NullTrimPattern.BOLT, "Bolt replaces Sentry");
+        helper.assertValueEqual(countInInventory(player, Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE), 1, "The Sentry template comes back");
+
+        helper.assertTrue(workbench.resetStyleColors(player), "Reset");
+        ItemStack reset = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
+        helper.assertValueEqual(DeepNullInventory.getTrimPattern(reset), NullTrimPattern.NONE, "Reset clears the trim");
+        helper.assertFalse(DeepNullInventory.hasCustomStyle(reset), "Reset restores the default look");
+        helper.assertValueEqual(countInInventory(player, Items.BOLT_ARMOR_TRIM_SMITHING_TEMPLATE), 1, "Reset hands back the Bolt template");
+        helper.assertTrue(workbench.resetStyleColors(player), "A second Reset");
+        helper.assertValueEqual(countInInventory(player, Items.BOLT_ARMOR_TRIM_SMITHING_TEMPLATE), 1, "A second Reset refunds nothing more");
+        helper.succeed();
+    }
+
+    public static void workbench_trim_works_on_a_dampnull(GameTestHelper helper) {
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        var handler = workbench.getItemHandler();
+        handler.setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON));
+        handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE));
+        helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, 0x534B4D), "Apply a trim to a DampNull");
+        ItemStack trimmed = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
+        helper.assertValueEqual(DeepNullInventory.getTrimPattern(trimmed), NullTrimPattern.SILENCE, "DampNulls take trims too");
         helper.succeed();
     }
 

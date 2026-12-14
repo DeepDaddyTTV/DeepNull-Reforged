@@ -1,6 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.menu;
 
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
@@ -101,6 +102,7 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
             addSlot(new SlotItemHandler(workbench.getItemHandler(), NullWorkbenchBlockEntity.SYNC_NULL_OUTPUT_SLOT, -1000, -1000));
             addSlot(new SlotItemHandler(workbench.getItemHandler(), NullWorkbenchBlockEntity.SYNC_SYNCHRONIZER_OUTPUT_SLOT, -1000, -1000));
             addSlot(new SlotItemHandler(workbench.getItemHandler(), NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, -1000, -1000));
+            addSlot(new SlotItemHandler(workbench.getItemHandler(), NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, -1000, -1000));
         }
 
         addPlayerInventorySlots(playerInventory);
@@ -133,6 +135,10 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
 
     public ItemStack getSyncSynchronizerOutputStack() {
         return workbench == null ? ItemStack.EMPTY : workbench.getStackInSlot(NullWorkbenchBlockEntity.SYNC_SYNCHRONIZER_OUTPUT_SLOT);
+    }
+
+    public ItemStack getStyleTemplateStack() {
+        return workbench == null ? ItemStack.EMPTY : workbench.getStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT);
     }
 
     public ItemStack getStyleModifierStack() {
@@ -175,8 +181,8 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
         return data.get(4) != 0;
     }
 
-    public boolean applyStyleColors(int frameColor, int glassColor, Player player) {
-        return workbench != null && workbench.applyStyleColors(frameColor, glassColor, player);
+    public boolean applyStyleColors(int frameColor, int glassColor, int trimColor, Player player) {
+        return workbench != null && workbench.applyStyleColors(frameColor, glassColor, trimColor, player);
     }
 
     public boolean resetStyleColors(Player player) {
@@ -243,7 +249,7 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
 
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
-        int machineSlots = hasWorkbench() ? 10 : 0;
+        int machineSlots = hasWorkbench() ? NullWorkbenchBlockEntity.SLOT_COUNT : 0;
 
         if (index < machineSlots) {
             if (!moveItemStackTo(stack, machineSlots, slots.size(), true)) {
@@ -269,6 +275,9 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
                     end = start + 1;
                 } else if (activeTab == TAB_SYNC && stack.is(ModItems.SYNCHRONIZER.get())) {
                     start = NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT;
+                    end = start + 1;
+                } else if (activeTab == TAB_STYLE && NullTrimPattern.isTemplate(stack)) {
+                    start = NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT;
                     end = start + 1;
                 } else if (activeTab == TAB_STYLE && StyleGlassVariant.isSupportedModifier(stack)) {
                     start = NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT;

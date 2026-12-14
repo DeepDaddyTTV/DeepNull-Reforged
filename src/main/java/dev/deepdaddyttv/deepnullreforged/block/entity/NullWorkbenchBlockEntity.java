@@ -3,6 +3,8 @@ package dev.deepdaddyttv.deepnullreforged.block.entity;
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
@@ -39,6 +41,9 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     public static final int SYNC_NULL_OUTPUT_SLOT = 7;
     public static final int SYNC_SYNCHRONIZER_OUTPUT_SLOT = 8;
     public static final int STYLE_MODIFIER_SLOT = 9;
+    /** Holds the smithing template that unlocks a trim pattern on the Style tab. */
+    public static final int STYLE_TEMPLATE_SLOT = 10;
+    public static final int SLOT_COUNT = 11;
     private static final int CRAFT_DURATION = 72;
     private static final int SYNC_DURATION = 60;
     private static final String ITEMS_TAG = "Items";
@@ -48,10 +53,10 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     private static final String SYNC_ACTION_TAG = "SyncAction";
     private static final String OUTPUT_QUEUE_TAG = "OutputQueue";
 
-    private final ItemStackHandler items = new ItemStackHandler(10) {
+    private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
         public void deserialize(ValueInput input) {
-            setSize(10);
+            setSize(SLOT_COUNT);
             super.deserialize(input);
             onLoad();
         }
@@ -80,6 +85,9 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             }
             if (slot == STYLE_MODIFIER_SLOT) {
                 return StyleGlassVariant.isSupportedModifier(stack);
+            }
+            if (slot == STYLE_TEMPLATE_SLOT) {
+                return NullTrimPattern.isTemplate(stack);
             }
             if (slot == SYNC_NULL_OUTPUT_SLOT || slot == SYNC_SYNCHRONIZER_OUTPUT_SLOT) {
                 return false;
@@ -232,11 +240,24 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     public boolean applyStyleColors(int frameColor, int glassColor) {
-        return applyStyleColors(frameColor, glassColor, null);
+        return applyStyleColors(frameColor, glassColor, (Player) null);
     }
 
-    /** Applies colours, and a glass variant when a style item is in its slot. The item replaced is handed back. */
+    /** Applies colours and keeps the Null's current trim colour. */
     public boolean applyStyleColors(int frameColor, int glassColor, @Nullable Player player) {
+        int trimColor = DeepNullInventory.readStyleRenderData(items.getStackInSlot(NULL_SLOT), DeepNullTier.IRON, false).trimColor();
+        return applyStyleColors(frameColor, glassColor, trimColor, player);
+    }
+
+    public boolean applyStyleColors(int frameColor, int glassColor, int trimColor) {
+        return applyStyleColors(frameColor, glassColor, trimColor, null);
+    }
+
+    /**
+     * Applies colours, a glass variant when a style item is in its slot, and a trim pattern when a smithing template
+     * is in the Template slot. Any item or template replaced is handed back.
+     */
+    public boolean applyStyleColors(int frameColor, int glassColor, int trimColor, @Nullable Player player) {
         ItemStack input = items.getStackInSlot(NULL_SLOT);
         if (!(input.getItem() instanceof DeepNullItem deepNullItem) || level == null) {
             return false;
@@ -248,9 +269,24 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         if (!modifier.isEmpty() && variant == StyleGlassVariant.DEFAULT) {
             return false;
         }
+        ItemStack template = items.getStackInSlot(STYLE_TEMPLATE_SLOT);
+        NullTrimPattern trim = template.isEmpty()
+                ? DeepNullInventory.getTrimPattern(input)
+                : NullTrimPattern.fromTemplate(template);
+        if (!template.isEmpty() && trim == NullTrimPattern.NONE) {
+            return false;
+        }
         ItemStack styled = input.copy();
         DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), styled, level.registryAccess(), null);
         inventory.setStyle(frameColor, glassColor, variant);
+        inventory.setTrim(trim, trimColor);
+        if (!template.isEmpty()) {
+            ItemStack remaining = template.copy();
+            remaining.shrink(1);
+            items.setStackInSlot(STYLE_TEMPLATE_SLOT, remaining.isEmpty() ? ItemStack.EMPTY : remaining);
+            refund(DeepNullInventory.takeTrimTemplate(styled), player);
+            DeepNullInventory.rememberTrimTemplate(styled, template);
+        }
         if (!modifier.isEmpty() && variant != StyleGlassVariant.DEFAULT) {
             ItemStack remaining = modifier.copy();
             remaining.shrink(1);
@@ -280,6 +316,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), styled, level.registryAccess(), null);
         inventory.resetStyleColors();
         refund(DeepNullInventory.takeStyleModifier(styled), player);
+        refund(DeepNullInventory.takeTrimTemplate(styled), player);
         items.setStackInSlot(NULL_SLOT, styled);
         setChangedAndSync();
         return true;
