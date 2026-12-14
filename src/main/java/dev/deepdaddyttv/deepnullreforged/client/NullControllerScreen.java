@@ -155,9 +155,9 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
                 renameBox.setX(x + 22);
                 renameBox.setY(y + 3);
             } else {
-                graphics.text(font, font.plainSubstrByWidth(displayName(row), PENCIL_X - 26), x + 22, y + 3, textColor, false);
+                fitRowText(graphics, displayName(row), x + 22, y + 3, PENCIL_X - 26, textColor);
             }
-            graphics.text(font, font.plainSubstrByWidth(statusLine(row), PENCIL_X - 22), x + 22, y + 12, statusColor(row), false);
+            fitRowText(graphics, statusLine(row), x + 22, y + 12, PENCIL_X - 22, statusColor(row));
             control(graphics, mouseX, mouseY, x + PENCIL_X, y, PENCIL, !row.icon().isEmpty());
             if (row.linked()) {
                 control(graphics, mouseX, mouseY, x + MINUS_X, y, "-", true);
@@ -171,6 +171,16 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
                 control(graphics, mouseX, mouseY, x + UNLINK_X, y, "+", true);
             }
         }
+    }
+
+    /** Shrinks a long row label (down to 0.6) so it fits, then cuts it with an ellipsis only if it still doesn't. */
+    private void fitRowText(GuiGraphicsExtractor graphics, String text, int x, int y, int width, int color) {
+        float minScale = 0.6F;
+        String shown = text;
+        if (font.width(shown) * minScale > width) {
+            shown = font.plainSubstrByWidth(shown, (int) (width / minScale) - font.width("\u2026")) + "\u2026";
+        }
+        InfoPanelScroll.fittedText(graphics, font, Component.literal(shown), x, y, width, color);
     }
 
     private void control(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int rowY, String label, boolean active) {
