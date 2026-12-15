@@ -63,6 +63,8 @@ public class DeepNullInventory extends ItemStackHandler {
     private static final String CUSTOM_EXTRACTION_TAG = "CustomExtractionModes";
     private static final String PLACEMENT_TAG = "PlacementModes";
     private static final String TAG_MATCHING_TAG = "TagMatching";
+    private static final String FUZZY_COMPONENTS_TAG = "FuzzyComponents";
+    private static final String FUZZY_TAGS_TAG = "FuzzyTags";
     private static final String LOCKED_TAG = "Locked";
     private static final String UPGRADES_TAG = "Upgrades";
     private static final String FILTER_ITEMS_TAG = "FilterItems";
@@ -92,6 +94,8 @@ public class DeepNullInventory extends ItemStackHandler {
     private static final String FRAME_COLOR_TAG = "FrameColor";
     private static final String GLASS_COLOR_TAG = "GlassColor";
     private static final String STYLE_VARIANT_TAG = "StyleVariant";
+    private static final String TRIM_PATTERN_TAG = "TrimPattern";
+    private static final String TRIM_COLOR_TAG = "TrimColor";
     private static final String SPONGE_ENABLED_TAG = "SpongeEnabled";
     private static final int FILTER_SLOT_COUNT = 27;
     private static final int CREATIVE_DISPLAY_ENERGY = Integer.MAX_VALUE / 2;
@@ -127,6 +131,8 @@ public class DeepNullInventory extends ItemStackHandler {
     private final int[] customExtractionAmounts;
     private final ItemPlacementMode[] placementModes;
     private final boolean[] tagMatchingModes;
+    private final boolean[] fuzzyIgnoreComponents;
+    private final String[] fuzzyTags;
     private final UpgradeItemHandler upgradeHandler;
     private final NonNullList<ItemStack> filterStacks;
     private final NonNullList<ItemStack> autoSmeltFilterStacks;
@@ -153,6 +159,8 @@ public class DeepNullInventory extends ItemStackHandler {
     private int frameColor = DEFAULT_STYLE_COLOR;
     private int glassColor = DEFAULT_STYLE_COLOR;
     private StyleGlassVariant styleVariant = StyleGlassVariant.DEFAULT;
+    private NullTrimPattern trimPattern = NullTrimPattern.NONE;
+    private int trimColor = NullTrimPattern.DEFAULT_COLOR;
     private boolean pendingLinkCleanup;
     // The channel this Null started from a dock, if any. A Null with a linked card uses the card's channel instead.
     private @Nullable UUID originChannel;
@@ -182,6 +190,9 @@ public class DeepNullInventory extends ItemStackHandler {
         this.customExtractionAmounts = new int[getSlots()];
         this.placementModes = new ItemPlacementMode[getSlots()];
         this.tagMatchingModes = new boolean[getSlots()];
+        this.fuzzyIgnoreComponents = new boolean[getSlots()];
+        this.fuzzyTags = new String[getSlots()];
+        Arrays.fill(this.fuzzyTags, "");
         this.upgradeHandler = new UpgradeItemHandler();
         this.filterStacks = NonNullList.withSize(FILTER_SLOT_COUNT, ItemStack.EMPTY);
         this.autoSmeltFilterStacks = NonNullList.withSize(FILTER_SLOT_COUNT, ItemStack.EMPTY);
@@ -230,8 +241,24 @@ public class DeepNullInventory extends ItemStackHandler {
                 hasFrameOverride || hasGlassOverride,
                 root == null ? StyleGlassVariant.DEFAULT : StyleGlassVariant.byId(root.getStringOr(STYLE_VARIANT_TAG, StyleGlassVariant.DEFAULT.id())),
                 hasFrameOverride ? sanitizeStyleColor(root.getIntOr(FRAME_COLOR_TAG, defaultFrameColor(tier, fluidOnly))) : defaultFrameColor(tier, fluidOnly),
-                hasGlassOverride ? sanitizeStyleColor(root.getIntOr(GLASS_COLOR_TAG, defaultGlassColor(tier, fluidOnly))) : defaultGlassColor(tier, fluidOnly)
+                hasGlassOverride ? sanitizeStyleColor(root.getIntOr(GLASS_COLOR_TAG, defaultGlassColor(tier, fluidOnly))) : defaultGlassColor(tier, fluidOnly),
+                root == null ? NullTrimPattern.NONE : NullTrimPattern.byId(root.getStringOr(TRIM_PATTERN_TAG, NullTrimPattern.NONE.id())),
+                root == null ? NullTrimPattern.DEFAULT_COLOR : sanitizeStyleColor(root.getIntOr(TRIM_COLOR_TAG, NullTrimPattern.DEFAULT_COLOR))
         );
+    }
+
+    /** The Style glass colour set on this Null, or -1 when it keeps its default glass. */
+    public static int getGlassOverride(ItemStack stack) {
+        CompoundTag root = getRootTagView(stack);
+        if (root == null || !hasNumeric(root, GLASS_COLOR_TAG)) {
+            return -1;
+        }
+        return sanitizeStyleColor(root.getIntOr(GLASS_COLOR_TAG, DEFAULT_STYLE_COLOR)) & 0xFFFFFF;
+    }
+
+    /** {@link #getGlassOverride(ItemStack)} for the Null this inventory belongs to. */
+    public int getGlassOverride() {
+        return backingStack == null || backingStack.isEmpty() ? -1 : getGlassOverride(backingStack);
     }
 
     public static boolean hasCustomStyle(ItemStack stack) {
@@ -244,6 +271,14 @@ public class DeepNullInventory extends ItemStackHandler {
             return false;
         }
         return hasNumeric(root, FRAME_COLOR_TAG) || hasNumeric(root, GLASS_COLOR_TAG);
+    }
+
+    public static NullTrimPattern getTrimPattern(ItemStack stack) {
+        CompoundTag root = getRootTagView(stack);
+        if (root == null) {
+            return NullTrimPattern.NONE;
+        }
+        return NullTrimPattern.byId(root.getStringOr(TRIM_PATTERN_TAG, NullTrimPattern.NONE.id()));
     }
 
     public static StyleGlassVariant getStyleVariant(ItemStack stack) {
@@ -323,6 +358,12 @@ public class DeepNullInventory extends ItemStackHandler {
             return root.getCompoundOrEmpty(itemsKey).getListOrEmpty("Items");
         }
         return new ListTag();
+    }
+
+    /** Whether this Null's contents live in an Ender channel or mirror rather than in the stack itself. */
+    public static boolean isEnderLinked(ItemStack stack) {
+        CompoundTag root = getRootTagView(stack);
+        return root != null && isEnderMirrorLinked(root);
     }
 
     private static boolean isEnderMirrorLinked(CompoundTag root) {
@@ -1320,8 +1361,29 @@ public class DeepNullInventory extends ItemStackHandler {
         save();
     }
 
+    public NullTrimPattern getTrimPattern() {
+        return trimPattern;
+    }
+
+    public int getTrimColor() {
+        return trimColor;
+    }
+
+    /** Sets the trim drawn on the frame ring. A trim colour is only kept while there is a pattern to colour. */
+    public void setTrim(NullTrimPattern pattern, int color) {
+        NullTrimPattern nextPattern = pattern == null ? NullTrimPattern.NONE : pattern;
+        int nextColor = nextPattern == NullTrimPattern.NONE ? NullTrimPattern.DEFAULT_COLOR : sanitizeStyleColor(color);
+        if (trimPattern == nextPattern && trimColor == nextColor) {
+            return;
+        }
+        trimPattern = nextPattern;
+        trimColor = nextColor;
+        save();
+    }
+
     public void resetStyleColors() {
         setStyle(defaultFrameColor(), defaultGlassColor(), StyleGlassVariant.DEFAULT);
+        setTrim(NullTrimPattern.NONE, NullTrimPattern.DEFAULT_COLOR);
     }
 
     public CompoundTag exportConfiguration() {
@@ -1350,6 +1412,7 @@ public class DeepNullInventory extends ItemStackHandler {
         readIntModes(configuration.getIntArray(CUSTOM_EXTRACTION_TAG).orElseGet(() -> new int[0]), customExtractionAmounts);
         readEnumModes(configuration.getIntArray(PLACEMENT_TAG).orElseGet(() -> new int[0]), placementModes, ItemPlacementMode.values(), ItemPlacementMode.KEEP_1);
         readBooleanModes(configuration.getByteArray(TAG_MATCHING_TAG).orElseGet(() -> new byte[0]), tagMatchingModes);
+        readFuzzySettings(configuration);
         locked = supportsLocking() && configuration.getBooleanOr(LOCKED_TAG, false);
         filterMode = DeepNullFilterMode.byId(configuration.getIntOr(FILTER_MODE_TAG, DeepNullFilterMode.BLACKLIST.ordinal()));
         autoSmeltFilterMode = normalizeAutoSmeltFilterMode(DeepNullFilterMode.byId(configuration.getIntOr(AUTO_SMELT_FILTER_MODE_TAG, DeepNullFilterMode.WHITELIST.ordinal())));
@@ -1391,6 +1454,10 @@ public class DeepNullInventory extends ItemStackHandler {
         if (!styleVariant.supports(fluidOnly)) {
             styleVariant = StyleGlassVariant.DEFAULT;
         }
+        trimPattern = NullTrimPattern.byId(configuration.getStringOr(TRIM_PATTERN_TAG, NullTrimPattern.NONE.id()));
+        trimColor = trimPattern == NullTrimPattern.NONE
+                ? NullTrimPattern.DEFAULT_COLOR
+                : sanitizeStyleColor(configuration.getIntOr(TRIM_COLOR_TAG, NullTrimPattern.DEFAULT_COLOR));
         sanitizeState();
         save();
         return true;
@@ -1903,6 +1970,96 @@ public class DeepNullInventory extends ItemStackHandler {
         save();
     }
 
+    // ---- Fuzzy upgrade ----
+
+    public boolean hasFuzzyUpgrade() {
+        return hasUpgrade(DeepNullUpgradeType.FUZZY);
+    }
+
+    /** With the Fuzzy upgrade: this slot also takes the same item with any components (damage, enchantments, names). */
+    public boolean isFuzzyIgnoringComponents(int slot) {
+        validateSlotIndex(slot);
+        return fuzzyIgnoreComponents[slot];
+    }
+
+    /** With the Fuzzy upgrade: an item tag whose items this slot also takes, or "" for none. */
+    public String getFuzzyTag(int slot) {
+        validateSlotIndex(slot);
+        return fuzzyTags[slot];
+    }
+
+    public void setFuzzySettings(int slot, boolean ignoreComponents, String tag) {
+        validateSlotIndex(slot);
+        fuzzyIgnoreComponents[slot] = ignoreComponents;
+        String normalized = tag == null ? "" : tag.strip();
+        fuzzyTags[slot] = Identifier.tryParse(normalized) == null ? "" : normalized;
+        save();
+    }
+
+    /** Every item tag of the item in this slot, sorted, for the Fuzzy menu to cycle through. */
+    public List<String> fuzzyTagChoices(int slot) {
+        validateSlotIndex(slot);
+        ItemStack stored = getStackInSlot(slot);
+        if (stored.isEmpty()) {
+            return List.of();
+        }
+        return stored.typeHolder().tags().map(tag -> tag.location().toString()).sorted().toList();
+    }
+
+    /**
+     * Whether a Fuzzy slot claims {@code incoming} although it isn't the stored item exactly. Claimed items are
+     * voided: storing them as the slot's item would turn one item into another (or repair a damaged tool).
+     */
+    public boolean fuzzyClaims(int slot, ItemStack incoming) {
+        validateSlotIndex(slot);
+        if (!hasFuzzyUpgrade() || incoming.isEmpty()) {
+            return false;
+        }
+        ItemStack stored = getStackInSlot(slot);
+        if (stored.isEmpty() || ItemStack.isSameItemSameComponents(stored, incoming)) {
+            return false;
+        }
+        if (fuzzyIgnoreComponents[slot] && ItemStack.isSameItem(stored, incoming)) {
+            return true;
+        }
+        if (!fuzzyTags[slot].isEmpty()) {
+            Identifier id = Identifier.tryParse(fuzzyTags[slot]);
+            return id != null && incoming.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, id));
+        }
+        return false;
+    }
+
+    // Voids what a Fuzzy slot claims. Runs after exact and tag-dictionary matches had their turn.
+    private ItemStack voidFuzzyMatches(ItemStack stack, boolean simulate) {
+        if (stack.isEmpty() || fluidOnly || !hasFuzzyUpgrade()) {
+            return stack;
+        }
+        for (int slot = 0; slot < getSlots(); slot++) {
+            if (fuzzyClaims(slot, stack)) {
+                return ItemStack.EMPTY;
+            }
+        }
+        return stack;
+    }
+
+    private void readFuzzySettings(CompoundTag tag) {
+        readBooleanModes(tag.getByteArray(FUZZY_COMPONENTS_TAG).orElseGet(() -> new byte[0]), fuzzyIgnoreComponents);
+        Arrays.fill(fuzzyTags, "");
+        var list = tag.getListOrEmpty(FUZZY_TAGS_TAG);
+        for (int i = 0; i < Math.min(list.size(), fuzzyTags.length); i++) {
+            fuzzyTags[i] = list.getStringOr(i, "");
+        }
+    }
+
+    private void writeFuzzySettings(CompoundTag tag) {
+        tag.putByteArray(FUZZY_COMPONENTS_TAG, booleanModesAsBytes(fuzzyIgnoreComponents));
+        var list = new net.minecraft.nbt.ListTag();
+        for (String value : fuzzyTags) {
+            list.add(net.minecraft.nbt.StringTag.valueOf(value == null ? "" : value));
+        }
+        tag.put(FUZZY_TAGS_TAG, list);
+    }
+
     public boolean moveSlot(int fromSlot, int toSlot) {
         validateSlotIndex(fromSlot);
         validateSlotIndex(toSlot);
@@ -1934,6 +2091,13 @@ public class DeepNullInventory extends ItemStackHandler {
         boolean tagMatching = tagMatchingModes[fromSlot];
         tagMatchingModes[fromSlot] = tagMatchingModes[toSlot];
         tagMatchingModes[toSlot] = tagMatching;
+
+        boolean fuzzyComponents = fuzzyIgnoreComponents[fromSlot];
+        fuzzyIgnoreComponents[fromSlot] = fuzzyIgnoreComponents[toSlot];
+        fuzzyIgnoreComponents[toSlot] = fuzzyComponents;
+        String fuzzyTag = fuzzyTags[fromSlot];
+        fuzzyTags[fromSlot] = fuzzyTags[toSlot];
+        fuzzyTags[toSlot] = fuzzyTag;
 
         if (selectedSlot == fromSlot) {
             selectedSlot = toSlot;
@@ -2171,7 +2335,8 @@ public class DeepNullInventory extends ItemStackHandler {
 
     public ItemStack insertIntoExistingSlotsOnly(ItemStack stack, boolean simulate) {
         ItemStack remaining = insertIntoMatchingSlotsPrepared(stack, simulate, true);
-        return insertIntoMatchingSlotsPrepared(remaining, simulate, false);
+        remaining = insertIntoMatchingSlotsPrepared(remaining, simulate, false);
+        return voidFuzzyMatches(remaining, simulate);
     }
 
     /**
@@ -2332,6 +2497,7 @@ public class DeepNullInventory extends ItemStackHandler {
         }
         ItemStack remaining = insertIntoMatchingSlotsPrepared(stack, simulate, true);
         remaining = insertIntoMatchingSlotsPrepared(remaining, simulate, false);
+        remaining = voidFuzzyMatches(remaining, simulate);
         for (int slot = 0; slot < getSlots() && !remaining.isEmpty(); slot++) {
             if (getStackInSlot(slot).isEmpty()) {
                 remaining = insertItem(slot, remaining, simulate);
@@ -2814,6 +2980,7 @@ public class DeepNullInventory extends ItemStackHandler {
         readIntModes(root.getIntArray(CUSTOM_EXTRACTION_TAG).orElseGet(() -> new int[0]), customExtractionAmounts);
         readEnumModes(root.getIntArray(PLACEMENT_TAG).orElseGet(() -> new int[0]), placementModes, ItemPlacementMode.values(), ItemPlacementMode.KEEP_1);
         readBooleanModes(root.getByteArray(TAG_MATCHING_TAG).orElseGet(() -> new byte[0]), tagMatchingModes);
+        readFuzzySettings(root);
         locked = supportsLocking() && root.getBooleanOr(LOCKED_TAG, false);
         filterMode = DeepNullFilterMode.byId(root.getIntOr(FILTER_MODE_TAG, DeepNullFilterMode.BLACKLIST.ordinal()));
         autoSmeltFilterMode = normalizeAutoSmeltFilterMode(DeepNullFilterMode.byId(root.getIntOr(AUTO_SMELT_FILTER_MODE_TAG, DeepNullFilterMode.WHITELIST.ordinal())));
@@ -2856,6 +3023,10 @@ public class DeepNullInventory extends ItemStackHandler {
         if (!styleVariant.supports(fluidOnly)) {
             styleVariant = StyleGlassVariant.DEFAULT;
         }
+        trimPattern = NullTrimPattern.byId(root.getStringOr(TRIM_PATTERN_TAG, NullTrimPattern.NONE.id()));
+        trimColor = trimPattern == NullTrimPattern.NONE
+                ? NullTrimPattern.DEFAULT_COLOR
+                : sanitizeStyleColor(root.getIntOr(TRIM_COLOR_TAG, NullTrimPattern.DEFAULT_COLOR));
 
         EnderChannels.Channel channel = resolveChannel(true);
         if (channel != null) {
@@ -2987,6 +3158,7 @@ public class DeepNullInventory extends ItemStackHandler {
         root.putIntArray(CUSTOM_EXTRACTION_TAG, Arrays.copyOf(customExtractionAmounts, customExtractionAmounts.length));
         root.putIntArray(PLACEMENT_TAG, Arrays.stream(placementModes).mapToInt(Enum::ordinal).toArray());
         root.putByteArray(TAG_MATCHING_TAG, booleanModesAsBytes(tagMatchingModes));
+        writeFuzzySettings(root);
 
         if (supportsLocking() && locked) {
             root.putBoolean(LOCKED_TAG, true);
@@ -3086,6 +3258,14 @@ public class DeepNullInventory extends ItemStackHandler {
             root.putString(STYLE_VARIANT_TAG, styleVariant.id());
         } else {
             root.remove(STYLE_VARIANT_TAG);
+        }
+
+        if (trimPattern != NullTrimPattern.NONE) {
+            root.putString(TRIM_PATTERN_TAG, trimPattern.id());
+            root.putInt(TRIM_COLOR_TAG, trimColor);
+        } else {
+            root.remove(TRIM_PATTERN_TAG);
+            root.remove(TRIM_COLOR_TAG);
         }
     }
 
@@ -3340,6 +3520,30 @@ public class DeepNullInventory extends ItemStackHandler {
         CustomData.update(DataComponents.CUSTOM_DATA, nullStack, customTag -> customTag.put(ROOT_TAG, root));
         dock.markStoredDeepNullChanged();
         return channel.id();
+    }
+
+    /** The stored item stacks of a channel, one per slot (counts can be past a stack). Used by the Null Controller's Card view. */
+    public static NonNullList<ItemStack> channelItems(HolderLookup.Provider registries, EnderChannels.Channel channel) {
+        NonNullList<ItemStack> stacks = NonNullList.withSize(channel.tier().slotCount(), ItemStack.EMPTY);
+        readStoredItemList(registries, channel.storage().getListOrEmpty(ITEMS_TAG), stacks);
+        return stacks;
+    }
+
+    /** Writes a channel's item stacks back, keeping its fluids and chemicals. */
+    public static void setChannelItems(HolderLookup.Provider registries, EnderChannels.Channel channel, NonNullList<ItemStack> stacks) {
+        CompoundTag storage = channel.storage().copy();
+        ListTag list = writeStoredItemList(registries, stacks);
+        if (list.isEmpty()) {
+            storage.remove(ITEMS_TAG);
+        } else {
+            storage.put(ITEMS_TAG, list);
+        }
+        channel.setStorage(storage);
+    }
+
+    /** True when the channel stores nothing at all (items, fluids and chemicals). */
+    public static boolean channelEmpty(EnderChannels.Channel channel) {
+        return isStorageEmpty(channel.storage());
     }
 
     /** Result of {@link #unlinkChannel}. */
@@ -3629,7 +3833,16 @@ public class DeepNullInventory extends ItemStackHandler {
         if (!supportsAutoSmeltFiltering() || stack.isEmpty()) {
             return true;
         }
+        // An empty Whitelist smelts everything (Ryan 12-14): a fresh Auto-Smelt upgrade works before it is set up.
+        if (autoSmeltFilterStacks.stream().allMatch(ItemStack::isEmpty)) {
+            return true;
+        }
         return passesGhostSlotFilter(autoSmeltFilterStacks, normalizeAutoSmeltFilterMode(autoSmeltFilterMode), stack);
+    }
+
+    /** Whether Auto-Smelt would smelt {@code stack} under its filter (for tests and the filter screen). */
+    public boolean autoSmeltFilterAllows(ItemStack stack) {
+        return passesAutoSmeltFilter(stack);
     }
 
     private boolean passesGhostSlotFilter(NonNullList<ItemStack> configuredStacks, DeepNullFilterMode mode, ItemStack stack) {
@@ -3743,6 +3956,30 @@ public class DeepNullInventory extends ItemStackHandler {
         ItemStack modifier = readItemValue(data.copyTag(), STYLE_MODIFIER_TAG);
         CustomData.update(DataComponents.CUSTOM_DATA, nullStack, tag -> tag.remove(STYLE_MODIFIER_TAG));
         return modifier;
+    }
+
+    /** The smithing template that unlocked this Null's trim, kept so a style Reset can hand it back. */
+    private static final String TRIM_TEMPLATE_TAG = "DeepNullTrimTemplate";
+
+    public static void rememberTrimTemplate(ItemStack nullStack, ItemStack template) {
+        CustomData.update(DataComponents.CUSTOM_DATA, nullStack, tag -> {
+            if (template.isEmpty()) {
+                tag.remove(TRIM_TEMPLATE_TAG);
+            } else {
+                storeItemValue(tag, TRIM_TEMPLATE_TAG, template.copyWithCount(1));
+            }
+        });
+    }
+
+    /** Removes and returns the remembered trim template, or EMPTY when the Null has none. */
+    public static ItemStack takeTrimTemplate(ItemStack nullStack) {
+        CustomData data = nullStack.get(DataComponents.CUSTOM_DATA);
+        if (data == null || !data.copyTag().contains(TRIM_TEMPLATE_TAG)) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack template = readItemValue(data.copyTag(), TRIM_TEMPLATE_TAG);
+        CustomData.update(DataComponents.CUSTOM_DATA, nullStack, tag -> tag.remove(TRIM_TEMPLATE_TAG));
+        return template;
     }
 
     private static ItemStack readItemValue(CompoundTag tag, String key) {
@@ -4709,7 +4946,14 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    public record StyleRenderData(boolean hasColorOverrides, StyleGlassVariant styleVariant, int frameColor, int glassColor) {
+    public record StyleRenderData(
+            boolean hasColorOverrides,
+            StyleGlassVariant styleVariant,
+            int frameColor,
+            int glassColor,
+            NullTrimPattern trimPattern,
+            int trimColor
+    ) {
         public boolean hasCustomStyle() {
             return hasColorOverrides || styleVariant != StyleGlassVariant.DEFAULT;
         }

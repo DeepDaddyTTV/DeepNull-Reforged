@@ -37,6 +37,10 @@ public final class ModGameTests {
         registerSuite("ae2", Ae2RegressionGameTests.class);
         registerSuite("refined_storage", RefinedStorageRegressionGameTests.class);
         registerSuite("mekanism", MekanismRegressionGameTests.class);
+        registerSuite("theme_layout", ThemeLayoutGameTests.class);
+        registerSuite("dampnull_recipes", DampNullRecipeGameTests.class);
+        registerSuite("null_controller", NullControllerGameTests.class);
+        registerSuite("fuzzy_upgrade", FuzzyUpgradeGameTests.class);
     }
 
     private ModGameTests() {

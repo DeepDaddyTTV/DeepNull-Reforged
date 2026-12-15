@@ -101,7 +101,17 @@ public final class TransferCapabilityAdapters {
             Consumer<S> snapshotRestore,
             BooleanSupplier canExtract
     ) {
-        return new EnergyStorageResourceBridge<>(inventorySupplier, snapshotSource, snapshotRestore, canExtract);
+        return energy(inventorySupplier, snapshotSource, snapshotRestore, canExtract, () -> true);
+    }
+
+    public static <S> EnergyHandler energy(
+            Supplier<@Nullable DeepNullInventory> inventorySupplier,
+            Supplier<S> snapshotSource,
+            Consumer<S> snapshotRestore,
+            BooleanSupplier canExtract,
+            BooleanSupplier canInsert
+    ) {
+        return new EnergyStorageResourceBridge<>(inventorySupplier, snapshotSource, snapshotRestore, canExtract, canInsert);
     }
 
     public static void restoreItemStack(ItemStack target, ItemStack snapshot) {
@@ -391,17 +401,20 @@ public final class TransferCapabilityAdapters {
         private final Supplier<S> snapshotSource;
         private final Consumer<S> snapshotRestore;
         private final BooleanSupplier canExtract;
+        private final BooleanSupplier canInsert;
 
         private EnergyStorageResourceBridge(
                 Supplier<@Nullable DeepNullInventory> inventorySupplier,
                 Supplier<S> snapshotSource,
                 Consumer<S> snapshotRestore,
-                BooleanSupplier canExtract
+                BooleanSupplier canExtract,
+                BooleanSupplier canInsert
         ) {
             this.inventorySupplier = inventorySupplier;
             this.snapshotSource = snapshotSource;
             this.snapshotRestore = snapshotRestore;
             this.canExtract = canExtract;
+            this.canInsert = canInsert;
         }
 
         @Override
@@ -419,7 +432,7 @@ public final class TransferCapabilityAdapters {
         @Override
         public int insert(int maxAmount, TransactionContext transaction) {
             DeepNullInventory inventory = currentInventory();
-            if (inventory == null || maxAmount <= 0) {
+            if (inventory == null || maxAmount <= 0 || !canInsert.getAsBoolean()) {
                 return 0;
             }
             updateSnapshots(transaction);
