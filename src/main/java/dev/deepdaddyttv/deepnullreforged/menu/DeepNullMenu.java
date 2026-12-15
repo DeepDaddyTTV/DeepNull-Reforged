@@ -200,7 +200,8 @@ public class DeepNullMenu extends AbstractContainerMenu {
         this.viewMode = viewMode;
         this.tier = tier;
         this.inventorySlot = inventorySlot;
-        this.dockPos = dockPos;
+        // Only a dock menu has a dock; a held Null is sent the player's position, which must not count.
+        this.dockPos = sourceType == SourceType.DOCK ? dockPos : null;
         this.dankInventory = inventory == null
                 ? resolveClientInventory(playerInventory, sourceType, tier, inventorySlot, dockPos, expectedItem)
                 : inventory;
