@@ -540,14 +540,6 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         }
     }
 
-    @Override
-    public void setRemoved() {
-        super.setRemoved();
-        if (level instanceof ServerLevel serverLevel && !serverLevel.getBlockState(worldPosition).is(getBlockState().getBlock())) {
-            DockRegistry.remove(serverLevel, worldPosition);
-        }
-    }
-
     /** The Null Controller this dock is linked to (its position in {@link #getControllerLink()}'s dimension), or null. */
     public @Nullable BlockPos getControllerPos() {
         return controllerPos;

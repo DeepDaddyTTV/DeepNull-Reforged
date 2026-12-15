@@ -425,6 +425,23 @@ public final class NullControllerGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    public static void an_unloading_dock_stays_listed_and_a_broken_one_leaves(GameTestHelper helper) {
+        // DeepPC e9cdaa7: the dock's setRemoved read the block state while its chunk unloaded, which froze the server
+        // at shutdown. Unloading (setRemoved alone) must keep the dock listed and touch nothing; breaking removes it.
+        BlockPos pos = new BlockPos(3, 1, 1);
+        var dock = dock(helper, pos, false);
+        var listed = net.minecraft.core.GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(pos));
+        var registry = dev.deepdaddyttv.deepnullreforged.controller.DockRegistry.get(helper.getLevel());
+        helper.assertTrue(registry.all().contains(listed), "A placed dock is listed");
+        dock.setRemoved();
+        helper.assertTrue(registry.all().contains(listed), "An unloading dock stays listed");
+        dock.clearRemoved();
+        helper.destroyBlock(pos);
+        helper.assertFalse(registry.all().contains(listed), "A broken dock leaves the list");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
     public static void controller_rename_packet_carries_a_full_length_name(GameTestHelper helper) {
         // DeepPC ccf7529: a 42-character rename kicked the player because the packet stopped at 32 characters.
         String name = "x".repeat(dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerActionPayload.MAX_TEXT);

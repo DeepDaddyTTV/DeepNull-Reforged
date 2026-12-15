@@ -327,6 +327,10 @@ public class DeepNullDockBlock extends BaseEntityBlock {
 
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            // Only a broken dock leaves the Controller's dock index; an unloading chunk keeps its docks listed.
+            dev.deepdaddyttv.deepnullreforged.controller.DockRegistry.remove(serverLevel, pos);
+        }
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock) {
             ItemStack generatorBuffer = dock.getGeneratorBuffer().copy();
             if (dock.hasStoredDeepNull()) {
