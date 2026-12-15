@@ -1,20 +1,28 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "deepnullreforged:legacy_blocks"
+      }
+    }
+  ],
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " F ",
-    "PPP",
-    "I I"
+    "FFF",
+    "III",
+    "O O"
   ],
   "key": {
     "F": {
       "tag": "deepnullreforged:null_frames"
     },
-    "P": {
-      "tag": "minecraft:planks"
-    },
     "I": {
       "item": "minecraft:iron_block"
+    },
+    "O": {
+      "item": "minecraft:obsidian"
     }
   },
   "result": {

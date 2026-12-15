@@ -1,0 +1,30 @@
+{
+  "type": "deepnullreforged:keep_null_shaped",
+  "category": "misc",
+  "pattern": [
+    "ONO",
+    "CDC",
+    "OHO"
+  ],
+  "key": {
+    "O": {
+      "item": "minecraft:obsidian"
+    },
+    "N": {
+      "tag": "deepnullreforged:deepnulls"
+    },
+    "C": {
+      "item": "minecraft:comparator"
+    },
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    }
+  },
+  "result": {
+    "id": "deepnullreforged:null_controller",
+    "count": 1
+  }
+}

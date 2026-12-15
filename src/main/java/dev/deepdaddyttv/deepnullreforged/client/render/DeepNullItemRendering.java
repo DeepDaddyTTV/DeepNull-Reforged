@@ -9,6 +9,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullContentMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoredChemical;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
@@ -86,6 +87,15 @@ public final class DeepNullItemRendering {
         event.register(styledVariantModelLocation(false, StyleGlassVariant.PICKAXE));
         event.register(styledVariantModelLocation(true, StyleGlassVariant.FISH));
         event.register(styledVariantModelLocation(true, StyleGlassVariant.FISHING_ROD));
+        for (NullTrimPattern pattern : NullTrimPattern.values()) {
+            if (pattern != NullTrimPattern.NONE) {
+                event.register(trimModelLocation(pattern));
+            }
+        }
+    }
+
+    private static ModelResourceLocation trimModelLocation(NullTrimPattern pattern) {
+        return ModelResourceLocation.standalone(DeepNullReforged.id("item/null_trim_" + pattern.id()));
     }
 
     private static RenderContents getRenderContents(ItemStack deepNullStack) {
@@ -200,6 +210,21 @@ public final class DeepNullItemRendering {
                 for (RenderType renderType : renderPass.getRenderTypes(stack, true)) {
                     VertexConsumer vertexConsumer = ItemRenderer.getFoilBufferDirect(buffer, renderType, true, stack.hasFoil());
                     itemRenderer.renderModelLists(renderPass, stack, packedLight, packedOverlay, poseStack, vertexConsumer);
+                }
+            }
+            // The trim is a second, slightly larger cube drawn over the frame ring.
+            if (stack.getItem() instanceof DeepNullItem) {
+                NullTrimPattern trim = DeepNullInventory.getTrimPattern(stack);
+                if (trim != NullTrimPattern.NONE) {
+                    BakedModel trimModel = Minecraft.getInstance().getModelManager().getModel(trimModelLocation(trim));
+                    if (trimModel != Minecraft.getInstance().getModelManager().getMissingModel()) {
+                        for (BakedModel renderPass : trimModel.getRenderPasses(stack, true)) {
+                            for (RenderType renderType : renderPass.getRenderTypes(stack, true)) {
+                                VertexConsumer vertexConsumer = ItemRenderer.getFoilBufferDirect(buffer, renderType, true, stack.hasFoil());
+                                itemRenderer.renderModelLists(renderPass, stack, packedLight, packedOverlay, poseStack, vertexConsumer);
+                            }
+                        }
+                    }
                 }
             }
         }
