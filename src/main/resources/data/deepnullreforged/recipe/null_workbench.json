@@ -1,15 +1,23 @@
 {
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:not",
+      "value": {
+        "condition": "deepnullreforged:legacy_blocks"
+      }
+    }
+  ],
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " F ",
-    "PPP",
-    "I I"
+    "FFF",
+    "III",
+    "O O"
   ],
   "key": {
     "F": "#deepnullreforged:null_frames",
-    "P": "#minecraft:planks",
-    "I": "minecraft:iron_block"
+    "I": "minecraft:iron_block",
+    "O": "minecraft:obsidian"
   },
   "result": {
     "count": 1,

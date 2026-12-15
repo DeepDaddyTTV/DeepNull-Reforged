@@ -44,16 +44,32 @@ public final class ClientModEvents {
     private ClientModEvents() {
     }
 
+    /** replaceBlocksWithLegacy: a built-in, always-on resource pack puts the original Dock and Workbench models back. */
+    private static void addLegacyBlocksPack() {
+        if (!dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy()) {
+            return;
+        }
+        net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(dev.deepdaddyttv.deepnullreforged.DeepNullReforged.MODID).ifPresent(container ->
+                net.fabricmc.fabric.api.resource.ResourceManagerHelper.registerBuiltinResourcePack(
+                        dev.deepdaddyttv.deepnullreforged.DeepNullReforged.id("legacy_blocks"),
+                        container,
+                        net.minecraft.network.chat.Component.literal("DeepNull Reforged: original Dock and Workbench"),
+                        net.fabricmc.fabric.api.resource.ResourcePackActivationType.ALWAYS_ENABLED));
+    }
+
     public static void initialize() {
         if (initialized) {
             return;
         }
         initialized = true;
 
+        dev.deepdaddyttv.deepnullreforged.menu.NullLayout.setClientThemeSource(dev.deepdaddyttv.deepnullreforged.DeepNullConfig::getRenderedUiTheme);
         DeepNullItemRendering.initialize();
+        addLegacyBlocksPack();
 
         MenuScreens.register(ModMenus.DEEP_NULL_MENU.get(), ClientModEvents::createDeepNullScreen);
         MenuScreens.register(ModMenus.NULL_WORKBENCH_MENU.get(), NullWorkbenchScreen::new);
+        MenuScreens.register(ModMenus.NULL_CONTROLLER_MENU.get(), NullControllerScreen::new);
 
         KeyMappingHelper.registerKeyMapping(NEXT_ITEM);
         KeyMappingHelper.registerKeyMapping(PREVIOUS_ITEM);
@@ -75,6 +91,7 @@ public final class ClientModEvents {
 
         BlockEntityRendererRegistry.register(ModBlockEntities.DEEP_NULL_DOCK.get(), DeepNullDockRenderer::new);
         BlockEntityRendererRegistry.register(ModBlockEntities.NULL_WORKBENCH.get(), NullWorkbenchRenderer::new);
+        BlockEntityRendererRegistry.register(ModBlockEntities.NULL_CONTROLLER.get(), dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer::new);
     }
 
     private static AbstractContainerScreen<DeepNullMenu> createDeepNullScreen(DeepNullMenu menu, Inventory inventory, Component title) {
