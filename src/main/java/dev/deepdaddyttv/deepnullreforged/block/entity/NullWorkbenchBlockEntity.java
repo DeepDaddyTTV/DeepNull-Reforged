@@ -353,7 +353,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
      */
     public boolean applyStyleColors(int frameColor, int glassColor, int trimColor, @Nullable Player player) {
         ItemStack input = items.getStackInSlot(NULL_SLOT);
-        if (!(input.getItem() instanceof DeepNullItem deepNullItem) || level == null || !items.getStackInSlot(OUTPUT_SLOT).isEmpty()) {
+        if (!(input.getItem() instanceof DeepNullItem deepNullItem) || level == null) {
             return false;
         }
         ItemStack modifier = items.getStackInSlot(STYLE_MODIFIER_SLOT);
@@ -381,7 +381,6 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             refund(DeepNullInventory.takeTrimTemplate(styled, level.registryAccess()), player);
             DeepNullInventory.rememberTrimTemplate(styled, template, level.registryAccess());
         }
-        items.setStackInSlot(NULL_SLOT, ItemStack.EMPTY);
         if (!modifier.isEmpty() && variant != StyleGlassVariant.DEFAULT) {
             ItemStack remaining = modifier.copy();
             remaining.shrink(1);
@@ -389,7 +388,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             refund(DeepNullInventory.takeStyleModifier(styled, level.registryAccess()), player);
             DeepNullInventory.rememberStyleModifier(styled, modifier, level.registryAccess());
         }
-        items.setStackInSlot(OUTPUT_SLOT, styled);
+        items.setStackInSlot(NULL_SLOT, styled);
         setChangedAndSync();
         return true;
     }
@@ -404,7 +403,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
      */
     public boolean resetStyleColors(@Nullable Player player) {
         ItemStack input = items.getStackInSlot(NULL_SLOT);
-        if (!(input.getItem() instanceof DeepNullItem deepNullItem) || level == null || !items.getStackInSlot(OUTPUT_SLOT).isEmpty()) {
+        if (!(input.getItem() instanceof DeepNullItem deepNullItem) || level == null) {
             return false;
         }
         ItemStack styled = input.copy();
@@ -412,8 +411,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         inventory.resetStyleColors();
         refund(DeepNullInventory.takeStyleModifier(styled, level.registryAccess()), player);
         refund(DeepNullInventory.takeTrimTemplate(styled, level.registryAccess()), player);
-        items.setStackInSlot(NULL_SLOT, ItemStack.EMPTY);
-        items.setStackInSlot(OUTPUT_SLOT, styled);
+        items.setStackInSlot(NULL_SLOT, styled);
         setChangedAndSync();
         return true;
     }
