@@ -39,7 +39,7 @@ A linked card glows like an enchanted item. A card only works in a Null of the s
 
 ## Copying A Card
 
-Put a linked card and a blank Ender Upgrade, and nothing else, in the Craft grid of a Null Workbench. When the craft finishes, the output is a copy on the same channel. The blank card is used up and the original stays in the grid, so several Nulls can share one channel. Add more blank cards to make more copies.
+Open the Sync tab of a Null Workbench. Put the linked card in the Null slot and a blank Ender Upgrade in the Synchronizer slot, then press Copy Card. When it finishes, the original card comes back in the left output and a copy on the same channel in the right one, so several Nulls can share one channel. Each copy uses one blank card.
 
 ## Unlinking
 
