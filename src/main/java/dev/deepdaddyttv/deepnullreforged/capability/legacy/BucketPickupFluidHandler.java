@@ -74,8 +74,8 @@ public final class BucketPickupFluidHandler implements IFluidHandler {
             return available;
         }
         ItemStack picked = pickup.pickupBlock(player, level, pos, level.getBlockState(pos));
-        if (picked.getItem() instanceof BucketItem bucket && bucket.content != Fluids.EMPTY) {
-            return new FluidStack(bucket.content, FluidInstance.BUCKET_VOLUME);
+        if (picked.getItem() instanceof BucketItem bucket && bucket.getContent() != Fluids.EMPTY) {
+            return new FluidStack(bucket.getContent(), FluidInstance.BUCKET_VOLUME);
         }
         return FluidStack.EMPTY;
     }
