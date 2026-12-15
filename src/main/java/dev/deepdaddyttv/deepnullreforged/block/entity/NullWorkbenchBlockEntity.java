@@ -140,6 +140,45 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    private void mergeIntoMainAndRemove(Level level, BlockPos pos, BlockState state) {
+        BlockPos mainPos = dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.mainPosOf(state, pos);
+        NullWorkbenchBlockEntity main = level.getBlockEntity(mainPos) instanceof NullWorkbenchBlockEntity found && found != this ? found : null;
+        java.util.List<ItemStack> leftovers = new java.util.ArrayList<>();
+        for (int slot = 0; slot < items.getSlots(); slot++) {
+            ItemStack stack = items.getStackInSlot(slot);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            ItemStack rest = stack.copy();
+            if (main != null && main.items.getStackInSlot(slot).isEmpty()) {
+                main.items.setStackInSlot(slot, rest);
+                rest = ItemStack.EMPTY;
+            } else if (main != null && ItemStack.isSameItemSameComponents(main.items.getStackInSlot(slot), rest)) {
+                ItemStack there = main.items.getStackInSlot(slot);
+                int move = Math.min(rest.getCount(), there.getMaxStackSize() - there.getCount());
+                if (move > 0) {
+                    there.grow(move);
+                    main.items.setStackInSlot(slot, there);
+                    rest.shrink(move);
+                }
+            }
+            if (!rest.isEmpty()) {
+                leftovers.add(rest);
+            }
+        }
+        leftovers.addAll(outputQueue);
+        if (main != null) {
+            main.outputQueue.addAll(leftovers);
+            main.setChanged();
+        } else {
+            for (ItemStack stack : leftovers) {
+                Containers.dropItemStack(level, pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D, stack);
+            }
+        }
+        clearForMove();
+        level.removeBlockEntity(pos);
+    }
+
     /** Empties the bench without dropping anything, after its data was copied to the other half. */
     public void clearForMove() {
         for (int slot = 0; slot < items.getSlots(); slot++) {
@@ -149,7 +188,13 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, NullWorkbenchBlockEntity workbench) {
-        if (level.isClientSide() || state.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.PART) != NullWorkbenchPart.MAIN) {
+        if (level.isClientSide()) {
+            return;
+        }
+        if (state.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.PART) != NullWorkbenchPart.MAIN) {
+            // A stray block entity on the extension (left by the 110f2ad layout turn): hand its items to the real bench
+            // and remove it.
+            workbench.mergeIntoMainAndRemove(level, pos, state);
             return;
         }
         if (workbench.layout != currentLayout()) {
