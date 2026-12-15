@@ -31,7 +31,7 @@ public class SynchronizerItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand usedHand) {
         ItemStack stack = player.getItemInHand(usedHand);
-        if (!player.isShiftKeyDown() || !hasConfiguration(stack)) {
+        if (!player.isShiftKeyDown() || (!hasConfiguration(stack) && !hasDockSides(stack))) {
             return InteractionResultHolder.pass(stack);
         }
         if (!level.isClientSide) {
@@ -44,7 +44,13 @@ public class SynchronizerItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         CompoundTag root = getRootTag(stack);
+        if (root.contains(DOCK_SIDES_TAG, Tag.TAG_INT)) {
+            tooltipComponents.add(Component.translatable("item.deepnullreforged.synchronizer.dock_sides").withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
         if (!root.contains(CONFIGURATION_TAG, Tag.TAG_COMPOUND)) {
+            if (root.contains(DOCK_SIDES_TAG, Tag.TAG_INT)) {
+                return;
+            }
             tooltipComponents.add(Component.translatable("item.deepnullreforged.synchronizer.empty").withStyle(ChatFormatting.GRAY));
             return;
         }
@@ -59,6 +65,50 @@ public class SynchronizerItem extends Item {
         } else {
             tooltipComponents.add(Component.translatable("item.deepnullreforged.synchronizer.stored_tiered", kind, formatTierName(tier)).withStyle(ChatFormatting.AQUA));
         }
+    }
+
+    private static final String DOCK_SIDES_TAG = "DockSides";
+    private static final String DOCK_LIMIT_TAG = "DockLimit";
+    private static final String DOCK_FLUID_LIMIT_TAG = "DockFluidLimit";
+
+    /** Stores a dock's side settings (packed as {@code DeepNullDockBlockEntity.packSideModes}); the item then glows. */
+    public static void storeDockSides(ItemStack stack, int packed) {
+        storeDockSides(stack, packed, 64, 1000);
+    }
+
+    /** Stores a dock's side settings and both Transfer Rates; the item then glows. */
+    public static void storeDockSides(ItemStack stack, int packed, int itemLimit, int fluidLimit) {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+            CompoundTag root = tag.contains(ROOT_TAG, Tag.TAG_COMPOUND) ? tag.getCompound(ROOT_TAG).copy() : new CompoundTag();
+            root.putInt(DOCK_SIDES_TAG, packed);
+            root.putInt(DOCK_LIMIT_TAG, itemLimit);
+            root.putInt(DOCK_FLUID_LIMIT_TAG, fluidLimit);
+            tag.put(ROOT_TAG, root);
+        });
+    }
+
+    public static int getDockLimit(ItemStack stack) {
+        CompoundTag root = getRootTag(stack);
+        return root.contains(DOCK_LIMIT_TAG, Tag.TAG_INT) ? root.getInt(DOCK_LIMIT_TAG) : 64;
+    }
+
+    public static int getDockFluidLimit(ItemStack stack) {
+        CompoundTag root = getRootTag(stack);
+        return root.contains(DOCK_FLUID_LIMIT_TAG, Tag.TAG_INT) ? root.getInt(DOCK_FLUID_LIMIT_TAG) : 1000;
+    }
+
+    public static @org.jetbrains.annotations.Nullable Integer getDockSides(ItemStack stack) {
+        CompoundTag root = getRootTag(stack);
+        return root.contains(DOCK_SIDES_TAG, Tag.TAG_INT) ? root.getInt(DOCK_SIDES_TAG) : null;
+    }
+
+    public static boolean hasDockSides(ItemStack stack) {
+        return getDockSides(stack) != null;
+    }
+
+    @Override
+    public boolean isFoil(ItemStack stack) {
+        return hasDockSides(stack) || super.isFoil(stack);
     }
 
     public static boolean hasConfiguration(ItemStack stack) {

@@ -93,24 +93,28 @@ public final class DeepNullJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.NULL_WORKBENCH.get()), NullWorkbenchRecipeCategory.RECIPE_TYPE);
     }
 
+    private static List<Rect2i> extraAreas(Rect2i... areas) {
+        List<Rect2i> list = new java.util.ArrayList<>();
+        for (Rect2i area : areas) {
+            if (area != null) {
+                list.add(area);
+            }
+        }
+        return list;
+    }
+
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
         registration.addGuiContainerHandler(DeepNullScreen.class, new mezz.jei.api.gui.handlers.IGuiContainerHandler<>() {
             @Override
             public List<Rect2i> getGuiExtraAreas(DeepNullScreen screen) {
-                Rect2i area = screen.getInfoPanelArea();
-                return area == null
-                        ? List.of(screen.getShortcutRailArea(), screen.getSideTabArea())
-                        : List.of(area, screen.getShortcutRailArea(), screen.getSideTabArea());
+                return extraAreas(screen.getInfoPanelArea(), screen.getShortcutRailArea(), screen.getSideTabArea(), screen.getLeftSideTabArea());
             }
         });
         registration.addGuiContainerHandler(DeepNullFluidScreen.class, new mezz.jei.api.gui.handlers.IGuiContainerHandler<>() {
             @Override
             public List<Rect2i> getGuiExtraAreas(DeepNullFluidScreen screen) {
-                Rect2i area = screen.getInfoPanelArea();
-                return area == null
-                        ? List.of(screen.getShortcutRailArea(), screen.getSideTabArea())
-                        : List.of(area, screen.getShortcutRailArea(), screen.getSideTabArea());
+                return extraAreas(screen.getInfoPanelArea(), screen.getShortcutRailArea(), screen.getSideTabArea(), screen.getLeftSideTabArea());
             }
         });
         // Hovering the Craft tab's progress bar offers JEI's "Show Recipes", like a furnace arrow.

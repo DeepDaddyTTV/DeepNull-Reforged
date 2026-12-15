@@ -32,6 +32,14 @@ public final class DeepNullReforgedFabric implements ModInitializer {
         RegisterPayloadHandlersEvent payloadHandlersEvent = new RegisterPayloadHandlersEvent();
         DeepNullPayloads.register(payloadHandlersEvent);
         NullWorkbenchPayloads.register(payloadHandlersEvent);
+        dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.register(payloadHandlersEvent);
+        dev.deepdaddyttv.deepnullreforged.recipe.LegacyBlocksCondition.register();
+        // Docks report in to the Null Controller's dock index as they load (NeoForge's BlockEntity#onLoad).
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents.BLOCK_ENTITY_LOAD.register((blockEntity, level) -> {
+            if (blockEntity instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
+                dock.onLoad();
+            }
+        });
         if (classPresent("net.blay09.mods.craftingtweaks.api.CraftingTweaksAPI")) {
             CraftingTweaksCompat.initialize();
         }

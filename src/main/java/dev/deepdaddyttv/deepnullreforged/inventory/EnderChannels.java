@@ -165,6 +165,10 @@ public final class EnderChannels extends SavedData {
         return tag;
     }
 
+    public static @Nullable UUID parseUuidPublic(String value) {
+        return parseUuid(value);
+    }
+
     static @Nullable UUID parseUuid(String value) {
         if (value == null || value.isEmpty()) {
             return null;

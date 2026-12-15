@@ -28,6 +28,14 @@ class DeepNullPayloadRoundTripTest {
         assertEquals(result, roundTrip(DeepNullPayloads.ExtractionEditResultPayload.STREAM_CODEC, result));
     }
 
+    @Test
+    void textPacketsCarryEverythingTheirBoxesAccept() {
+        // The Controller rename packet is checked in a GameTest (GlobalPos needs a bootstrapped game).
+        String tag = "a".repeat(DeepNullPayloads.MenuFuzzyPayload.MAX_TAG);
+        var fuzzy = new DeepNullPayloads.MenuFuzzyPayload(2, true, tag);
+        assertEquals(fuzzy, roundTrip(DeepNullPayloads.MenuFuzzyPayload.STREAM_CODEC, fuzzy));
+    }
+
     private static <T> T roundTrip(net.minecraft.network.codec.StreamCodec<RegistryFriendlyByteBuf, T> codec, T value) {
         RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
         try {

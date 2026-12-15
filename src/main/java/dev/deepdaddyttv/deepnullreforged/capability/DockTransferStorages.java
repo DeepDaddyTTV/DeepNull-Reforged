@@ -50,6 +50,125 @@ public final class DockTransferStorages {
         return inventory != null && inventory.hasEnergyUpgrade() ? energy : null;
     }
 
+    /** A side's view of a storage: inserts and extracts pass only while that side's mode allows them. */
+    public static final class GatedSlottedStorage<T> implements SlottedStorage<T> {
+        private final SlottedStorage<T> delegate;
+        private final java.util.function.BooleanSupplier canInsert;
+        private final java.util.function.BooleanSupplier canExtract;
+
+        public GatedSlottedStorage(SlottedStorage<T> delegate, java.util.function.BooleanSupplier canInsert, java.util.function.BooleanSupplier canExtract) {
+            this.delegate = delegate;
+            this.canInsert = canInsert;
+            this.canExtract = canExtract;
+        }
+
+        @Override
+        public int getSlotCount() {
+            return delegate.getSlotCount();
+        }
+
+        @Override
+        public SingleSlotStorage<T> getSlot(int slot) {
+            return new GatedSlot<>(delegate.getSlot(slot), canInsert, canExtract);
+        }
+
+        @Override
+        public long insert(T resource, long maxAmount, TransactionContext transaction) {
+            return canInsert.getAsBoolean() ? delegate.insert(resource, maxAmount, transaction) : 0;
+        }
+
+        @Override
+        public long extract(T resource, long maxAmount, TransactionContext transaction) {
+            return canExtract.getAsBoolean() ? delegate.extract(resource, maxAmount, transaction) : 0;
+        }
+
+        @Override
+        public boolean supportsInsertion() {
+            return canInsert.getAsBoolean() && delegate.supportsInsertion();
+        }
+
+        @Override
+        public boolean supportsExtraction() {
+            return canExtract.getAsBoolean() && delegate.supportsExtraction();
+        }
+
+        @Override
+        public Iterator<StorageView<T>> iterator() {
+            List<StorageView<T>> views = new ArrayList<>();
+            for (int slot = 0; slot < delegate.getSlotCount(); slot++) {
+                views.add(getSlot(slot));
+            }
+            return views.iterator();
+        }
+    }
+
+    private record GatedSlot<T>(SingleSlotStorage<T> delegate, java.util.function.BooleanSupplier canInsert,
+                                java.util.function.BooleanSupplier canExtract) implements SingleSlotStorage<T> {
+        @Override
+        public long insert(T resource, long maxAmount, TransactionContext transaction) {
+            return canInsert.getAsBoolean() ? delegate.insert(resource, maxAmount, transaction) : 0;
+        }
+
+        @Override
+        public long extract(T resource, long maxAmount, TransactionContext transaction) {
+            return canExtract.getAsBoolean() ? delegate.extract(resource, maxAmount, transaction) : 0;
+        }
+
+        @Override
+        public boolean isResourceBlank() {
+            return delegate.isResourceBlank();
+        }
+
+        @Override
+        public T getResource() {
+            return delegate.getResource();
+        }
+
+        @Override
+        public long getAmount() {
+            return delegate.getAmount();
+        }
+
+        @Override
+        public long getCapacity() {
+            return delegate.getCapacity();
+        }
+    }
+
+    /** A side's view of the docked Null's energy, gated the same way. */
+    public record GatedEnergy(EnergyStorage delegate, java.util.function.BooleanSupplier canExtract,
+                              java.util.function.BooleanSupplier canInsert) implements EnergyStorage {
+        @Override
+        public long insert(long maxAmount, TransactionContext transaction) {
+            return canInsert.getAsBoolean() ? delegate.insert(maxAmount, transaction) : 0;
+        }
+
+        @Override
+        public long extract(long maxAmount, TransactionContext transaction) {
+            return canExtract.getAsBoolean() ? delegate.extract(maxAmount, transaction) : 0;
+        }
+
+        @Override
+        public boolean supportsInsertion() {
+            return canInsert.getAsBoolean();
+        }
+
+        @Override
+        public boolean supportsExtraction() {
+            return canExtract.getAsBoolean();
+        }
+
+        @Override
+        public long getAmount() {
+            return delegate.getAmount();
+        }
+
+        @Override
+        public long getCapacity() {
+            return delegate.getCapacity();
+        }
+    }
+
     private static int clampInt(long value) {
         return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, value));
     }
@@ -349,9 +468,9 @@ public final class DockTransferStorages {
         @Override
         public long insert(long maxAmount, TransactionContext transaction) {
             DeepNullInventory inventory = inventory();
-            // While the dock pushes (Auto-Export), it takes no energy in: a battery that sends to its neighbours
-            // (a Powah cell) would hand every bit straight back, and neither would ever fill.
-            if (inventory == null || maxAmount <= 0 || dock.isAutoExportEnabled()) {
+            // Which faces take energy in is decided by the Dock Sides wrappers (GatedEnergy): Push faces and the
+            // side-less view of a pushing dock refuse it, so a battery can't hand energy straight back.
+            if (inventory == null || maxAmount <= 0) {
                 return 0;
             }
             int accepted = inventory.receiveEnergy(clampInt(maxAmount), true);
@@ -366,7 +485,7 @@ public final class DockTransferStorages {
         @Override
         public long extract(long maxAmount, TransactionContext transaction) {
             DeepNullInventory inventory = inventory();
-            // Machines may always draw energy from a docked Null; Auto-Export only turns on the dock's own push.
+            // Machines may always draw energy from a docked Null through an open face.
             if (inventory == null || maxAmount <= 0) {
                 return 0;
             }
@@ -379,11 +498,6 @@ public final class DockTransferStorages {
             return live == null ? 0 : live.extractEnergy(available, false);
         }
 
-
-        @Override
-        public boolean supportsInsertion() {
-            return !dock.isAutoExportEnabled();
-        }
 
         @Override
         public long getAmount() {

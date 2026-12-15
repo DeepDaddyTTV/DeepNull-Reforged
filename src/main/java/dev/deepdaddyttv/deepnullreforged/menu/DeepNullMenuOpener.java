@@ -46,7 +46,8 @@ public final class DeepNullMenuOpener {
                         deepNullInventory.getEnergyStored(),
                         deepNullInventory.isChargingEnabled(),
                         player.blockPosition(),
-                        new ItemStack(stack.getItem())
+                        new ItemStack(stack.getItem()),
+                        DeepNullInventory.getGlassOverride(stack)
                 );
             }
 
@@ -72,6 +73,17 @@ public final class DeepNullMenuOpener {
     }
 
     public static void openDock(ServerPlayer player, DeepNullDockBlockEntity dock, DeepNullMenu.ViewMode viewMode) {
+        openDock(player, dock, viewMode, null);
+    }
+
+    /** Opens a linked dock's Null from its Null Controller, which may be out of the player's reach. */
+    public static void openDockViaController(ServerPlayer player, DeepNullDockBlockEntity dock, net.minecraft.core.BlockPos controllerPos) {
+        DeepNullInventory inventory = dock.createInventory();
+        openDock(player, dock, inventory == null ? DeepNullMenu.ViewMode.MAIN : preferredView(inventory), controllerPos);
+    }
+
+    public static void openDock(ServerPlayer player, DeepNullDockBlockEntity dock, DeepNullMenu.ViewMode viewMode,
+            @org.jetbrains.annotations.Nullable net.minecraft.core.BlockPos controllerPos) {
         DeepNullTier tier = dock.getTier();
         DeepNullInventory inventory = dock.createInventory();
         DeepNullMenu.ViewMode normalizedView = normalizeView(viewMode, inventory);
@@ -85,7 +97,9 @@ public final class DeepNullMenuOpener {
                         inventory == null ? 0 : upgradeMask(inventory),
                         inventory == null ? 0 : inventory.getEnergyStored(),
                         inventory != null && inventory.isChargingEnabled(),
-                        new ItemStack(dock.getStoredDeepNull().getItem())
+                        new ItemStack(dock.getStoredDeepNull().getItem()),
+                        controllerPos,
+                        DeepNullInventory.getGlassOverride(dock.getStoredDeepNull())
                 );
             }
 
@@ -96,7 +110,7 @@ public final class DeepNullMenuOpener {
 
             @Override
             public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player livingPlayer) {
-                return DeepNullMenu.forDock(containerId, playerInventory, dock, normalizedView);
+                return DeepNullMenu.forDock(containerId, playerInventory, dock, normalizedView).viaController(controllerPos);
             }
         });
     }

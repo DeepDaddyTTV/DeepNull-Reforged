@@ -513,7 +513,7 @@ public final class CraftingTransferRegressionGameTests implements FabricGameTest
     }
 
     @SuppressWarnings("unchecked")
-    private static RecipeHolder<CraftingRecipe> recipe(Level level, String id) {
+    static RecipeHolder<CraftingRecipe> recipe(Level level, String id) {
         return level.getRecipeManager()
                 .byKey(ResourceLocation.parse(id))
                 .filter(holder -> holder.value() instanceof CraftingRecipe)

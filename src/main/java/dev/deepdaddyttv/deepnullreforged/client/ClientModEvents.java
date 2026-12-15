@@ -44,16 +44,38 @@ public final class ClientModEvents {
     private ClientModEvents() {
     }
 
+    /** replaceBlocksWithLegacy: a built-in, always-on resource pack puts the original Dock and Workbench models back. */
+    private static void addLegacyBlocksPack() {
+        if (!dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy()) {
+            return;
+        }
+        net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(dev.deepdaddyttv.deepnullreforged.DeepNullReforged.MODID).ifPresent(container ->
+                net.fabricmc.fabric.api.resource.ResourceManagerHelper.registerBuiltinResourcePack(
+                        dev.deepdaddyttv.deepnullreforged.DeepNullReforged.id("legacy_blocks"),
+                        container,
+                        net.minecraft.network.chat.Component.literal("DeepNull Reforged: original Dock and Workbench"),
+                        net.fabricmc.fabric.api.resource.ResourcePackActivationType.ALWAYS_ENABLED));
+    }
+
     public static void initialize() {
         if (initialized) {
             return;
         }
         initialized = true;
 
+        dev.deepdaddyttv.deepnullreforged.menu.NullLayout.setClientThemeSource(dev.deepdaddyttv.deepnullreforged.DeepNullConfig::getRenderedUiTheme);
         DeepNullItemRendering.initialize();
+        addLegacyBlocksPack();
+        // The block models ask for the translucent layer (render_type), which only NeoForge reads from the JSON.
+        net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlocks(
+                net.minecraft.client.renderer.RenderType.translucent(),
+                dev.deepdaddyttv.deepnullreforged.registry.ModBlocks.DEEP_NULL_DOCK.get(),
+                dev.deepdaddyttv.deepnullreforged.registry.ModBlocks.NULL_WORKBENCH.get(),
+                dev.deepdaddyttv.deepnullreforged.registry.ModBlocks.NULL_CONTROLLER.get());
 
         MenuScreens.register(ModMenus.DEEP_NULL_MENU.get(), ClientModEvents::createDeepNullScreen);
         MenuScreens.register(ModMenus.NULL_WORKBENCH_MENU.get(), NullWorkbenchScreen::new);
+        MenuScreens.register(ModMenus.NULL_CONTROLLER_MENU.get(), NullControllerScreen::new);
 
         KeyBindingHelper.registerKeyBinding(NEXT_ITEM);
         KeyBindingHelper.registerKeyBinding(PREVIOUS_ITEM);
@@ -77,7 +99,7 @@ public final class ClientModEvents {
         BlockEntityRendererRegistry.register(ModBlockEntities.NULL_WORKBENCH.get(), dev.deepdaddyttv.deepnullreforged.client.render.NullWorkbenchRenderer::new);
 
         ColorProviderRegistry.ITEM.register((stack, tintIndex) -> {
-                    if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || tintIndex < 0 || tintIndex > 1) {
+                    if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || tintIndex < 0 || tintIndex > 2) {
                         return 0xFFFFFF;
                     }
                     DeepNullInventory.StyleRenderData style = DeepNullInventory.readStyleRenderData(
@@ -85,6 +107,9 @@ public final class ClientModEvents {
                             deepNullItem.tier(),
                             stack.getItem() instanceof DampNullItem
                     );
+                    if (tintIndex == 2) {
+                        return 0xFF000000 | (style.trimColor() & 0xFFFFFF);
+                    }
                     if (!style.hasCustomStyle()) {
                         return 0xFFFFFFFF;
                     }
@@ -106,6 +131,7 @@ public final class ClientModEvents {
                 ModItems.EMERALD_DAMP_NULL.get(),
                 ModItems.CREATIVE_DAMP_NULL.get()
         );
+        BlockEntityRendererRegistry.register(ModBlockEntities.NULL_CONTROLLER.get(), dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer::new);
     }
 
     private static AbstractContainerScreen<DeepNullMenu> createDeepNullScreen(DeepNullMenu menu, Inventory inventory, Component title) {

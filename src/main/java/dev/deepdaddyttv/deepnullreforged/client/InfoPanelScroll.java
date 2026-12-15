@@ -98,6 +98,16 @@ final class InfoPanelScroll {
         graphics.pose().popPose();
     }
 
+    static int drawWrapped(dev.deepdaddyttv.deepnullreforged.client.gui.GuiGraphicsExtractor graphics, Font font, Component text, int x, int y,
+                           int maxWidth, int color, int lineHeight, float scale) {
+        return drawWrapped(graphics.raw(), font, text, x, y, maxWidth, color, lineHeight, scale);
+    }
+
+    static void fittedText(dev.deepdaddyttv.deepnullreforged.client.gui.GuiGraphicsExtractor graphics, Font font, Component text, int x, int y,
+                           int width, int color) {
+        fittedText(graphics.raw(), font, text, x, y, width, color);
+    }
+
     private double offset;
     private int maximum;
     private int context = Integer.MIN_VALUE;
