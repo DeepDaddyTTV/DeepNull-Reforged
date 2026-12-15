@@ -19,7 +19,11 @@
       "dev.deepdaddyttv.deepnullreforged.gametest.NullWorkbenchRegressionGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.CraftingTransferRegressionGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.EnderChannelGameTests",
-      "dev.deepdaddyttv.deepnullreforged.gametest.AutomationTransferGameTests"
+      "dev.deepdaddyttv.deepnullreforged.gametest.AutomationTransferGameTests",
+      "dev.deepdaddyttv.deepnullreforged.gametest.ThemeLayoutGameTests",
+      "dev.deepdaddyttv.deepnullreforged.gametest.DampNullRecipeGameTests",
+      "dev.deepdaddyttv.deepnullreforged.gametest.NullControllerGameTests",
+      "dev.deepdaddyttv.deepnullreforged.gametest.FuzzyUpgradeGameTests"
     ],
     "jei_mod_plugin": [
       "dev.deepdaddyttv.deepnullreforged.integration.jei.DeepNullJeiPlugin"
@@ -29,7 +33,8 @@
     ]
   },
   "mixins": [
-    "deepnullreforged.fabric.mixins.json"
+    "deepnullreforged.fabric.mixins.json",
+    "deepnullreforged.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=${loader_version}",

@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
@@ -36,13 +37,16 @@ public final class DeepNullItemModel implements ItemModel {
     private final ItemModel[] dampNullBases;
     private final Map<StyleGlassVariant, ItemModel> deepNullStyles;
     private final Map<StyleGlassVariant, ItemModel> dampNullStyles;
+    private final Map<NullTrimPattern, ItemModel> trims;
 
     private DeepNullItemModel(
             ItemModel[] deepNullBases,
             ItemModel[] dampNullBases,
             Map<StyleGlassVariant, ItemModel> deepNullStyles,
-            Map<StyleGlassVariant, ItemModel> dampNullStyles
+            Map<StyleGlassVariant, ItemModel> dampNullStyles,
+            Map<NullTrimPattern, ItemModel> trims
     ) {
+        this.trims = trims;
         this.deepNullBases = deepNullBases;
         this.dampNullBases = dampNullBases;
         this.deepNullStyles = deepNullStyles;
@@ -69,6 +73,8 @@ public final class DeepNullItemModel implements ItemModel {
         ItemModel base = selectBase(deepNullItem.tier(), fluidOnly, style);
         DeepNullSelectedItemModel selected = DeepNullSelectedItemModel.instance();
 
+        // The trim is a second, slightly larger cube drawn over the frame ring.
+        ItemModel trim = trims.get(style.trimPattern());
         if (displayContext == ItemDisplayContext.GUI) {
             base.update(output, item, resolver, displayContext, level, owner, seed);
         } else if (displayContext.firstPerson()) {
@@ -78,6 +84,9 @@ public final class DeepNullItemModel implements ItemModel {
         } else {
             selected.update(output, item, resolver, displayContext, level, owner, seed);
             base.update(output, item, resolver, displayContext, level, owner, seed);
+        }
+        if (trim != null) {
+            trim.update(output, item, resolver, displayContext, level, owner, seed);
         }
     }
 
@@ -105,6 +114,11 @@ public final class DeepNullItemModel implements ItemModel {
         models.add(model("damp_null_styled_display"));
         models.add(model("damp_null_fish_styled_display"));
         models.add(model("damp_null_fishing_rod_styled_display"));
+        for (NullTrimPattern pattern : NullTrimPattern.values()) {
+            if (pattern != NullTrimPattern.NONE) {
+                models.add(trimModel(pattern));
+            }
+        }
         return List.copyOf(models);
     }
 
@@ -112,8 +126,12 @@ public final class DeepNullItemModel implements ItemModel {
         return DeepNullReforged.id("item/" + name);
     }
 
+    private static Identifier trimModel(NullTrimPattern pattern) {
+        return model("null_trim_" + pattern.id());
+    }
+
     private record StyleTintSource(int tintIndex) implements ItemTintSource {
-        private static final MapCodec<StyleTintSource> MAP_CODEC = Codec.intRange(0, 1)
+        private static final MapCodec<StyleTintSource> MAP_CODEC = Codec.intRange(0, 2)
                 .fieldOf("tint_index")
                 .xmap(StyleTintSource::new, StyleTintSource::tintIndex);
 
@@ -127,7 +145,11 @@ public final class DeepNullItemModel implements ItemModel {
                     deepNullItem.tier(),
                     deepNullItem instanceof DampNullItem
             );
-            int rgb = tintIndex == 0 ? style.frameColor() : style.glassColor();
+            int rgb = switch (tintIndex) {
+                case 0 -> style.frameColor();
+                case 1 -> style.glassColor();
+                default -> style.trimColor();
+            };
             return 0xFF000000 | (rgb & 0xFFFFFF);
         }
 
@@ -154,7 +176,7 @@ public final class DeepNullItemModel implements ItemModel {
                 dampNullBases[tier.ordinalId()] = bakeModel(context, transformation, model("damp_null_base_" + tier.ordinalId()), List.of());
             }
 
-            List<ItemTintSource> tints = List.of(new StyleTintSource(0), new StyleTintSource(1));
+            List<ItemTintSource> tints = List.of(new StyleTintSource(0), new StyleTintSource(1), new StyleTintSource(2));
             Map<StyleGlassVariant, ItemModel> deepNullStyles = new EnumMap<>(StyleGlassVariant.class);
             deepNullStyles.put(StyleGlassVariant.DEFAULT, bakeModel(context, transformation, model("deep_null_styled_display"), tints));
             deepNullStyles.put(StyleGlassVariant.CREEPER, bakeModel(context, transformation, model("deep_null_creeper_styled_display"), tints));
@@ -165,7 +187,14 @@ public final class DeepNullItemModel implements ItemModel {
             dampNullStyles.put(StyleGlassVariant.FISH, bakeModel(context, transformation, model("damp_null_fish_styled_display"), tints));
             dampNullStyles.put(StyleGlassVariant.FISHING_ROD, bakeModel(context, transformation, model("damp_null_fishing_rod_styled_display"), tints));
 
-            return new DeepNullItemModel(deepNullBases, dampNullBases, deepNullStyles, dampNullStyles);
+            Map<NullTrimPattern, ItemModel> trims = new EnumMap<>(NullTrimPattern.class);
+            for (NullTrimPattern pattern : NullTrimPattern.values()) {
+                if (pattern != NullTrimPattern.NONE) {
+                    trims.put(pattern, bakeModel(context, transformation, trimModel(pattern), tints));
+                }
+            }
+
+            return new DeepNullItemModel(deepNullBases, dampNullBases, deepNullStyles, dampNullStyles, trims);
         }
 
         @Override

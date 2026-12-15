@@ -28,6 +28,11 @@ public final class ModBlockEntities {
             () -> createType(NullWorkbenchBlockEntity::new, ModBlocks.NULL_WORKBENCH.get())
     );
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity>> NULL_CONTROLLER = BLOCK_ENTITY_TYPES.register(
+            "null_controller",
+            () -> createType(dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity::new, ModBlocks.NULL_CONTROLLER.get())
+    );
+
     private ModBlockEntities() {
     }
 

@@ -597,7 +597,7 @@ public final class CraftingTransferRegressionGameTests implements CustomTestMeth
     }
 
     @SuppressWarnings("unchecked")
-    private static RecipeHolder<CraftingRecipe> recipe(Level level, String id) {
+    static RecipeHolder<CraftingRecipe> recipe(Level level, String id) {
         return level.getServer()
                 .getRecipeManager()
                 .byKey(ResourceKey.create(Registries.RECIPE, Identifier.parse(id)))
