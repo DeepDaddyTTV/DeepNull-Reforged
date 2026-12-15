@@ -68,6 +68,19 @@ public final class ThemeLayoutGameTests {
         helper.succeed();
     }
 
+    /** A held Null is sent the player's position in the dock slot; it must not show the dock-only tabs. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    public static void held_null_menu_has_no_dock(GameTestHelper helper) {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().setItem(0, DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD));
+        DeepNullMenu client = decode(helper, player, DeepNullTier.GOLD);
+        helper.assertTrue(client.getDockPos() == null, "Held Null menu reports no dock");
+        helper.assertTrue(client.getDock(player) == null, "Held Null menu finds no dock");
+        DeepNullMenu server = DeepNullMenu.forItem(1, player.getInventory(), 0, DeepNullTier.GOLD);
+        helper.assertTrue(server.getDockPos() == null, "Server held Null menu reports no dock");
+        helper.succeed();
+    }
+
     private static void assertGrid(GameTestHelper helper, DeepNullMenu menu, NullLayout layout, int rows) {
         Slot first = menu.slots.get(0);
         Slot ninth = menu.slots.get(9);
@@ -93,7 +106,7 @@ public final class ThemeLayoutGameTests {
             buf.writeVarInt(DeepNullMenu.ViewMode.MAIN.ordinal());
             buf.writeVarInt(tier.ordinalId());
             buf.writeVarInt(0);
-            buf.writeBlockPos(BlockPos.ZERO);
+            buf.writeBlockPos(player.blockPosition());
             buf.writeVarInt(0);
             buf.writeVarInt(0);
             buf.writeBoolean(false);
