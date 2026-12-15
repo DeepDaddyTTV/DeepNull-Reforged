@@ -371,8 +371,10 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             return false;
         }
         ItemStack styled = input.copy();
+        StyleGlassVariant before = DeepNullInventory.getStyleVariant(input);
         DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), styled, level.registryAccess(), null);
         inventory.setStyle(frameColor, glassColor, variant);
+        applyRareName(styled, before, DeepNullInventory.getStyleVariant(styled));
         inventory.setTrim(trim, trimColor);
         if (!template.isEmpty()) {
             ItemStack remaining = template.copy();
@@ -407,13 +409,32 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             return false;
         }
         ItemStack styled = input.copy();
+        StyleGlassVariant before = DeepNullInventory.getStyleVariant(input);
         DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), styled, level.registryAccess(), null);
         inventory.resetStyleColors();
+        applyRareName(styled, before, StyleGlassVariant.DEFAULT);
         refund(DeepNullInventory.takeStyleModifier(styled, level.registryAccess()), player);
         refund(DeepNullInventory.takeTrimTemplate(styled, level.registryAccess()), player);
         items.setStackInSlot(NULL_SLOT, styled);
         setChangedAndSync();
         return true;
+    }
+
+    /**
+     * Rare glass designs come named (CakeNull, NetherNull, EnderNull). The name is only given to a Null that has no
+     * name of its own, and is taken off again when the design goes, unless the player has renamed it since.
+     */
+    static void applyRareName(ItemStack styled, StyleGlassVariant before, StyleGlassVariant after) {
+        if (before == after) {
+            return;
+        }
+        net.minecraft.network.chat.Component current = styled.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+        if (before.rareName() != null && current != null && before.rareName().equals(current.getString())) {
+            styled.remove(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+        }
+        if (after.rareName() != null && !styled.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) {
+            styled.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(after.rareName()));
+        }
     }
 
     private void refund(ItemStack stack, @Nullable Player player) {
