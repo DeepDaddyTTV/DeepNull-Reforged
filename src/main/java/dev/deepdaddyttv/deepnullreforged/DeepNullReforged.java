@@ -45,9 +45,11 @@ public final class DeepNullReforged {
         ModMenus.MENUS.register(modEventBus);
         ModRecipeSerializers.RECIPE_SERIALIZERS.register(modEventBus);
         ModCreativeTabs.CREATIVE_MODE_TABS.register(modEventBus);
+        dev.deepdaddyttv.deepnullreforged.recipe.LegacyBlocksCondition.register(modEventBus);
 
         modEventBus.addListener(DeepNullPayloads::register);
         modEventBus.addListener(NullWorkbenchPayloads::register);
+        modEventBus.addListener(dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads::register);
         modEventBus.addListener(ModCapabilities::register);
         modEventBus.addListener(DeepNullReforged::commonSetup);
         modEventBus.addListener(DeepNullReforged::registerGameTests);

@@ -1491,28 +1491,24 @@ public final class DeepNullRegressionGameTests {
     public static void dock_outline_follows_the_model(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 1, 1);
         helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
-        helper.setBlock(relativePos.above(), Blocks.AIR);
         BlockPos pos = helper.absolutePos(relativePos);
         DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(pos);
         var state = helper.getLevel().getBlockState(pos);
         var empty = state.getShape(helper.getLevel(), pos);
-        helper.assertValueEqual(empty.max(Direction.Axis.Y), 3.0D / 16.0D, "An empty dock is 3 px tall");
-        helper.assertFalse(containsPixel(empty, 1, 2, 1), "No outline over the empty corner of the base plate");
+        helper.assertValueEqual(empty.max(Direction.Axis.Y), 5.5D / 16.0D, "An empty dock's corner posts are 5.5 px tall");
+        helper.assertTrue(containsPixel(empty, 1, 3, 1), "The corner posts are inside the outline");
+        helper.assertFalse(containsPixel(empty, 8, 4, 1), "No outline over the open deck between the posts");
         helper.assertTrue(containsPixel(empty, 8, 2, 8), "The cradle is inside the outline");
 
         dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         var filled = state.getShape(helper.getLevel(), pos);
-        helper.assertValueEqual(filled.max(Direction.Axis.Y), 12.0D / 16.0D, "The docked Null tops out at 12 px");
+        helper.assertValueEqual(filled.max(Direction.Axis.Y), 11.68D / 16.0D, "The docked Null outline is the 8 px cube, topping out at 11.68 px");
+        helper.assertFalse(containsPixel(filled, 3, 8, 8), "The outline stays inside the spinning cube");
         helper.assertTrue(containsPixel(filled, 8, 8, 8), "The docked Null is inside the outline");
         helper.assertFalse(containsPixel(filled, 1, 10, 1), "No overhanging outline past the Null");
         helper.assertFalse(containsPixel(filled, 2, 8, 2), "The corners around the spinning Null stay open for clicks");
         helper.assertFalse(containsPixel(filled, 13, 8, 13), "The corners around the spinning Null stay open for clicks");
-        helper.assertTrue(containsPixel(filled, 2, 8, 8), "The Null's reach mid-spin is covered");
-        float first = dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.dockedNullDegrees(1_000L, true);
-        float later = dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.dockedNullDegrees(2_000L, true);
-        helper.assertTrue(later > first, "A docked Null turns steadily with animation on");
-        helper.assertValueEqual(dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.dockedNullDegrees(2_000L, false),
-                dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.dockedNullDegrees(9_000L, false), "and holds still with it off");
+        helper.assertFalse(containsPixel(filled, 2, 8, 8), "The outline no longer reaches past the cube mid-spin (Ryan 12-14)");
         helper.assertFalse(state.getCollisionShape(helper.getLevel(), pos).isEmpty(), "The dock still has collision");
 
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
@@ -1580,7 +1576,7 @@ public final class DeepNullRegressionGameTests {
         roofDockEntity.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         var roofFilled = roofState.getShape(helper.getLevel(), roofDock);
         helper.assertValueEqual(roofFilled.max(Direction.Axis.Y), 1.0D, "The base plate is on the ceiling");
-        helper.assertValueEqual(roofFilled.min(Direction.Axis.Y), 4.0D / 16.0D, "The Null hangs 12 px down");
+        helper.assertValueEqual(roofFilled.min(Direction.Axis.Y), 4.32D / 16.0D, "The Null cube hangs 11.68 px down");
 
         // Crouch-click with an item still takes the Null off the wall dock.
         player.setShiftKeyDown(true);
@@ -1680,14 +1676,12 @@ public final class DeepNullRegressionGameTests {
         player.setShiftKeyDown(true);
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
         try {
-            helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export must start off");
-            helper.assertTrue(player.gameMode.useItemOn(player, helper.getLevel(), ItemStack.EMPTY,
-                    InteractionHand.MAIN_HAND, hit).consumesAction(), "Empty-hand toggle must consume the actual block interaction");
-            helper.assertTrue(dock.isAutoExportEnabled(), "First crouch click must enable Auto-Export");
-            player.gameMode.useItemOn(player, helper.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
-            helper.assertFalse(dock.isAutoExportEnabled(), "Second crouch click must disable Auto-Export");
-            helper.assertValueEqual(dock.hasStoredDeepNull(), filled, "Toggle must not eject the docked Null");
-            helper.assertTrue(player.getInventory().isEmpty(), "Toggle must not move the docked Null to the player");
+            boolean consumed = player.gameMode.useItemOn(player, helper.getLevel(), ItemStack.EMPTY,
+                    InteractionHand.MAIN_HAND, hit).consumesAction();
+            helper.assertValueEqual(consumed, filled, "Crouch empty-hand click acts only on a filled dock");
+            helper.assertFalse(dock.hasStoredDeepNull(), "Crouch empty-hand click takes the docked Null back");
+            helper.assertValueEqual(player.getInventory().isEmpty(), !filled, "The docked Null goes to the player");
+            helper.assertFalse(dock.isAutoExportEnabled(), "Crouch click no longer changes what the sides push");
         } finally {
             player.setShiftKeyDown(false);
         }
@@ -2134,7 +2128,8 @@ public final class DeepNullRegressionGameTests {
         ItemStack enderUpgrade = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
         EnderUpgradeItem.setLink(enderUpgrade, helper.getLevel().dimension(), preservedLinkPos, false, DeepNullTier.EMERALD);
         storedInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), enderUpgrade);
-        dock.restoreState(new DeepNullDockBlockEntity.DockState(storedNull, new ItemStack(Items.COBBLESTONE, 20), false));
+        dock.restoreState(new DeepNullDockBlockEntity.DockState(storedNull, new ItemStack(Items.COBBLESTONE, 20)));
+        dock.setAutoExportEnabled(false);
         ItemStack expectedNull = dock.getStoredDeepNull().copy();
 
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);

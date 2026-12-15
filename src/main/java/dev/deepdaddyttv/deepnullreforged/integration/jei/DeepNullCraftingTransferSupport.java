@@ -193,7 +193,7 @@ public final class DeepNullCraftingTransferSupport {
             );
         }
 
-        return null;
+        return CraftingStationCompat.resolveContext(menu);
     }
 
     private static @Nullable Ingredient[] buildLayout(CraftingRecipe recipe, int gridWidth, int gridHeight) {

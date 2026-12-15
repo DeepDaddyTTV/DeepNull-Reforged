@@ -68,8 +68,10 @@ class NullControlsTest {
         assertEquals(top, NullShortcutController.visibleAnchor(top, 120, 40, 176, 222, 5, 8, null));
         // No room beside it: the rail shares the title bar as before.
         assertEquals(top, NullShortcutController.visibleAnchor(top, 30, 5, 176, 222, 5, 8, null));
-        // The Info panel open on the left keeps the rail off it.
-        assertEquals(top, NullShortcutController.visibleAnchor(top, 85, 5, 176, 222, 5, 8, new Rect2i(4, 10, 80, 160)));
+        // With no room above, an open side popup draws over the left rail instead of pushing it behind the screen (Ryan 12-14).
+        assertEquals(NullShortcutController.Anchor.LEFT, NullShortcutController.visibleAnchor(top, 85, 5, 176, 222, 5, 8, new Rect2i(4, 10, 80, 160)));
+        // With room above, a Left rail under an open popup still moves to the top.
+        assertEquals(top, NullShortcutController.visibleAnchor(NullShortcutController.Anchor.LEFT, 120, 40, 176, 222, 5, 8, new Rect2i(4, 45, 110, 160)));
         var controller = new NullShortcutController(8);
         var actions = java.util.List.of(NullShortcutController.Action.values());
         assertEquals(176 - 7, controller.titleWidthClearOfRail(85, 5, 176, 222, actions, null, 7, 6, 9));
@@ -77,9 +79,10 @@ class NullControlsTest {
 
     @Test
     void longTitlesCoverTheTitleDecorationAndShortOnesKeepIt() {
-        assertFalse(TitleBarDecoration.titleCrosses(TitleBarDecoration.STANDARD_X, 7, 74));
+        assertFalse(TitleBarDecoration.titleCrosses(TitleBarDecoration.STANDARD_X, 7, 55));
+        assertTrue(TitleBarDecoration.titleCrosses(TitleBarDecoration.STANDARD_X, 7, 74));
         assertTrue(TitleBarDecoration.titleCrosses(TitleBarDecoration.STANDARD_X, 7, 121));
-        assertFalse(TitleBarDecoration.titleCrosses(TitleBarDecoration.WIDE_X, 7, 121));
+        assertFalse(TitleBarDecoration.titleCrosses(TitleBarDecoration.WIDE_X, 7, 105));
     }
 
     @Test

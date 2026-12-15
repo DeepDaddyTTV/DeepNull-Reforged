@@ -44,19 +44,84 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
     public static final MapCodec<NullWorkbenchBlock> CODEC = simpleCodec(NullWorkbenchBlock::new);
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final EnumProperty<NullWorkbenchPart> PART = EnumProperty.create("part", NullWorkbenchPart.class);
+    // Hug null_workbench.json / null_workbench_extension.json element for element (Ryan 12-14).
     private static final VoxelShape MAIN_NORTH_SHAPE = Shapes.or(
+            Shapes.empty(),
+            box(0.5D, 0.0D, 1.5D, 7.5D, 1.0D, 14.5D), // Plinth-L
+            box(1.0D, 1.0D, 2.0D, 7.0D, 11.0D, 14.0D), // Cabinet-L
+            box(2.5D, 3.0D, 1.5D, 5.5D, 9.0D, 2.0D), // Window-N-L
+            box(2.5D, 3.0D, 14.0D, 5.5D, 9.0D, 14.5D), // Window-S-L
+            box(2.0D, 9.0D, 1.25D, 6.0D, 9.5D, 2.0D), // Lip-N-T-L
+            box(2.0D, 2.5D, 1.25D, 6.0D, 3.0D, 2.0D), // Lip-N-B-L
+            box(2.0D, 3.0D, 1.25D, 2.5D, 9.0D, 2.0D), // Lip-N-L-L
+            box(5.5D, 3.0D, 1.25D, 6.0D, 9.0D, 2.0D), // Lip-N-R-L
+            box(2.0D, 9.0D, 14.0D, 6.0D, 9.5D, 14.75D), // Lip-S-T-L
+            box(2.0D, 2.5D, 14.0D, 6.0D, 3.0D, 14.75D), // Lip-S-B-L
+            box(2.0D, 3.0D, 14.0D, 2.5D, 9.0D, 14.75D), // Lip-S-L-L
+            box(5.5D, 3.0D, 14.0D, 6.0D, 9.0D, 14.75D), // Lip-S-R-L
+            box(0.75D, 11.0D, 1.75D, 7.25D, 12.0D, 14.25D), // Cap-L
+            box(7.0D, 2.0D, 3.0D, 16.0D, 3.0D, 13.0D), // Shelf
+            box(7.0D, 8.0D, 7.0D, 16.0D, 9.0D, 9.0D), // Stretcher
+            box(0.0D, 12.0D, 1.0D, 16.0D, 13.5D, 15.0D), // Top
+            box(0.0D, 13.5D, 1.0D, 16.0D, 14.0D, 2.0D), // Top-Edge-N
+            box(0.0D, 13.5D, 14.0D, 16.0D, 14.0D, 15.0D), // Top-Edge-S
+            box(0.0D, 13.5D, 2.0D, 1.0D, 14.0D, 14.0D), // Top-Edge-W
+            box(1.0D, 13.5D, 2.0D, 16.0D, 13.75D, 14.0D), // Top-Rim
+            box(2.0D, 13.75D, 2.5D, 16.0D, 14.5D, 3.5D), // Bezel-N-Surface
+            box(2.0D, 13.75D, 12.5D, 16.0D, 14.5D, 13.5D), // Bezel-S-Surface
+            box(2.0D, 13.75D, 3.5D, 3.0D, 14.5D, 12.5D), // Bezel-W-Surface
+            box(3.0D, 13.75D, 3.5D, 16.0D, 14.0D, 12.5D) // Work-Surface
+    ).optimize();
+    private static final VoxelShape EXTENSION_NORTH_SHAPE = Shapes.or(
+            Shapes.empty(),
+            box(8.5D, 0.0D, 1.5D, 15.5D, 1.0D, 14.5D), // Plinth-R
+            box(9.0D, 1.0D, 2.0D, 15.0D, 11.0D, 14.0D), // Cabinet-R
+            box(10.5D, 3.0D, 1.5D, 13.5D, 9.0D, 2.0D), // Window-N-R
+            box(10.5D, 3.0D, 14.0D, 13.5D, 9.0D, 14.5D), // Window-S-R
+            box(10.0D, 9.0D, 1.25D, 14.0D, 9.5D, 2.0D), // Lip-N-T-R
+            box(10.0D, 2.5D, 1.25D, 14.0D, 3.0D, 2.0D), // Lip-N-B-R
+            box(10.0D, 3.0D, 1.25D, 10.5D, 9.0D, 2.0D), // Lip-N-L-R
+            box(13.5D, 3.0D, 1.25D, 14.0D, 9.0D, 2.0D), // Lip-N-R-R
+            box(10.0D, 9.0D, 14.0D, 14.0D, 9.5D, 14.75D), // Lip-S-T-R
+            box(10.0D, 2.5D, 14.0D, 14.0D, 3.0D, 14.75D), // Lip-S-B-R
+            box(10.0D, 3.0D, 14.0D, 10.5D, 9.0D, 14.75D), // Lip-S-L-R
+            box(13.5D, 3.0D, 14.0D, 14.0D, 9.0D, 14.75D), // Lip-S-R-R
+            box(8.75D, 11.0D, 1.75D, 15.25D, 12.0D, 14.25D), // Cap-R
+            box(0.0D, 2.0D, 3.0D, 9.0D, 3.0D, 13.0D), // Shelf
+            box(0.0D, 8.0D, 7.0D, 9.0D, 9.0D, 9.0D), // Stretcher
+            box(0.0D, 12.0D, 1.0D, 16.0D, 13.5D, 15.0D), // Top
+            box(0.0D, 13.5D, 1.0D, 16.0D, 14.0D, 2.0D), // Top-Edge-N
+            box(0.0D, 13.5D, 14.0D, 16.0D, 14.0D, 15.0D), // Top-Edge-S
+            box(15.0D, 13.5D, 2.0D, 16.0D, 14.0D, 14.0D), // Top-Edge-E
+            box(0.0D, 13.5D, 2.0D, 15.0D, 13.75D, 14.0D), // Top-Rim
+            box(0.0D, 13.75D, 2.5D, 6.0D, 14.5D, 3.5D), // Bezel-N-Surface
+            box(0.0D, 13.75D, 12.5D, 6.0D, 14.5D, 13.5D), // Bezel-S-Surface
+            box(5.0D, 13.75D, 3.5D, 6.0D, 14.5D, 12.5D), // Bezel-E-Surface
+            box(0.0D, 13.75D, 3.5D, 5.0D, 14.0D, 12.5D), // Work-Surface
+            box(6.5D, 13.75D, 2.5D, 14.5D, 14.5D, 4.0D), // Panel-N
+            box(6.5D, 13.75D, 9.0D, 14.5D, 14.5D, 10.5D), // Panel-S
+            box(6.5D, 13.75D, 4.0D, 8.0D, 14.5D, 9.0D), // Panel-W
+            box(13.0D, 13.75D, 4.0D, 14.5D, 14.5D, 9.0D), // Panel-E
+            box(8.0D, 13.75D, 4.0D, 13.0D, 14.25D, 9.0D), // Pane
+            box(13.75D, 14.0D, 12.0D, 15.25D, 14.5D, 13.5D), // Emitter-Base
+            box(14.1D, 14.5D, 12.35D, 14.9D, 16.0D, 13.15D) // Emitter
+    ).optimize();
+    private static final Map<Direction, VoxelShape> MAIN_SHAPES = createShapes(MAIN_NORTH_SHAPE);
+    private static final Map<Direction, VoxelShape> EXTENSION_SHAPES = createShapes(EXTENSION_NORTH_SHAPE);
+    // replaceBlocksWithLegacy: the original (pre-4.4.0) table, wooden top on steel legs.
+    private static final VoxelShape LEGACY_MAIN_NORTH_SHAPE = Shapes.or(
             box(0.0D, 11.0D, 1.0D, 16.0D, 12.0D, 13.0D),
             box(1.0D, 0.0D, 2.0D, 3.0D, 12.0D, 4.0D),
             box(1.0D, 0.0D, 10.0D, 3.0D, 12.0D, 12.0D),
             box(1.0D, 12.0D, 3.0D, 9.0D, 13.0D, 11.0D)
     );
-    private static final VoxelShape EXTENSION_NORTH_SHAPE = Shapes.or(
+    private static final VoxelShape LEGACY_EXTENSION_NORTH_SHAPE = Shapes.or(
             box(0.0D, 11.0D, 1.0D, 16.0D, 12.0D, 13.0D),
             box(13.0D, 0.0D, 2.0D, 15.0D, 12.0D, 4.0D),
             box(13.0D, 0.0D, 10.0D, 15.0D, 12.0D, 12.0D)
     );
-    private static final Map<Direction, VoxelShape> MAIN_SHAPES = createShapes(MAIN_NORTH_SHAPE);
-    private static final Map<Direction, VoxelShape> EXTENSION_SHAPES = createShapes(EXTENSION_NORTH_SHAPE);
+    private static final Map<Direction, VoxelShape> LEGACY_MAIN_SHAPES = createShapes(LEGACY_MAIN_NORTH_SHAPE);
+    private static final Map<Direction, VoxelShape> LEGACY_EXTENSION_SHAPES = createShapes(LEGACY_EXTENSION_NORTH_SHAPE);
 
     public NullWorkbenchBlock() {
         this(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).requiresCorrectToolForDrops().strength(5.0F, 6.0F).noOcclusion());
@@ -86,11 +151,22 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        Direction facing = context.getHorizontalDirection().getOpposite();
-        BlockPos extensionPos = context.getClickedPos().relative(extensionDirection(facing));
+        // Facing follows the player's look, so the designed front faces them. The clicked block becomes the left
+        // half (the extension, with the corner Null panel) and the main half is added on the player's right
+        // (Ryan 12-14: primary on the left, secondary on the right, front facing you).
+        if (dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy()) {
+            // Original placement: the clicked block is the main half, facing the player, extension on its left.
+            Direction legacyFacing = context.getHorizontalDirection().getOpposite();
+            BlockPos extensionPos = context.getClickedPos().relative(extensionDirection(legacyFacing));
+            return context.getLevel().getBlockState(extensionPos).canBeReplaced(context)
+                    ? defaultBlockState().setValue(FACING, legacyFacing).setValue(PART, NullWorkbenchPart.MAIN)
+                    : null;
+        }
+        Direction facing = context.getHorizontalDirection();
+        BlockPos mainPos = context.getClickedPos().relative(extensionDirection(facing).getOpposite());
         Level level = context.getLevel();
-        return level.getBlockState(extensionPos).canBeReplaced(context)
-                ? defaultBlockState().setValue(FACING, facing).setValue(PART, NullWorkbenchPart.MAIN)
+        return level.getBlockState(mainPos).canBeReplaced(context)
+                ? defaultBlockState().setValue(FACING, facing).setValue(PART, NullWorkbenchPart.EXTENSION)
                 : null;
     }
 
@@ -100,13 +176,22 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
         if (level.isClientSide) {
             return;
         }
-        BlockPos extensionPos = pos.relative(extensionDirection(state.getValue(FACING)));
-        level.setBlock(extensionPos, state.setValue(PART, NullWorkbenchPart.EXTENSION), 3);
+        Direction facing = state.getValue(FACING);
+        if (state.getValue(PART) == NullWorkbenchPart.EXTENSION) {
+            level.setBlock(pos.relative(extensionDirection(facing).getOpposite()), state.setValue(PART, NullWorkbenchPart.MAIN), 3);
+        } else {
+            level.setBlock(pos.relative(extensionDirection(facing)), state.setValue(PART, NullWorkbenchPart.EXTENSION), 3);
+        }
     }
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         Direction facing = state.getValue(FACING).getOpposite();
+        if (dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy()) {
+            return state.getValue(PART) == NullWorkbenchPart.MAIN
+                    ? LEGACY_MAIN_SHAPES.getOrDefault(facing, LEGACY_MAIN_NORTH_SHAPE)
+                    : LEGACY_EXTENSION_SHAPES.getOrDefault(facing, LEGACY_EXTENSION_NORTH_SHAPE);
+        }
         return state.getValue(PART) == NullWorkbenchPart.MAIN
                 ? MAIN_SHAPES.getOrDefault(facing, MAIN_NORTH_SHAPE)
                 : EXTENSION_SHAPES.getOrDefault(facing, EXTENSION_NORTH_SHAPE);
@@ -160,9 +245,48 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
         return InteractionResult.CONSUME;
     }
 
+    private static boolean converting;
+
+    public static boolean isConverting() {
+        return converting;
+    }
+
+    /**
+     * Turns a bench placed under the other placement so it keeps facing the way it did: the facing flips and the two
+     * halves swap roles (the main half's contents move to the other block). Both placements put the extension on the
+     * main half's {@code facing.getCounterClockWise()} side, so a flipped facing needs the halves swapped.
+     */
+    public static void convertLayout(Level level, BlockPos mainPos, BlockState state, NullWorkbenchBlockEntity workbench, int layout) {
+        Direction facing = state.getValue(FACING);
+        BlockPos extensionPos = mainPos.relative(extensionDirection(facing));
+        BlockState extension = level.getBlockState(extensionPos);
+        if (!extension.is(state.getBlock()) || extension.getValue(PART) != NullWorkbenchPart.EXTENSION || extension.getValue(FACING) != facing) {
+            workbench.setLayout(layout);
+            return;
+        }
+        var data = workbench.saveWithoutMetadata(level.registryAccess());
+        workbench.clearForMove();
+        Direction flipped = facing.getOpposite();
+        converting = true;
+        try {
+            level.setBlock(extensionPos, state.setValue(FACING, flipped).setValue(PART, NullWorkbenchPart.MAIN), 3);
+            level.setBlock(mainPos, state.setValue(FACING, flipped).setValue(PART, NullWorkbenchPart.EXTENSION), 3);
+        } finally {
+            converting = false;
+        }
+        // Same block, so the chunk keeps the old main half's block entity: drop it (already emptied) so the new
+        // extension has none.
+        level.removeBlockEntity(mainPos);
+        if (level.getBlockEntity(extensionPos) instanceof NullWorkbenchBlockEntity moved) {
+            moved.loadWithComponents(data, level.registryAccess());
+            moved.setLayout(layout);
+            level.sendBlockUpdated(extensionPos, level.getBlockState(extensionPos), level.getBlockState(extensionPos), 3);
+        }
+    }
+
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (state.is(newState.getBlock())) {
+        if (state.is(newState.getBlock()) || converting) {
             super.onRemove(state, level, pos, newState, movedByPiston);
             return;
         }
@@ -197,9 +321,10 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
 
     @Override
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> blockEntityType) {
-        if (state.getValue(PART) != NullWorkbenchPart.MAIN) {
+        if (level.isClientSide && state.getValue(PART) != NullWorkbenchPart.MAIN) {
             return null;
         }
+        // The extension's ticker only runs while a stray block entity sits there (see NullWorkbenchBlockEntity#serverTick).
         return createTickerHelper(blockEntityType, ModBlockEntities.NULL_WORKBENCH.get(), NullWorkbenchBlockEntity::serverTick);
     }
 
@@ -233,6 +358,10 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
             rotated = buffer[0];
         }
         return rotated;
+    }
+
+    public static BlockPos mainPosOf(BlockState state, BlockPos pos) {
+        return resolveMainPos(state, pos);
     }
 
     private static BlockPos resolveMainPos(BlockState state, BlockPos pos) {

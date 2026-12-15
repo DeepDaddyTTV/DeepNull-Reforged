@@ -86,7 +86,23 @@ public final class ModCapabilities {
         event.registerBlockEntity(
                 Capabilities.ItemHandler.BLOCK,
                 ModBlockEntities.NULL_WORKBENCH.get(),
-                (workbench, side) -> workbench.getAutomationHandler()
+                (workbench, side) -> workbench.getBlockState().getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.PART)
+                        == dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.MAIN ? workbench.getAutomationHandler() : null
+        );
+        event.registerBlockEntity(
+                Capabilities.ItemHandler.BLOCK,
+                ModBlockEntities.NULL_CONTROLLER.get(),
+                (controller, side) -> controller.getItemHandler()
+        );
+        event.registerBlockEntity(
+                Capabilities.FluidHandler.BLOCK,
+                ModBlockEntities.NULL_CONTROLLER.get(),
+                (controller, side) -> controller.getFluidHandler()
+        );
+        event.registerBlockEntity(
+                Capabilities.EnergyStorage.BLOCK,
+                ModBlockEntities.NULL_CONTROLLER.get(),
+                (controller, side) -> controller.getEnergyHandler()
         );
         event.registerBlockEntity(
                 Capabilities.FluidHandler.BLOCK,
@@ -164,24 +180,11 @@ public final class ModCapabilities {
     }
 
     private static @Nullable IFluidHandler createDockEntityFluidHandler(DeepNullDockBlockEntity dock, @Nullable Direction side) {
-        DeepNullInventory inventory = dock.createInventory();
-        if (inventory == null || !inventory.supportsFluidStorage()) {
-            return null;
-        }
-        // Pipes, tanks and storage buses may always drain a docked DampNull. Auto-Export only decides
-        // whether the dock pushes out on its own.
-        return new DeepNullFluidHandler(dock::createInventory, dock::getStoredDeepNull, () -> true);
+        return dock.getFluidHandler(side);
     }
 
     private static @Nullable IEnergyStorage createDockEntityEnergyStorage(DeepNullDockBlockEntity dock, @Nullable Direction side) {
-        DeepNullInventory inventory = dock.createInventory();
-        if (inventory == null || !inventory.hasEnergyUpgrade()) {
-            return null;
-        }
-        // Machines may always draw energy from a docked Null; Auto-Export only turns on the dock's own push.
-        // While the dock pushes, it takes no energy in: a battery that sends to its neighbours (a Powah cell)
-        // would hand every bit straight back, and neither would ever fill.
-        return new DeepNullEnergyStorage(dock::createInventory, () -> true, () -> !dock.isAutoExportEnabled());
+        return dock.getEnergyStorage(side);
     }
 
     private static @Nullable IItemHandler createDockHandler(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity, @Nullable Direction side) {
@@ -215,7 +218,10 @@ public final class ModCapabilities {
     }
 
     private static @Nullable IItemHandler createNullWorkbenchHandler(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity, @Nullable Direction side) {
-        if (blockEntity instanceof NullWorkbenchBlockEntity workbench) {
+        // Only the main half's block entity is the bench; a stray one on the other half (left by a layout turn)
+        // must never take items.
+        if (blockEntity instanceof NullWorkbenchBlockEntity workbench
+                && state.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.PART) == dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.MAIN) {
             return workbench.getAutomationHandler();
         }
         BlockPos mainPos = resolveNullWorkbenchMainPos(pos, state);

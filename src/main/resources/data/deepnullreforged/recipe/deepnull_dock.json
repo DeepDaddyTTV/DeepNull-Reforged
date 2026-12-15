@@ -1,20 +1,31 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "deepnullreforged:legacy_blocks"
+      }
+    }
+  ],
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "aba",
-    "bcb",
-    "aba"
+    "OHO",
+    "RDR",
+    "OHO"
   ],
   "key": {
-    "a": {
-      "item": "minecraft:emerald"
-    },
-    "b": {
-      "item": "minecraft:redstone"
-    },
-    "c": {
+    "O": {
       "item": "minecraft:obsidian"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "R": {
+      "item": "minecraft:repeater"
+    },
+    "D": {
+      "item": "minecraft:diamond"
     }
   },
   "result": {
