@@ -620,7 +620,7 @@ public class DeepNullScreen extends dev.deepdaddyttv.deepnullreforged.client.gui
         if (pressedAction != null) {
             return true;
         }
-        return super.keyPressed(event.key(), event.scancode(), event.modifiers());
+        return super.keyPressed(event);
     }
 
     @Override
@@ -645,7 +645,7 @@ public class DeepNullScreen extends dev.deepdaddyttv.deepnullreforged.client.gui
      */
     private boolean passTypingKeyToScreen(KeyEvent event) {
         if (event.isEscape()) {
-            return super.keyPressed(event.key(), event.scancode(), event.modifiers());
+            return super.keyPressed(event);
         }
         return true;
     }
@@ -664,7 +664,7 @@ public class DeepNullScreen extends dev.deepdaddyttv.deepnullreforged.client.gui
         if (stoneworksAmountBox != null && stoneworksAmountBox.isFocused()) {
             return stoneworksAmountBox.charTyped((char) event.codepoint(), event.modifiers());
         }
-        return super.charTyped((char) event.codepoint(), event.modifiers());
+        return super.charTyped(event);
     }
 
     @Override
