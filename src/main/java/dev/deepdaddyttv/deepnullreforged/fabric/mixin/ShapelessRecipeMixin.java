@@ -4,6 +4,8 @@ import dev.deepdaddyttv.deepnullreforged.recipe.DampNullBucketStandIn;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.level.Level;
@@ -17,7 +19,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.List;
 
 @Mixin(ShapelessRecipe.class)
-public abstract class ShapelessRecipeMixin {
+@SuppressWarnings({"rawtypes", "unchecked"})
+public abstract class ShapelessRecipeMixin implements Recipe {
     @Shadow
     @Final
     private NonNullList<Ingredient> ingredients;
@@ -34,8 +37,11 @@ public abstract class ShapelessRecipeMixin {
         }
     }
 
-    // Recipe#getRemainingItems is a default method taking the erased RecipeInput; this overrides it in the recipe class.
-    public NonNullList<ItemStack> getRemainingItems(net.minecraft.world.item.crafting.RecipeInput recipeInput) {
+    // Implementing the raw Recipe makes this a direct override of Recipe#getRemainingItems(RecipeInput), so Loom remaps it to
+    // its intermediary name. A plain method kept the Mojang name in the built JAR and overrode nothing; implementing
+    // CraftingRecipe instead adds a bridge that sends subclasses' super calls back to their own override (stack overflow).
+    @Override
+    public NonNullList<ItemStack> getRemainingItems(RecipeInput recipeInput) {
         CraftingInput input = (CraftingInput) recipeInput;
         return DampNullBucketStandIn.remainders(input, ingredients);
     }
