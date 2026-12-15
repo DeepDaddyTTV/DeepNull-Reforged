@@ -808,7 +808,7 @@ public final class NullWorkbenchRegressionGameTests {
         java.util.Map<net.minecraft.world.item.Item, StyleGlassVariant> designs = new java.util.LinkedHashMap<>();
         designs.put(Items.SKELETON_SKULL, StyleGlassVariant.SKULL);
         designs.put(Items.GOLDEN_APPLE, StyleGlassVariant.HEART);
-        designs.put(Items.LIGHTNING_ROD, StyleGlassVariant.LIGHTNING);
+        designs.put(Items.LIGHTNING_ROD.weathering().unaffected(), StyleGlassVariant.LIGHTNING);
         designs.put(Items.GHAST_TEAR, StyleGlassVariant.GHAST);
         designs.put(Items.SLIME_BALL, StyleGlassVariant.SLIME);
         designs.put(Items.CLOCK, StyleGlassVariant.MOON);
