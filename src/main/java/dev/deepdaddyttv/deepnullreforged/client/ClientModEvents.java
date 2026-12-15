@@ -47,19 +47,36 @@ public final class ClientModEvents {
     private ClientModEvents() {
     }
 
+    /** replaceBlocksWithLegacy: a built-in, always-on resource pack puts the original Dock and Workbench models back. */
+    private static void addLegacyBlocksPack() {
+        if (!dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy()) {
+            return;
+        }
+        net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(dev.deepdaddyttv.deepnullreforged.DeepNullReforged.MODID).ifPresent(container ->
+                net.fabricmc.fabric.api.resource.ResourceManagerHelper.registerBuiltinResourcePack(
+                        dev.deepdaddyttv.deepnullreforged.DeepNullReforged.id("legacy_blocks"),
+                        container,
+                        net.minecraft.network.chat.Component.literal("DeepNull Reforged: original Dock and Workbench"),
+                        net.fabricmc.fabric.api.resource.ResourcePackActivationType.ALWAYS_ENABLED));
+    }
+
     public static void initialize() {
         if (initialized) {
             return;
         }
         initialized = true;
 
+        dev.deepdaddyttv.deepnullreforged.menu.NullLayout.setClientThemeSource(dev.deepdaddyttv.deepnullreforged.DeepNullConfig::getRenderedUiTheme);
         DeepNullItemRendering.initialize();
+        addLegacyBlocksPack();
 
         // Minecraft 26.4 keeps menu screens and block entity renderers in client registries.
         MenuScreens.ScreenConstructor<DeepNullMenu, AbstractContainerScreen<DeepNullMenu>> deepNullScreen = ClientModEvents::createDeepNullScreen;
         MenuScreens.ScreenConstructor<dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu, NullWorkbenchScreen> workbenchScreen = NullWorkbenchScreen::new;
         Registry.register(BuiltInClientRegistries.MENU_SCREEN, BuiltInRegistries.MENU.getKey(ModMenus.DEEP_NULL_MENU.get()), deepNullScreen);
         Registry.register(BuiltInClientRegistries.MENU_SCREEN, BuiltInRegistries.MENU.getKey(ModMenus.NULL_WORKBENCH_MENU.get()), workbenchScreen);
+        MenuScreens.ScreenConstructor<dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu, NullControllerScreen> controllerScreen = NullControllerScreen::new;
+        Registry.register(BuiltInClientRegistries.MENU_SCREEN, BuiltInRegistries.MENU.getKey(ModMenus.NULL_CONTROLLER_MENU.get()), controllerScreen);
 
         KeyMappingHelper.registerKeyMapping(NEXT_ITEM);
         KeyMappingHelper.registerKeyMapping(PREVIOUS_ITEM);
@@ -83,6 +100,8 @@ public final class ClientModEvents {
         BlockEntityRendererProvider<dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity, NullWorkbenchRenderer.RenderState> workbenchRenderer = NullWorkbenchRenderer::new;
         Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(ModBlockEntities.DEEP_NULL_DOCK.get()), dockRenderer);
         Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(ModBlockEntities.NULL_WORKBENCH.get()), workbenchRenderer);
+        BlockEntityRendererProvider<dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity, dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer.RenderState> controllerRenderer = dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer::new;
+        Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(ModBlockEntities.NULL_CONTROLLER.get()), controllerRenderer);
     }
 
     private static AbstractContainerScreen<DeepNullMenu> createDeepNullScreen(DeepNullMenu menu, Inventory inventory, Component title) {

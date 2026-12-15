@@ -33,7 +33,7 @@ public final class FluidUtil {
         if (stack.getItem() instanceof BucketItem || stack.is(Items.BUCKET)) {
             return Optional.of(new BucketFluidHandler(stack));
         }
-        return Optional.empty();
+        return TransferItemFluidHandler.of(stack);
     }
 
     public static Optional<IFluidHandler> getFluidHandler(Level level, BlockPos pos, Direction side) {

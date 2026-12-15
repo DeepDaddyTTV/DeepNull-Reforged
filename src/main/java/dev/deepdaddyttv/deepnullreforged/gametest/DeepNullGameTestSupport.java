@@ -78,6 +78,7 @@ final class DeepNullGameTestSupport {
             case ADVANCED_COMPRESSION -> ModItems.ADVANCED_COMPRESSION_UPGRADE.get();
             case STONE_GENERATOR -> ModItems.STONE_GENERATOR_UPGRADE.get();
             case OBSIDIAN_GENERATOR -> ModItems.OBSIDIAN_GENERATOR_UPGRADE.get();
+            case FUZZY -> ModItems.FUZZY_UPGRADE.get();
             case SPONGE -> ModItems.SPONGE_UPGRADE.get();
             case GAS -> ModItems.GAS_UPGRADE.get();
             case STONEWORKS -> ModItems.STONEWORKS_UPGRADE.get();

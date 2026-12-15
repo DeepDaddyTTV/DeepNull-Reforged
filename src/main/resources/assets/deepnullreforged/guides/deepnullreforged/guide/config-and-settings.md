@@ -28,8 +28,9 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `enableUpdateChecker` | Enables the release-check message that links to the mod download page. |
 | `showGuideMeHint` | Shows the GuideME tooltip hint when GuideME is installed. |
 | `animateDockedNulls` | Enables the dock hover and spin render animation. |
-| `showFullDeepNullCounts` | Shows full stored numbers in the DeepNull GUI instead of compact `1.9K` / `2M` style values. |
-| `uiTheme` | Look of the DeepNull screens: `LEGACY`, `VANILLA` or `VANILLA_DARK`. 4.3.0 draws `LEGACY` only and keeps your choice for the themes coming later. New installs start on `VANILLA`; installs updated from an earlier version start on `LEGACY`. |
+| `showFullDeepNullCounts` | Shows full stored numbers on DeepNull slots and the HUD instead of compact `1.1k` / `2M` style values. Holding Shift in a DeepNull screen shows exact numbers either way, and the Info panel always does. |
+| `uiTheme` | Look of the DeepNull screens: `LEGACY`, `VANILLA` or `VANILLA_DARK`. The theme button at the bottom of the side rail switches it in game. New installs start on `VANILLA`; installs updated from an earlier version start on `LEGACY`. |
+| `shortcutRailPosition` | Where the shortcut key rail sits: `top`, `left`, `right` or `gap`. The arrow at the end of the rail moves it, and every screen remembers the choice. |
 
 ## Common Defaults
 
@@ -42,6 +43,7 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `defaultStoneworksAmount` | Sets the initial Stoneworks monitor value for new DeepNulls. |
 | `enableCraftingTweaksReturnIntegration` | When Crafting Tweaks clears a grid that JEI filled from a DeepNull, the ingredients go back into the DeepNull. |
 | `enableJeiCraftingTransfer` | Lets JEI's transfer button pull ingredients out of carried DeepNulls into crafting grids. Set to `false` to leave crafting grids to JEI's own transfer. Takes effect the next time you join a world. |
+| `replaceBlocksWithLegacy` | (From 4.4.0, `blocks` section.) Brings back the original Dock and Null Workbench: their old models, click shapes, placement and crafting recipes. Defaults to `false`. Set the same value on the server and every client, then restart. |
 
 ## Server Feature Toggles
 
@@ -62,7 +64,12 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `voidFullFluidsOnSponge` | If enabled, the Sponge Upgrade will still absorb and void matching fluids when the matching tank is already full. |
 | `enableChemicalStorage` | Enables or disables Mekanism chemical storage and transfer support. |
 | `dockGeneratorBufferSize` | Sets the hidden dock output buffer size used by generator DampNulls. |
-| `networkedStorageCompatibility` | Networked storage compatibility. On by default: AE2, Refined Storage, hoppers and other automation see each docked slot as its stored amount minus what the slot's extraction setting keeps, so 64 Cobblestone on Keep 1 shows as 63 and kept items are never listed. Turn it off to show the full stored amount. Automation still only takes what the extraction setting allows. |
+| `networkedStorageCompatibility` | Networked storage compatibility. On by default: Refined Storage, hoppers and other automation see each docked slot as its stored amount minus what the slot's extraction setting keeps, so 64 Cobblestone on Keep 1 shows as 63 and kept items are never listed. Turn it off to show the full stored amount. Automation still only takes what the extraction setting allows. |
+| `allowDampNullInRecipes` | On by default: a DampNull whose selected tank holds at least 1000 mB of a fluid with a bucket counts as that filled bucket in shaped and shapeless crafting recipes, and comes back with 1000 mB drained. Turn it off if it conflicts with another mod's recipes. |
+| `controller.baseRange` | (4.4.0) How far a Null Controller reaches with no Range Upgrade, in blocks out from the controller. Default 8. |
+| `controller.rangeByTier` | (4.4.0) Reach with each Range Upgrade, Redstone to Emerald. Default 16, 24, 32, 48, 64, 128. |
+| `controller.maxRange` | (4.4.0) Upper limit on any controller's reach. Default 128. |
+| `controller.memberCap` | (4.4.0) How many docks one controller can link. Default 64. |
 
 ## Tier Value Arrays
 
