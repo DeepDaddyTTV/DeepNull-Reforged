@@ -4,4 +4,4 @@ Upgrade Cores are the shared crafting component used by most DeepNull and DampNu
 
 ## Crafting
 
-See JEI or GuideME for the current recipe.
+Recipe viewers such as JEI show this recipe in game too.

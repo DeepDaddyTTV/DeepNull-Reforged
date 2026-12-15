@@ -110,7 +110,7 @@
   function apply() {
     document.querySelectorAll(".edswitch").forEach(sw => {
       sw.querySelectorAll("[data-loader]").forEach(b => b.setAttribute("aria-pressed", b.dataset.loader === state.loader));
-      const sel = sw.querySelector("select");
+      const sel = sw.querySelector("select.mcver");
       sel.innerHTML = editions.filter(([l]) => l === state.loader).map(([, v]) => `<option value="${v}">Minecraft ${v}</option>`).join("");
       sel.value = state.mc;
       sw.querySelector(".all input").checked = state.all;
@@ -134,8 +134,45 @@
     apply();
   });
   document.addEventListener("change", e => {
-    if (e.target.matches(".edswitch select")) { state.mc = e.target.value; apply(); }
+    if (e.target.matches(".edswitch select.mcver")) { state.mc = e.target.value; apply(); }
     if (e.target.matches(".edswitch .all input")) { state.all = e.target.checked; apply(); }
   });
   apply();
+})();
+
+// Crafting grids: tier tabs, and tag slots that cycle through their options like a recipe viewer.
+(() => {
+  document.querySelectorAll(".craft-tiers").forEach(box => {
+    const tabs = box.querySelectorAll("[data-tier-tab]");
+    tabs.forEach(t => t.addEventListener("click", () => {
+      tabs.forEach(o => o.setAttribute("aria-selected", o === t));
+      box.querySelectorAll("[data-tier-pane]").forEach(p => { p.hidden = p.dataset.tierPane !== t.dataset.tierTab; });
+    }));
+  });
+  const cyc = document.querySelectorAll(".slot[data-cycle]");
+  if (!cyc.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let i = 0;
+  setInterval(() => {
+    i++;
+    cyc.forEach(s => {
+      const imgs = s.querySelectorAll("img");
+      imgs.forEach((im, k) => { im.hidden = k !== i % imgs.length; });
+    });
+  }, 1200);
+})();
+
+// Mod-version picker: opens the same page in the chosen mod version's wiki, or its home if the page isn't there.
+(() => {
+  const vers = JSON.parse(document.body.dataset.modvers || "[]");
+  if (vers.length < 2) return;
+  const root = document.querySelector("script[data-root]").dataset.root || "";
+  document.addEventListener("change", e => {
+    const sel = e.target.closest(".edswitch select.modver");
+    if (!sel) return;
+    const me = vers[sel.querySelector("option[selected]").value];
+    const to = vers[sel.value];
+    const slug = document.body.dataset.slug;
+    const siteRoot = root + "../".repeat((me.d.match(/\//g) || []).length);
+    location.href = siteRoot + to.d + (slug && to.s.includes(slug) ? slug + "/" : "") + location.hash;
+  });
 })();

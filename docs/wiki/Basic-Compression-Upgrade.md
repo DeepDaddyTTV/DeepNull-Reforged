@@ -9,4 +9,4 @@ Adds automatic `2x2` crafting compression support to DeepNulls.
 
 ## Crafting
 
-See JEI or GuideME for the current recipe.
+Recipe viewers such as JEI show this recipe in game too.

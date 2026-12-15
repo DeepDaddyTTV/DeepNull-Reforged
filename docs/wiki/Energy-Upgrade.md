@@ -24,4 +24,4 @@ In a Docking Station with Auto-Export on, the DeepNull pushes its energy into to
 
 ## Crafting
 
-See JEI or GuideME for the current recipe.
+Recipe viewers such as JEI show this recipe in game too.

@@ -14,4 +14,4 @@ Auto-Feeding consumes stored food from a DeepNull when the player needs to eat.
 
 ## Crafting
 
-See JEI or GuideME for the current recipe.
+Recipe viewers such as JEI show this recipe in game too.

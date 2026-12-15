@@ -1,24 +1,40 @@
 """Builds the DeepNull Reforged documentation site from docs/wiki.
 
 Usage: python docs/site/build.py [output-dir]   (default: _site)
-Needs: markdown, pillow
+Needs: markdown, pillow, git. Downloads the Minecraft client jar once for vanilla item textures (cached in ~/.cache/deepnull-site, or DN_MC_CACHE).
+
+The site root is this checkout's mod version. Each entry in versions.json with a git ref is fetched and built
+into its own folder with the same generator, and every page gets a mod-version picker.
 """
 import html
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import markdown
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[2]
-WIKI = ROOT / "docs" / "wiki"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from recipes import Grids  # noqa: E402
+
 SITE = Path(__file__).resolve().parent
-TEX = ROOT / "src/main/resources/assets/deepnullreforged/textures"
-OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "_site"
+CHECKOUT = SITE.parents[1]
+SITE_OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else CHECKOUT / "_site"
+# The tree being built (this checkout, or another mod version's files) and where its pages go.
+ROOT = WIKI = TEX = OUT = None
+
+
+def use_tree(root, out):
+    global ROOT, WIKI, TEX, OUT
+    ROOT = Path(root)
+    WIKI = ROOT / "docs" / "wiki"
+    TEX = ROOT / "src/main/resources/assets/deepnullreforged/textures"
+    OUT = Path(out)
 REPO = "https://github.com/DeepDaddyTTV/DeepNull-Reforged"
 BRANCH = "26.1"
 
@@ -57,12 +73,28 @@ def edition_notes(body):
     return EDITION_NOTE.sub(fix, body)
 
 
-def edition_switch():
+def edition_switch(ctx):
     loaders = "".join(f'<button type="button" data-loader="{k}">{v}</button>' for k, v in LOADER_NAMES.items())
-    return (f'<div class="edswitch" role="group" aria-label="Loader and Minecraft version">'
+    mod = ""
+    if len(ctx["versions"]) > 1:
+        opts = "".join(f'<option value="{i}"{" selected" if i == ctx["me"] else ""}>DeepNull {html.escape(v["label"])}</option>'
+                       for i, v in enumerate(ctx["versions"]))
+        mod = f'<select class="modver" aria-label="Mod version">{opts}</select>'
+    return (f'<div class="edswitch" role="group" aria-label="Mod, loader and Minecraft version">{mod}'
             f'<div class="seg" role="group" aria-label="Loader">{loaders}</div>'
-            f'<select aria-label="Minecraft version"></select>'
+            f'<select class="mcver" aria-label="Minecraft version"></select>'
             f'<label class="all"><input type="checkbox"> Show all versions</label></div>')
+
+
+def version_banner(ctx, rel):
+    me = ctx["versions"][ctx["me"]]
+    if not me.get("unreleased"):
+        return ""
+    main = ctx["versions"][0]
+    up = "../" * me["dir"].count("/")
+    return (f'<p class="unreleased"><b>DeepNull {html.escape(me["version"])} isn\'t released yet.</b> '
+            f'These pages describe it as it stands and may change before release. '
+            f'<a href="{rel}{up}">Read the {html.escape(main["version"])} wiki</a></p>')
 
 
 TIERS = ["redstone", "lapis", "iron", "gold", "diamond", "emerald", "creative"]
@@ -85,6 +117,7 @@ ICONS = {
     "Obsidian-Generator": "obsidian_generator_upgrade",
     "Sponge-Upgrade": "sponge_upgrade",
     "Chemical-Upgrade": "gas_upgrade",
+    "Fuzzy-Upgrade": "fuzzy_upgrade",
     "Ender-Upgrade": "ender_upgrade",
     "Items": "deep_null_panel_5",
     "Synchronizer": "synchronizer",
@@ -93,8 +126,9 @@ ICONS = {
     "Ender-Upgrade-Core": "ender_upgrade_core",
     "Controls-JEI-and-Automation": "null:deepnull:redstone",
     "Config-and-Settings": "null:deepnull:creative",
-    "Docking-Station": "null:dampnull:lapis",
-    "Null-Workbench": "null:deepnull:gold",
+    "Docking-Station": "block:deepnull_dock",
+    "Null-Workbench": "block:null_workbench",
+    "Null-Controller": "block:null_controller",
     "Versions-and-Loaders": "null:deepnull:diamond",
 }
 
@@ -111,8 +145,14 @@ def props():
     return values
 
 
-def icon_file(spec):
-    """Writes the icon PNG (16x16, scaled later with pixelated rendering) and returns its site path."""
+def block_dirs(modver):
+    """Slot renders of 3D blocks: this mod version's own first, then the default set."""
+    base = SITE / "media" / "blocks"
+    return [d for d in (base / modver, base) if d.is_dir()]
+
+
+def icon_file(spec, modver=""):
+    """Writes the icon PNG (16x16, scaled later with pixelated rendering) and returns its site path, or None."""
     dest = OUT / "icons"
     dest.mkdir(parents=True, exist_ok=True)
     if spec.startswith("null:"):
@@ -121,10 +161,90 @@ def icon_file(spec):
         frame = Image.open(TEX / f"item/{kind}/frame.png").convert("RGBA")
         glass = Image.open(TEX / f"item/{kind}/glass_{tier}.png").convert("RGBA")
         Image.alpha_composite(frame, glass).save(dest / name)
+    elif spec.startswith("block:"):
+        # In-game slot render of a 3D block model (docs/site/tools/render_blocks.mjs).
+        name = spec[6:] + ".png"
+        src = next((d / name for d in block_dirs(modver) if (d / name).exists()), None)
+        if src is None:
+            return None
+        Image.open(src).convert("RGBA").resize((48, 48), Image.LANCZOS).save(dest / name)
     else:
         name = spec + ".png"
+        if not (TEX / f"item/{spec}.png").exists():
+            return None
         shutil.copy(TEX / f"item/{spec}.png", dest / name)
     return "icons/" + name
+
+
+# Pages that show a 3D view of the item's own model: (model file, label, glass tiers or None).
+MODELS = {
+    "DeepNulls": ("deepnull", "DeepNull"),
+    "DampNulls": ("dampnull", "DampNull"),
+    "Docking-Station": ("deepnull_dock", "Docking Station"),
+    "Null-Workbench": ("null_workbench", "Null Workbench"),
+    "Null-Controller": ("null_controller", "Null Controller"),
+}
+# Block models for the 3D views: (name, model file). Glass and panes draw see-through.
+BLOCK_MODELS = [("deepnull_dock", "block/deepnull_dock.json"), ("null_workbench", "item/null_workbench_full.json"),
+                ("null_controller", "block/null_controller.json")]
+
+
+def stage_models(vanilla):
+    """Writes model/<name>.json for viewer.js: the model's elements plus texture URLs (vanilla ones from the game jar)."""
+    models = ROOT / "src/main/resources/assets/deepnullreforged/models"
+    dest = OUT / "model" / "tex"
+    dest.mkdir(parents=True, exist_ok=True)
+
+    def tex(ref):
+        ns, _, p = ref.partition(":")
+        name = f"{ns}-{p.replace('/', '-')}.png"
+        if not (dest / name).exists():
+            if ns == "deepnullreforged":
+                if not (TEX / f"{p}.png").exists():
+                    return None
+                shutil.copy(TEX / f"{p}.png", dest / name)
+            else:
+                img = vanilla.texture(ref)
+                if img is None:
+                    return None
+                img.save(dest / name)
+        return "tex/" + name
+
+    def write(name, model_file, textures, tiers=None, translucent=()):
+        m = json.loads((models / model_file).read_text())
+        if "elements" not in m:
+            return
+        spec = {"elements": m["elements"], "textures": {}, "translucent": list(translucent)}
+        for k, ref in textures.items():
+            url = tex(ref)
+            if url is None:
+                return
+            spec["textures"][k] = url
+        if tiers:
+            spec["tiers"] = tiers
+        (OUT / "model" / f"{name}.json").write_text(json.dumps(spec))
+
+    for kind in ("deepnull", "dampnull"):
+        glass = {t: tex(f"deepnullreforged:item/{kind}/glass_{t}") for t in TIERS}
+        write(kind, "item/deep_null.json", {"0": f"deepnullreforged:item/{kind}/frame", "1": f"deepnullreforged:item/{kind}/glass_redstone"},
+              tiers={"key": "1", "names": TIERS, "urls": [glass[t] for t in TIERS]}, translucent=["1"])
+    for name, model_file in BLOCK_MODELS:
+        if not (models / model_file).exists():
+            continue
+        textures = {k: v for k, v in json.loads((models / model_file).read_text())["textures"].items() if k != "particle"}
+        write(name, model_file, textures, translucent=[k for k, v in textures.items() if "glass" in v or "pane" in v])
+
+
+def model_figure(slug, rel):
+    if slug not in MODELS or not (OUT / "model" / f"{MODELS[slug][0]}.json").exists():
+        return ""
+    name, label = MODELS[slug]
+    tiered = name in ("deepnull", "dampnull")
+    hint = "Drag to turn it. Tap to change tier." if tiered else "Drag to turn it."
+    cap = f'<span class="m3-tier">Redstone</span> {label}' if tiered else label
+    return (f'<figure class="model3d" data-spec="{rel}model/{name}.json" tabindex="0" role="img" '
+            f'aria-label="3D view of the {label}. {hint}"><figcaption>{cap}</figcaption></figure>'
+            f'<script type="module" src="{rel}viewer.js"></script>')
 
 
 def read_sidebar():
@@ -199,10 +319,11 @@ def hero(rel, version, mc):
 </section>"""
 
 
-def main():
+def build(ctx):
     p = props()
     version = p.get("mod_version", "")
     mc = p.get("minecraft_version", "")
+    me = ctx["versions"][ctx["me"]]
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
@@ -211,6 +332,7 @@ def main():
     shutil.copy(SITE / "style.css", OUT / "style.css")
     shutil.copy(SITE / "site.js", OUT / "site.js")
     shutil.copy(SITE / "spin.js", OUT / "spin.js")
+    shutil.copy(SITE / "viewer.js", OUT / "viewer.js")
     model_dir = OUT / "model"
     model_dir.mkdir()
     shutil.copy(ROOT / "src/main/resources/assets/deepnullreforged/models/item/deep_null.json", model_dir / "deep_null.json")
@@ -232,7 +354,10 @@ def main():
     order = [slug for _, slug, _ in nav]
     titles = {slug: title for title, slug, _ in nav}
     pages = sorted(x.stem for x in WIKI.glob("*.md") if not x.stem.startswith("_"))
-    icons = {slug: icon_file(spec) for slug, spec in ICONS.items()}
+    icons = {slug: icon_file(spec, version) for slug, spec in ICONS.items()}
+    icons = {k: v for k, v in icons.items() if v}
+    grids = Grids(ROOT, OUT, mc, block_dirs(version))
+    stage_models(grids.vanilla)
     index = []
 
     for slug in pages:
@@ -258,11 +383,23 @@ def main():
         body, toc = render_md(src)
         body = rewrite_links(body, rel)
         body = edition_notes(body)
+        crafts = grids.html_for(slug, rel)
+        if crafts:
+            body, n = re.subn(r'(<h2 id="crafting">.*?</h2>)', lambda m: m.group(1) + crafts, body, count=1, flags=re.S)
+            if not n:
+                body += '<h2 id="crafting">Crafting</h2>' + crafts
         body = body.replace("<table>", '<div class="tbl"><table>').replace("</table>", "</table></div>")
         for name, _, colour in TIER_INFO:
             body = body.replace(f"<td>{name}</td>", f'<td data-tier style="--tc:{colour}">{name}</td>')
         body = re.sub(r'<p><img alt="([^"]*)" src="([^"]+)" ?/?></p>',
                       r'<figure class="shot"><img src="\2" alt="\1" loading="lazy"></figure>', body)
+
+        # The 3D view floats beside the first paragraph, after any lead screenshot.
+        fig = model_figure(slug, rel)
+        if fig:
+            i = body.find("<p>")
+            body = body[:i] + fig + body[i:] if i >= 0 else fig + body
+        body = version_banner(ctx, rel) + body
 
         navhtml = []
         for t, s, depth in nav:
@@ -297,10 +434,12 @@ def main():
                      .replace("{{toc}}", f'<nav class="toc" aria-label="On this page"><b>On this page</b><ul>{tochtml}</ul></nav>' if tochtml and not is_home else "")
                      .replace("{{hero}}", hero(rel, version, mc) if is_home else "")
                      .replace("{{hicon}}", head_icon)
-                     .replace("{{edswitch}}", edition_switch())
+                     .replace("{{edswitch}}", edition_switch(ctx))
                      .replace("{{content}}", body)
                      .replace("{{pager}}", pager)
-                     .replace("{{edit}}", f"{REPO}/blob/{BRANCH}/docs/wiki/{slug}.md")
+                     .replace("{{edit}}", f"{REPO}/blob/{(me.get('ref') or BRANCH).split('refs/tags/')[-1].split('refs/heads/')[-1]}/docs/wiki/{slug}.md")
+                     .replace("{{modvers}}", html.escape(json.dumps(ctx["public"], separators=(",", ":"))))
+                     .replace("{{slug}}", "" if is_home else slug)
                      .replace("{{version}}", html.escape(version))
                      .replace("{{mc}}", html.escape(mc))
                      .replace("{{repo}}", REPO))
@@ -311,16 +450,57 @@ def main():
                       "h": [t["name"] for t in h2s], "x": plain(body)[:4000]})
 
     (OUT / "search.json").write_text(json.dumps(index, separators=(",", ":")))
+    print(f"Built {len(index)} pages into {OUT}")
+    if me["dir"]:
+        return
     base = os.environ.get("SITE_BASE", "/DeepNull-Reforged/")
     nf = (template.replace("{{title}}", "Page not found").replace("{{doctitle}}", "Page not found · DeepNull Reforged Wiki")
           .replace("{{editions}}", html.escape(json.dumps(EDITIONS, separators=(",", ":")))).replace("{{rel}}", base).replace("{{bodyclass}}", "page").replace("{{hero}}", "").replace("{{hicon}}", "").replace("{{edswitch}}", "")
           .replace("{{toc}}", "").replace("{{pager}}", "").replace("{{repo}}", REPO)
           .replace("{{version}}", html.escape(version)).replace("{{mc}}", html.escape(mc))
-          .replace("{{edit}}", f"{REPO}/issues")
+          .replace("{{edit}}", f"{REPO}/issues").replace("{{modvers}}", "[]").replace("{{slug}}", "")
           .replace("{{nav}}", "".join(f'<li class="d{d}"><a href="{base}{"" if s == "Home" else s + "/"}"><span>{html.escape(t)}</span></a></li>' for t, s, d in nav))
           .replace("{{content}}", f'<p class="notfound">That page does not exist. It may have moved: try the search above, or go back to the <a href="{base}">wiki home</a>.</p>'))
     (OUT / "404.html").write_text(nf.replace("Edit this page on GitHub", "Report a broken link"))
-    print(f"Built {len(index)} pages into {OUT}")
+
+
+def fetch_tree(ref, dest):
+    """Unpacks the files at a git branch or tag of this repository into dest. Returns False if it can't."""
+    try:
+        subprocess.run(["git", "-C", str(CHECKOUT), "fetch", "--quiet", "--depth=1", "origin", ref], check=True)
+        archive = subprocess.run(["git", "-C", str(CHECKOUT), "archive", "FETCH_HEAD", "docs/wiki", "gradle.properties",
+                                  "deepnull_media_logo_just_text.png", "src/main/resources"], check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-x", "-C", str(dest)], input=archive, check=True)
+        return True
+    except (subprocess.CalledProcessError, OSError) as e:
+        print(f"versions: skipping {ref} ({e})")
+        return False
+
+
+def main():
+    """Builds every mod version in versions.json: the first is this checkout, at the site root."""
+    versions = json.loads((SITE / "versions.json").read_text())
+    tmp = Path(tempfile.mkdtemp(prefix="dn-site-"))
+    ready = []
+    try:
+        for i, v in enumerate(versions):
+            root = CHECKOUT
+            if v.get("ref"):
+                root = tmp / str(i)
+                root.mkdir()
+                if not fetch_tree(v["ref"], root):
+                    continue
+            use_tree(root, SITE_OUT / v.get("dir", ""))
+            version = props().get("mod_version", "")
+            ready.append(dict(v, root=root, version=version, dir=v.get("dir", ""),
+                              label=v.get("label") or version + (" (unreleased)" if v.get("unreleased") else ""),
+                              slugs=sorted(x.stem for x in WIKI.glob("*.md") if not x.stem.startswith("_"))))
+        public = [{"l": v["label"], "d": v["dir"], "s": v["slugs"]} for v in ready]
+        for i, v in enumerate(ready):
+            use_tree(v["root"], SITE_OUT / v["dir"])
+            build({"versions": ready, "me": i, "public": public})
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":
