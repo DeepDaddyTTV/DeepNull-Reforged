@@ -4,6 +4,8 @@ From 4.4.0 (NeoForge 26.1 and 1.21.1).
 
 The Null Controller links Docking Stations around it and works them as one storage. Hoppers, pipes, AE2 and Refined Storage can use the controller instead of each dock, and you can open any linked Null from the controller screen.
 
+![Diagram of a Null Controller linking Docking Stations within its range](images/ui/controller-network.png)
+
 ## Linking Docks
 
 - Placing a controller looks for Docking Stations in its range. Nothing joins on its own: open the controller and press **+** on a dock to link it, or **×** to unlink it. Press **Rescan** after you place more docks
@@ -23,6 +25,22 @@ The Null Controller links Docking Stations around it and works them as one stora
 - Two docks on the same Ender channel count once
 
 ## Controller Screen
+
+
+Shown in the Legacy Reimagined theme, the default from 4.4.0.
+
+![Null Controller screen with numbered parts](images/ui/ui-controller.png)
+
+1. **Dock list.** Every dock in range, with its Null, name, state and distance. Click an active row to open that Null.
+2. **Rename** the docked Null.
+3. **Priority.** - and + change it (Shift by 10). Higher numbers fill first.
+4. **Extract switch.** Off means the controller only fills that Null and never takes from it.
+5. **Unlink** (×). A dock that isn't linked shows **+** to link it.
+6. **Range slot** for a Range Upgrade or the Ender Range Upgrade. The range is shown below.
+7. **Card slot.** A linked Ender Upgrade here shows its channel's items so you can recover them.
+8. **Rescan** after you place more docks.
+9. **Access.** Private, Members or Public. Only the owner can change it.
+10. **Outline.** Keeps the range outline showing.
 
 - Click an active row to open that Null, even when its dock is out of your reach. It stays open while you stand near the controller and the dock stays linked and in range. **Back** returns to the list
 - The pencil on a row renames the docked Null itself, the same as an anvil would. Enter saves, Esc cancels, and an empty name clears it

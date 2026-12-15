@@ -4,6 +4,27 @@
 
 DeepNulls are the item-storage half of DeepNull Reforged. Each slot locks to one item type and can hold far more than a normal stack, while the selected slot can be placed or used directly from the item in your hand.
 
+## The DeepNull Screen
+
+Shown in the Legacy Reimagined theme, the default from 4.4.0. An empty Gold DeepNull:
+
+![Empty DeepNull screen with numbered parts](images/ui/ui-deepnull.png)
+
+1. **Storage slots.** Each slot holds one item type, far past a normal stack. Click to take or put items. Middle-click or Ctrl-click a slot to change how much automation may take out.
+2. **Shortcut rail.** Swap, Merge, Clear, Select and Cycle, each with its key. Hold the key and click slots, or click a chip to arm it. The arrow moves the rail. See [Controls, JEI, and Automation](Controls-JEI-and-Automation).
+3. **Info.** Opens a panel with this screen's controls.
+4. **Transfer Lock.** Cycles Transfer All, Transfer Matching and Transfer Locked.
+5. **Upgrades.** Opens the Upgrades screen.
+6. **Theme.** Switches to the next UI theme. Your choice is saved in the client config.
+7. **Your inventory.**
+8. **The DeepNull you're holding.** It can't be moved while its screen is open.
+
+More tabs join the rail when they apply: Charging (Energy Upgrade), Stoneworks, Fuzzy, and on a docked Null, Dock Sides and Dock Access.
+
+![Info panel open beside the DeepNull screen](images/ui/ui-deepnull-info.png)
+
+The Info panel opens on the left and lists the clicks and keys this screen understands.
+
 ## Core Capabilities
 
 - Large per-slot item storage
