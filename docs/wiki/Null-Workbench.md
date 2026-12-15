@@ -8,6 +8,41 @@ The Null Workbench is the dedicated block for special Null crafting, Synchronize
 - **Sync**: copy or restore a Null configuration through a Synchronizer
 - **Style**: customize frame and glass colors, and (from 4.4.0) add a trim to the frame
 
+Shown in the Legacy Reimagined theme, the default from 4.4.0.
+
+### Craft
+
+![Workbench Craft tab with numbered parts](images/ui/ui-workbench-craft.png)
+
+1. **Tabs.** Craft, Sync and Style.
+2. **Ingredient slots** for Workbench recipes.
+3. **Output.**
+4. **Progress.** Fills while the Workbench crafts. With JEI installed, click it to see the Workbench recipes.
+5. **Your inventory.** Shift-click fills the tab you have open.
+
+### Sync
+
+![Workbench Sync tab with numbered parts](images/ui/ui-workbench-sync.png)
+
+1. **Null slot.** The Null to back up or restore. For an Ender card copy, a linked Ender Upgrade goes here.
+2. **Synchronizer slot.** A Synchronizer, or a blank Ender Upgrade to copy onto (a **Copy Card** button appears).
+3. **Outputs.** The Null and the Synchronizer come back here after 3 seconds.
+4. **Back Up** saves the Null's settings to the Synchronizer.
+5. **Restore** applies the Synchronizer's settings to the Null.
+
+### Style
+
+![Workbench Style tab with numbered parts](images/ui/ui-workbench-style.png)
+
+1. **Null slot.** The Null to restyle.
+2. **Glass slot.** An item that changes the glass, such as a creeper head or a pickaxe.
+3. **Template slot.** Any armor trim smithing template, for a trim on the frame.
+4. **Preview.** Take the Null from here to apply the style.
+5. **Colour picker.** Shade on the left, hue bar on the right.
+6. **Frame** and **Glass** colours. Click a box to pick that colour, or type a hex code.
+7. **Trim** colour, with material presets once a template is in.
+8. **Apply** and **Reset.** Reset hands back the glass item and the template.
+
 ## Notes
 
 - Automation defaults to the crafting side only. Hoppers and pipes reach the Workbench from either half
