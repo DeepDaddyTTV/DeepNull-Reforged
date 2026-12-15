@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "WFW",
+    "WUW",
+    "WWW"
+  ],
+  "key": {
+    "W": "#minecraft:wool",
+    "F": "deepnullreforged:filter",
+    "U": "deepnullreforged:upgrade_core"
+  },
+  "result": {
+    "id": "deepnullreforged:fuzzy_upgrade",
+    "count": 1
+  }
+}

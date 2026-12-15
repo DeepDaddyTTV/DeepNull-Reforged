@@ -3,6 +3,7 @@ package dev.deepdaddyttv.deepnullreforged.registry;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.recipe.DampNullUpgradeRecipe;
 import dev.deepdaddyttv.deepnullreforged.recipe.DeepNullUpgradeRecipe;
+import dev.deepdaddyttv.deepnullreforged.recipe.KeepNullShapedRecipe;
 import dev.deepdaddyttv.deepnullreforged.recipe.SynchronizerClearRecipe;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.registries.Registries;
@@ -32,6 +33,11 @@ public final class ModRecipeSerializers {
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<SynchronizerClearRecipe>> SYNCHRONIZER_CLEAR = RECIPE_SERIALIZERS.register(
             "synchronizer_clear",
             () -> unitSerializer(SynchronizerClearRecipe.INSTANCE)
+    );
+
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<KeepNullShapedRecipe>> KEEP_NULL_SHAPED = RECIPE_SERIALIZERS.register(
+            "keep_null_shaped",
+            () -> new RecipeSerializer<>(KeepNullShapedRecipe.MAP_CODEC, KeepNullShapedRecipe.STREAM_CODEC)
     );
 
     private ModRecipeSerializers() {

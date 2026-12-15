@@ -58,17 +58,45 @@ public class DeepNullDockBlock extends BaseEntityBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
 
     // Shapes below are for a floor dock (FACING UP); the others are turned to match the blockstate model.
-    // Follows deepnull_dock.json: a 1 px base plate and the 10x10 cradle on top of it, 3 px tall in all.
+    // Hugs deepnull_dock.json element for element (the side lights, which sit outside the block, left out).
     public static final VoxelShape EMPTY_SHAPE = Shapes.or(
-            box(0.0D, 0.0D, 0.0D, 16.0D, 1.0D, 16.0D),
-            box(3.0D, 1.0D, 3.0D, 13.0D, 3.0D, 13.0D));
-    // The docked Null is an upright 8 px cube centred 7.7 px up, turning around its vertical axis. Block shapes
-    // can't turn with it, so this cross covers every angle of the spin and leaves the four corners open, so
-    // clicks there reach whatever is behind the dock.
+            Shapes.empty(),
+            box(0.0D, 0.0D, 0.0D, 16.0D, 1.5D, 16.0D), // Base
+            box(0.0D, 1.5D, 0.0D, 16.0D, 2.0D, 1.0D), // Rim-N
+            box(0.0D, 1.5D, 15.0D, 16.0D, 2.0D, 16.0D), // Rim-S
+            box(0.0D, 1.5D, 1.0D, 1.0D, 2.0D, 15.0D), // Rim-W
+            box(15.0D, 1.5D, 1.0D, 16.0D, 2.0D, 15.0D), // Rim-E
+            box(1.0D, 1.5D, 1.0D, 15.0D, 1.75D, 15.0D), // Deck
+            box(0.5D, 1.75D, 0.5D, 2.5D, 5.0D, 2.5D), // Post-NW
+            box(0.25D, 5.0D, 0.25D, 2.75D, 5.5D, 2.75D), // Post-Cap-NW
+            box(13.5D, 1.75D, 0.5D, 15.5D, 5.0D, 2.5D), // Post-NE
+            box(13.25D, 5.0D, 0.25D, 15.75D, 5.5D, 2.75D), // Post-Cap-NE
+            box(0.5D, 1.75D, 13.5D, 2.5D, 5.0D, 15.5D), // Post-SW
+            box(0.25D, 5.0D, 13.25D, 2.75D, 5.5D, 15.75D), // Post-Cap-SW
+            box(13.5D, 1.75D, 13.5D, 15.5D, 5.0D, 15.5D), // Post-SE
+            box(13.25D, 5.0D, 13.25D, 15.75D, 5.5D, 15.75D), // Post-Cap-SE
+            box(3.5D, 1.75D, 3.5D, 12.5D, 2.75D, 12.5D), // Cradle
+            box(3.5D, 2.75D, 3.5D, 12.5D, 3.0D, 4.5D), // Cradle-Ring-N
+            box(3.5D, 2.75D, 11.5D, 12.5D, 3.0D, 12.5D), // Cradle-Ring-S
+            box(3.5D, 2.75D, 4.5D, 4.5D, 3.0D, 11.5D), // Cradle-Ring-W
+            box(11.5D, 2.75D, 4.5D, 12.5D, 3.0D, 11.5D), // Cradle-Ring-E
+            box(4.5D, 2.75D, 4.5D, 11.5D, 2.9D, 11.5D) // Core-Plate
+    ).optimize();
+    // The docked Null is an 8 px cube centred 7.68 px up, turning around its vertical axis. Its outline is the cube
+    // itself (Ryan 12-14), so the empty space round the spinning corners shows and clicks there reach past it.
     public static final VoxelShape FILLED_SHAPE = Shapes.or(
             EMPTY_SHAPE,
-            box(2.0D, 3.0D, 4.0D, 14.0D, 12.0D, 12.0D),
-            box(4.0D, 3.0D, 2.0D, 12.0D, 12.0D, 14.0D));
+            box(4.0D, 3.68D, 4.0D, 12.0D, 11.68D, 12.0D)).optimize();
+    // replaceBlocksWithLegacy: the original dock, a 1 px base plate and the 10x10 cradle, 3 px tall in all.
+    private static final VoxelShape LEGACY_EMPTY_SHAPE = Shapes.or(
+            box(0.0D, 0.0D, 0.0D, 16.0D, 1.0D, 16.0D),
+            box(3.0D, 1.0D, 3.0D, 13.0D, 3.0D, 13.0D));
+    // Like the 4.4.0 dock (Ryan 12-15): the docked Null's outline is its 8 px cube, not the old spin cross.
+    private static final VoxelShape LEGACY_FILLED_SHAPE = Shapes.or(
+            LEGACY_EMPTY_SHAPE,
+            box(4.0D, 3.68D, 4.0D, 12.0D, 11.68D, 12.0D));
+    private static final Map<Direction, VoxelShape> LEGACY_EMPTY_SHAPES = DockFacing.shapes(LEGACY_EMPTY_SHAPE);
+    private static final Map<Direction, VoxelShape> LEGACY_FILLED_SHAPES = DockFacing.shapes(LEGACY_FILLED_SHAPE);
     private static final VoxelShape FULL_SUPPORT_SHAPE = Shapes.block();
     private static final Map<Direction, VoxelShape> EMPTY_SHAPES = DockFacing.shapes(EMPTY_SHAPE);
     private static final Map<Direction, VoxelShape> FILLED_SHAPES = DockFacing.shapes(FILLED_SHAPE);
@@ -117,10 +145,11 @@ public class DeepNullDockBlock extends BaseEntityBlock {
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         BlockEntity blockEntity = level.getBlockEntity(pos);
         Direction facing = state.getValue(FACING);
+        boolean legacy = dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy();
         if (blockEntity instanceof DeepNullDockBlockEntity dock && dock.hasStoredDeepNull()) {
-            return FILLED_SHAPES.get(facing);
+            return (legacy ? LEGACY_FILLED_SHAPES : FILLED_SHAPES).get(facing);
         }
-        return EMPTY_SHAPES.get(facing);
+        return (legacy ? LEGACY_EMPTY_SHAPES : EMPTY_SHAPES).get(facing);
     }
 
     @Override
@@ -165,6 +194,27 @@ public class DeepNullDockBlock extends BaseEntityBlock {
                 player.setItemInHand(hand, ItemStack.EMPTY);
             }
             return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
+        }
+
+        if (stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem) {
+            // Crouch right-click copies this dock's side settings onto the Synchronizer; right-click pastes them.
+            if (player.isShiftKeyDown()) {
+                if (!level.isClientSide()) {
+                    dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem.storeDockSides(stack, dock.packSideModes(), dock.getTransferLimit(), dock.fluidTransferLimit());
+                    tellOverlay(player, Component.translatable("dn.dock_side.copied").withStyle(ChatFormatting.AQUA));
+                }
+                return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
+            }
+            Integer sides = dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem.getDockSides(stack);
+            if (sides != null) {
+                if (!level.isClientSide()) {
+                    dock.applySideModes(sides);
+                    dock.setTransferLimit(dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem.getDockLimit(stack));
+                    dock.setFluidTransferLimit(dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem.getDockFluidLimit(stack));
+                    tellOverlay(player, Component.translatable("dn.dock_side.pasted").withStyle(ChatFormatting.AQUA));
+                }
+                return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
+            }
         }
 
         if (player.isShiftKeyDown() && stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem) {
@@ -219,6 +269,32 @@ public class DeepNullDockBlock extends BaseEntityBlock {
         return InteractionResult.PASS;
     }
 
+    private static void tellOverlay(Player player, Component message) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.sendOverlayMessage(message);
+        }
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        if (level instanceof net.minecraft.server.level.ServerLevel serverLevel && !oldState.is(this)) {
+            dev.deepdaddyttv.deepnullreforged.controller.DockRegistry.add(serverLevel, pos);
+        }
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable net.minecraft.world.entity.LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        // A floor or ceiling dock's Top face points the way its placer was facing.
+        if (placer != null && level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock) {
+            dock.setTopDirection(placer.getDirection());
+            if (placer instanceof net.minecraft.world.entity.player.Player player) {
+                dock.setOwner(player.getUUID());
+            }
+        }
+    }
+
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (!(level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock)) {
@@ -226,15 +302,17 @@ public class DeepNullDockBlock extends BaseEntityBlock {
         }
 
         if (player.isShiftKeyDown()) {
-            if (!level.isClientSide()) {
-                boolean enabled = dock.toggleAutoExport();
-                Component message = Component.translatable(
-                        enabled ? "message.deepnullreforged.auto_export_on" : "message.deepnullreforged.auto_export_off"
-                );
-                if (player instanceof ServerPlayer serverPlayer) {
-                    serverPlayer.sendOverlayMessage(message);
-                } else {
-                    player.sendSystemMessage(message);
+            // Crouch with an empty hand takes the docked Null back, as it does with an item in hand. What each side
+            // pushes or lets through is set in the Dock Sides panel.
+            if (!dock.hasStoredDeepNull()) {
+                return InteractionResult.PASS;
+            }
+            if (level.isClientSide()) {
+                dock.setStoredDeepNullClient(ItemStack.EMPTY);
+            } else {
+                ItemStack stored = dock.removeStoredDeepNull();
+                if (!player.addItem(stored)) {
+                    player.drop(stored, false, net.minecraft.util.Prediction.SERVER_ONLY);
                 }
             }
             return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
