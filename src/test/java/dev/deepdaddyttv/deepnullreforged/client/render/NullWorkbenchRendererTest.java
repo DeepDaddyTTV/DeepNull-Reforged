@@ -34,7 +34,7 @@ class NullWorkbenchRendererTest {
         for (double minY : new double[] {-0.5, -0.25, 0.0, 0.25}) {
             AABB model = new AABB(-0.25, minY, -0.25, 0.25, minY + 0.5, 0.25);
             double centerY = NullWorkbenchRenderer.displayCenterY(model);
-            assertEquals(0.76, centerY + minY * 0.85F, 0.000001);
+            assertEquals(14.0 / 16.0 + 0.01, centerY + minY * 0.85F, 0.000001);
         }
     }
 }

@@ -181,6 +181,41 @@ public final class DeepNullPayloads {
                         handleMenuCustomExtraction(payload, player);
                     }
                 }));
+        registrar.playToServer(MenuFuzzyPayload.TYPE, MenuFuzzyPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof DeepNullMenu menu
+                            && menu.setFuzzySettings(payload.slot(), payload.ignoreComponents(), payload.tag())) {
+                        menu.broadcastChanges();
+                    }
+                }));
+        registrar.playToServer(MenuDockSidePayload.TYPE, MenuDockSidePayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof DeepNullMenu menu
+                            && menu.getDockPos() != null && menu.stillValid(player)
+                            && menu.getDock(player) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
+                        dock.cycleSideMode(dev.deepdaddyttv.deepnullreforged.block.DockFace.byId(payload.face()), payload.forward());
+                    }
+                }));
+        registrar.playToServer(MenuDockAccessPayload.TYPE, MenuDockAccessPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof DeepNullMenu menu
+                            && menu.getDockPos() != null && menu.stillValid(player)
+                            && menu.getDock(player) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
+                        applyDockAccess(dock, player, payload.action(), payload.value());
+                    }
+                }));
+        registrar.playToServer(MenuDockLimitPayload.TYPE, MenuDockLimitPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof DeepNullMenu menu
+                            && menu.getDockPos() != null && menu.stillValid(player)
+                            && menu.getDock(player) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
+                        if (dock.hasFluidNull()) {
+                            dock.setFluidTransferLimit(payload.limit());
+                        } else {
+                            dock.setTransferLimit(payload.limit());
+                        }
+                    }
+                }));
         registrar.playToServer(MenuStoneworksTogglePayload.TYPE, MenuStoneworksTogglePayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player) {
@@ -265,9 +300,9 @@ public final class DeepNullPayloads {
             return;
         }
 
-        if (menu.getDockPos() != null && player.level().getBlockEntity(menu.getDockPos()) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
+        if (menu.getDockPos() != null && menu.getDock(player) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
             syncDockContentMode(dock, viewMode);
-            DeepNullMenuOpener.openDock(player, dock, viewMode);
+            DeepNullMenuOpener.openDock(player, dock, viewMode, menu.getControllerPos());
         }
     }
 
@@ -1143,6 +1178,102 @@ public final class DeepNullPayloads {
                         MenuCustomExtractionPayload::applyAll,
                         MenuCustomExtractionPayload::new
                 );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record MenuFuzzyPayload(int slot, boolean ignoreComponents, String tag) implements CustomPacketPayload {
+        /** Longest tag id the packet carries; the Fuzzy tag box stops there too. */
+        public static final int MAX_TAG = 256;
+        public static final Type<MenuFuzzyPayload> TYPE = payloadType("menu_fuzzy");
+        public static final StreamCodec<RegistryFriendlyByteBuf, MenuFuzzyPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, MenuFuzzyPayload::slot,
+                ByteBufCodecs.BOOL, MenuFuzzyPayload::ignoreComponents,
+                ByteBufCodecs.stringUtf8(MAX_TAG), MenuFuzzyPayload::tag,
+                MenuFuzzyPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Steps one face of the open dock's side settings forward (left-click) or back (right-click). */
+    public record MenuDockSidePayload(int face, boolean forward) implements CustomPacketPayload {
+        public static final Type<MenuDockSidePayload> TYPE = payloadType("menu_dock_side");
+        public static final StreamCodec<RegistryFriendlyByteBuf, MenuDockSidePayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, MenuDockSidePayload::face,
+                ByteBufCodecs.BOOL, MenuDockSidePayload::forward,
+                MenuDockSidePayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * Applies a Dock Access change from the docked Null's screen. Only the dock's owner may change it; a dock with no
+     * owner (placed before 4.4.0) can be changed by anyone, and setting its access makes them the owner.
+     */
+    public static boolean applyDockAccess(dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock,
+                                          net.minecraft.world.entity.player.Player player, int action, int value) {
+        java.util.UUID owner = dock.getOwner();
+        if (owner != null && !owner.equals(player.getUUID())) {
+            return false;
+        }
+        if (action == MenuDockAccessPayload.SET_ACCESS) {
+            dev.deepdaddyttv.deepnullreforged.block.DockAccess[] options = dev.deepdaddyttv.deepnullreforged.block.DockAccess.values();
+            if (value < 0 || value >= options.length) {
+                return false;
+            }
+            if (owner == null) {
+                dock.setOwner(player.getUUID());
+            }
+            dock.setAccess(options[value]);
+            return true;
+        }
+        if (action == MenuDockAccessPayload.UNLINK) {
+            net.minecraft.core.GlobalPos link = dock.getControllerLink();
+            if (link == null || dock.getLevel() == null || dock.getLevel().getServer() == null) {
+                return false;
+            }
+            net.minecraft.server.level.ServerLevel controllerLevel = dock.getLevel().getServer().getLevel(link.dimension());
+            net.minecraft.core.GlobalPos self = net.minecraft.core.GlobalPos.of(dock.getLevel().dimension(), dock.getBlockPos());
+            if (controllerLevel != null && controllerLevel.isLoaded(link.pos())
+                    && controllerLevel.getBlockEntity(link.pos()) instanceof dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity controller) {
+                controller.unlink(self);
+            }
+            dock.setControllerLink(null);
+            return true;
+        }
+        return false;
+    }
+
+    /** Changes the open dock's access (which Controllers may list it) or unlinks it from its Controller. */
+    public record MenuDockAccessPayload(int action, int value) implements CustomPacketPayload {
+        public static final int SET_ACCESS = 0;
+        public static final int UNLINK = 1;
+        public static final Type<MenuDockAccessPayload> TYPE = payloadType("menu_dock_access");
+        public static final StreamCodec<RegistryFriendlyByteBuf, MenuDockAccessPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, MenuDockAccessPayload::action,
+                ByteBufCodecs.VAR_INT, MenuDockAccessPayload::value,
+                MenuDockAccessPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Sets the open dock's Transfer Rate: items for a docked DeepNull, millibuckets for a docked DampNull. */
+    public record MenuDockLimitPayload(int limit) implements CustomPacketPayload {
+        public static final Type<MenuDockLimitPayload> TYPE = payloadType("menu_dock_limit");
+        public static final StreamCodec<RegistryFriendlyByteBuf, MenuDockLimitPayload> STREAM_CODEC =
+                StreamCodec.composite(ByteBufCodecs.VAR_INT, MenuDockLimitPayload::limit, MenuDockLimitPayload::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

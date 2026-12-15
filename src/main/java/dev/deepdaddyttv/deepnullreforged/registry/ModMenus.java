@@ -23,6 +23,11 @@ public final class ModMenus {
             () -> new ExtendedMenuType<>(NullWorkbenchMenu::new, BlockPos.STREAM_CODEC)
     );
 
+    public static final DeferredHolder<MenuType<?>, MenuType<dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu>> NULL_CONTROLLER_MENU = MENUS.register(
+            "null_controller",
+            () -> new ExtendedMenuType<>((containerId, inventory, pos) -> new dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu(containerId, inventory, pos), BlockPos.STREAM_CODEC)
+    );
+
     private ModMenus() {
     }
 
