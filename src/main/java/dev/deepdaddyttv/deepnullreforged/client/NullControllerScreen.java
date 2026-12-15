@@ -520,7 +520,7 @@ public class NullControllerScreen extends dev.deepdaddyttv.deepnullreforged.clie
             renameBox.keyPressed(event.key(), event.scancode(), event.modifiers());
             return true;
         }
-        return super.keyPressed(event.key(), event.scancode(), event.modifiers());
+        return super.keyPressed(event);
     }
 
     @Override
