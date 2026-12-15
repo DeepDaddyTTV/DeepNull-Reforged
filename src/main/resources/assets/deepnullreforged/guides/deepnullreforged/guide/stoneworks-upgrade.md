@@ -30,6 +30,15 @@ Stoneworks keeps processed stone materials stocked by converting stored cobblest
 - Clay, using 250 mB of water per block from a carried DampNull or, for a docked DeepNull, from a DampNull in a touching Docking Station (corners included). Without that water, Stoneworks makes no clay.
 - Glass, when Auto-Smelting is also installed
 
+## Stoneworks Panel
+
+Click the Stoneworks tab on the Null's side rail. Shown in the Legacy Reimagined theme, the default from 4.4.0.
+
+![Stoneworks panel with numbered parts](images/ui/ui-stoneworks.png)
+
+1. **Stoneworks Amount.** How many of each monitored output to keep in stock. Type a number or use - and +.
+2. **Monitored Outputs.** Click a block to turn it on or off. Stoneworks only makes the ones that are on.
+
 ## Notes
 
 - Uses the `Stoneworks Amount` monitor value
