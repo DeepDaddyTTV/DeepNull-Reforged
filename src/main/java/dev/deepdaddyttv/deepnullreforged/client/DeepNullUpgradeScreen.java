@@ -265,7 +265,13 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         autoSmeltButton.setVisible(hasAutoSmelt);
         autoSmeltButton.active = hasAutoSmelt;
 
-        if (hasFilter && hasAutoSmelt) {
+        // Sharing the header row, each button is half as wide: "Configure Auto-Smelt" no longer fits, so both
+        // show a short label and keep the full one as a tooltip.
+        boolean shared = hasFilter && hasAutoSmelt;
+        setConfigLabel(filterButton, "dn.configure_filter.desc", "dn.configure_filter.short", shared);
+        setConfigLabel(autoSmeltButton, "dn.configure_auto_smelt.desc", "dn.configure_auto_smelt.short", shared);
+
+        if (shared) {
             int half = (headerButtonWidth() - 4) / 2;
             filterButton.setPosition(leftPos + 55, topPos - 20);
             filterButton.setWidth(half);
@@ -283,6 +289,16 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
             autoSmeltButton.setPosition(leftPos + 55, topPos - 20);
             autoSmeltButton.setWidth(headerButtonWidth());
         }
+    }
+
+    private static void setConfigLabel(net.minecraft.client.gui.components.Button button, String fullKey, String shortKey, boolean shared) {
+        Component full = Component.translatable(fullKey);
+        Component label = shared ? Component.translatable(shortKey) : full;
+        if (label.equals(button.getMessage())) {
+            return;
+        }
+        button.setMessage(label);
+        button.setTooltip(shared ? net.minecraft.client.gui.components.Tooltip.create(full) : null);
     }
 
     private static final int UPGRADE_HINT_WIDTH = 200;
