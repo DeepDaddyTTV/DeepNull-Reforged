@@ -30,6 +30,7 @@ The last two follow the Upgrades screen's rules. An upgrade the Null can't take,
 - [Basic Compression Upgrade](basic-compression-upgrade.md)
 - [Advanced Compression Upgrade](advanced-compression-upgrade.md)
 - [Stoneworks Upgrade](stoneworks-upgrade.md)
+- [Fuzzy Upgrade](fuzzy-upgrade.md)
 - [Ender Upgrade](ender-upgrade.md)
 
 ## DampNull Upgrades
@@ -37,7 +38,7 @@ The last two follow the Upgrades screen's rules. An upgrade the Null can't take,
 - [Stone Generator](stone-generator.md)
 - [Obsidian Generator](obsidian-generator.md)
 - [Sponge Upgrade](sponge-upgrade.md)
-- Chemical Upgrade
+- [Chemical Upgrade](chemical-upgrade.md)
 - [Ender Upgrade](ender-upgrade.md)
 
 ## Shared Notes
