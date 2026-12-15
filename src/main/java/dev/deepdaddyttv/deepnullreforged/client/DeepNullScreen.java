@@ -853,7 +853,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return "inf";
         }
         // Holding Shift shows exact counts on the slots too.
-        return DeepNullConfig.showFullDeepNullCounts() || Screen.hasShiftDown()
+        return DeepNullConfig.showFullDeepNullCounts() || net.minecraft.client.gui.screens.Screen.hasShiftDown()
                 ? DeepNullCountFormatter.formatExact(stack.getCount())
                 : DeepNullCountFormatter.formatCompact(stack.getCount());
     }
