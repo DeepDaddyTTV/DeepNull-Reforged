@@ -232,3 +232,6 @@ td[data-tier]::before { content: ""; display: inline-block; width: 10px; height:
 .unreleased { margin: 0 0 18px; padding: 10px 14px; border: 1px solid #6b5a1c; background: #2a2108; color: var(--ink); border-radius: 10px; font-size: 14px; }
 .unreleased b { color: var(--gold); }
 .unreleased a { color: var(--gold); }
+
+/* Annotated UI screenshots stay near their in-game size; diagrams use the full width */
+.doc figure.shot img[src*="images/ui/ui-"] { width: auto; max-width: min(100%, 520px); margin: 0 auto; display: block; }
