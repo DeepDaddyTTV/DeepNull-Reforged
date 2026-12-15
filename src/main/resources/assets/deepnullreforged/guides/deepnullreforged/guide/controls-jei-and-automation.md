@@ -151,8 +151,6 @@ When transfer is unlocked:
 - If you're aiming at a normal block instead of a transfer target, normal placement still works.
 - If you're not aiming at a reachable block, `Shift + Right Click` opens the GUI.
 
-Applied Energistics 2 has no Fabric release for this Minecraft version, so only Refined Storage blocks and normal inventories are transfer targets.
-
 ## Recipe Viewers
 
 The crafting transfer button can fill a crafting grid from:
@@ -164,11 +162,7 @@ It works with the player `2x2` grid, crafting tables, and modded crafting menus 
 
 If this causes trouble with a modded crafting table, set `enableJeiCraftingTransfer` to `false` in the common config.
 
-Crafting transfer works through JEI, EMI or REI.
-
-## Worn Nulls (Trinkets)
-
-On Fabric 1.18.2 to 1.21.1 with Trinkets installed, DeepNulls and DampNulls fit the belt and back trinket slots. A worn Null picks up items with auto-pickup, runs its generators and charging, shows on the HUD, answers the toggle and cycle hotkeys when you aren't holding a Null, and opens with the open hotkey when there's no Null in your hotbar. Shift-scroll selection, pick-block and placing still need the Null in your hand.
+Crafting transfer works through JEI.
 
 ## Docking Station
 
@@ -179,7 +173,7 @@ The Docking Station exposes the docked Null to pipes, storage buses and other au
 - energy storage
 - chemical storage when the Chemical Upgrade is installed and Mekanism is available
 
-Automation can always put things in and take things out, but only takes what each slot's extraction setting allows. AE2, Refined Storage and other automation see the stored amount minus what is kept. **Auto-Export** is separate: it makes the dock push energy and generator output into touching blocks on its own. It doesn't push stored items yet. It is off by default. Shift-right-click the dock with an empty hand to toggle it. See [Docking Station](docking-station.md).
+Automation can always put things in and take things out, but only takes what each slot's extraction setting allows. AE2, Refined Storage and other automation see the stored amount minus what is kept. **Dock Sides** set what each face of the dock does on its own: Pull draws items, fluid and energy in, Push sends them out, Neutral leaves it to other blocks and Blocked closes the face. Open a docked Null and use the Dock Sides tab. See [Docking Station](docking-station.md).
 
 ## Related Pages
 

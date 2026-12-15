@@ -31,7 +31,7 @@ Adds Forge Energy storage and charging support to DeepNulls.
 
 ## Docked
 
-In a Docking Station with Auto-Export on, the DeepNull pushes its energy into touching blocks that accept it, such as cables, machines and chargers. Each block gets up to the transfer rate per tick. Shift-right-click the dock with an empty hand to turn Auto-Export on.
+In a Docking Station, the DeepNull pushes its energy out of Push and Push/Pull faces into touching blocks that accept it, such as cables, machines and chargers, and draws energy in through Pull faces. Each block gets up to the transfer rate per tick. Set the faces in the Dock Sides panel; see [Docking Station](docking-station.md).
 
 ## Crafting
 

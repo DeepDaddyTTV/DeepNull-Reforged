@@ -39,8 +39,6 @@ DampNulls are the fluid-storage half of the mod. They store fluids by tank, can 
 - Shift-right-click transfer with compatible tanks
 - Optional Mekanism chemical support through the Chemical Upgrade
 
-Mekanism support differs by version: gases only on Forge 1.20.1 and earlier, and none on Fabric. See Chemical Upgrade.
-
 ## Placing And Picking Up Fluids
 
 - Right-click a fluid source to pick it up into a tank that already holds that fluid, or an empty tank. Modded fluids are stored the same way as water. A source the DampNull can't store stays in the world.
@@ -50,7 +48,8 @@ Mekanism support differs by version: gases only on Forge 1.20.1 and earlier, and
 
 - Shift-right-click the air, or right-click a docked DampNull, to open the tank screen.
 - Left-click a tank to select it. The selected tank is the one the DampNull places from.
-- Click a tank while holding a bucket or other filled container to pour it into that tank. You get the empty containers back.
+- Right-click a tank while holding a bucket or other filled container to pour it into that tank. You get the empty container back.
+- Left-click a tank while holding an empty bucket or other fluid container to fill it from that tank. A bucket needs a full 1000 mB; other containers take as much as they hold. With a stack, one container is filled at a time and goes to your inventory.
 - The shortcut rail has Swap, Merge, Clear and Select. Clearing a tank asks you to confirm first. See [Controls, JEI, and Automation](controls-jei-and-automation.md).
 
 ## Tier Breakdown
@@ -84,6 +83,10 @@ DampNulls can be crafted directly, upgraded from the previous DampNull tier, or 
 ### Base Recipe
 
 <RecipeFor id="deepnullreforged:damp_null_0" fallbackText="See JEI for the current DampNull recipe." />
+
+## Using A DampNull As A Bucket
+
+A DampNull can stand in for a filled bucket in crafting recipes. If its selected tank holds at least 1000 mB of a fluid that has a bucket, such as water or lava, put the DampNull in the grid where the recipe wants that bucket. When you take the result, the DampNull comes back with 1000 mB drained instead of an empty bucket. Shift-clicking the result keeps crafting until the tank has less than a full bucket left. Ender-linked DampNulls don't count. Server owners can turn this off with `allowDampNullInRecipes`.
 
 ## Related Pages
 
