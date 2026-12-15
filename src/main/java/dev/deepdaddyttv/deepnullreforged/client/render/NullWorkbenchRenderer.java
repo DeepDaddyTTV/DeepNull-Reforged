@@ -22,7 +22,9 @@ import net.minecraft.world.phys.Vec3;
 
 public final class NullWorkbenchRenderer implements BlockEntityRenderer<NullWorkbenchBlockEntity, NullWorkbenchRenderer.RenderState> {
     private static final float DISPLAY_SCALE = 0.85F;
-    private static final double TABLETOP_Y = 12.0D / 16.0D;
+    // The Null sits on the glass work surface of the main half.
+    private static final double TABLETOP_Y = 14.0D / 16.0D;
+    private static final double LEGACY_TABLETOP_Y = 12.0D / 16.0D;
     private final ItemModelResolver itemModelResolver;
 
     public NullWorkbenchRenderer(BlockEntityRendererProvider.Context context) {
@@ -50,10 +52,16 @@ public final class NullWorkbenchRenderer implements BlockEntityRenderer<NullWork
             return;
         }
         Direction facing = workbench.getBlockState().getValue(NullWorkbenchBlock.FACING);
-        Direction extensionDirection = facing.getCounterClockWise();
         state.rotation = facing.toYRot();
-        state.offsetX = extensionDirection.getStepX();
-        state.offsetZ = extensionDirection.getStepZ();
+        if (dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy()) {
+            // The original table: the Null sits across both halves.
+            Direction extensionDirection = facing.getCounterClockWise();
+            state.offsetX = extensionDirection.getStepX();
+            state.offsetZ = extensionDirection.getStepZ();
+        } else {
+            state.offsetX = 0;
+            state.offsetZ = 0;
+        }
         itemModelResolver.updateForTopItem(
                 state.item,
                 stack,
@@ -90,7 +98,8 @@ public final class NullWorkbenchRenderer implements BlockEntityRenderer<NullWork
     }
 
     static double displayCenterY(AABB modelBounds) {
-        return TABLETOP_Y + 0.01D - modelBounds.minY * DISPLAY_SCALE;
+        double top = dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy() ? LEGACY_TABLETOP_Y : TABLETOP_Y;
+        return top + 0.01D - modelBounds.minY * DISPLAY_SCALE;
     }
 
     public static final class RenderState extends BlockEntityRenderState {

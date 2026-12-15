@@ -1,6 +1,16 @@
 package dev.deepdaddyttv.deepnullreforged.block.entity;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
+import dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock;
+import dev.deepdaddyttv.deepnullreforged.block.DockFace;
+import dev.deepdaddyttv.deepnullreforged.block.DockSideMode;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil;
 import dev.deepdaddyttv.deepnullreforged.capability.DockTransferStorages;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -44,13 +54,40 @@ import java.util.List;
 public class DeepNullDockBlockEntity extends BlockEntity {
     private static final String STORED_DANK_TAG = "StoredDeepNull";
     private static final String GENERATOR_BUFFER_TAG = "GeneratorBuffer";
+    // Read only to migrate docks saved before side modes: Auto-Export on became Push on every side.
     private static final String AUTO_EXPORT_TAG = "AutoExport";
+    private static final String SIDES_TAG = "SideModes";
+    private static final String TOP_TAG = "Top";
+    private static final String LIMIT_TAG = "TransferLimit";
+    private static final String FLUID_LIMIT_TAG = "FluidTransferLimit";
+    public static final int MIN_TRANSFER_LIMIT = 1;
+    public static final int MAX_TRANSFER_LIMIT = 64;
+    public static final int MIN_FLUID_TRANSFER_LIMIT = 1;
+    public static final int MAX_FLUID_TRANSFER_LIMIT = 1000;
+    private static final String CONTROLLER_TAG = "Controller";
+    private static final String CONTROLLER_DIMENSION_TAG = "ControllerDimension";
+    private static final String OWNER_TAG = "Owner";
+    private static final String ACCESS_TAG = "Access";
     private static final int EMPTY_DOCK_SLOT = 0;
     private static final int GENERATOR_BUFFER_SLOT = 0;
 
     private ItemStack storedDeepNull = ItemStack.EMPTY;
     private ItemStack generatorBuffer = ItemStack.EMPTY;
-    private boolean autoExportEnabled;
+    // What each face does, by DockFace ordinal. New docks are Neutral everywhere, as docks always have been.
+    private final DockSideMode[] sideModes = defaultSideModes();
+    // A floor or ceiling dock's Top face: the direction its placer faced. Wall docks use straight up.
+    private Direction topDirection = Direction.NORTH;
+    // Transfer Rate: items a docked DeepNull moves per Push or Pull face each tick (1-64), and millibuckets a
+    // docked DampNull moves (1-1,000). Each is kept, so swapping Null types keeps both settings.
+    private int transferLimit = MAX_TRANSFER_LIMIT;
+    private int fluidTransferLimit = MAX_FLUID_TRANSFER_LIMIT;
+    // The Null Controller this dock is linked to, if any. A dock belongs to one controller at most.
+    private @Nullable BlockPos controllerPos;
+    // The controller's dimension; null means the dock's own.
+    private net.minecraft.resources.@Nullable ResourceKey<Level> controllerDimension;
+    // The player who placed the dock. Docks placed before 4.4.0 have none and stay visible to every Controller.
+    private java.util.@Nullable UUID owner;
+    private dev.deepdaddyttv.deepnullreforged.block.DockAccess access = dev.deepdaddyttv.deepnullreforged.block.DockAccess.OWNER;
     private boolean syncPendingOnCommit;
     private final IItemHandler automationHandler = new DockAutomationHandler(this);
     private final DockTransferStorages transferStorages = new DockTransferStorages(this);
@@ -59,6 +96,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private CustomData cachedData;
     private DeepNullInventory cachedInventory;
     private @Nullable List<BlockApiCache<EnergyStorage, Direction>> energyTargets;
+    private @Nullable List<BlockApiCache<Storage<ItemVariant>, Direction>> itemTargets;
+    /** Push and Pull faces move items and fluid every this many ticks... */
+    public static final int ITEM_PUSH_INTERVAL = 1;
+    /** ...and at most this many items through each face per move (64 a tick). */
+    public static final int ITEM_PUSH_PER_SIDE = 64;
     private @Nullable ItemStack energyCacheStack;
     private @Nullable CustomData energyCacheData;
     private int cachedEnergy;
@@ -134,6 +176,76 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return transferStorages;
     }
 
+    @SuppressWarnings("unchecked")
+    private final net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<ItemVariant>[] sidedItemHandlers = new net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage[6];
+    @SuppressWarnings("unchecked")
+    private final net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<FluidVariant>[] sidedFluidHandlers = new net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage[6];
+    private final EnergyStorage[] sidedEnergyHandlers = new EnergyStorage[6];
+    private @Nullable EnergyStorage unsidedEnergyHandler;
+
+    /** The dock's full item view, with no side rules. For the dock's own pushes and side-less callers. */
+    public net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<ItemVariant> getTransferItemHandler() {
+        return transferStorages.items();
+    }
+
+    public net.fabricmc.fabric.api.transfer.v1.storage.@Nullable SlottedStorage<ItemVariant> getTransferItemHandler(@Nullable Direction side) {
+        if (side == null) {
+            return transferStorages.items();
+        }
+        if (!getSideMode(side).isOpen()) {
+            return null;
+        }
+        var handler = sidedItemHandlers[side.ordinal()];
+        if (handler == null) {
+            handler = new DockTransferStorages.GatedSlottedStorage<>(transferStorages.items(), () -> getSideMode(side).isOpen(), () -> getSideMode(side).isOpen());
+            sidedItemHandlers[side.ordinal()] = handler;
+        }
+        return handler;
+    }
+
+    public net.fabricmc.fabric.api.transfer.v1.storage.@Nullable SlottedStorage<FluidVariant> getTransferFluidHandler(@Nullable Direction side) {
+        var fluids = transferStorages.fluids();
+        if (fluids == null) {
+            return null;
+        }
+        if (side == null) {
+            return fluids;
+        }
+        if (!getSideMode(side).isOpen()) {
+            return null;
+        }
+        var handler = sidedFluidHandlers[side.ordinal()];
+        if (handler == null) {
+            handler = new DockTransferStorages.GatedSlottedStorage<>(fluids, () -> getSideMode(side).isOpen(), () -> getSideMode(side).isOpen());
+            sidedFluidHandlers[side.ordinal()] = handler;
+        }
+        return handler;
+    }
+
+    public @Nullable EnergyStorage getTransferEnergyHandler(@Nullable Direction side) {
+        EnergyStorage energy = transferStorages.energy();
+        if (energy == null) {
+            return null;
+        }
+        if (side == null) {
+            // A side-less lookup (some energy mods) takes no energy in while any side pushes: a battery that sends to
+            // its neighbours would hand every bit straight back, and neither would ever fill.
+            if (unsidedEnergyHandler == null) {
+                unsidedEnergyHandler = new DockTransferStorages.GatedEnergy(energy, () -> true, () -> !isAutoExportEnabled());
+            }
+            return unsidedEnergyHandler;
+        }
+        if (!getSideMode(side).isOpen()) {
+            return null;
+        }
+        EnergyStorage handler = sidedEnergyHandlers[side.ordinal()];
+        if (handler == null) {
+            handler = new DockTransferStorages.GatedEnergy(energy, () -> getSideMode(side).isOpen(), () -> getSideMode(side).allowsEnergyIn());
+            sidedEnergyHandlers[side.ordinal()] = handler;
+        }
+        return handler;
+    }
+
     // CustomData is replaced on every persisted edit, including writes from handheld mirrors.
     // A linked Null can also change remotely without a local component write; never cache it.
     private @Nullable DeepNullInventory automationInventory() {
@@ -155,25 +267,144 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return generatorBuffer;
     }
 
+    /** True when any face pushes or pulls by itself, which is what Auto-Export used to mean. */
     public boolean isAutoExportEnabled() {
-        return autoExportEnabled;
+        for (DockSideMode mode : sideModes) {
+            if (mode.pushes() || mode.pulls()) {
+                return true;
+            }
+        }
+        return false;
     }
 
+    /** Sets every face to Push (on) or Neutral (off), the same as an old dock with Auto-Export on or off. */
     public void setAutoExportEnabled(boolean enabled) {
-        if (autoExportEnabled == enabled) {
+        setAllSideModes(enabled ? DockSideMode.PUSH : DockSideMode.NEUTRAL);
+    }
+
+    public int getTransferLimit() {
+        return transferLimit;
+    }
+
+    public void setTransferLimit(int limit) {
+        int clamped = Math.clamp(limit, MIN_TRANSFER_LIMIT, MAX_TRANSFER_LIMIT);
+        if (clamped != transferLimit) {
+            transferLimit = clamped;
+            setChangedAndSync(false);
+        }
+    }
+
+    /** Millibuckets a docked DampNull moves through each Push or Pull face per tick. */
+    public int fluidTransferLimit() {
+        return fluidTransferLimit;
+    }
+
+    public void setFluidTransferLimit(int limit) {
+        int clamped = Math.clamp(limit, MIN_FLUID_TRANSFER_LIMIT, MAX_FLUID_TRANSFER_LIMIT);
+        if (clamped != fluidTransferLimit) {
+            fluidTransferLimit = clamped;
+            setChangedAndSync(false);
+        }
+    }
+
+    /** True when the docked Null is a DampNull, so the Transfer Rate is in millibuckets. */
+    public boolean hasFluidNull() {
+        return storedDeepNull.getItem() instanceof DampNullItem;
+    }
+
+    public Direction getFacing() {
+        BlockState state = getBlockState();
+        return state.hasProperty(DeepNullDockBlock.FACING) ? state.getValue(DeepNullDockBlock.FACING) : Direction.UP;
+    }
+
+    public Direction getTopDirection() {
+        return topDirection;
+    }
+
+    /** Sets a floor or ceiling dock's Top face (the placer's facing). Ignored for vertical directions. */
+    public void setTopDirection(Direction top) {
+        if (top.getAxis().isHorizontal() && top != topDirection) {
+            topDirection = top;
+            setChangedAndSync(true);
+        }
+    }
+
+    /** The world direction of a face of this dock. */
+    public Direction directionOf(DockFace face) {
+        return face.toDirection(getFacing(), topDirection);
+    }
+
+    public DockFace faceOf(Direction direction) {
+        return DockFace.fromDirection(direction, getFacing(), topDirection);
+    }
+
+    /** The mode of the face pointing in world direction {@code side}. */
+    public DockSideMode getSideMode(Direction side) {
+        return sideModes[faceOf(side).ordinal()];
+    }
+
+    public DockSideMode getSideMode(DockFace face) {
+        return sideModes[face.ordinal()];
+    }
+
+    public void setSideMode(Direction side, DockSideMode mode) {
+        setSideMode(faceOf(side), mode);
+    }
+
+    public void setSideMode(DockFace face, DockSideMode mode) {
+        if (sideModes[face.ordinal()] == mode) {
             return;
         }
-        autoExportEnabled = enabled;
+        sideModes[face.ordinal()] = mode;
         setChangedAndSync(true);
     }
 
-    public boolean toggleAutoExport() {
-        setAutoExportEnabled(!autoExportEnabled);
-        return autoExportEnabled;
+    public void setAllSideModes(DockSideMode mode) {
+        boolean changed = false;
+        for (int i = 0; i < sideModes.length; i++) {
+            changed |= sideModes[i] != mode;
+            sideModes[i] = mode;
+        }
+        if (changed) {
+            setChangedAndSync(true);
+        }
+    }
+
+    public DockSideMode cycleSideMode(DockFace face, boolean forward) {
+        DockSideMode mode = forward ? getSideMode(face).next() : getSideMode(face).previous();
+        setSideMode(face, mode);
+        return mode;
+    }
+
+    /** Every face's mode packed into one int (3 bits per face, by DockFace order), as the Synchronizer stores them. */
+    public int packSideModes() {
+        int packed = 0;
+        for (int i = 0; i < sideModes.length; i++) {
+            packed |= sideModes[i].ordinal() << (i * 3);
+        }
+        return packed;
+    }
+
+    public void applySideModes(int packed) {
+        boolean changed = false;
+        for (int i = 0; i < sideModes.length; i++) {
+            DockSideMode mode = DockSideMode.byId((packed >> (i * 3)) & 7);
+            changed |= sideModes[i] != mode;
+            sideModes[i] = mode;
+        }
+        if (changed) {
+            setChangedAndSync(true);
+        }
+    }
+
+    private static DockSideMode[] defaultSideModes() {
+        DockSideMode[] modes = new DockSideMode[DockFace.values().length];
+        java.util.Arrays.fill(modes, DockSideMode.NEUTRAL);
+        return modes;
     }
 
     public DockState snapshotState() {
-        return new DockState(storedDeepNull.copy(), generatorBuffer.copy(), autoExportEnabled);
+        return new DockState(storedDeepNull.copy(), generatorBuffer.copy());
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -214,7 +445,6 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             this.storedDeepNull = snapshot.copy();
         }
         this.generatorBuffer = state.generatorBuffer().copy();
-        this.autoExportEnabled = state.autoExportEnabled();
         // The stack is restored in place, so the caches keyed on it would still match. Their in-memory contents
         // are from inside the rolled-back transfer; drop them so the next read loads the restored data.
         // Keeping them lost the items a rolled-back hopper or pipe transfer had taken.
@@ -276,8 +506,19 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         ItemStack storedDeepNull = dock.getStoredDeepNull();
         boolean fluidOnly = storedDeepNull.getItem() instanceof DampNullItem;
 
-        if (dock.autoExportEnabled && DeepNullInventory.peekHasAnyUpgrade(storedDeepNull, DeepNullUpgradeType.ENERGY, DeepNullUpgradeType.DEEP_ENERGY)) {
+        boolean automating = dock.isAutoExportEnabled();
+        if (automating && DeepNullInventory.peekHasAnyUpgrade(storedDeepNull, DeepNullUpgradeType.ENERGY, DeepNullUpgradeType.DEEP_ENERGY)) {
+            dock.pullEnergy(level, pos);
             dock.pushEnergy(level, pos);
+        }
+
+        if (automating && level.getGameTime() % ITEM_PUSH_INTERVAL == Math.floorMod(pos.hashCode(), ITEM_PUSH_INTERVAL)) {
+            if (fluidOnly) {
+                dock.moveFluids(level, pos);
+            } else {
+                dock.pullItems(level, pos);
+                dock.pushItems(level, pos);
+            }
         }
 
         if (!fluidOnly) {
@@ -339,7 +580,20 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         if (!generatorBuffer.isEmpty()) {
             output.store(GENERATOR_BUFFER_TAG, ItemStack.OPTIONAL_CODEC, generatorBuffer);
         }
-        output.putBoolean(AUTO_EXPORT_TAG, autoExportEnabled);
+        output.putInt(SIDES_TAG, packSideModes());
+        output.putInt(TOP_TAG, topDirection.get3DDataValue());
+        output.putInt(LIMIT_TAG, transferLimit);
+        output.putInt(FLUID_LIMIT_TAG, fluidTransferLimit);
+        if (controllerPos != null) {
+            output.putLong(CONTROLLER_TAG, controllerPos.asLong());
+            if (controllerDimension != null) {
+                output.putString(CONTROLLER_DIMENSION_TAG, controllerDimension.identifier().toString());
+            }
+        }
+        if (owner != null) {
+            output.putString(OWNER_TAG, owner.toString());
+        }
+        output.putInt(ACCESS_TAG, access.ordinal());
     }
 
     @Override
@@ -349,7 +603,98 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 .orElse(ItemStack.EMPTY);
         generatorBuffer = input.read(GENERATOR_BUFFER_TAG, ItemStack.OPTIONAL_CODEC)
                 .orElse(ItemStack.EMPTY);
-        autoExportEnabled = input.getBooleanOr(AUTO_EXPORT_TAG, false);
+        java.util.Optional<Integer> sides = input.getInt(SIDES_TAG);
+        if (sides.isPresent()) {
+            for (int i = 0; i < sideModes.length; i++) {
+                sideModes[i] = DockSideMode.byId((sides.get() >> (i * 3)) & 7);
+            }
+        } else {
+            // Docks saved before side modes: Auto-Export on pushed out of every side, off left them all Neutral.
+            java.util.Arrays.fill(sideModes, input.getBooleanOr(AUTO_EXPORT_TAG, false) ? DockSideMode.PUSH : DockSideMode.NEUTRAL);
+        }
+        Direction top = Direction.from3DDataValue(input.getIntOr(TOP_TAG, Direction.NORTH.get3DDataValue()));
+        topDirection = top.getAxis().isHorizontal() ? top : Direction.NORTH;
+        transferLimit = Math.clamp(input.getIntOr(LIMIT_TAG, MAX_TRANSFER_LIMIT), MIN_TRANSFER_LIMIT, MAX_TRANSFER_LIMIT);
+        fluidTransferLimit = Math.clamp(input.getIntOr(FLUID_LIMIT_TAG, MAX_FLUID_TRANSFER_LIMIT), MIN_FLUID_TRANSFER_LIMIT, MAX_FLUID_TRANSFER_LIMIT);
+        controllerPos = input.getLong(CONTROLLER_TAG).map(BlockPos::of).orElse(null);
+        controllerDimension = input.getString(CONTROLLER_DIMENSION_TAG)
+                .map(net.minecraft.resources.Identifier::tryParse)
+                .map(id -> net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, id))
+                .orElse(null);
+        owner = input.getString(OWNER_TAG).map(dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels::parseUuidPublic).orElse(null);
+        access = dev.deepdaddyttv.deepnullreforged.block.DockAccess.byId(input.getIntOr(ACCESS_TAG, 0));
+    }
+
+    /** Called when the dock loads on a server (Fabric block entity load event): the Controller's dock index learns of it. */
+    public void onLoad() {
+        if (level instanceof ServerLevel serverLevel) {
+            dev.deepdaddyttv.deepnullreforged.controller.DockRegistry.add(serverLevel, worldPosition);
+        }
+    }
+
+    /** The Null Controller this dock is linked to (its position in {@link #getControllerLink()}'s dimension), or null. */
+    public @Nullable BlockPos getControllerPos() {
+        return controllerPos;
+    }
+
+    /** The linked controller with its dimension, or null when the dock is not linked. */
+    public net.minecraft.core.@Nullable GlobalPos getControllerLink() {
+        if (controllerPos == null) {
+            return null;
+        }
+        var dimension = controllerDimension != null ? controllerDimension : level != null ? level.dimension() : Level.OVERWORLD;
+        return net.minecraft.core.GlobalPos.of(dimension, controllerPos);
+    }
+
+    public boolean isLinkedTo(net.minecraft.core.GlobalPos controller) {
+        return controller.equals(getControllerLink());
+    }
+
+    public void setControllerLink(net.minecraft.core.@Nullable GlobalPos link) {
+        controllerPos = link == null ? null : link.pos().immutable();
+        controllerDimension = link == null || (level != null && link.dimension().equals(level.dimension())) ? null : link.dimension();
+        setChangedAndSync(false);
+    }
+
+    /** Same-dimension link, kept for callers that only know a position. */
+    public void setControllerPos(@Nullable BlockPos pos) {
+        setControllerLink(pos == null ? null : net.minecraft.core.GlobalPos.of(level != null ? level.dimension() : Level.OVERWORLD, pos));
+    }
+
+    public java.util.@Nullable UUID getOwner() {
+        return owner;
+    }
+
+    public void setOwner(java.util.@Nullable UUID owner) {
+        this.owner = owner;
+        setChangedAndSync(false);
+    }
+
+    public dev.deepdaddyttv.deepnullreforged.block.DockAccess getAccess() {
+        return access;
+    }
+
+    public void setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess access) {
+        this.access = access;
+        setChangedAndSync(false);
+    }
+
+    /**
+     * Whether a Null Controller owned by {@code controllerOwner} may list and use this dock. Docks with no owner
+     * (placed before 4.4.0) are open to every Controller.
+     */
+    public boolean allowsController(java.util.@Nullable UUID controllerOwner) {
+        if (owner == null || access == dev.deepdaddyttv.deepnullreforged.block.DockAccess.EVERYONE) {
+            return true;
+        }
+        if (controllerOwner == null) {
+            return false;
+        }
+        if (owner.equals(controllerOwner)) {
+            return true;
+        }
+        return access == dev.deepdaddyttv.deepnullreforged.block.DockAccess.TEAM
+                && dev.deepdaddyttv.deepnullreforged.integration.ftbteams.FtbTeamsCompat.sameTeam(owner, controllerOwner);
     }
 
     @Override
@@ -364,6 +709,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level instanceof ServerLevel serverLevel) {
+            dev.deepdaddyttv.deepnullreforged.controller.DockRegistry.remove(serverLevel, pos);
+        }
         if (level != null) {
             if (!storedDeepNull.isEmpty()) {
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), storedDeepNull.copy());
@@ -506,6 +854,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         }
         List<EnergyStorage> targets = new ArrayList<>(6);
         for (Direction direction : Direction.values()) {
+            if (!getSideMode(direction).pushes()) {
+                continue;
+            }
             BlockApiCache<EnergyStorage, Direction> cache = energyTargets.get(direction.ordinal());
             if (cache.getBlockEntity() instanceof DeepNullDockBlockEntity) {
                 continue;
@@ -519,6 +870,129 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
         }
         return pushEnergyTo(targets);
+    }
+
+    /**
+     * Push faces for items: pushes the docked Null's stored items into the inventories on Push and Push/Pull faces, up to
+     * the Transfer Rate per face. It takes through the dock's own automation view, so each slot's extraction setting
+     * (Keep 1 and the rest) holds, and an Ender-linked Null moves its channel's real stock. Other docks are skipped
+     * so two docks never pass items back and forth.
+     *
+     * @return the items moved
+     */
+    public int pushItems(Level level, BlockPos pos) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return 0;
+        }
+        if (itemTargets == null) {
+            List<BlockApiCache<Storage<ItemVariant>, Direction>> caches = new ArrayList<>(6);
+            for (Direction direction : Direction.values()) {
+                caches.add(BlockApiCache.create(ItemStorage.SIDED, serverLevel, pos.relative(direction)));
+            }
+            itemTargets = caches;
+        }
+        int moved = 0;
+        for (Direction direction : Direction.values()) {
+            if (!getSideMode(direction).pushes()) {
+                continue;
+            }
+            BlockApiCache<Storage<ItemVariant>, Direction> cache = itemTargets.get(direction.ordinal());
+            if (cache.getBlockEntity() instanceof DeepNullDockBlockEntity) {
+                continue;
+            }
+            Storage<ItemVariant> target = cache.find(direction.getOpposite());
+            if (target == null) {
+                continue;
+            }
+            moved += (int) StorageUtil.move(transferStorages.items(), target, resource -> true, transferLimit, null);
+        }
+        return moved;
+    }
+
+    /**
+     * Pull faces for items: pulls items from the inventories on Pull and Push/Pull faces into the docked Null, up to the
+     * Transfer Rate per face. Items go in the way any automation insert does, so filters, Fuzzy and matching slots all
+     * apply. Other docks are skipped.
+     *
+     * @return the items moved
+     */
+    public int pullItems(Level level, BlockPos pos) {
+        int moved = 0;
+        for (Direction direction : Direction.values()) {
+            if (!getSideMode(direction).pulls() || level.getBlockEntity(pos.relative(direction)) instanceof DeepNullDockBlockEntity) {
+                continue;
+            }
+            Storage<ItemVariant> source = ItemStorage.SIDED.find(level, pos.relative(direction), direction.getOpposite());
+            if (source == null) {
+                continue;
+            }
+            moved += (int) StorageUtil.move(source, transferStorages.items(), resource -> true, transferLimit, null);
+        }
+        return moved;
+    }
+
+    /** Fluid a docked DampNull moves through each Push or Pull face per move (1,000 mB a tick). */
+    public static final int FLUID_PER_SIDE = 1000;
+
+    /**
+     * Pull and Push faces for a docked DampNull: pulls fluid from tanks on Pull faces and pushes it into tanks on Push
+     * faces, up to the Transfer Rate (mB) per face. Other docks are skipped.
+     *
+     * @return the millibuckets moved
+     */
+    public int moveFluids(Level level, BlockPos pos) {
+        Storage<FluidVariant> own = transferStorages.fluids();
+        if (own == null) {
+            return 0;
+        }
+        long perFace = (long) fluidTransferLimit() * (FluidConstants.BUCKET / 1000);
+        long moved = 0;
+        for (Direction direction : Direction.values()) {
+            DockSideMode mode = getSideMode(direction);
+            if ((!mode.pulls() && !mode.pushes()) || level.getBlockEntity(pos.relative(direction)) instanceof DeepNullDockBlockEntity) {
+                continue;
+            }
+            Storage<FluidVariant> other = FluidStorage.SIDED.find(level, pos.relative(direction), direction.getOpposite());
+            if (other == null) {
+                continue;
+            }
+            if (mode.pulls()) {
+                moved += StorageUtil.move(other, own, resource -> true, perFace, null);
+            }
+            if (mode.pushes()) {
+                moved += StorageUtil.move(own, other, resource -> true, perFace, null);
+            }
+        }
+        return (int) (moved / (FluidConstants.BUCKET / 1000));
+    }
+
+    /**
+     * Pull faces for energy: draws energy from the blocks on Pull faces into the docked Null, up to its transfer rate
+     * per face. Push/Pull faces only push energy, so a battery is never filled and drained by the same face.
+     *
+     * @return the energy received
+     */
+    public int pullEnergy(Level level, BlockPos pos) {
+        refreshEnergyCache();
+        EnergyStorage own = transferStorages.energy();
+        if (cachedEnergyRate <= 0 || own == null) {
+            return 0;
+        }
+        long received = 0;
+        for (Direction direction : Direction.values()) {
+            if (!getSideMode(direction).pullsEnergy() || level.getBlockEntity(pos.relative(direction)) instanceof DeepNullDockBlockEntity) {
+                continue;
+            }
+            EnergyStorage source = EnergyStorage.SIDED.find(level, pos.relative(direction), direction.getOpposite());
+            if (source == null) {
+                source = EnergyStorage.SIDED.find(level, pos.relative(direction), null);
+            }
+            if (source == null) {
+                continue;
+            }
+            received += team.reborn.energy.api.EnergyStorageUtil.move(source, own, cachedEnergyRate, null);
+        }
+        return (int) received;
     }
 
     /**
@@ -571,12 +1045,15 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     private void pushGeneratorBuffer(Level level, BlockPos pos) {
-        if (!autoExportEnabled || !exposesGeneratorBuffer() || generatorBuffer.isEmpty()) {
+        if (!isAutoExportEnabled() || !exposesGeneratorBuffer() || generatorBuffer.isEmpty()) {
             return;
         }
 
         ItemStack remaining = generatorBuffer.copy();
         for (Direction direction : Direction.values()) {
+            if (!getSideMode(direction).pushes()) {
+                continue;
+            }
             IItemHandler target = ModCapabilities.getBlockItemHandler(level, pos.relative(direction), direction.getOpposite());
             if (target == null) {
                 target = ModCapabilities.getBlockItemHandler(level, pos.relative(direction), null);
@@ -610,7 +1087,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return inventory.hasStoneGeneratorUpgrade() || inventory.hasObsidianGeneratorUpgrade();
     }
 
-    public record DockState(ItemStack storedDeepNull, ItemStack generatorBuffer, boolean autoExportEnabled) {
+    public record DockState(ItemStack storedDeepNull, ItemStack generatorBuffer) {
     }
 
     private static final class DockAutomationHandler implements IItemHandlerModifiable {

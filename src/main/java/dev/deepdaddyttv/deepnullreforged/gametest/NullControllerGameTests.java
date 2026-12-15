@@ -1,0 +1,480 @@
+package dev.deepdaddyttv.deepnullreforged.gametest;
+
+import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads;
+import dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.Action;
+import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity.LinkResult;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
+import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
+import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
+import net.minecraft.core.BlockPos;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+
+/** The Null Controller's linking, range and combined storage. */
+public final class NullControllerGameTests {
+    private static final BlockPos CONTROLLER = new BlockPos(1, 1, 1);
+
+    public NullControllerGameTests() {
+    }
+
+    private static NullControllerBlockEntity controller(GameTestHelper helper) {
+        helper.setBlock(CONTROLLER, ModBlocks.NULL_CONTROLLER.get());
+        return (NullControllerBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(CONTROLLER));
+    }
+
+    private static DeepNullDockBlockEntity dock(GameTestHelper helper, BlockPos pos, boolean withNull) {
+        helper.setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+        if (withNull) {
+            dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        }
+        return dock;
+    }
+
+    private static int count(DeepNullDockBlockEntity dock, net.minecraft.world.item.Item item) {
+        DeepNullInventory inventory = dock.createInventory();
+        int total = 0;
+        for (int slot = 0; slot < inventory.getSlots(); slot++) {
+            if (inventory.getStackInSlot(slot).is(item)) total += inventory.getStackInSlot(slot).getCount();
+        }
+        return total;
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void scan_finds_docks_in_range_and_nothing_joins_until_linked(GameTestHelper helper) {
+        var controller = controller(helper);
+        dock(helper, new BlockPos(3, 1, 1), true);
+        dock(helper, new BlockPos(1, 1, 4), false);
+        var scan = controller.scan();
+        helper.assertTrue(scan.contains(controller.here(helper.absolutePos(new BlockPos(3, 1, 1))))
+                        && scan.contains(controller.here(helper.absolutePos(new BlockPos(1, 1, 4)))),
+                "Both docks are found");
+        helper.assertTrue(controller.getMembers().isEmpty(), "Scanning links nothing");
+        helper.assertValueEqual(controller.link(helper.absolutePos(new BlockPos(3, 1, 1))), LinkResult.LINKED, "A found dock links");
+        helper.assertValueEqual(controller.link(helper.absolutePos(new BlockPos(3, 1, 1))), LinkResult.ALREADY_LINKED, "Linking twice is refused");
+        helper.assertValueEqual(controller.link(helper.absolutePos(new BlockPos(2, 1, 2))), LinkResult.NOT_A_DOCK, "Only docks link");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void a_dock_belongs_to_one_controller_and_range_upgrades_reach_further(GameTestHelper helper) {
+        var controller = controller(helper);
+        BlockPos farPos = new BlockPos(1, 1, 12);
+        var far = dock(helper, farPos, true);
+        helper.assertValueEqual(controller.getRange(), 8, "Base range is 8");
+        helper.assertValueEqual(controller.link(helper.absolutePos(farPos)), LinkResult.OUT_OF_RANGE, "11 blocks away is out of base range");
+        controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.RANGE_SLOT, new ItemStack(ModItems.CONTROLLER_RANGE_UPGRADES.get(0).get()));
+        helper.assertValueEqual(controller.getRange(), 16, "The Redstone Range upgrade reaches 16");
+        helper.assertValueEqual(controller.link(helper.absolutePos(farPos)), LinkResult.LINKED, "Now it links");
+        helper.assertValueEqual(far.getControllerPos(), helper.absolutePos(CONTROLLER), "The dock remembers its controller");
+
+        BlockPos otherPos = new BlockPos(3, 1, 12);
+        helper.setBlock(otherPos, ModBlocks.NULL_CONTROLLER.get());
+        var other = (NullControllerBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(otherPos));
+        helper.assertValueEqual(other.link(helper.absolutePos(farPos)), LinkResult.LINKED_ELSEWHERE, "A second controller can't take a linked dock");
+        controller.unlink(helper.absolutePos(farPos));
+        helper.assertTrue(far.getControllerPos() == null, "Unlinking frees the dock");
+        helper.assertValueEqual(other.link(helper.absolutePos(farPos)), LinkResult.LINKED, "Then another controller may link it");
+
+        controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.RANGE_SLOT, ItemStack.EMPTY);
+        helper.assertTrue(controller.getUpgrades().isItemValid(NullControllerBlockEntity.RANGE_SLOT, new ItemStack(ModItems.CONTROLLER_ENDER_UPGRADE.get())),
+                "The Controller Ender upgrade goes in the range slot");
+        helper.assertFalse(controller.getUpgrades().isItemValid(NullControllerBlockEntity.CARD_SLOT, new ItemStack(ModItems.CONTROLLER_ENDER_UPGRADE.get())),
+                "The card slot only takes Ender cards");
+        helper.assertFalse(controller.getUpgrades().isItemValid(NullControllerBlockEntity.CARD_SLOT, new ItemStack(ModItems.ENDER_UPGRADE.get())),
+                "A blank Ender card has nothing to recover");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void controller_storage_inserts_to_matching_members_first_and_respects_keep_and_extract_switch(GameTestHelper helper) {
+        var controller = controller(helper);
+        var a = dock(helper, new BlockPos(3, 1, 1), true);
+        var b = dock(helper, new BlockPos(1, 1, 3), true);
+        b.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 10));
+        controller.link(a.getBlockPos());
+        controller.link(b.getBlockPos());
+        controller.setPriority(a.getBlockPos(), 5);
+
+        Storage<ItemVariant> items = ItemStorage.SIDED.find(helper.getLevel(), helper.absolutePos(CONTROLLER), null);
+        helper.assertTrue(items != null, "The controller exposes item storage");
+        try (var tx = Transaction.openOuter()) {
+            helper.assertValueEqual(items.insert(ItemVariant.of(Items.COBBLESTONE), 20, tx), 20L, "Cobblestone goes in");
+            helper.assertValueEqual(items.insert(ItemVariant.of(Items.DIRT), 7, tx), 7L, "Dirt goes in");
+            tx.commit();
+        }
+        helper.assertValueEqual(count(b, Items.COBBLESTONE), 30, "Cobblestone joins the member that already holds it, despite lower priority");
+        helper.assertValueEqual(count(a, Items.COBBLESTONE), 0, "The higher-priority member gets no second cobblestone stack");
+        helper.assertValueEqual(count(a, Items.DIRT), 7, "New items go to the highest-priority member");
+
+        try (var tx = Transaction.openOuter()) {
+            helper.assertValueEqual(items.extract(ItemVariant.of(Items.COBBLESTONE), 100, tx), 29L, "Extraction leaves the Keep 1 item");
+        }
+        helper.assertValueEqual(count(b, Items.COBBLESTONE), 30, "An aborted extraction takes nothing");
+
+        controller.setMayExtract(b.getBlockPos(), false);
+        try (var tx = Transaction.openOuter()) {
+            helper.assertValueEqual(items.extract(ItemVariant.of(Items.COBBLESTONE), 100, tx), 0L, "With its switch off, the member gives nothing");
+        }
+        b.createInventory().setExtractionMode(0, ItemExtractionMode.KEEP_ALL);
+        controller.setMayExtract(b.getBlockPos(), true);
+        try (var tx = Transaction.openOuter()) {
+            helper.assertValueEqual(items.extract(ItemVariant.of(Items.COBBLESTONE), 100, tx), 0L, "Keep All holds through the controller");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void undocked_and_broken_members_drop_out_of_io(GameTestHelper helper) {
+        var controller = controller(helper);
+        BlockPos pos = new BlockPos(3, 1, 1);
+        var dock = dock(helper, pos, true);
+        controller.link(dock.getBlockPos());
+        helper.assertValueEqual(controller.activeDocks().size(), 1, "A docked Null takes part");
+        dock.setStoredDeepNull(ItemStack.EMPTY);
+        helper.assertTrue(controller.activeDocks().isEmpty(), "An empty dock doesn't");
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        helper.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR);
+        helper.assertTrue(controller.activeDocks().isEmpty(), "A broken dock doesn't");
+        helper.assertValueEqual(controller.stateOf(controller.getMembers().get(0)), NullControllerBlockEntity.MemberState.LINK_LOST, "It shows as lost");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void screen_actions_link_rename_prioritise_and_respect_access(GameTestHelper helper) {
+        var controller = controller(helper);
+        var dockA = dock(helper, new BlockPos(3, 1, 1), true);
+        var dockB = dock(helper, new BlockPos(1, 1, 3), true);
+        controller.scan();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5, 1, 2.5)));
+        controller.setOwner(player.getUUID());
+        var menu = new dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu(7, player.getInventory(), controller.getBlockPos(), controller);
+        player.containerMenu = menu;
+
+        var views = dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu.views(controller);
+        helper.assertTrue(views.stream().anyMatch(v -> v.pos().equals(dockA.getBlockPos()) && !v.linked()), "A found dock is listed as not linked");
+
+        act(helper, player, Action.LINK, dockA.getBlockPos(), 0, "");
+        act(helper, player, Action.LINK, dockB.getBlockPos(), 0, "");
+        act(helper, player, Action.PRIORITY, dockB.getBlockPos(), 5000, "");
+        act(helper, player, Action.RENAME, dockA.getBlockPos(), "  Ores  ", "");
+        act(helper, player, Action.EXTRACT, dockA.getBlockPos(), 0, "");
+        helper.assertValueEqual(controller.getMembers().size(), 2, "Both docks linked from the screen");
+        helper.assertValueEqual(controller.member(dockB.getBlockPos()).orElseThrow().priority(), ControllerPayloads.MAX_PRIORITY, "Priority is capped");
+        helper.assertValueEqual(dockA.getStoredDeepNull().getHoverName().getString(), "Ores", "Rename names the docked Null itself, trimmed");
+        act(helper, player, Action.RENAME, dockA.getBlockPos(), "", "");
+        helper.assertFalse(dockA.getStoredDeepNull().has(net.minecraft.core.component.DataComponents.CUSTOM_NAME), "A blank name clears it");
+        act(helper, player, Action.OUTLINE, BlockPos.ZERO, 0, "");
+        helper.assertTrue(controller.showsOutline(), "The box button turns the range outline on");
+        helper.assertFalse(controller.member(dockA.getBlockPos()).orElseThrow().mayExtract(), "The extract switch turns off");
+        views = dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu.views(controller);
+        helper.assertValueEqual(views.get(0).pos(), dockB.getBlockPos(), "Rows list the highest priority first");
+
+        act(helper, player, Action.ACCESS, BlockPos.ZERO, 0, "");
+        helper.assertValueEqual(controller.getAccessMode(), NullControllerBlockEntity.AccessMode.MEMBERS, "The owner cycles access");
+        controller.setOwner(java.util.UUID.randomUUID());
+        helper.assertFalse(menu.stillValid(player), "Someone else's Members controller closes for a player not on the list");
+        helper.assertFalse(ControllerPayloads.handleAction(new ControllerPayloads.ControllerActionPayload(7, Action.UNLINK, net.minecraft.core.GlobalPos.of(helper.getLevel().dimension(), dockA.getBlockPos()), 0, ""), player),
+                "Actions are refused without access");
+        helper.assertValueEqual(controller.getMembers().size(), 2, "Nothing was unlinked");
+        controller.setAccessMode(NullControllerBlockEntity.AccessMode.PUBLIC);
+        act(helper, player, Action.ACCESS, BlockPos.ZERO, 0, "");
+        helper.assertValueEqual(controller.getAccessMode(), NullControllerBlockEntity.AccessMode.PUBLIC, "Only the owner changes access");
+        act(helper, player, Action.UNLINK, dockA.getBlockPos(), 0, "");
+        helper.assertValueEqual(controller.getMembers().size(), 1, "A public controller lets anyone unlink");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void a_null_opened_through_the_controller_stays_open_away_from_the_dock(GameTestHelper helper) {
+        var controller = controller(helper);
+        controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.RANGE_SLOT, new ItemStack(ModItems.CONTROLLER_RANGE_UPGRADES.get(0).get()));
+        BlockPos farPos = new BlockPos(1, 1, 14);
+        var far = dock(helper, farPos, true);
+        controller.link(far.getBlockPos());
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 1, 2.5)));
+        controller.setOwner(player.getUUID());
+
+        var direct = dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu.forDock(3, player.getInventory(), far);
+        helper.assertFalse(direct.stillValid(player), "Opened directly, a dock 12 blocks away is out of reach");
+        var remote = dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu.forDock(4, player.getInventory(), far).viaController(controller.getBlockPos());
+        helper.assertTrue(remote.stillValid(player), "Through the controller it stays open");
+
+        controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.RANGE_SLOT, ItemStack.EMPTY);
+        helper.assertFalse(remote.stillValid(player), "It closes when the dock drops out of range");
+        controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.RANGE_SLOT, new ItemStack(ModItems.CONTROLLER_RANGE_UPGRADES.get(0).get()));
+        controller.unlink(far.getBlockPos());
+        helper.assertFalse(remote.stillValid(player), "It closes when the dock is unlinked");
+        controller.link(far.getBlockPos());
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 1, 30.5)));
+        helper.assertFalse(remote.stillValid(player), "It closes when the player walks away from the controller");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void an_ender_card_in_the_card_slot_gives_its_items_back(GameTestHelper helper) {
+        var controller = controller(helper);
+        var target = dock(helper, new BlockPos(3, 1, 1), true);
+        controller.link(target.getBlockPos());
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5, 1, 2.5)));
+        controller.setOwner(player.getUUID());
+        var menu = new dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu(7, player.getInventory(), controller.getBlockPos(), controller);
+        player.containerMenu = menu;
+
+        var channels = dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels.get();
+        var channel = channels.create(false, DeepNullTier.GOLD, null, null);
+        var stacks = net.minecraft.core.NonNullList.withSize(DeepNullTier.GOLD.slotCount(), ItemStack.EMPTY);
+        stacks.set(0, new ItemStack(Items.COBBLESTONE, 200));
+        stacks.set(1, new ItemStack(Items.DIRT, 30));
+        DeepNullInventory.setChannelItems(helper.getLevel().registryAccess(), channel, stacks);
+        ItemStack card = new ItemStack(ModItems.ENDER_UPGRADE.get());
+        dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.setChannel(card, channel.id(), false, DeepNullTier.GOLD);
+        helper.assertTrue(controller.getUpgrades().isItemValid(NullControllerBlockEntity.CARD_SLOT, card), "A linked card goes in the Card slot");
+        controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.CARD_SLOT, card);
+
+        var contents = dev.deepdaddyttv.deepnullreforged.controller.ControllerCards.contents(controller);
+        helper.assertValueEqual(contents.size(), 2, "The Card view lists both stored stacks");
+        act(helper, player, Action.CARD_TAKE, BlockPos.ZERO, 0, "");
+        helper.assertValueEqual(player.getInventory().countItem(Items.COBBLESTONE), 64, "Click takes one stack");
+        act(helper, player, Action.CARD_TAKE, BlockPos.ZERO, 0, "fill");
+        helper.assertValueEqual(player.getInventory().countItem(Items.COBBLESTONE), 200, "Shift-click takes the rest while it fits");
+        act(helper, player, Action.CARD_MOVE, target.getBlockPos(), 0, "");
+        helper.assertValueEqual(count(target, Items.DIRT), 30, "Move puts the card's items into the chosen Null");
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.getChannel(
+                controller.getUpgrades().getStackInSlot(NullControllerBlockEntity.CARD_SLOT)) == null, "An emptied card turns blank");
+        channels.remove(channel.id());
+        helper.succeed();
+    }
+
+    private static void act(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player, Action action, BlockPos pos, int value, String text) {
+        helper.assertTrue(ControllerPayloads.handleAction(new ControllerPayloads.ControllerActionPayload(7, action, net.minecraft.core.GlobalPos.of(helper.getLevel().dimension(), pos), value, text), player),
+                "The controller screen accepts " + action);
+    }
+
+    private static void act(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player, Action action, BlockPos pos, String text, String ignored) {
+        act(helper, player, action, pos, 0, text);
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void a_broken_controller_keeps_its_upgrades(GameTestHelper helper) {
+        var controller = controller(helper);
+        var range = new ItemStack(ModItems.CONTROLLER_RANGE_UPGRADES.get(3).get());
+        controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.RANGE_SLOT, range.copy());
+        ItemStack card = new ItemStack(ModItems.ENDER_UPGRADE.get());
+        dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.setChannel(card, java.util.UUID.randomUUID(), false,
+                dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.GOLD);
+        controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.CARD_SLOT, card.copy());
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(CONTROLLER);
+        var drops = net.minecraft.world.level.block.Block.getDrops(level.getBlockState(pos), level, pos, controller, null, new ItemStack(Items.DIAMOND_PICKAXE));
+        helper.assertValueEqual(drops.size(), 1, "Only the controller drops");
+        ItemStack dropped = drops.get(0);
+        helper.assertTrue(dropped.is(ModItems.NULL_CONTROLLER.get()), "It drops itself");
+
+        BlockPos second = new BlockPos(3, 1, 3);
+        helper.setBlock(second, ModBlocks.NULL_CONTROLLER.get());
+        var placed = (NullControllerBlockEntity) level.getBlockEntity(helper.absolutePos(second));
+        placed.applyComponentsFromItemStack(dropped);
+        helper.assertTrue(ItemStack.isSameItem(placed.getUpgrades().getStackInSlot(NullControllerBlockEntity.RANGE_SLOT), range), "The range upgrade comes back");
+        helper.assertTrue(ItemStack.isSameItemSameComponents(placed.getUpgrades().getStackInSlot(NullControllerBlockEntity.CARD_SLOT), card), "The Ender card comes back");
+        helper.assertValueEqual(placed.getRange(), 48, "The placed controller has the Gold range");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void controller_energy_sums_members_and_only_drains_where_allowed(GameTestHelper helper) {
+        var controller = controller(helper);
+        var a = dock(helper, new BlockPos(3, 1, 1), false);
+        var b = dock(helper, new BlockPos(1, 1, 3), false);
+        dock(helper, new BlockPos(3, 1, 3), true); // no Energy upgrade: not part of energy
+        for (var dock : new DeepNullDockBlockEntity[]{a, b}) {
+            dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.DIAMOND));
+            dock.createInventory().getUpgradeHandler().setStackInSlot(
+                    dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType.ENERGY.slot(),
+                    DeepNullGameTestSupport.upgradeStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType.ENERGY));
+        }
+        a.createInventory().receiveEnergy(1000, false);
+        b.createInventory().receiveEnergy(300, false);
+        controller.link(a.getBlockPos());
+        controller.link(b.getBlockPos());
+        controller.link(helper.absolutePos(new BlockPos(3, 1, 3)));
+        controller.setMayExtract(a.getBlockPos(), false);
+
+        var energy = team.reborn.energy.api.EnergyStorage.SIDED.find(helper.getLevel(), helper.absolutePos(CONTROLLER), null);
+        helper.assertTrue(energy != null, "The controller exposes energy");
+        helper.assertValueEqual(energy.getAmount(), 1300L, "Stored energy is the sum of the members");
+        int taken;
+        try (var tx = Transaction.openOuter()) {
+            taken = (int) energy.extract(5000, tx);
+            tx.commit();
+        }
+        helper.assertTrue(taken > 0 && taken <= 300, "Only the member that allows it gives energy, got " + taken);
+        helper.assertValueEqual(a.createInventory().getEnergyStored(), 1000, "The locked member keeps its energy");
+        int given;
+        try (var tx = Transaction.openOuter()) {
+            given = (int) energy.insert(200, tx);
+            tx.commit();
+        }
+        helper.assertTrue(given > 0, "Energy can be pushed in");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void the_dock_access_tab_sets_access_and_unlinks(GameTestHelper helper) {
+        var controller = controller(helper);
+        var dock = dock(helper, new BlockPos(3, 1, 1), true);
+        net.minecraft.world.entity.player.Player owner = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        dock.setOwner(null);
+        controller.setOwner(owner.getUUID());
+        var pos = controller.here(dock.getBlockPos());
+        int set = dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads.MenuDockAccessPayload.SET_ACCESS;
+        int unlink = dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads.MenuDockAccessPayload.UNLINK;
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads.applyDockAccess(dock, owner, set,
+                dev.deepdaddyttv.deepnullreforged.block.DockAccess.TEAM.ordinal()), "Anyone may set access on a dock with no owner");
+        helper.assertValueEqual(dock.getOwner(), owner.getUUID(), "Which makes them its owner");
+        helper.assertValueEqual(dock.getAccess(), dev.deepdaddyttv.deepnullreforged.block.DockAccess.TEAM, "Access is My team");
+        net.minecraft.world.entity.player.Player stranger = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        if (!stranger.getUUID().equals(owner.getUUID())) {
+            helper.assertFalse(dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads.applyDockAccess(dock, stranger, set,
+                    dev.deepdaddyttv.deepnullreforged.block.DockAccess.EVERYONE.ordinal()), "Another player can't change it");
+            helper.assertValueEqual(dock.getAccess(), dev.deepdaddyttv.deepnullreforged.block.DockAccess.TEAM, "Access is unchanged");
+        }
+        helper.assertFalse(dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads.applyDockAccess(dock, owner, set, 9), "Bad values are refused");
+        helper.assertValueEqual(controller.link(pos), LinkResult.LINKED, "The owner's controller links it");
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads.applyDockAccess(dock, owner, unlink, 0), "Unlink from the dock");
+        helper.assertTrue(dock.getControllerLink() == null, "The dock forgets its controller");
+        helper.assertTrue(controller.member(pos).isEmpty(), "And the controller drops the dock");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void a_dock_only_shows_in_controllers_its_access_allows(GameTestHelper helper) {
+        var controller = controller(helper);
+        var dock = dock(helper, new BlockPos(3, 1, 1), true);
+        java.util.UUID mine = java.util.UUID.randomUUID();
+        java.util.UUID theirs = java.util.UUID.randomUUID();
+        dock.setOwner(mine);
+        controller.setOwner(theirs);
+        var pos = controller.here(dock.getBlockPos());
+        helper.assertFalse(controller.scan().contains(pos), "Another player's controller doesn't list an Only me dock");
+        helper.assertValueEqual(controller.link(pos), LinkResult.NO_ACCESS, "Nor can it link it");
+        dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.TEAM);
+        helper.assertValueEqual(controller.link(pos), LinkResult.NO_ACCESS, "My team without a shared team still refuses");
+        dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.EVERYONE);
+        helper.assertTrue(controller.scan().contains(pos), "Everyone lists it");
+        helper.assertValueEqual(controller.link(pos), LinkResult.LINKED, "And links it");
+        dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.OWNER);
+        helper.assertValueEqual(controller.stateOf(controller.member(pos).orElseThrow()), NullControllerBlockEntity.MemberState.NO_ACCESS,
+                "Taking access back shows No access");
+        helper.assertTrue(controller.activeDocks().isEmpty(), "And the dock drops out of the network");
+        controller.setOwner(mine);
+        helper.assertValueEqual(controller.stateOf(controller.member(pos).orElseThrow()), NullControllerBlockEntity.MemberState.ACTIVE,
+                "The owner's own controller always sees it");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void the_controller_ender_upgrade_reaches_every_dimension(GameTestHelper helper) {
+        var controller = controller(helper);
+        var nether = helper.getLevel().getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        helper.assertTrue(nether != null, "The Nether exists");
+        BlockPos netherPos = new BlockPos(4096 + helper.absolutePos(BlockPos.ZERO).getX() % 1024, 100, 4096 + helper.absolutePos(BlockPos.ZERO).getZ() % 1024);
+        nether.setBlockAndUpdate(netherPos, ModBlocks.DEEP_NULL_DOCK.get().defaultBlockState());
+        var far = (DeepNullDockBlockEntity) nether.getBlockEntity(netherPos);
+        far.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
+        var global = net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.NETHER, netherPos);
+        try {
+            helper.assertFalse(controller.scan().contains(global), "A ranged controller doesn't see the Nether");
+            helper.assertValueEqual(controller.link(global), LinkResult.OUT_OF_RANGE, "Nor link it");
+            controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.RANGE_SLOT, new ItemStack(ModItems.CONTROLLER_ENDER_UPGRADE.get()));
+            helper.assertTrue(controller.isUnlimited(), "The Controller Ender upgrade removes the range limit");
+            helper.assertTrue(controller.scan().contains(global), "Rescan finds the Nether dock");
+            helper.assertValueEqual(controller.link(global), LinkResult.LINKED, "And links it");
+            helper.assertTrue(far.isLinkedTo(controller.globalPos()), "The Nether dock remembers an Overworld controller");
+            helper.assertValueEqual(controller.stateOf(controller.member(global).orElseThrow()), NullControllerBlockEntity.MemberState.ACTIVE, "It is active");
+            Storage<ItemVariant> handler = controller.getItemHandler();
+            try (Transaction tx = Transaction.openOuter()) {
+                helper.assertValueEqual(handler.insert(ItemVariant.of(Items.COBBLESTONE), 10, tx), 10L, "Items go to the Nether Null");
+                tx.commit();
+            }
+            helper.assertValueEqual(count(far, Items.COBBLESTONE), 10, "The Nether Null holds them");
+            controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.RANGE_SLOT, ItemStack.EMPTY);
+            helper.assertValueEqual(controller.stateOf(controller.member(global).orElseThrow()), NullControllerBlockEntity.MemberState.OUT_OF_RANGE,
+                    "Taking the upgrade out puts it out of range");
+            controller.unlink(global);
+            helper.assertTrue(far.getControllerLink() == null, "Unlinking frees the Nether dock");
+        } finally {
+            far.setStoredDeepNull(ItemStack.EMPTY);
+            nether.removeBlock(netherPos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void a_reloaded_controller_lists_its_docks_without_a_rescan(GameTestHelper helper) {
+        // DeepPC ccf7529: after a reload the list read "No docks found" until Rescan, because scans aren't saved.
+        var controller = controller(helper);
+        dock(helper, new BlockPos(3, 1, 1), true);
+        var found = controller.here(helper.absolutePos(new BlockPos(3, 1, 1)));
+        helper.assertTrue(controller.getLastScan().isEmpty(), "A freshly loaded controller has no scan yet");
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        controller.setOwner(player.getUUID());
+        dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu.open(player, controller);
+        helper.assertTrue(controller.getLastScan().contains(found), "Opening the screen scans once, so the dock is listed");
+        player.closeContainer();
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void controller_rename_packet_carries_a_full_length_name(GameTestHelper helper) {
+        // DeepPC ccf7529: a 42-character rename kicked the player because the packet stopped at 32 characters.
+        String name = "x".repeat(dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerActionPayload.MAX_TEXT);
+        var payload = new dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerActionPayload(3, 4,
+                net.minecraft.core.GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(net.minecraft.core.BlockPos.ZERO)), 0, name);
+        var buffer = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());
+        try {
+            dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerActionPayload.STREAM_CODEC.encode(buffer, payload);
+            var decoded = dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerActionPayload.STREAM_CODEC.decode(buffer);
+            helper.assertValueEqual(decoded, payload, "A full-length rename survives the trip");
+        } finally {
+            buffer.release();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void controller_recipe_hands_the_deepnull_back(GameTestHelper helper) {
+        ItemStack deepNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
+        new DeepNullInventory(DeepNullTier.GOLD, deepNull, helper.getLevel().registryAccess(), null)
+                .setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        ItemStack obsidian = new ItemStack(Items.OBSIDIAN);
+        net.minecraft.world.item.crafting.CraftingInput input = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, java.util.List.of(
+                obsidian, deepNull, obsidian,
+                new ItemStack(Items.COMPARATOR), new ItemStack(Items.DIAMOND), new ItemStack(Items.COMPARATOR),
+                obsidian, new ItemStack(Items.HOPPER), obsidian));
+        var recipe = CraftingTransferRegressionGameTests.recipe(helper.getLevel(), "deepnullreforged:null_controller").value();
+        helper.assertTrue(recipe.matches(input, helper.getLevel()), "Controller recipe should accept a filled DeepNull");
+        helper.assertValueEqual(recipe.assemble(input).getItem(), ModBlocks.NULL_CONTROLLER.get().asItem(), "Controller recipe output");
+        var remaining = recipe.getRemainingItems(input);
+        ItemStack returned = remaining.get(1);
+        helper.assertTrue(ItemStack.isSameItemSameComponents(returned, deepNull) && returned.getCount() == 1, "The DeepNull should come back in the grid unchanged");
+        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(
+                new DeepNullInventory(DeepNullTier.GOLD, returned, helper.getLevel().registryAccess(), null), Items.COBBLESTONE), 40, "Returned DeepNull keeps its contents");
+        helper.assertTrue(remaining.get(0).isEmpty(), "Obsidian is used up");
+        helper.succeed();
+    }
+}

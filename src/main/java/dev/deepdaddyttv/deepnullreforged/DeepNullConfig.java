@@ -26,8 +26,10 @@ public final class DeepNullConfig {
 
     public static final ForgeConfigSpec CLIENT_SPEC;
     private static final ForgeConfigSpec.EnumValue<UiTheme> CLIENT_UI_THEME;
+    private static final ForgeConfigSpec.ConfigValue<String> CLIENT_SHORTCUT_RAIL_POSITION;
     private static volatile boolean legacyThemeMigrationPending;
-    private static volatile UiTheme clientUiTheme = UiTheme.VANILLA;
+    private static volatile UiTheme clientUiTheme = UiTheme.REIMAGINED;
+    private static volatile String clientShortcutRailPosition = "top";
     public static final ForgeConfigSpec COMMON_SPEC;
     public static final ForgeConfigSpec SERVER_SPEC;
 
@@ -87,6 +89,7 @@ public final class DeepNullConfig {
     private static final ForgeConfigSpec.IntValue COMMON_DEFAULT_STONEWORKS_AMOUNT;
     private static final ForgeConfigSpec.BooleanValue COMMON_ENABLE_CRAFTINGTWEAKS_RETURN_INTEGRATION;
     private static final ForgeConfigSpec.BooleanValue COMMON_ENABLE_JEI_CRAFTING_TRANSFER;
+    private static final ForgeConfigSpec.BooleanValue COMMON_REPLACE_BLOCKS_WITH_LEGACY;
 
     private static final ForgeConfigSpec.BooleanValue SERVER_DISABLE_TAG_MATCHING;
     private static final ForgeConfigSpec.ConfigValue<List<? extends String>> SERVER_TAG_BLACKLIST;
@@ -104,6 +107,12 @@ public final class DeepNullConfig {
     private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_CHEMICAL_STORAGE;
     private static final ForgeConfigSpec.IntValue SERVER_DOCK_GENERATOR_BUFFER_SIZE;
     private static final ForgeConfigSpec.BooleanValue SERVER_NETWORKED_STORAGE_COMPATIBILITY;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ALLOW_DAMPNULL_IN_RECIPES;
+    private static final ForgeConfigSpec.IntValue SERVER_CONTROLLER_BASE_RANGE;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_CONTROLLER_RANGE_BY_TIER;
+    private static final ForgeConfigSpec.IntValue SERVER_CONTROLLER_MAX_RANGE;
+    private static final ForgeConfigSpec.IntValue SERVER_CONTROLLER_MEMBER_CAP;
+    private static final int[] DEFAULT_CONTROLLER_RANGE_BY_TIER = {16, 24, 32, 48, 64, 128};
     private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ITEM_CAPACITY_BY_TIER;
     private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_FLUID_CAPACITY_BY_TIER;
     private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_ENERGY_CAPACITY_BY_TIER;
@@ -139,6 +148,7 @@ public final class DeepNullConfig {
     private static volatile int defaultStoneworksAmount = 1;
     private static volatile boolean enableCraftingTweaksReturnIntegration = true;
     private static volatile boolean enableJeiCraftingTransfer = true;
+    private static volatile boolean replaceBlocksWithLegacy = false;
 
     private static volatile boolean tagMatchingDisabled;
     private static volatile Set<Identifier> tagBlacklist = Set.of();
@@ -156,6 +166,11 @@ public final class DeepNullConfig {
     private static volatile boolean serverEnableChemicalStorage = true;
     private static volatile int dockGeneratorBufferSize = 64;
     private static volatile boolean networkedStorageCompatibility = true;
+    private static volatile boolean allowDampNullInRecipes = true;
+    private static volatile int controllerBaseRange = 8;
+    private static volatile int[] controllerRangeByTier = DEFAULT_CONTROLLER_RANGE_BY_TIER.clone();
+    private static volatile int controllerMaxRange = 128;
+    private static volatile int controllerMemberCap = 64;
     private static volatile int[] itemCapacityByTier = DEFAULT_ITEM_CAPACITY_BY_TIER.clone();
     private static volatile int[] fluidCapacityByTier = DEFAULT_FLUID_CAPACITY_BY_TIER.clone();
     private static volatile int[] energyCapacityByTier = DEFAULT_ENERGY_CAPACITY_BY_TIER.clone();
@@ -199,13 +214,17 @@ public final class DeepNullConfig {
         CLIENT_BUILDER.push("visuals");
         CLIENT_ANIMATE_DOCKED_NULLS = CLIENT_BUILDER.comment("Animate docked DeepNulls and DampNulls while rendering on the dock.")
                 .define("animateDockedNulls", true);
-        CLIENT_SHOW_FULL_DEEPNULL_COUNTS = CLIENT_BUILDER.comment("Show full item counts in DeepNull screens instead of compact 1.5K / 2M style numbers.")
+        CLIENT_SHOW_FULL_DEEPNULL_COUNTS = CLIENT_BUILDER.comment("Show full item counts on DeepNull slots and the HUD instead of compact 1.5K / 2M style numbers. Holding Shift in a DeepNull screen shows them either way.")
                 .define("showFullDeepNullCounts", false);
         CLIENT_UI_THEME = CLIENT_BUILDER.comment(
-                        "Look of the DeepNull screens: LEGACY, VANILLA or VANILLA_DARK.",
-                        "This version draws LEGACY only; the choice is kept for the themes coming in a later version.",
-                        "New installs start on VANILLA. Installs updated from an earlier version start on LEGACY.")
-                .defineEnum(UiTheme.CONFIG_KEY, UiTheme.VANILLA);
+                        "Look of the DeepNull screens: REIMAGINED, LEGACY, MODERN, VANILLA, VANILLA_DARK or VANILLA_EXTRA_DARK.",
+                        "The theme button at the bottom of a DeepNull screen's side rail switches it in game.",
+                        "New installs start on REIMAGINED. Installs updated from a version before themes start on LEGACY.")
+                .defineEnum(UiTheme.CONFIG_KEY, UiTheme.REIMAGINED);
+        CLIENT_SHORTCUT_RAIL_POSITION = CLIENT_BUILDER.comment(
+                        "Where the shortcut key rail sits around DeepNull screens: top, left, right or gap.",
+                        "The arrow button at the end of the rail moves it, and the choice is saved here.")
+                .defineInList("shortcutRailPosition", "top", java.util.Arrays.asList("top", "left", "right", "gap"));
         CLIENT_BUILDER.pop();
         CLIENT_SPEC = CLIENT_BUILDER.build();
 
@@ -227,6 +246,13 @@ public final class DeepNullConfig {
                         "Set to false to leave crafting grids to JEI's own transfer, for example when it misbehaves with modded crafting tables.",
                         "Takes effect the next time you join a world. The Null Workbench keeps its own JEI transfer either way.")
                 .define("enableJeiCraftingTransfer", true);
+        COMMON_BUILDER.pop();
+
+        COMMON_BUILDER.push("blocks");
+        COMMON_REPLACE_BLOCKS_WITH_LEGACY = COMMON_BUILDER.comment(
+                        "Use the original (pre-4.4.0) Dock and Null Workbench: their old models, shapes, placement and crafting recipes.",
+                        "Set the same value on the server and every client. Takes effect after a restart.")
+                .define("replaceBlocksWithLegacy", false);
         COMMON_BUILDER.pop();
         COMMON_SPEC = COMMON_BUILDER.build();
 
@@ -274,6 +300,23 @@ public final class DeepNullConfig {
                         "never listed as available. When false, they see the full stored amount, as in older versions.",
                         "Either way, automation can only take out what the extraction setting allows.")
                 .define("networkedStorageCompatibility", true);
+        SERVER_ALLOW_DAMPNULL_IN_RECIPES = SERVER_BUILDER.comment(
+                        "Let a DampNull stand in for a filled bucket in crafting recipes.",
+                        "When its selected tank holds at least 1000 mB of a fluid that has a bucket, a carried DampNull counts as that",
+                        "bucket in shaped and shapeless crafting recipes, and gives back the DampNull with 1000 mB drained.",
+                        "Turn this off if it conflicts with another mod's recipes.")
+                .define("allowDampNullInRecipes", true);
+        SERVER_BUILDER.pop();
+
+        SERVER_BUILDER.push("controller");
+        SERVER_CONTROLLER_BASE_RANGE = SERVER_BUILDER.comment("Null Controller range in blocks out from the controller, with no Range upgrade.")
+                .defineInRange("baseRange", 8, 1, 256);
+        SERVER_CONTROLLER_RANGE_BY_TIER = integerListConfig(SERVER_BUILDER, "rangeByTier", DEFAULT_CONTROLLER_RANGE_BY_TIER,
+                "Null Controller range in blocks for each Range upgrade: Redstone, Lapis, Iron, Gold, Diamond, Emerald.");
+        SERVER_CONTROLLER_MAX_RANGE = SERVER_BUILDER.comment("Hard ceiling on Null Controller range, whatever the upgrades say.")
+                .defineInRange("maxRange", 128, 1, 256);
+        SERVER_CONTROLLER_MEMBER_CAP = SERVER_BUILDER.comment("Most docks one Null Controller can link.")
+                .defineInRange("memberCap", 64, 1, 1024);
         SERVER_BUILDER.pop();
 
         SERVER_BUILDER.push("tiers");
@@ -325,9 +368,36 @@ public final class DeepNullConfig {
         return clientUiTheme;
     }
 
-    /** The theme screens are drawn with. 4.3.0 draws LEGACY whatever is chosen. */
+    /** The theme screens are drawn with. */
     public static UiTheme getRenderedUiTheme() {
-        return UiTheme.LEGACY;
+        return clientUiTheme;
+    }
+
+    /** Where the shortcut rail sits: top, left, right or gap. */
+    public static String getShortcutRailPosition() {
+        return clientShortcutRailPosition;
+    }
+
+    /** Saves where the shortcut rail sits, so every DeepNull screen opens with it there. */
+    public static void setShortcutRailPosition(String position) {
+        clientShortcutRailPosition = position;
+        try {
+            CLIENT_SHORTCUT_RAIL_POSITION.set(position);
+            CLIENT_SHORTCUT_RAIL_POSITION.save();
+        } catch (RuntimeException ignored) {
+            // The client config is not loaded (tests, dedicated server); the in-memory choice still applies.
+        }
+    }
+
+    /** Saves a new theme choice to the client config. It applies to screens opened after this call. */
+    public static void setUiTheme(UiTheme theme) {
+        clientUiTheme = theme;
+        try {
+            CLIENT_UI_THEME.set(theme);
+            CLIENT_UI_THEME.save();
+        } catch (RuntimeException ignored) {
+            // The client config is not loaded (tests, dedicated server); the in-memory choice still applies.
+        }
     }
 
     public static void registerFabricConfigs(String modId) {
@@ -410,6 +480,20 @@ public final class DeepNullConfig {
         return defaultStoneworksAmount;
     }
 
+    /**
+     * True when the original Dock and Null Workbench (models, shapes, placement, recipes) replace the 4.4.0 ones.
+     * Reads the spec directly when it is loaded, so recipe conditions and the client pack finder see it at startup.
+     */
+    public static boolean replaceBlocksWithLegacy() {
+        try {
+            if (COMMON_SPEC.isLoaded()) {
+                return COMMON_REPLACE_BLOCKS_WITH_LEGACY.get();
+            }
+        } catch (IllegalStateException ignored) {
+        }
+        return replaceBlocksWithLegacy;
+    }
+
     public static boolean enableJeiCraftingTransfer() {
         return enableJeiCraftingTransfer;
     }
@@ -490,6 +574,26 @@ public final class DeepNullConfig {
         return networkedStorageCompatibility;
     }
 
+    /** Whether a DampNull may stand in for a filled bucket in crafting recipes. */
+    public static boolean allowDampNullInRecipes() {
+        return allowDampNullInRecipes;
+    }
+
+    /** Null Controller range in blocks for a Range upgrade tier (0 = Redstone ... 5 = Emerald), or -1 for none. */
+    public static int controllerRange(int rangeTier) {
+        int range = rangeTier >= 0 && rangeTier < controllerRangeByTier.length ? controllerRangeByTier[rangeTier] : controllerBaseRange;
+        return Math.max(1, Math.min(range, controllerMaxRange));
+    }
+
+    public static int controllerMemberCap() {
+        return controllerMemberCap;
+    }
+
+    /** For GameTests: switches the option without touching the config file. Not saved. */
+    public static void setAllowDampNullInRecipesForTests(boolean enabled) {
+        allowDampNullInRecipes = enabled;
+    }
+
     /** For GameTests: switches the option without touching the config file. Not saved. */
     public static void setNetworkedStorageCompatibilityForTests(boolean enabled) {
         networkedStorageCompatibility = enabled;
@@ -550,6 +654,7 @@ public final class DeepNullConfig {
             saveConfig(clientConfigFile);
         }
         clientUiTheme = CLIENT_UI_THEME.get();
+        clientShortcutRailPosition = CLIENT_SHORTCUT_RAIL_POSITION.get();
         clientShowHud = CLIENT_SHOW_HUD.get();
         clientHudOffsetX = CLIENT_HUD_OFFSET_X.get();
         clientHudOffsetY = CLIENT_HUD_OFFSET_Y.get();
@@ -571,6 +676,7 @@ public final class DeepNullConfig {
         defaultStoneworksAmount = COMMON_DEFAULT_STONEWORKS_AMOUNT.get();
         enableCraftingTweaksReturnIntegration = COMMON_ENABLE_CRAFTINGTWEAKS_RETURN_INTEGRATION.get();
         enableJeiCraftingTransfer = COMMON_ENABLE_JEI_CRAFTING_TRANSFER.get();
+        replaceBlocksWithLegacy = COMMON_REPLACE_BLOCKS_WITH_LEGACY.get();
     }
 
     private static void bakeServer() {
@@ -590,6 +696,14 @@ public final class DeepNullConfig {
         serverEnableChemicalStorage = SERVER_ENABLE_CHEMICAL_STORAGE.get();
         dockGeneratorBufferSize = SERVER_DOCK_GENERATOR_BUFFER_SIZE.get();
         networkedStorageCompatibility = SERVER_NETWORKED_STORAGE_COMPATIBILITY.get();
+        allowDampNullInRecipes = SERVER_ALLOW_DAMPNULL_IN_RECIPES.get();
+        controllerBaseRange = SERVER_CONTROLLER_BASE_RANGE.get();
+        List<? extends Integer> ranges = SERVER_CONTROLLER_RANGE_BY_TIER.get();
+        controllerRangeByTier = ranges.size() == DEFAULT_CONTROLLER_RANGE_BY_TIER.length
+                ? ranges.stream().mapToInt(Integer::intValue).toArray()
+                : DEFAULT_CONTROLLER_RANGE_BY_TIER.clone();
+        controllerMaxRange = SERVER_CONTROLLER_MAX_RANGE.get();
+        controllerMemberCap = SERVER_CONTROLLER_MEMBER_CAP.get();
         itemCapacityByTier = normalizeIntList(SERVER_ITEM_CAPACITY_BY_TIER.get(), DEFAULT_ITEM_CAPACITY_BY_TIER);
         fluidCapacityByTier = normalizeFluidCapacityByTier(SERVER_FLUID_CAPACITY_BY_TIER.get());
         if (Arrays.equals(fluidCapacityByTier, DEFAULT_FLUID_CAPACITY_BY_TIER)

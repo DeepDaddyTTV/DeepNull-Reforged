@@ -60,9 +60,20 @@ public final class ModItems {
     public static final DeferredItem<Item> SPONGE_UPGRADE = registerUpgrade(DeepNullUpgradeType.SPONGE);
     public static final DeferredItem<Item> GAS_UPGRADE = registerUpgrade(DeepNullUpgradeType.GAS);
     public static final DeferredItem<Item> ENDER_UPGRADE = registerUpgrade(DeepNullUpgradeType.ENDER);
+    public static final DeferredItem<Item> FUZZY_UPGRADE = registerUpgrade(DeepNullUpgradeType.FUZZY);
 
     public static final DeferredItem<Item> DEEP_NULL_DOCK = ITEMS.register("deepnull_dock", () -> new BlockItem(ModBlocks.DEEP_NULL_DOCK.get(), itemProperties("deepnull_dock")));
     public static final DeferredItem<Item> NULL_WORKBENCH = ITEMS.register("null_workbench", () -> new BlockItem(ModBlocks.NULL_WORKBENCH.get(), itemProperties("null_workbench")));
+    public static final DeferredItem<Item> NULL_CONTROLLER = ITEMS.register("null_controller", () -> new BlockItem(ModBlocks.NULL_CONTROLLER.get(), itemProperties("null_controller")));
+    public static final java.util.List<DeferredItem<Item>> CONTROLLER_RANGE_UPGRADES = java.util.stream.IntStream
+            .range(0, dev.deepdaddyttv.deepnullreforged.controller.ControllerUpgradeItem.RANGE_TIERS.length)
+            .mapToObj(tier -> {
+                String name = "controller_range_upgrade_" + dev.deepdaddyttv.deepnullreforged.controller.ControllerUpgradeItem.RANGE_TIERS[tier];
+                return ITEMS.<Item>register(name, () -> new dev.deepdaddyttv.deepnullreforged.controller.ControllerUpgradeItem(tier, itemProperties(name)));
+            })
+            .toList();
+    public static final DeferredItem<Item> CONTROLLER_ENDER_UPGRADE = ITEMS.register("controller_ender_upgrade",
+            () -> new dev.deepdaddyttv.deepnullreforged.controller.ControllerUpgradeItem(-1, itemProperties("controller_ender_upgrade")));
 
     private ModItems() {
     }
