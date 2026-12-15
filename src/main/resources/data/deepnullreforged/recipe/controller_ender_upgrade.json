@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NPN",
+    "SES",
+    "NPN"
+  ],
+  "key": {
+    "N": "minecraft:netherite_block",
+    "P": "minecraft:ender_pearl",
+    "S": "minecraft:nether_star",
+    "E": "deepnullreforged:ender_upgrade"
+  },
+  "result": {
+    "id": "deepnullreforged:controller_ender_upgrade",
+    "count": 1
+  }
+}

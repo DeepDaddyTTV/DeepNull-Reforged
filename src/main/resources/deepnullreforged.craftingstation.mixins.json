@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.deepdaddyttv.deepnullreforged.mixin.craftingstation",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "CraftingStationTransferHandlerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

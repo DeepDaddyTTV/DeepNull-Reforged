@@ -44,9 +44,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class DeepNullMenu extends AbstractContainerMenu {
-    private static final int SLOT_SPACING = 21;
-    private static final int TOP_PADDING = 19;
-    private static final int LEFT_PADDING = 9;
 
     public enum SourceType {
         ITEM,
@@ -63,10 +60,15 @@ public class DeepNullMenu extends AbstractContainerMenu {
 
     private final SourceType sourceType;
     private final ViewMode viewMode;
+    private final NullLayout layout;
     private final DeepNullTier tier;
     private final DeepNullInventory dankInventory;
     private final int inventorySlot;
     private final @Nullable BlockPos dockPos;
+    /** Set when a docked Null was opened through a Null Controller: the player stands at the controller, not the dock. */
+    private @Nullable BlockPos controllerPos;
+    // The dock's level on the server; a dock opened through a Null Controller may be in another dimension.
+    private net.minecraft.world.level.@Nullable Level dockLevel;
     private final int storageSlotCount;
     private final int upgradeSlotStartIndex;
     private final int upgradeSlotCount;
@@ -75,6 +77,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
     private final SimpleContainer fluidSlotContainer;
     private int syncedUpgradeMask;
     private int syncedEnergyStored;
+    private int syncedEnergyCapacity;
     private boolean syncedChargingEnabled;
     private final @Nullable ServerPlayer serverPlayer;
     private List<FluidStack> lastSyncedFluids = List.of();
@@ -112,7 +115,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
 
     public static DeepNullMenu forDock(int containerId, Inventory playerInventory, DeepNullDockBlockEntity dock, ViewMode viewMode) {
         DeepNullInventory inventory = dock.createInventory();
-        return new DeepNullMenu(
+        DeepNullMenu menu = new DeepNullMenu(
                 containerId,
                 playerInventory,
                 SourceType.DOCK,
@@ -125,6 +128,8 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 inventory == null ? 0 : inventory.getEnergyStored(),
                 inventory != null && inventory.isChargingEnabled(), ItemStack.EMPTY
         );
+        menu.dockLevel = dock.getLevel();
+        return menu;
     }
 
     public DeepNullMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buffer) {
@@ -139,8 +144,23 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 buffer.readBlockPos(),
                 buffer.readVarInt(),
                 buffer.readVarInt(),
-                buffer.readBoolean(), ItemStack.OPTIONAL_STREAM_CODEC.decode(buffer)
+                buffer.readBoolean(), ItemStack.OPTIONAL_STREAM_CODEC.decode(buffer),
+                NullLayout.client()
         );
+        this.controllerPos = buffer.isReadable() && buffer.readBoolean() ? buffer.readBlockPos() : null;
+        this.syncedGlassOverride = buffer.isReadable() ? buffer.readVarInt() - 1 : NO_SYNCED_GLASS;
+    }
+
+    private static final int NO_SYNCED_GLASS = Integer.MIN_VALUE;
+    /** The Null's Style glass colour as the server saw it when the menu opened (-1 = default glass). */
+    private int syncedGlassOverride = NO_SYNCED_GLASS;
+
+    /** The Null's Style glass colour, or -1 when it keeps its default glass; themed screens tint their accents with it. */
+    public int getGlassOverride() {
+        if (syncedGlassOverride != NO_SYNCED_GLASS) {
+            return syncedGlassOverride;
+        }
+        return dankInventory == null ? -1 : dankInventory.getGlassOverride();
     }
 
     private DeepNullMenu(
@@ -156,7 +176,26 @@ public class DeepNullMenu extends AbstractContainerMenu {
             int syncedEnergyStored,
             boolean syncedChargingEnabled, ItemStack expectedItem
     ) {
+        this(containerId, playerInventory, sourceType, viewMode, tier, inventory, inventorySlot, dockPos, syncedUpgradeMask,
+                syncedEnergyStored, syncedChargingEnabled, expectedItem, NullLayout.LEGACY);
+    }
+
+    private DeepNullMenu(
+            int containerId,
+            Inventory playerInventory,
+            SourceType sourceType,
+            ViewMode viewMode,
+            DeepNullTier tier,
+            @Nullable DeepNullInventory inventory,
+            int inventorySlot,
+            @Nullable BlockPos dockPos,
+            int syncedUpgradeMask,
+            int syncedEnergyStored,
+            boolean syncedChargingEnabled, ItemStack expectedItem,
+            NullLayout layout
+    ) {
         super(ModMenus.DEEP_NULL_MENU.get(), containerId);
+        this.layout = layout;
         this.sourceType = sourceType;
         this.viewMode = viewMode;
         this.tier = tier;
@@ -200,15 +239,50 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 DeepNullMenu.this.syncedUpgradeMask = value;
             }
         });
+        // Container data is sent as 16-bit shorts, so stored energy goes in two halves; one slot would wrap past 32,767 FE.
         addDataSlot(new DataSlot() {
             @Override
             public int get() {
-                return DeepNullMenu.this.dankInventory.getEnergyStored();
+                return DeepNullMenu.this.dankInventory.getEnergyStored() & 0xFFFF;
             }
 
             @Override
             public void set(int value) {
-                DeepNullMenu.this.syncedEnergyStored = value;
+                DeepNullMenu.this.syncedEnergyStored = (DeepNullMenu.this.syncedEnergyStored & 0xFFFF0000) | (value & 0xFFFF);
+            }
+        });
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return DeepNullMenu.this.dankInventory.getEnergyStored() >>> 16;
+            }
+
+            @Override
+            public void set(int value) {
+                DeepNullMenu.this.syncedEnergyStored = (DeepNullMenu.this.syncedEnergyStored & 0xFFFF) | ((value & 0xFFFF) << 16);
+            }
+        });
+        // Capacity is synced too: the client's copy of the Null can lag behind its upgrades, which left the bar empty.
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return DeepNullMenu.this.dankInventory.getEnergyCapacity() & 0xFFFF;
+            }
+
+            @Override
+            public void set(int value) {
+                DeepNullMenu.this.syncedEnergyCapacity = (DeepNullMenu.this.syncedEnergyCapacity & 0xFFFF0000) | (value & 0xFFFF);
+            }
+        });
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return DeepNullMenu.this.dankInventory.getEnergyCapacity() >>> 16;
+            }
+
+            @Override
+            public void set(int value) {
+                DeepNullMenu.this.syncedEnergyCapacity = (DeepNullMenu.this.syncedEnergyCapacity & 0xFFFF) | ((value & 0xFFFF) << 16);
             }
         });
         addDataSlot(new DataSlot() {
@@ -244,8 +318,27 @@ public class DeepNullMenu extends AbstractContainerMenu {
         return inventorySlot;
     }
 
+    public @Nullable BlockPos getControllerPos() {
+        return controllerPos;
+    }
+
+    /** Marks this dock menu as opened through the controller at {@code pos}. */
+    public DeepNullMenu viaController(@Nullable BlockPos pos) {
+        this.controllerPos = pos == null ? null : pos.immutable();
+        return this;
+    }
+
     public @Nullable BlockPos getDockPos() {
         return dockPos;
+    }
+
+    /** The open dock on the server side, looked up in the dock's own dimension. */
+    public @Nullable DeepNullDockBlockEntity getDock(Player player) {
+        if (dockPos == null) {
+            return null;
+        }
+        net.minecraft.world.level.Level at = dockLevel != null ? dockLevel : player.level();
+        return at.isLoaded(dockPos) && at.getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock ? dock : null;
     }
 
     public int getStorageSlotCount() {
@@ -281,8 +374,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
                     && inventorySlot < serverPlayer.getInventory().getContainerSize()
                     && serverPlayer.getInventory().getItem(inventorySlot) == dankInventory.backingStack();
         }
-        return dockPos != null
-                && serverPlayer.level().getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock
+        return getDock(serverPlayer) instanceof DeepNullDockBlockEntity dock
                 && dock.getStoredDeepNull() == dankInventory.backingStack();
     }
 
@@ -662,6 +754,15 @@ public class DeepNullMenu extends AbstractContainerMenu {
         return dankInventory.isStoneworksMonitoring(material);
     }
 
+    /** Changes one slot's Fuzzy settings; needs the Fuzzy upgrade. */
+    public boolean setFuzzySettings(int slot, boolean ignoreComponents, String tag) {
+        if (dankInventory.isFluidOnly() || !dankInventory.hasFuzzyUpgrade() || slot < 0 || slot >= dankInventory.getSlots()) {
+            return false;
+        }
+        dankInventory.setFuzzySettings(slot, ignoreComponents, tag);
+        return true;
+    }
+
     public boolean toggleStoneworksMonitoring(StoneworksMaterial material) {
         if (!dankInventory.hasStoneworksUpgrade()) {
             return false;
@@ -683,7 +784,11 @@ public class DeepNullMenu extends AbstractContainerMenu {
     }
 
     public int getDisplayedEnergyCapacity() {
-        return hasEnergyUpgrade() ? dankInventory.getEnergyCapacity() : 0;
+        if (!hasEnergyUpgrade()) {
+            return 0;
+        }
+        int local = dankInventory.getEnergyCapacity();
+        return local > 0 ? local : syncedEnergyCapacity;
     }
 
     public boolean isChargingEnabledDisplayed() {
@@ -798,10 +903,15 @@ public class DeepNullMenu extends AbstractContainerMenu {
             return false;
         }
 
-        if (!(player.level().getBlockEntity(dockPos) instanceof DeepNullDockBlockEntity dock)) {
+        if (!(getDock(player) instanceof DeepNullDockBlockEntity dock)) {
             return false;
         }
 
+        if (controllerPos != null) {
+            return dock.hasStoredDeepNull()
+                    && dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity.reaches(player, controllerPos,
+                    net.minecraft.core.GlobalPos.of(dock.getLevel().dimension(), dockPos));
+        }
         return player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(dockPos)) <= 64.0D && dock.hasStoredDeepNull();
     }
 
@@ -939,13 +1049,16 @@ public class DeepNullMenu extends AbstractContainerMenu {
         if (isFluidStorageView() && clickType == ContainerInput.PICKUP && slotId >= 0 && slotId < storageSlotCount) {
             ItemStack carried = getCarried();
             if (!carried.isEmpty()) {
-                FluidDeposit deposit = tryStoreFluidFromContainer(carried, slotId, false);
-                if (deposit != null) {
-                    setCarried(deposit.remaining());
-                    deposit.returnOverflow(player);
+                // Left-click fills the held container from the tank; right-click pours the container into it.
+                FluidDeposit result = button == 0
+                        ? tryFillContainerFromTank(carried, slotId)
+                        : button == 1 ? tryStoreFluidFromContainer(carried, slotId, false) : null;
+                if (result != null) {
+                    setCarried(result.remaining());
+                    result.returnOverflow(player);
                     broadcastChanges();
-                    return;
                 }
+                return;
             }
         }
         if (!isFluidStorageView()
@@ -1045,9 +1158,9 @@ public class DeepNullMenu extends AbstractContainerMenu {
             int row = slotIndex / 9;
             int column = slotIndex % 9;
             if (isFluidStorageView()) {
-                addSlot(new FluidStorageSlot(fluidSlotContainer, slotIndex, leftPadding + column * SLOT_SPACING, topPadding + row * SLOT_SPACING));
+                addSlot(new FluidStorageSlot(fluidSlotContainer, slotIndex, leftPadding + column * layout.pitch(), topPadding + row * layout.pitch()));
             } else {
-                addSlot(new StorageSlot(dankInventory, slotIndex, leftPadding + column * SLOT_SPACING, topPadding + row * SLOT_SPACING));
+                addSlot(new StorageSlot(dankInventory, slotIndex, leftPadding + column * layout.pitch(), topPadding + row * layout.pitch()));
             }
         }
         return slotCount;
@@ -1060,7 +1173,8 @@ public class DeepNullMenu extends AbstractContainerMenu {
         int leftPadding = storageLeftPadding();
         for (int visibleIndex = 0; visibleIndex < visibleUpgradeTypes.size(); visibleIndex++) {
             DeepNullUpgradeType type = visibleUpgradeTypes.get(visibleIndex);
-            addSlot(new UpgradeSlot(dankInventory, type, leftPadding + visibleIndex * SLOT_SPACING, TOP_PADDING));
+            addSlot(new UpgradeSlot(dankInventory, type, leftPadding + (visibleIndex % 9) * layout.pitch(),
+                    layout.storageY() + (visibleIndex / 9) * layout.pitch()));
         }
         return visibleUpgradeTypes.size();
     }
@@ -1071,13 +1185,13 @@ public class DeepNullMenu extends AbstractContainerMenu {
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
                 int index = column + row * 9 + 9;
-                addSlot(createPlayerSlot(playerInventory, index, leftPadding + column * SLOT_SPACING, startY + row * SLOT_SPACING));
+                addSlot(createPlayerSlot(playerInventory, index, leftPadding + column * layout.pitch(), startY + row * layout.pitch()));
             }
         }
 
         int hotbarY = hotbarY(rows);
         for (int column = 0; column < 9; column++) {
-            addSlot(createPlayerSlot(playerInventory, column, leftPadding + column * SLOT_SPACING, hotbarY));
+            addSlot(createPlayerSlot(playerInventory, column, leftPadding + column * layout.pitch(), hotbarY));
         }
     }
 
@@ -1123,6 +1237,11 @@ public class DeepNullMenu extends AbstractContainerMenu {
         return mask;
     }
 
+    /** Upgrade slots wrap after nine, so a Null with more than nine kinds of upgrade gets a second row. */
+    public int getUpgradeRows() {
+        return Math.max(1, (visibleUpgradeTypes.size() + 8) / 9);
+    }
+
     private List<DeepNullUpgradeType> resolveVisibleUpgradeTypes() {
         if (viewMode != ViewMode.UPGRADES) {
             return List.of();
@@ -1135,23 +1254,28 @@ public class DeepNullMenu extends AbstractContainerMenu {
     }
 
     private int storageLeftPadding() {
-        return usesIntegratedEnergyLayout() ? 59 : LEFT_PADDING;
+        return layout.storageX(usesIntegratedEnergyLayout());
     }
 
     private int storageTopPadding() {
-        return TOP_PADDING;
+        return layout.storageY();
     }
 
     private int playerInventoryLeftPadding() {
-        return usesIntegratedEnergyLayout() ? 59 : LEFT_PADDING;
+        return layout.storageX(usesIntegratedEnergyLayout());
     }
 
     private int playerInventoryStartY(int rows) {
-        return 28 + rows * SLOT_SPACING;
+        return layout.inventoryY(rows);
     }
 
     private int hotbarY(int rows) {
-        return 95 + rows * SLOT_SPACING;
+        return layout.hotbarY(rows);
+    }
+
+    /** Where this menu's slots sit; the screen draws its background to match. */
+    public NullLayout getLayout() {
+        return layout;
     }
 
     private int firstEmptyFilterSlot() {
@@ -1225,6 +1349,50 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 : new FluidDeposit(stack.copyWithCount(stack.getCount() - 1), result);
     }
 
+    /**
+     * Fills one of the held containers from {@code tank}. An empty bucket takes 1000 mB if the tank holds that much of a
+     * fluid that has a bucket; any other fluid container takes as much as it can hold. Returns null when nothing moved.
+     */
+    private @Nullable FluidDeposit tryFillContainerFromTank(ItemStack stack, int tank) {
+        if (!dankInventory.supportsFluidStorage() || stack.isEmpty() || tank < 0 || tank >= dankInventory.getFluidSlotCount()) {
+            return null;
+        }
+        FluidStack inTank = dankInventory.getFluidInSlot(tank);
+        if (inTank.isEmpty()) {
+            return null;
+        }
+        ItemStack working = stack.copyWithCount(1);
+        ItemStack result;
+        if (working.is(Items.BUCKET)) {
+            ItemStack filledBucket = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValueOrThrow(inTank.getFluid().getBucket()));
+            if (filledBucket.isEmpty() || filledBucket.is(Items.BUCKET) || !inTank.getComponentsPatch().isEmpty()) {
+                return null;
+            }
+            FluidStack drained = dankInventory.drainFluid(tank, net.neoforged.neoforge.fluids.FluidInstance.BUCKET_VOLUME, true);
+            if (drained.getAmount() != net.neoforged.neoforge.fluids.FluidInstance.BUCKET_VOLUME) {
+                return null;
+            }
+            dankInventory.drainFluid(tank, net.neoforged.neoforge.fluids.FluidInstance.BUCKET_VOLUME, false);
+            result = filledBucket;
+        } else {
+            IFluidHandlerItem itemHandler = FluidUtil.getFluidHandler(working).orElse(null);
+            if (itemHandler == null) {
+                return null;
+            }
+            DeepNullFluidHandler source = new DeepNullFluidHandler(dankInventory, ItemStack.EMPTY, tank);
+            FluidStack moved = FluidUtil.tryFluidTransfer(itemHandler, source, Integer.MAX_VALUE, true);
+            if (moved.isEmpty()) {
+                return null;
+            }
+            result = itemHandler.getContainer();
+        }
+        if (dankInventory.getSelectedSlot() != tank) {
+            dankInventory.setSelectedSlot(tank);
+        }
+        return stack.getCount() == 1 ? new FluidDeposit(result, ItemStack.EMPTY)
+                : new FluidDeposit(stack.copyWithCount(stack.getCount() - 1), result);
+    }
+
     private int resolveFluidTargetSlot(FluidStack contained, int preferredSlot, boolean allowFirstEmptyFallback) {
         if (preferredSlot >= 0 && preferredSlot < dankInventory.getFluidSlotCount()) {
             FluidStack existing = dankInventory.getFluidInSlot(preferredSlot);
@@ -1258,7 +1426,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
     private int viewModeRows() {
         return switch (viewMode) {
             case MAIN -> tier.rows();
-            case UPGRADES -> 1;
+            case UPGRADES -> getUpgradeRows();
             case FILTER, AUTO_SMELT_FILTER -> 3;
             case FLUID -> tier.rows();
         };

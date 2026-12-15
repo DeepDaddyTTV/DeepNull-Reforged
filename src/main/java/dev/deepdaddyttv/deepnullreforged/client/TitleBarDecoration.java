@@ -28,8 +28,11 @@ final class TitleBarDecoration {
     private static final Map<String, int[]> LINE_ENDS = new HashMap<>();
     /** A plain part of the same title bar, base line included, copied over the decoration. */
     private static final int PLAIN_X = 14;
-    /** A title may reach this far into the decoration's thin left end; past it, it runs under the main body. */
-    static final int CLEAR_INSET = 20;
+    /**
+     * A title may reach this far into the decoration before it is covered. The art rises from its first columns,
+     * so even "DeepNull MK III" ran into it (DeepPC ccf7529): only a couple of pixels of slack.
+     */
+    static final int CLEAR_INSET = 2;
 
     private TitleBarDecoration() {
     }

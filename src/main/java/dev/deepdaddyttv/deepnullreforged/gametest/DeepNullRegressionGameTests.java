@@ -588,7 +588,7 @@ public final class DeepNullRegressionGameTests {
         ItemStack filled = new ItemStack(bucket, 8);
         if (bucket == Items.WATER_BUCKET) filled.set(DataComponents.MAX_STACK_SIZE, 64);
         menu.setCarried(filled);
-        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        menu.clicked(0, 1, ContainerInput.PICKUP, player);
         helper.assertValueEqual(menu.getCarried().getCount(), 7, "Leave seven filled buckets on cursor");
         helper.assertTrue(menu.getCarried().is(bucket), "Cursor retains the filled bucket type");
         helper.assertValueEqual(player.getInventory().countItem(Items.BUCKET), 1, "Return one empty bucket");
@@ -596,7 +596,7 @@ public final class DeepNullRegressionGameTests {
         var deposited = menu.getDankInventory().getFluidInSlot(0);
         menu.getDankInventory().fillFluid(0, deposited.copyWithAmount(menu.getDankInventory().getFluidCapacity() - 1001), false);
         int before = menu.getDankInventory().getFluidInSlot(0).getAmount();
-        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        menu.clicked(0, 1, ContainerInput.PICKUP, player);
         helper.assertValueEqual(menu.getDankInventory().getFluidInSlot(0).getAmount(), before, "A bucket cannot be partially emptied");
         helper.assertValueEqual(menu.getCarried().getCount(), 7, "Rejected transfer retains filled buckets");
         menu.getDankInventory().drainFluid(deposited.copyWithAmount(before), false);
@@ -606,6 +606,68 @@ public final class DeepNullRegressionGameTests {
         helper.assertValueEqual(player.getInventory().getItem(9).getCount(), 6, "Shift-click consumes one filled bucket");
         helper.assertValueEqual(player.getInventory().countItem(Items.BUCKET), 2, "Shift-click returns one empty bucket");
         helper.assertValueEqual(menu.getDankInventory().getFluidInSlot(0).getAmount(), 1000, "Shift-click deposits one bucket");
+    }
+
+    public static void dampnull_tank_left_click_fills_the_held_container(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().setItem(0, DeepNullGameTestSupport.dampNullStack(DeepNullTier.GOLD));
+        var menu = DeepNullMenu.forItem(42, player.getInventory(), 0, DeepNullTier.GOLD, DeepNullMenu.ViewMode.FLUID);
+        var tanks = menu.getDankInventory();
+        tanks.fillFluid(0, new FluidStack(Fluids.WATER, 2500), false);
+
+        // A stack of empty buckets: one is filled and handed back, the rest stay on the cursor.
+        menu.setCarried(new ItemStack(Items.BUCKET, 3));
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        helper.assertValueEqual(menu.getCarried().getCount(), 2, "Two empty buckets stay on the cursor");
+        helper.assertTrue(menu.getCarried().is(Items.BUCKET), "Cursor still holds empty buckets");
+        helper.assertValueEqual(player.getInventory().countItem(Items.WATER_BUCKET), 1, "The filled bucket goes to the inventory");
+        helper.assertValueEqual(tanks.getFluidInSlot(0).getAmount(), 1500, "1000 mB leaves the tank");
+
+        // A single bucket is replaced on the cursor.
+        menu.setCarried(new ItemStack(Items.BUCKET));
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().is(Items.WATER_BUCKET), "A single bucket is filled in place");
+        helper.assertValueEqual(tanks.getFluidInSlot(0).getAmount(), 500, "Another 1000 mB leaves the tank");
+
+        // Not enough for a bucket: nothing happens.
+        menu.setCarried(new ItemStack(Items.BUCKET));
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().is(Items.BUCKET), "A partial bucket is never filled");
+        helper.assertValueEqual(tanks.getFluidInSlot(0).getAmount(), 500, "A partial tank keeps its fluid");
+
+        // Empty tank: nothing happens.
+        menu.clicked(1, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().is(Items.BUCKET), "An empty tank fills nothing");
+
+        // Left-click with a filled bucket does not pour it in.
+        menu.setCarried(new ItemStack(Items.LAVA_BUCKET));
+        menu.clicked(1, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().is(Items.LAVA_BUCKET), "Left-click never empties the held container");
+        helper.assertTrue(tanks.getFluidInSlot(1).isEmpty(), "Left-click never inserts fluid");
+
+        // Right-click pours it in.
+        menu.clicked(1, 1, ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().is(Items.BUCKET), "Right-click empties the held bucket");
+        helper.assertValueEqual(tanks.getFluidInSlot(1).getAmount(), 1000, "Right-click inserts the fluid");
+        helper.assertTrue(tanks.getFluidInSlot(1).getFluid() == Fluids.LAVA, "Right-click inserts lava");
+        helper.succeed();
+    }
+
+    public static void dampnull_tank_left_click_fills_another_dampnull(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().setItem(0, DeepNullGameTestSupport.dampNullStack(DeepNullTier.GOLD));
+        var menu = DeepNullMenu.forItem(43, player.getInventory(), 0, DeepNullTier.GOLD, DeepNullMenu.ViewMode.FLUID);
+        var tanks = menu.getDankInventory();
+        tanks.fillFluid(0, new FluidStack(Fluids.WATER, 5000), false);
+
+        ItemStack target = DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON);
+        menu.setCarried(target);
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        var carried = menu.getCarried();
+        var inner = new DeepNullInventory(DeepNullTier.IRON, carried, helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(inner.getFluidInSlot(0).getAmount(), 5000, "The held DampNull takes the whole tank");
+        helper.assertTrue(tanks.getFluidInSlot(0).isEmpty(), "The source tank is emptied");
+        helper.succeed();
     }
 
     public static void storage_bus_probe_rollback_preserves_stock_and_slot_settings(GameTestHelper helper) {
@@ -630,6 +692,19 @@ public final class DeepNullRegressionGameTests {
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.DIAMOND, 50));
         helper.assertValueEqual(handler.getAmountAsLong(0), 50L, "External edits invalidate the read view");
         helper.assertTrue(handler.getResource(0).is(Items.DIAMOND), "Resource reflects external edit");
+        helper.succeed();
+    }
+
+    public static void an_empty_auto_smelt_whitelist_smelts_everything(GameTestHelper helper) {
+        ItemStack stack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.GOLD, stack, helper.getLevel().registryAccess(), null);
+        inventory.getUpgradeHandler().setStackInSlot(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType.AUTO_SMELTING.slot(),
+                new ItemStack(dev.deepdaddyttv.deepnullreforged.registry.ModItems.AUTO_SMELTING_UPGRADE.get()));
+        inventory.setAutoSmeltFilterMode(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.WHITELIST);
+        helper.assertTrue(inventory.autoSmeltFilterAllows(new ItemStack(net.minecraft.world.item.Items.RAW_IRON)), "An empty Whitelist smelts raw iron");
+        inventory.setAutoSmeltFilterStack(0, new ItemStack(net.minecraft.world.item.Items.RAW_GOLD));
+        helper.assertFalse(inventory.autoSmeltFilterAllows(new ItemStack(net.minecraft.world.item.Items.RAW_IRON)), "A Whitelist with items only smelts those");
+        helper.assertTrue(inventory.autoSmeltFilterAllows(new ItemStack(net.minecraft.world.item.Items.RAW_GOLD)), "It smelts what it lists");
         helper.succeed();
     }
 
@@ -1493,18 +1568,20 @@ public final class DeepNullRegressionGameTests {
         DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(pos);
         var state = helper.getLevel().getBlockState(pos);
         var empty = state.getShape(helper.getLevel(), pos);
-        helper.assertValueEqual(empty.max(Direction.Axis.Y), 3.0D / 16.0D, "An empty dock is 3 px tall");
-        helper.assertFalse(containsPixel(empty, 1, 2, 1), "No outline over the empty corner of the base plate");
+        helper.assertValueEqual(empty.max(Direction.Axis.Y), 5.5D / 16.0D, "An empty dock's corner posts are 5.5 px tall");
+        helper.assertTrue(containsPixel(empty, 1, 3, 1), "The corner posts are inside the outline");
+        helper.assertFalse(containsPixel(empty, 8, 4, 1), "No outline over the open deck between the posts");
         helper.assertTrue(containsPixel(empty, 8, 2, 8), "The cradle is inside the outline");
 
         dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         var filled = state.getShape(helper.getLevel(), pos);
-        helper.assertValueEqual(filled.max(Direction.Axis.Y), 12.0D / 16.0D, "The docked Null tops out at 12 px");
+        helper.assertValueEqual(filled.max(Direction.Axis.Y), 11.68D / 16.0D, "The docked Null outline is the 8 px cube, topping out at 11.68 px");
+        helper.assertFalse(containsPixel(filled, 3, 8, 8), "The outline stays inside the spinning cube");
         helper.assertTrue(containsPixel(filled, 8, 8, 8), "The docked Null is inside the outline");
         helper.assertFalse(containsPixel(filled, 1, 10, 1), "No overhanging outline past the Null");
         helper.assertFalse(containsPixel(filled, 2, 8, 2), "The corners around the spinning Null stay open for clicks");
         helper.assertFalse(containsPixel(filled, 13, 8, 13), "The corners around the spinning Null stay open for clicks");
-        helper.assertTrue(containsPixel(filled, 2, 8, 8), "The Null's reach mid-spin is covered");
+        helper.assertFalse(containsPixel(filled, 2, 8, 8), "The outline no longer reaches past the cube mid-spin (Ryan 12-14)");
         helper.assertFalse(state.getCollisionShape(helper.getLevel(), pos).isEmpty(), "The dock still has collision");
 
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
@@ -1571,7 +1648,7 @@ public final class DeepNullRegressionGameTests {
         roofDockEntity.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         var roofFilled = roofState.getShape(helper.getLevel(), roofDock);
         helper.assertValueEqual(roofFilled.max(Direction.Axis.Y), 1.0D, "The base plate is on the ceiling");
-        helper.assertValueEqual(roofFilled.min(Direction.Axis.Y), 4.0D / 16.0D, "The Null hangs 12 px down");
+        helper.assertValueEqual(roofFilled.min(Direction.Axis.Y), 4.32D / 16.0D, "The Null cube hangs 11.68 px down");
 
         // Crouch-click with an item still takes the Null off the wall dock.
         player.setShiftKeyDown(true);
@@ -1665,14 +1742,12 @@ public final class DeepNullRegressionGameTests {
         player.setShiftKeyDown(true);
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
         try {
-            helper.assertFalse(dock.isAutoExportEnabled(), "Auto-Export must start off");
-            helper.assertTrue(player.gameMode.useItemOn(player, helper.getLevel(), ItemStack.EMPTY,
-                    InteractionHand.MAIN_HAND, hit).consumesAction(), "Empty-hand toggle must consume the actual block interaction");
-            helper.assertTrue(dock.isAutoExportEnabled(), "First crouch click must enable Auto-Export");
-            player.gameMode.useItemOn(player, helper.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
-            helper.assertFalse(dock.isAutoExportEnabled(), "Second crouch click must disable Auto-Export");
-            helper.assertValueEqual(dock.hasStoredDeepNull(), filled, "Toggle must not eject the docked Null");
-            helper.assertTrue(player.getInventory().isEmpty(), "Toggle must not move the docked Null to the player");
+            boolean consumed = player.gameMode.useItemOn(player, helper.getLevel(), ItemStack.EMPTY,
+                    InteractionHand.MAIN_HAND, hit).consumesAction();
+            helper.assertValueEqual(consumed, filled, "Crouch empty-hand click acts only on a filled dock");
+            helper.assertFalse(dock.hasStoredDeepNull(), "Crouch empty-hand click takes the docked Null back");
+            helper.assertValueEqual(player.getInventory().isEmpty(), !filled, "The docked Null goes to the player");
+            helper.assertFalse(dock.isAutoExportEnabled(), "Crouch click no longer changes what the sides push");
         } finally {
             player.setShiftKeyDown(false);
         }
@@ -1766,7 +1841,8 @@ public final class DeepNullRegressionGameTests {
         ResourceHandler<FluidResource> southHandler = helper.getLevel().getCapability(Capabilities.Fluid.BLOCK, absoluteDockPos, Direction.SOUTH);
         helper.assertTrue(northHandler != null, "Dock should expose a fluid capability for the stored DampNull");
         helper.assertTrue(southHandler != null, "Dock should expose a fluid capability on multiple sides");
-        helper.assertTrue(northHandler == southHandler, "Dock fluid side queries should reuse one live transfer handler");
+        helper.assertTrue(northHandler == helper.getLevel().getCapability(Capabilities.Fluid.BLOCK, absoluteDockPos, Direction.NORTH),
+                "Dock fluid side queries should reuse one live transfer handler per side");
 
         try (Transaction transaction = Transaction.openRoot()) {
             int extracted = northHandler.extract(0, FluidResource.of(new FluidStack(Fluids.WATER, FluidInstance.BUCKET_VOLUME)), FluidInstance.BUCKET_VOLUME, transaction);
@@ -1795,13 +1871,15 @@ public final class DeepNullRegressionGameTests {
             return;
         }
         inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.STONE_GENERATOR.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.STONE_GENERATOR));
-        dock.restoreState(new DeepNullDockBlockEntity.DockState(dock.getStoredDeepNull().copy(), new ItemStack(Items.COBBLESTONE, 20), true));
+        dock.restoreState(new DeepNullDockBlockEntity.DockState(dock.getStoredDeepNull().copy(), new ItemStack(Items.COBBLESTONE, 20)));
+        dock.setAutoExportEnabled(true);
 
         ResourceHandler<ItemResource> northTransfer = helper.getLevel().getCapability(Capabilities.Item.BLOCK, absoluteDockPos, Direction.NORTH);
         ResourceHandler<ItemResource> southTransfer = helper.getLevel().getCapability(Capabilities.Item.BLOCK, absoluteDockPos, Direction.SOUTH);
         helper.assertTrue(northTransfer != null, "Dock should expose an item transfer capability while the generator buffer is visible");
         helper.assertTrue(southTransfer != null, "Dock should expose the generator buffer item capability on multiple sides");
-        helper.assertTrue(northTransfer == southTransfer, "Dock item side queries should reuse one live transfer handler");
+        helper.assertTrue(northTransfer == helper.getLevel().getCapability(Capabilities.Item.BLOCK, absoluteDockPos, Direction.NORTH),
+                "Dock item side queries should reuse one live transfer handler per side");
 
         IItemHandler legacyHandler = LegacyCapabilityBridge.getItemHandler(helper.getLevel(), absoluteDockPos, Direction.NORTH);
         helper.assertTrue(legacyHandler != null, "Legacy item capability adapter should be available for automation mods");
@@ -1863,7 +1941,8 @@ public final class DeepNullRegressionGameTests {
         ItemStack enderUpgrade = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
         EnderUpgradeItem.setLink(enderUpgrade, helper.getLevel().dimension(), preservedLinkPos, false, DeepNullTier.EMERALD);
         storedInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), enderUpgrade);
-        dock.restoreState(new DeepNullDockBlockEntity.DockState(storedNull, new ItemStack(Items.COBBLESTONE, 20), false));
+        dock.restoreState(new DeepNullDockBlockEntity.DockState(storedNull, new ItemStack(Items.COBBLESTONE, 20)));
+        dock.setAutoExportEnabled(false);
         ItemStack expectedNull = dock.getStoredDeepNull().copy();
 
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);

@@ -62,9 +62,26 @@ public final class ClientModEvents {
     }
 
     public static void register(IEventBus modEventBus) {
+        dev.deepdaddyttv.deepnullreforged.menu.NullLayout.setClientThemeSource(dev.deepdaddyttv.deepnullreforged.DeepNullConfig::getRenderedUiTheme);
         ClientRegistrations.register(modEventBus);
         modEventBus.addListener(ClientModEvents::registerKeyMappings);
+        modEventBus.addListener(ClientModEvents::addLegacyBlocksPack);
         registerItemColorListener(modEventBus);
+    }
+
+    /** replaceBlocksWithLegacy: a built-in, always-on resource pack puts the original Dock and Workbench models back. */
+    public static void addLegacyBlocksPack(net.neoforged.neoforge.event.AddPackFindersEvent event) {
+        if (event.getPackType() != net.minecraft.server.packs.PackType.CLIENT_RESOURCES
+                || !dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy()) {
+            return;
+        }
+        event.addPackFinders(
+                dev.deepdaddyttv.deepnullreforged.DeepNullReforged.id("resourcepacks/legacy_blocks"),
+                net.minecraft.server.packs.PackType.CLIENT_RESOURCES,
+                net.minecraft.network.chat.Component.literal("DeepNull Reforged: original Dock and Workbench"),
+                net.minecraft.server.packs.repository.PackSource.BUILT_IN,
+                true,
+                net.minecraft.server.packs.repository.Pack.Position.TOP);
     }
 
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
@@ -130,6 +147,8 @@ public final class ClientModEvents {
                     () -> (MenuScreens.ScreenConstructor<DeepNullMenu, AbstractContainerScreen<DeepNullMenu>>) ClientModEvents::createDeepNullScreen);
             MENU_SCREENS.register(ModMenus.NULL_WORKBENCH_MENU.getId().getPath(),
                     () -> (MenuScreens.ScreenConstructor<dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu, NullWorkbenchScreen>) NullWorkbenchScreen::new);
+            MENU_SCREENS.register(ModMenus.NULL_CONTROLLER_MENU.getId().getPath(),
+                    () -> (MenuScreens.ScreenConstructor<dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu, NullControllerScreen>) NullControllerScreen::new);
             ITEM_MODEL_TYPES.register("selected_item", () -> DeepNullSelectedItemModel.Unbaked.MAP_CODEC);
             ITEM_MODEL_TYPES.register("deep_null", () -> DeepNullItemModel.Unbaked.MAP_CODEC);
             BLOCK_ENTITY_RENDERERS.register(ModBlockEntities.DEEP_NULL_DOCK.getId().getPath(),
@@ -140,6 +159,11 @@ public final class ClientModEvents {
             BLOCK_ENTITY_RENDERERS.register(ModBlockEntities.NULL_WORKBENCH.getId().getPath(),
                     () -> {
                         BlockEntityRendererProvider<?, ?> provider = (BlockEntityRendererProvider<dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity, NullWorkbenchRenderer.RenderState>) NullWorkbenchRenderer::new;
+                        return provider;
+                    });
+            BLOCK_ENTITY_RENDERERS.register(ModBlockEntities.NULL_CONTROLLER.getId().getPath(),
+                    () -> {
+                        BlockEntityRendererProvider<?, ?> provider = (BlockEntityRendererProvider<dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity, dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer.RenderState>) dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer::new;
                         return provider;
                     });
         }
