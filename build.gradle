@@ -178,3 +178,27 @@ tasks.named('jar', Jar).configure {
 tasks.named('test', Test).configure {
     useJUnitPlatform()
 }
+
+// Methods a mixin adds to a Minecraft class must either carry our prefix or be remapped to intermediary in the built JAR.
+// A public method that keeps its Mojang name (e.g. getRemainingItems) overrides nothing outside dev and silently does nothing.
+def checkMixinRemap = tasks.register('checkMixinRemap') {
+    def jarFile = tasks.named('remapJar').flatMap { it.archiveFile }
+    inputs.file(jarFile)
+    doLast {
+        def problems = []
+        new java.util.zip.ZipFile(jarFile.get().asFile).withCloseable { zip ->
+            zip.entries().findAll { it.name.startsWith('dev/deepdaddyttv/deepnullreforged/fabric/mixin/') && it.name.endsWith('.class') }.each { entry ->
+                def node = new org.objectweb.asm.tree.ClassNode()
+                new org.objectweb.asm.ClassReader(zip.getInputStream(entry).bytes).accept(node, 0)
+                node.methods.findAll { m ->
+                    !m.name.startsWith('<') && !m.name.startsWith('method_') && !m.name.startsWith('lambda$')
+                            && !m.name.startsWith('deepnull') && (m.access & org.objectweb.asm.Opcodes.ACC_PRIVATE) == 0
+                }.each { m -> problems << "${node.name}.${m.name}${m.desc}" }
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw new GradleException("Mixin methods not remapped to intermediary in ${jarFile.get().asFile.name}:\n  " + problems.join('\n  '))
+        }
+    }
+}
+tasks.named('build') { dependsOn checkMixinRemap }
