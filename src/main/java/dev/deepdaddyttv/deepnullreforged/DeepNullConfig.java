@@ -24,8 +24,10 @@ public final class DeepNullConfig {
 
     public static final ModConfigSpec CLIENT_SPEC;
     private static final ModConfigSpec.EnumValue<UiTheme> CLIENT_UI_THEME;
+    private static final ModConfigSpec.ConfigValue<String> CLIENT_SHORTCUT_RAIL_POSITION;
     private static volatile boolean legacyThemeMigrationPending;
     private static volatile UiTheme clientUiTheme = UiTheme.VANILLA;
+    private static volatile String clientShortcutRailPosition = "top";
     public static final ModConfigSpec COMMON_SPEC;
     public static final ModConfigSpec SERVER_SPEC;
 
@@ -193,13 +195,17 @@ public final class DeepNullConfig {
         CLIENT_BUILDER.push("visuals");
         CLIENT_ANIMATE_DOCKED_NULLS = CLIENT_BUILDER.comment("Animate docked DeepNulls and DampNulls while rendering on the dock.")
                 .define("animateDockedNulls", true);
-        CLIENT_SHOW_FULL_DEEPNULL_COUNTS = CLIENT_BUILDER.comment("Show full item counts in DeepNull screens instead of compact 1.5K / 2M style numbers.")
+        CLIENT_SHOW_FULL_DEEPNULL_COUNTS = CLIENT_BUILDER.comment("Show full item counts on DeepNull slots and the HUD instead of compact 1.5K / 2M style numbers. Holding Shift in a DeepNull screen shows them either way.")
                 .define("showFullDeepNullCounts", false);
         CLIENT_UI_THEME = CLIENT_BUILDER.comment(
                         "Look of the DeepNull screens: LEGACY, VANILLA or VANILLA_DARK.",
-                        "This version draws LEGACY only; the choice is kept for the themes coming in a later version.",
+                        "The theme button at the bottom of a DeepNull screen's side rail switches it in game.",
                         "New installs start on VANILLA. Installs updated from an earlier version start on LEGACY.")
                 .defineEnum(UiTheme.CONFIG_KEY, UiTheme.VANILLA);
+        CLIENT_SHORTCUT_RAIL_POSITION = CLIENT_BUILDER.comment(
+                        "Where the shortcut key rail sits around DeepNull screens: top, left, right or gap.",
+                        "The arrow button at the end of the rail moves it, and the choice is saved here.")
+                .defineInList("shortcutRailPosition", "top", java.util.Arrays.asList("top", "left", "right", "gap"));
         CLIENT_BUILDER.pop();
         CLIENT_SPEC = CLIENT_BUILDER.build();
 
@@ -331,6 +337,33 @@ public final class DeepNullConfig {
     /** The theme screens are drawn with. 4.3.0 draws LEGACY whatever is chosen. */
     public static UiTheme getRenderedUiTheme() {
         return UiTheme.LEGACY;
+    }
+
+    /** Where the shortcut rail sits: top, left, right or gap. */
+    public static String getShortcutRailPosition() {
+        return clientShortcutRailPosition;
+    }
+
+    /** Saves where the shortcut rail sits, so every DeepNull screen opens with it there. */
+    public static void setShortcutRailPosition(String position) {
+        clientShortcutRailPosition = position;
+        try {
+            CLIENT_SHORTCUT_RAIL_POSITION.set(position);
+            CLIENT_SHORTCUT_RAIL_POSITION.save();
+        } catch (RuntimeException ignored) {
+            // The client config is not loaded (tests, dedicated server); the in-memory choice still applies.
+        }
+    }
+
+    /** Saves a new theme choice to the client config. It applies to screens opened after this call. */
+    public static void setUiTheme(UiTheme theme) {
+        clientUiTheme = theme;
+        try {
+            CLIENT_UI_THEME.set(theme);
+            CLIENT_UI_THEME.save();
+        } catch (RuntimeException ignored) {
+            // The client config is not loaded (tests, dedicated server); the in-memory choice still applies.
+        }
     }
 
     public static boolean isHudEnabled() {
@@ -556,6 +589,7 @@ public final class DeepNullConfig {
             CLIENT_UI_THEME.save();
         }
         clientUiTheme = CLIENT_UI_THEME.get();
+        clientShortcutRailPosition = CLIENT_SHORTCUT_RAIL_POSITION.get();
         clientShowHud = CLIENT_SHOW_HUD.getAsBoolean();
         clientHudOffsetX = CLIENT_HUD_OFFSET_X.getAsInt();
         clientHudOffsetY = CLIENT_HUD_OFFSET_Y.getAsInt();

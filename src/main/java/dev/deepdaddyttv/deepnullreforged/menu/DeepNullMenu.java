@@ -141,6 +141,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
     private final SimpleContainer fluidSlotContainer;
     private int syncedUpgradeMask;
     private int syncedEnergyStored;
+    private int syncedEnergyCapacity;
     private boolean syncedChargingEnabled;
     private final @Nullable ServerPlayer serverPlayer;
     private List<FluidStack> lastSyncedFluids = List.of();
@@ -266,6 +267,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 DeepNullMenu.this.syncedUpgradeMask = value;
             }
         });
+        // Container data is sent as 16-bit shorts, so stored energy goes in two halves; one slot would wrap past 32,767 FE.
         addDataSlot(new DataSlot() {
             @Override
             public int get() {
@@ -285,7 +287,30 @@ public class DeepNullMenu extends AbstractContainerMenu {
 
             @Override
             public void set(int value) {
-                DeepNullMenu.this.syncedEnergyStored = (DeepNullMenu.this.syncedEnergyStored & 0x0000FFFF) | ((value & 0xFFFF) << 16);
+                DeepNullMenu.this.syncedEnergyStored = (DeepNullMenu.this.syncedEnergyStored & 0xFFFF) | ((value & 0xFFFF) << 16);
+            }
+        });
+        // Capacity is synced too: the client's copy of the Null can lag behind its upgrades, which left the bar empty.
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return DeepNullMenu.this.dankInventory.getEnergyCapacity() & 0xFFFF;
+            }
+
+            @Override
+            public void set(int value) {
+                DeepNullMenu.this.syncedEnergyCapacity = (DeepNullMenu.this.syncedEnergyCapacity & 0xFFFF0000) | (value & 0xFFFF);
+            }
+        });
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return DeepNullMenu.this.dankInventory.getEnergyCapacity() >>> 16;
+            }
+
+            @Override
+            public void set(int value) {
+                DeepNullMenu.this.syncedEnergyCapacity = (DeepNullMenu.this.syncedEnergyCapacity & 0xFFFF) | ((value & 0xFFFF) << 16);
             }
         });
         addDataSlot(new DataSlot() {
@@ -758,7 +783,11 @@ public class DeepNullMenu extends AbstractContainerMenu {
     }
 
     public int getDisplayedEnergyCapacity() {
-        return hasEnergyUpgrade() ? dankInventory.getEnergyCapacity() : 0;
+        if (!hasEnergyUpgrade()) {
+            return 0;
+        }
+        int local = dankInventory.getEnergyCapacity();
+        return local > 0 ? local : syncedEnergyCapacity;
     }
 
     public boolean isChargingEnabledDisplayed() {
