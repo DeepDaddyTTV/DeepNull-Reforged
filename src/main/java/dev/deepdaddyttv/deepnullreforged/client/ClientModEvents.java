@@ -110,7 +110,7 @@ public final class ClientModEvents {
                     if (tintIndex == 2) {
                         return 0xFF000000 | (style.trimColor() & 0xFFFFFF);
                     }
-                    if (!style.hasCustomStyle()) {
+                    if (!style.hasCustomStyle() && dev.deepdaddyttv.deepnullreforged.client.render.DeepNullItemRendering.hasTierModels(style.styleVariant())) {
                         return 0xFFFFFFFF;
                     }
                     int rgb = tintIndex == 0 ? style.frameColor() : style.glassColor();

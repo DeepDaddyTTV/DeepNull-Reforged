@@ -100,8 +100,11 @@ public final class DeepNullItemRendering {
         }
         models.add(styledBaseModelLocation());
         models.add(styledDampBaseModelLocation());
-        models.add(styledVariantModelLocation(false, StyleGlassVariant.CREEPER));
-        models.add(styledVariantModelLocation(false, StyleGlassVariant.PICKAXE));
+        for (StyleGlassVariant variant : StyleGlassVariant.values()) {
+            if (variant.deepNullOnly()) {
+                models.add(styledVariantModelLocation(false, variant));
+            }
+        }
         models.add(styledVariantModelLocation(true, StyleGlassVariant.FISH));
         models.add(styledVariantModelLocation(true, StyleGlassVariant.FISHING_ROD));
         for (NullTrimPattern pattern : NullTrimPattern.values()) {
@@ -278,7 +281,7 @@ public final class DeepNullItemRendering {
             StyleGlassVariant styleVariant = DeepNullInventory.getStyleVariant(stack);
             if (styleVariant != StyleGlassVariant.DEFAULT) {
                 return loadAdditionalModel(
-                        DeepNullInventory.hasColorOverrides(stack)
+                        DeepNullInventory.hasColorOverrides(stack) || !hasTierModels(styleVariant)
                                 ? styledVariantModelLocation(fluidOnly, styleVariant)
                                 : variantBaseModelLocation(deepNullItem.tier(), fluidOnly, styleVariant)
                 );
@@ -624,11 +627,20 @@ public final class DeepNullItemRendering {
             case PICKAXE -> "item/deep_null_pickaxe_base_" + tier.ordinalId();
             case FISH -> "item/damp_null_fish_base_" + tier.ordinalId();
             case FISHING_ROD -> "item/damp_null_fishing_rod_base_" + tier.ordinalId();
-            case DEFAULT -> fluidOnly
+            default -> fluidOnly
                     ? "item/damp_null_base_" + tier.ordinalId()
                     : "item/deep_null_base_" + tier.ordinalId();
         };
         return DeepNullReforged.id(path);
+    }
+
+    /**
+     * The original designs have a model per tier with the tier colours baked in. The 4.4.0 designs only have the
+     * greyscale styled model, which is tinted with the Null's (default) style colours instead.
+     */
+    public static boolean hasTierModels(StyleGlassVariant variant) {
+        return variant == StyleGlassVariant.DEFAULT || variant == StyleGlassVariant.CREEPER || variant == StyleGlassVariant.PICKAXE
+                || variant == StyleGlassVariant.FISH || variant == StyleGlassVariant.FISHING_ROD;
     }
 
     private static ResourceLocation styledVariantModelLocation(boolean fluidOnly, StyleGlassVariant variant) {
@@ -638,6 +650,7 @@ public final class DeepNullItemRendering {
             case FISH -> "item/damp_null_fish_styled";
             case FISHING_ROD -> "item/damp_null_fishing_rod_styled";
             case DEFAULT -> fluidOnly ? "item/damp_null_styled" : "item/deep_null_styled";
+            default -> "item/deep_null_" + variant.id() + "_styled";
         };
         return DeepNullReforged.id(path);
     }
