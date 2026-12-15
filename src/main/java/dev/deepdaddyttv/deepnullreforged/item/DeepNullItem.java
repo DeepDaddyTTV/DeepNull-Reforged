@@ -927,7 +927,9 @@ public class DeepNullItem extends Item {
         }
 
         if (level.isClientSide) {
-            inventory.setSelectedSlot(plan.targetSlot());
+            // Leave the client's copy alone: the server's result syncs back. Writing a predicted state here gave
+            // the client a stack with no fluid, and a creative client can send its copy back over the server's
+            // (the creative inventory is client-trusted), which dropped the picked-up water.
             return InteractionResult.sidedSuccess(true);
         }
 
@@ -977,9 +979,7 @@ public class DeepNullItem extends Item {
             return null;
         }
 
-        if (level.isClientSide && simulatedInventory.getSelectedSlot() >= 0) {
-            inventory.setSelectedSlot(simulatedInventory.getSelectedSlot());
-        }
+        // The client's copy is left alone; the server's result syncs back (see tryPickUpSourceFluid).
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
