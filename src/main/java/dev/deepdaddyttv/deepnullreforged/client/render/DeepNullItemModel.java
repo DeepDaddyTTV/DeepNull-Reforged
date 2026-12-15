@@ -109,8 +109,11 @@ public final class DeepNullItemModel implements ItemModel {
             models.add(model("damp_null_base_" + tier.ordinalId()));
         }
         models.add(model("deep_null_styled_display"));
-        models.add(model("deep_null_creeper_styled_display"));
-        models.add(model("deep_null_pickaxe_styled_display"));
+        for (StyleGlassVariant variant : StyleGlassVariant.values()) {
+            if (variant.deepNullOnly()) {
+                models.add(deepNullStyleModel(variant));
+            }
+        }
         models.add(model("damp_null_styled_display"));
         models.add(model("damp_null_fish_styled_display"));
         models.add(model("damp_null_fishing_rod_styled_display"));
@@ -124,6 +127,10 @@ public final class DeepNullItemModel implements ItemModel {
 
     private static Identifier model(String name) {
         return DeepNullReforged.id("item/" + name);
+    }
+
+    private static Identifier deepNullStyleModel(StyleGlassVariant variant) {
+        return model("deep_null_" + variant.id() + "_styled_display");
     }
 
     private static Identifier trimModel(NullTrimPattern pattern) {
@@ -179,8 +186,11 @@ public final class DeepNullItemModel implements ItemModel {
             List<ItemTintSource> tints = List.of(new StyleTintSource(0), new StyleTintSource(1), new StyleTintSource(2));
             Map<StyleGlassVariant, ItemModel> deepNullStyles = new EnumMap<>(StyleGlassVariant.class);
             deepNullStyles.put(StyleGlassVariant.DEFAULT, bakeModel(context, transformation, model("deep_null_styled_display"), tints));
-            deepNullStyles.put(StyleGlassVariant.CREEPER, bakeModel(context, transformation, model("deep_null_creeper_styled_display"), tints));
-            deepNullStyles.put(StyleGlassVariant.PICKAXE, bakeModel(context, transformation, model("deep_null_pickaxe_styled_display"), tints));
+            for (StyleGlassVariant variant : StyleGlassVariant.values()) {
+                if (variant.deepNullOnly()) {
+                    deepNullStyles.put(variant, bakeModel(context, transformation, deepNullStyleModel(variant), tints));
+                }
+            }
 
             Map<StyleGlassVariant, ItemModel> dampNullStyles = new EnumMap<>(StyleGlassVariant.class);
             dampNullStyles.put(StyleGlassVariant.DEFAULT, bakeModel(context, transformation, model("damp_null_styled_display"), tints));
