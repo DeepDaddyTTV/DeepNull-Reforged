@@ -1,15 +1,24 @@
 {
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:not",
+      "value": {
+        "condition": "deepnullreforged:legacy_blocks"
+      }
+    }
+  ],
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "aba",
-    "bcb",
-    "aba"
+    "OHO",
+    "RDR",
+    "OHO"
   ],
   "key": {
-    "a": "minecraft:emerald",
-    "b": "minecraft:redstone",
-    "c": "minecraft:obsidian"
+    "O": "minecraft:obsidian",
+    "H": "minecraft:hopper",
+    "R": "minecraft:repeater",
+    "D": "minecraft:diamond"
   },
   "result": {
     "id": "deepnullreforged:deepnull_dock",

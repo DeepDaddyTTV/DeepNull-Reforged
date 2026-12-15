@@ -1,0 +1,23 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "deepnullreforged:legacy_blocks"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "aba",
+    "bcb",
+    "aba"
+  ],
+  "key": {
+    "a": "minecraft:emerald",
+    "b": "minecraft:redstone",
+    "c": "minecraft:obsidian"
+  },
+  "result": {
+    "id": "deepnullreforged:deepnull_dock",
+    "count": 1
+  }
+}

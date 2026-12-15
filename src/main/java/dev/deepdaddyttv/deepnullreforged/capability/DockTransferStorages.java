@@ -50,6 +50,125 @@ public final class DockTransferStorages {
         return inventory != null && inventory.hasEnergyUpgrade() ? energy : null;
     }
 
+    /** A side's view of a storage: inserts and extracts pass only while that side's mode allows them. */
+    public static final class GatedSlottedStorage<T> implements SlottedStorage<T> {
+        private final SlottedStorage<T> delegate;
+        private final java.util.function.BooleanSupplier canInsert;
+        private final java.util.function.BooleanSupplier canExtract;
+
+        public GatedSlottedStorage(SlottedStorage<T> delegate, java.util.function.BooleanSupplier canInsert, java.util.function.BooleanSupplier canExtract) {
+            this.delegate = delegate;
+            this.canInsert = canInsert;
+            this.canExtract = canExtract;
+        }
+
+        @Override
+        public int getSlotCount() {
+            return delegate.getSlotCount();
+        }
+
+        @Override
+        public SingleSlotStorage<T> getSlot(int slot) {
+            return new GatedSlot<>(delegate.getSlot(slot), canInsert, canExtract);
+        }
+
+        @Override
+        public long insert(T resource, long maxAmount, TransactionContext transaction) {
+            return canInsert.getAsBoolean() ? delegate.insert(resource, maxAmount, transaction) : 0;
+        }
+
+        @Override
+        public long extract(T resource, long maxAmount, TransactionContext transaction) {
+            return canExtract.getAsBoolean() ? delegate.extract(resource, maxAmount, transaction) : 0;
+        }
+
+        @Override
+        public boolean supportsInsertion() {
+            return canInsert.getAsBoolean() && delegate.supportsInsertion();
+        }
+
+        @Override
+        public boolean supportsExtraction() {
+            return canExtract.getAsBoolean() && delegate.supportsExtraction();
+        }
+
+        @Override
+        public Iterator<StorageView<T>> iterator() {
+            List<StorageView<T>> views = new ArrayList<>();
+            for (int slot = 0; slot < delegate.getSlotCount(); slot++) {
+                views.add(getSlot(slot));
+            }
+            return views.iterator();
+        }
+    }
+
+    private record GatedSlot<T>(SingleSlotStorage<T> delegate, java.util.function.BooleanSupplier canInsert,
+                                java.util.function.BooleanSupplier canExtract) implements SingleSlotStorage<T> {
+        @Override
+        public long insert(T resource, long maxAmount, TransactionContext transaction) {
+            return canInsert.getAsBoolean() ? delegate.insert(resource, maxAmount, transaction) : 0;
+        }
+
+        @Override
+        public long extract(T resource, long maxAmount, TransactionContext transaction) {
+            return canExtract.getAsBoolean() ? delegate.extract(resource, maxAmount, transaction) : 0;
+        }
+
+        @Override
+        public boolean isResourceBlank() {
+            return delegate.isResourceBlank();
+        }
+
+        @Override
+        public T getResource() {
+            return delegate.getResource();
+        }
+
+        @Override
+        public long getAmount() {
+            return delegate.getAmount();
+        }
+
+        @Override
+        public long getCapacity() {
+            return delegate.getCapacity();
+        }
+    }
+
+    /** A side's view of the docked Null's energy, gated the same way. */
+    public record GatedEnergy(EnergyStorage delegate, java.util.function.BooleanSupplier canExtract,
+                              java.util.function.BooleanSupplier canInsert) implements EnergyStorage {
+        @Override
+        public long insert(long maxAmount, TransactionContext transaction) {
+            return canInsert.getAsBoolean() ? delegate.insert(maxAmount, transaction) : 0;
+        }
+
+        @Override
+        public long extract(long maxAmount, TransactionContext transaction) {
+            return canExtract.getAsBoolean() ? delegate.extract(maxAmount, transaction) : 0;
+        }
+
+        @Override
+        public boolean supportsInsertion() {
+            return canInsert.getAsBoolean();
+        }
+
+        @Override
+        public boolean supportsExtraction() {
+            return canExtract.getAsBoolean();
+        }
+
+        @Override
+        public long getAmount() {
+            return delegate.getAmount();
+        }
+
+        @Override
+        public long getCapacity() {
+            return delegate.getCapacity();
+        }
+    }
+
     private static int clampInt(long value) {
         return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, value));
     }
