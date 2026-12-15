@@ -13,6 +13,8 @@ public final class ModBlocks {
 
     public static final DeferredBlock<Block> DEEP_NULL_DOCK = BLOCKS.register("deepnull_dock", DeepNullDockBlock::new);
     public static final DeferredBlock<Block> NULL_WORKBENCH = BLOCKS.register("null_workbench", NullWorkbenchBlock::new);
+    public static final DeferredBlock<Block> NULL_CONTROLLER = BLOCKS.register("null_controller",
+            () -> new dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlock(dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlock.createProperties()));
 
     private ModBlocks() {
     }

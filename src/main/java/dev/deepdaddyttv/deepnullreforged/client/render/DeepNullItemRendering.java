@@ -10,6 +10,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullContentMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoredChemical;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
@@ -103,7 +104,16 @@ public final class DeepNullItemRendering {
         models.add(styledVariantModelLocation(false, StyleGlassVariant.PICKAXE));
         models.add(styledVariantModelLocation(true, StyleGlassVariant.FISH));
         models.add(styledVariantModelLocation(true, StyleGlassVariant.FISHING_ROD));
+        for (NullTrimPattern pattern : NullTrimPattern.values()) {
+            if (pattern != NullTrimPattern.NONE) {
+                models.add(trimModelLocation(pattern));
+            }
+        }
         return models.toArray(ResourceLocation[]::new);
+    }
+
+    private static ResourceLocation trimModelLocation(NullTrimPattern pattern) {
+        return DeepNullReforged.id("item/null_trim_" + pattern.id());
     }
 
     private static RenderContents getRenderContents(ItemStack deepNullStack) {
@@ -303,6 +313,16 @@ public final class DeepNullItemRendering {
                     stack.hasFoil()
             );
             renderModelLists(itemRenderer, baseModel, stack, packedLight, packedOverlay, poseStack, vertexConsumer);
+            // The trim is a second, slightly larger cube drawn over the frame ring.
+            if (stack.getItem() instanceof DeepNullItem) {
+                NullTrimPattern trim = DeepNullInventory.getTrimPattern(stack);
+                if (trim != NullTrimPattern.NONE) {
+                    BakedModel trimModel = loadAdditionalModel(trimModelLocation(trim));
+                    if (trimModel != Minecraft.getInstance().getModelManager().getMissingModel()) {
+                        renderModelLists(itemRenderer, trimModel, stack, packedLight, packedOverlay, poseStack, vertexConsumer);
+                    }
+                }
+            }
         }
 
         private static void renderSelectedItem(
