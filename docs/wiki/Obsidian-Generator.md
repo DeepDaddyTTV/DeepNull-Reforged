@@ -15,4 +15,4 @@ The Obsidian Generator produces obsidian inside a DampNull and actively consumes
 
 ## Crafting
 
-See JEI or GuideME for the current recipe.
+Recipe viewers such as JEI show this recipe in game too.

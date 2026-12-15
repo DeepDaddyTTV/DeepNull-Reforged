@@ -9,4 +9,4 @@ The Filter item is a crafting component used by the Filter Upgrade.
 
 ## Crafting
 
-See JEI or GuideME for the current recipe.
+Recipe viewers such as JEI show this recipe in game too.

@@ -191,3 +191,44 @@ td[data-tier]::before { content: ""; display: inline-block; width: 10px; height:
 .doc blockquote.ed p + p { margin-top: 8px; }
 .ed-tag { position: absolute; top: 8px; left: 14px; font: 700 13px "Pixelify Sans", sans-serif; color: var(--mag2); letter-spacing: .02em; }
 .ed[hidden] { display: none; }
+
+/* Crafting grids, drawn like Minecraft's crafting table */
+.crafts { display: flex; flex-wrap: wrap; gap: 14px; margin: 14px 0 18px; }
+.craft { margin: 0; display: inline-flex; flex-direction: column; gap: 6px; background: #c6c6c6; color: #3f3f3f; padding: 8px 10px 10px; border-radius: 3px;
+  box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #555, 0 0 0 2px #000; }
+.craft figcaption { font: 600 13px/1.2 "Pixelify Sans", Inter, sans-serif; color: #3f3f3f; }
+.craft-row { display: flex; align-items: center; gap: 10px; position: relative; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 36px); grid-auto-rows: 36px; }
+.craft .slot { width: 36px; height: 36px; display: grid; place-items: center; position: relative; background: #8b8b8b;
+  box-shadow: inset 2px 2px 0 #373737, inset -2px -2px 0 #fff; }
+.doc .craft .slot img { width: 32px; height: 32px; max-width: none; image-rendering: pixelated; grid-area: 1 / 1; border: 0; border-radius: 0; display: block; }
+.doc .craft .slot img[hidden] { display: none; }
+.craft .slot.out { width: 52px; height: 52px; }
+.doc .craft .slot.out img { width: 40px; height: 40px; }
+.craft .slot .txt { font: 700 11px/1 Inter, sans-serif; color: #fff; text-shadow: 1px 1px 0 #3f3f3f; }
+.craft .slot .n { position: absolute; right: 3px; bottom: 1px; font: 700 15px/1 "Pixelify Sans", sans-serif; font-style: normal; color: #fff; text-shadow: 2px 2px 0 #3f3f3f; }
+.craft .slot:hover { background: #a8a8a8; }
+.craft .arrow { width: 30px; height: 22px; background: #8b8b8b; clip-path: polygon(0 32%, 60% 32%, 60% 0, 100% 50%, 60% 100%, 60% 68%, 0 68%); }
+.craft-tiers { width: 100%; }
+.craft-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.craft-tabs button { font: 600 14px "Pixelify Sans", Inter, sans-serif; color: var(--ink); background: var(--slot); border: 1px solid var(--line2); border-left: 4px solid var(--tc); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+.craft-tabs button[aria-selected=true] { background: #2b1840; border-color: var(--tc); box-shadow: 0 0 0 1px var(--tc); }
+.craft-set { display: flex; flex-wrap: wrap; gap: 14px; }
+.craft-set[hidden] { display: none; }
+
+/* 3D model view on item pages */
+.model3d { float: right; width: 140px; margin: 0 0 14px 20px; position: relative; aspect-ratio: 1; cursor: grab; touch-action: pan-y; -webkit-tap-highlight-color: transparent; user-select: none; --t: var(--mag); border: 1px solid var(--line); border-radius: 12px; background: radial-gradient(circle at 50% 45%, var(--bg2) 0%, var(--slot) 75%); }
+.model3d:active { cursor: grabbing; }
+.model3d:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.model3d::before { content: ""; position: absolute; inset: 18%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--t) 40%, transparent) 0%, transparent 68%); filter: blur(18px); transition: background .8s; }
+.model3d canvas { position: relative; width: 100% !important; height: 100% !important; display: block; }
+.model3d figcaption { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center; font: 700 10px "Pixelify Sans", sans-serif; color: var(--mute); pointer-events: none; }
+.m3-tier { color: var(--t); transition: color .8s; text-shadow: 0 1px 0 #000; }
+.doc h2, .doc .tbl, .doc .crafts, .doc .craft-set { clear: both; }
+@media (max-width: 560px) { .model3d { float: none; width: 130px; margin: 4px auto 14px; } }
+
+/* Mod-version picker and the notice on unreleased versions */
+.edswitch select.modver { border-color: var(--mag); font-weight: 600; }
+.unreleased { margin: 0 0 18px; padding: 10px 14px; border: 1px solid #6b5a1c; background: #2a2108; color: var(--ink); border-radius: 10px; font-size: 14px; }
+.unreleased b { color: var(--gold); }
+.unreleased a { color: var(--gold); }

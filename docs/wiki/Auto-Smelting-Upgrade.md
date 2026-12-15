@@ -15,4 +15,4 @@ Auto-Smelting processes supported world pickups before they enter a DeepNull.
 
 ## Crafting
 
-See JEI or GuideME for the current recipe.
+Recipe viewers such as JEI show this recipe in game too.

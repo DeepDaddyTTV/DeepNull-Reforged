@@ -54,4 +54,4 @@ The Dock Access tab on a docked Null's screen sets which Null Controllers can li
 
 ## Crafting
 
-See JEI or GuideME for the current recipe.
+Recipe viewers such as JEI show this recipe in game too.

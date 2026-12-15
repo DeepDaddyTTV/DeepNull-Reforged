@@ -35,4 +35,4 @@ The Stone Generator keeps selected stone materials stocked inside a DampNull wit
 
 ## Crafting
 
-See JEI or GuideME for the current recipe.
+Recipe viewers such as JEI show this recipe in game too.

@@ -36,3 +36,5 @@ O O
 - `O`: obsidian
 
 Before 4.4.0 the recipe was one Null pane over three wooden planks, with an iron block in each bottom corner.
+
+Recipe viewers such as JEI show this recipe in game too.
