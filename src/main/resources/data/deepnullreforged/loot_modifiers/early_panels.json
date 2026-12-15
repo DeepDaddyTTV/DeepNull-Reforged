@@ -1,0 +1,31 @@
+{
+  "type": "deepnullreforged:chest_loot",
+  "condition": {
+    "type": "minecraft:any_of",
+    "terms": [
+      {
+        "type": "neoforge:loot_table_id",
+        "loot_table_id": "minecraft:chests/simple_dungeon"
+      },
+      {
+        "type": "neoforge:loot_table_id",
+        "loot_table_id": "minecraft:chests/abandoned_mineshaft"
+      },
+      {
+        "type": "neoforge:loot_table_id",
+        "loot_table_id": "minecraft:chests/desert_pyramid"
+      },
+      {
+        "type": "neoforge:loot_table_id",
+        "loot_table_id": "minecraft:chests/jungle_temple"
+      }
+    ]
+  },
+  "items": [
+    "deepnullreforged:deep_null_panel_0",
+    "deepnullreforged:deep_null_panel_1",
+    "deepnullreforged:deep_null_panel_2"
+  ],
+  "chance": 0.2,
+  "max": 3
+}
