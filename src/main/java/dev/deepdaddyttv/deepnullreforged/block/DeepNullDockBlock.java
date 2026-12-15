@@ -352,8 +352,8 @@ public class DeepNullDockBlock extends BaseEntityBlock {
                 ? FluidStack.EMPTY
                 : FluidUtil.getFluidContained(working).orElseGet(() -> firstFluidIn(itemHandler));
         boolean rawBucket = false;
-        if (contained.isEmpty() && working.getItem() instanceof BucketItem bucketItem && bucketItem.content != Fluids.EMPTY) {
-            contained = new FluidStack(bucketItem.content, FluidInstance.BUCKET_VOLUME);
+        if (contained.isEmpty() && working.getItem() instanceof BucketItem bucketItem && bucketItem.getContent() != Fluids.EMPTY) {
+            contained = new FluidStack(bucketItem.getContent(), FluidInstance.BUCKET_VOLUME);
             rawBucket = true;
         }
 

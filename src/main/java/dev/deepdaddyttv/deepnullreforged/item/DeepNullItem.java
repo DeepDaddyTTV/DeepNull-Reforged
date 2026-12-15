@@ -1140,8 +1140,8 @@ public class DeepNullItem extends Item {
             return FluidStack.EMPTY;
         }
         FluidStack contained = FluidUtil.getFluidContained(picked).orElse(FluidStack.EMPTY);
-        if (contained.isEmpty() && picked.getItem() instanceof net.minecraft.world.item.BucketItem bucket && bucket.content != Fluids.EMPTY) {
-            contained = new FluidStack(bucket.content, FluidInstance.BUCKET_VOLUME);
+        if (contained.isEmpty() && picked.getItem() instanceof net.minecraft.world.item.BucketItem bucket && bucket.getContent() != Fluids.EMPTY) {
+            contained = new FluidStack(bucket.getContent(), FluidInstance.BUCKET_VOLUME);
         }
         return contained;
     }

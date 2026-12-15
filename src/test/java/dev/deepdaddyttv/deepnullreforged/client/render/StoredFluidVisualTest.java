@@ -28,7 +28,7 @@ class StoredFluidVisualTest {
             }
 
             @Override
-            public int colorAsStack(FluidStack stack) {
+            public <T extends net.minecraft.core.TypedInstance<net.minecraft.world.level.material.Fluid> & net.minecraft.core.component.DataComponentGetter> int colorAsStack(T stack) {
                 return 0xA032709F;
             }
         };
