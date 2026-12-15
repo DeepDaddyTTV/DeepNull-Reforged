@@ -455,7 +455,7 @@ public class DeepNullFluidScreen extends dev.deepdaddyttv.deepnullreforged.clien
         if (dockSidesOpen && dockSidesPanel.charTyped(event)) {
             return true;
         }
-        return super.charTyped((char) event.codepoint(), event.modifiers());
+        return super.charTyped(event);
     }
 
     @Override
@@ -478,7 +478,7 @@ public class DeepNullFluidScreen extends dev.deepdaddyttv.deepnullreforged.clien
         if (shortcutController.handleKeyPressed(event, SHORTCUT_ACTIONS) != null) {
             return true;
         }
-        return super.keyPressed(event.key(), event.scancode(), event.modifiers());
+        return super.keyPressed(event);
     }
 
     @Override

@@ -402,7 +402,7 @@ public class NullWorkbenchScreen extends dev.deepdaddyttv.deepnullreforged.clien
             focused.keyPressed(event.key(), event.scancode(), event.modifiers());
             return true;
         }
-        return super.keyPressed(event.key(), event.scancode(), event.modifiers());
+        return super.keyPressed(event);
     }
 
     private EditBox focusedColorBox() {
