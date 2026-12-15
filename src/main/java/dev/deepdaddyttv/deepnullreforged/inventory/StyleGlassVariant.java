@@ -3,28 +3,62 @@ package dev.deepdaddyttv.deepnullreforged.inventory;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.jetbrains.annotations.Nullable;
 
+/**
+ * Glass designs for a Null, picked by the item in the Style tab's style slot. Icon designs draw an outline on the
+ * tinted glass; the rare ones replace the glass with a vanilla texture and name the Null.
+ */
 public enum StyleGlassVariant {
     DEFAULT("default"),
     CREEPER("creeper"),
     PICKAXE("pickaxe"),
     FISH("fish"),
-    FISHING_ROD("fishing_rod");
+    FISHING_ROD("fishing_rod"),
+    SKULL("skull"),
+    HEART("heart"),
+    LIGHTNING("lightning"),
+    GHAST("ghast"),
+    SLIME("slime"),
+    MOON("moon"),
+    NOTE("note"),
+    GEM("gem"),
+    ANCHOR("anchor"),
+    SUN("sun"),
+    NETHER("nether", "NetherNull"),
+    ENDER("ender", "EnderNull"),
+    CAKE("cake", "CakeNull");
 
     private final String id;
+    private final @Nullable String rareName;
 
     StyleGlassVariant(String id) {
+        this(id, null);
+    }
+
+    StyleGlassVariant(String id, @Nullable String rareName) {
         this.id = id;
+        this.rareName = rareName;
     }
 
     public String id() {
         return id;
     }
 
+    /** The name a rare design gives the Null, or null for ordinary designs. */
+    public @Nullable String rareName() {
+        return rareName;
+    }
+
+    /** Designs shown only on DeepNulls (DampNulls have their own fish designs). */
+    public boolean deepNullOnly() {
+        return this != DEFAULT && this != FISH && this != FISHING_ROD;
+    }
+
     public boolean supports(boolean fluidOnly) {
         return this == DEFAULT
                 || (fluidOnly && (this == FISH || this == FISHING_ROD))
-                || (!fluidOnly && (this == CREEPER || this == PICKAXE));
+                || (!fluidOnly && deepNullOnly());
     }
 
     public static boolean isSupportedModifier(ItemStack stack) {
@@ -45,6 +79,45 @@ public enum StyleGlassVariant {
             }
             if (modifier.is(ItemTags.PICKAXES)) {
                 return PICKAXE;
+            }
+            if (modifier.is(Items.SKELETON_SKULL)) {
+                return SKULL;
+            }
+            if (modifier.is(Items.GOLDEN_APPLE) || modifier.is(Items.ENCHANTED_GOLDEN_APPLE)) {
+                return HEART;
+            }
+            if (Items.LIGHTNING_ROD.asList().stream().anyMatch(modifier::is)) {
+                return LIGHTNING;
+            }
+            if (modifier.is(Items.GHAST_TEAR)) {
+                return GHAST;
+            }
+            if (modifier.is(Items.SLIME_BALL)) {
+                return SLIME;
+            }
+            if (modifier.is(Items.CLOCK)) {
+                return MOON;
+            }
+            if (modifier.is(Items.NOTE_BLOCK)) {
+                return NOTE;
+            }
+            if (modifier.is(Items.DIAMOND)) {
+                return GEM;
+            }
+            if (modifier.is(Items.HEART_OF_THE_SEA)) {
+                return ANCHOR;
+            }
+            if (modifier.is(Items.DAYLIGHT_DETECTOR)) {
+                return SUN;
+            }
+            if (modifier.is(Items.FLINT_AND_STEEL)) {
+                return NETHER;
+            }
+            if (modifier.is(Items.DRAGON_EGG)) {
+                return ENDER;
+            }
+            if (modifier.is(Items.CAKE)) {
+                return CAKE;
             }
             return DEFAULT;
         }
