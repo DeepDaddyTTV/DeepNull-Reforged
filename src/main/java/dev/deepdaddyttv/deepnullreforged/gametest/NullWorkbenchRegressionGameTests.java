@@ -727,4 +727,30 @@ public final class NullWorkbenchRegressionGameTests {
         helper.assertFalse(present.test("deepnullreforged:null_workbench_legacy"), "The original Workbench recipe stays off");
         helper.succeed();
     }
+
+    public static void an_original_workbench_turns_round_to_keep_facing_its_placer(GameTestHelper helper) {
+        // A pre-4.4.0 bench: facing points at the player who placed it, main half clicked, extension on its left.
+        BlockPos main = new BlockPos(2, 2, 2);
+        var facing = net.minecraft.core.Direction.SOUTH;
+        BlockPos extension = main.relative(facing.getCounterClockWise());
+        var state = ModBlocks.NULL_WORKBENCH.get().defaultBlockState().setValue(NullWorkbenchBlock.FACING, facing);
+        helper.setBlock(extension, state.setValue(NullWorkbenchBlock.PART, dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.EXTENSION));
+        helper.setBlock(main, state.setValue(NullWorkbenchBlock.PART, dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.MAIN));
+        var old = (NullWorkbenchBlockEntity) helper.getBlockEntity(main, NullWorkbenchBlockEntity.class);
+        old.setLayout(NullWorkbenchBlockEntity.LAYOUT_ORIGINAL);
+        old.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD));
+        int before = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(helper.absolutePos(main)).inflate(4)).size();
+        helper.runAfterDelay(2, () -> {
+            var newMain = helper.getBlockState(extension);
+            helper.assertValueEqual(newMain.getValue(NullWorkbenchBlock.PART), dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.MAIN, "The halves swap roles");
+            helper.assertValueEqual(newMain.getValue(NullWorkbenchBlock.FACING), facing.getOpposite(), "Facing follows the 4.4.0 placement");
+            helper.assertValueEqual(helper.getBlockState(main).getValue(NullWorkbenchBlock.PART), dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.EXTENSION, "The old main half is now the extension");
+            var moved = (NullWorkbenchBlockEntity) helper.getBlockEntity(extension, NullWorkbenchBlockEntity.class);
+            helper.assertFalse(moved.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT).isEmpty(), "The bench's contents moved with it");
+            helper.assertValueEqual(moved.layout(), NullWorkbenchBlockEntity.LAYOUT_4_4, "Converted once");
+            int after = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(helper.absolutePos(main)).inflate(4)).size();
+            helper.assertValueEqual(after, before, "Nothing dropped");
+            helper.succeed();
+        });
+    }
 }

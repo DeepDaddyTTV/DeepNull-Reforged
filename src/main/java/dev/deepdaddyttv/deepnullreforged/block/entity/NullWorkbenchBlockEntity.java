@@ -52,6 +52,10 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     private static final String SYNC_PROGRESS_TAG = "SyncProgress";
     private static final String SYNC_ACTION_TAG = "SyncAction";
     private static final String OUTPUT_QUEUE_TAG = "OutputQueue";
+    /** Which placement the bench's facing follows: 0 = original (pre-4.4.0, no tag), 1 = 4.4.0. */
+    private static final String LAYOUT_TAG = "Layout";
+    public static final int LAYOUT_ORIGINAL = 0;
+    public static final int LAYOUT_4_4 = 1;
 
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
@@ -117,10 +121,41 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     public NullWorkbenchBlockEntity(BlockPos pos, BlockState blockState) {
         super(ModBlockEntities.NULL_WORKBENCH.get(), pos, blockState);
         ticksUntilMirrorRefresh = Math.floorMod(pos.hashCode(), 5);
+        // A bench made now follows the current placement; a saved one says which it follows (none = original).
+        layout = currentLayout();
+    }
+
+    private int layout;
+
+    public static int currentLayout() {
+        return dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy() ? LAYOUT_ORIGINAL : LAYOUT_4_4;
+    }
+
+    public int layout() {
+        return layout;
+    }
+
+    public void setLayout(int layout) {
+        this.layout = layout;
+        setChanged();
+    }
+
+    /** Empties the bench without dropping anything, after its data was copied to the other half. */
+    public void clearForMove() {
+        for (int slot = 0; slot < items.getSlots(); slot++) {
+            items.setStackInSlot(slot, ItemStack.EMPTY);
+        }
+        outputQueue.clear();
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, NullWorkbenchBlockEntity workbench) {
         if (level.isClientSide() || state.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.PART) != NullWorkbenchPart.MAIN) {
+            return;
+        }
+        if (workbench.layout != currentLayout()) {
+            // Placed under the other placement (pre-4.4.0 benches, or replaceBlocksWithLegacy switched): turn it to face
+            // the same way it did before.
+            dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.convertLayout(level, pos, state, workbench, currentLayout());
             return;
         }
         workbench.tickCrafting();
@@ -367,6 +402,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         super.saveAdditional(output);
         items.serialize(output.child(ITEMS_TAG));
         output.putInt(CRAFT_PROGRESS_TAG, craftProgress);
+        output.putInt(LAYOUT_TAG, layout);
         output.putInt(CRAFT_DURATION_TAG, craftDuration);
         output.putInt(SYNC_PROGRESS_TAG, syncProgress);
         output.putInt(SYNC_ACTION_TAG, syncAction.ordinal());
@@ -380,6 +416,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         super.loadAdditional(input);
         items.deserialize(input.childOrEmpty(ITEMS_TAG));
         craftProgress = input.getIntOr(CRAFT_PROGRESS_TAG, 0);
+        layout = input.getIntOr(LAYOUT_TAG, LAYOUT_ORIGINAL);
         craftDuration = input.getIntOr(CRAFT_DURATION_TAG, CRAFT_DURATION);
         syncProgress = input.getIntOr(SYNC_PROGRESS_TAG, 0);
         syncAction = SyncAction.byId(input.getIntOr(SYNC_ACTION_TAG, SyncAction.NONE.ordinal()));
@@ -399,7 +436,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
 
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        if (level == null) {
+        if (level == null || dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.isConverting()) {
             return;
         }
         for (int slot = 0; slot < items.getSlots(); slot++) {

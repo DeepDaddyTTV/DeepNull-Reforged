@@ -1199,6 +1199,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     }
 
     private boolean isWithinTab(double mouseX, double mouseY, int logicalY) {
+        // An open side popup draws over any tab under it, so it takes those clicks and hovers too.
+        Rect2i popup = getInfoPanelArea();
+        if (popup != null && isWithin(mouseX, mouseY, popup.getX(), popup.getY(), popup.getWidth(), popup.getHeight())) {
+            return false;
+        }
         return isWithin(mouseX, mouseY, tabX(logicalY), tabY(logicalY), railW(), railH());
     }
 

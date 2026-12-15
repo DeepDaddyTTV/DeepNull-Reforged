@@ -391,6 +391,11 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
         if (inside(mouseX, mouseY, x + PENCIL_X, controlY, CONTROL_SIZE, CONTROL_SIZE)) {
             return Component.translatable("screen.deepnullreforged.controller.rename.tooltip");
         }
+        String name = displayName(row);
+        if (font.width(name) > PENCIL_X - 26 && inside(mouseX, mouseY, x + 20, y, PENCIL_X - 22, ROW_HEIGHT)) {
+            // A shortened name shows in full on hover, like the card view's title.
+            return Component.literal(name);
+        }
         if (row.linked()) {
             if (inside(mouseX, mouseY, x + MINUS_X, controlY, PLUS_X + CONTROL_SIZE - MINUS_X, CONTROL_SIZE)) {
                 return Component.translatable("screen.deepnullreforged.controller.priority.tooltip");
@@ -638,7 +643,11 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
         String hint = entries.isEmpty()
                 ? Component.translatable("screen.deepnullreforged.controller.card.empty").getString()
                 : Component.translatable("screen.deepnullreforged.controller.card.hint").getString();
-        graphics.text(font, font.plainSubstrByWidth(hint, LIST_WIDTH - 8), x + 4, y + CARD_GRID_Y + CARD_ROWS * 18 + 3, theme.mutedColor(), false);
+        int hintY = y + CARD_GRID_Y + CARD_ROWS * 18 + 3;
+        fitRowText(graphics, hint, x + 4, hintY, LIST_WIDTH - 8, theme.mutedColor());
+        if (font.width(hint) > LIST_WIDTH - 8 && inside(mouseX, mouseY, x + 4, hintY, LIST_WIDTH - 8, 9)) {
+            graphics.setTooltipForNextFrame(font, font.split(Component.literal(hint), 200), mouseX, mouseY);
+        }
     }
 
     private void renderCardBar(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {

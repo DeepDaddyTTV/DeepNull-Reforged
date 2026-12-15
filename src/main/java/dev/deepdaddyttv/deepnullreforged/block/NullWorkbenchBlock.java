@@ -255,8 +255,48 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
         return InteractionResult.CONSUME;
     }
 
+    private static boolean converting;
+
+    public static boolean isConverting() {
+        return converting;
+    }
+
+    /**
+     * Turns a bench placed under the other placement so it keeps facing the way it did: the facing flips and the two
+     * halves swap roles (the main half's contents move to the other block). Both placements put the extension on the
+     * main half's {@code facing.getCounterClockWise()} side, so a flipped facing needs the halves swapped.
+     */
+    public static void convertLayout(Level level, BlockPos mainPos, BlockState state, NullWorkbenchBlockEntity workbench, int layout) {
+        Direction facing = state.getValue(FACING);
+        BlockPos extensionPos = mainPos.relative(extensionDirection(facing));
+        BlockState extension = level.getBlockState(extensionPos);
+        if (!extension.is(state.getBlock()) || extension.getValue(PART) != NullWorkbenchPart.EXTENSION || extension.getValue(FACING) != facing) {
+            workbench.setLayout(layout);
+            return;
+        }
+        var data = workbench.saveWithoutMetadata(level.registryAccess());
+        workbench.clearForMove();
+        Direction flipped = facing.getOpposite();
+        converting = true;
+        try {
+            level.setBlock(extensionPos, state.setValue(FACING, flipped).setValue(PART, NullWorkbenchPart.MAIN), 3);
+            level.setBlock(mainPos, state.setValue(FACING, flipped).setValue(PART, NullWorkbenchPart.EXTENSION), 3);
+        } finally {
+            converting = false;
+        }
+        if (level.getBlockEntity(extensionPos) instanceof NullWorkbenchBlockEntity moved) {
+            moved.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
+                    net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), data));
+            moved.setLayout(layout);
+            level.sendBlockUpdated(extensionPos, level.getBlockState(extensionPos), level.getBlockState(extensionPos), 3);
+        }
+    }
+
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        if (converting) {
+            return;
+        }
         BlockPos mainPos = resolveMainPos(state, pos);
         BlockPos extensionPos = mainPos.relative(extensionDirection(state.getValue(FACING)));
         if (pos.equals(mainPos)) {
