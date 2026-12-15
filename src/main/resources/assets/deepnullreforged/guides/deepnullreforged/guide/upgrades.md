@@ -19,6 +19,16 @@ Upgrades add the specialized behavior that turns DeepNulls and DampNulls from st
 
 The last two follow the Upgrades screen's rules. An upgrade the Null can't take, or one whose slot is already filled, does nothing and stays in your inventory.
 
+## Upgrades Screen
+
+Shown in the Legacy Reimagined theme, the default from 4.4.0.
+
+![Empty Upgrades screen with numbered parts](images/ui/ui-deepnull-upgrades.png)
+
+1. **Back** to the storage screen. With a Filter or Auto-Smelting Upgrade installed, a button beside it opens that upgrade's filter.
+2. **Upgrade slots.** Each slot takes one kind of upgrade, and its faint icon shows which. A tier only shows slots for upgrades it can take.
+3. **Your inventory.**
+
 ## DeepNull Upgrades
 
 - [Filter Upgrade](filter-upgrade.md)
