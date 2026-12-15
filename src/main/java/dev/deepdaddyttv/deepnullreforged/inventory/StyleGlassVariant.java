@@ -86,7 +86,7 @@ public enum StyleGlassVariant {
             if (modifier.is(Items.GOLDEN_APPLE) || modifier.is(Items.ENCHANTED_GOLDEN_APPLE)) {
                 return HEART;
             }
-            if (modifier.is(ItemTags.LIGHTNING_RODS)) {
+            if (Items.LIGHTNING_ROD.asList().stream().anyMatch(modifier::is)) {
                 return LIGHTNING;
             }
             if (modifier.is(Items.GHAST_TEAR)) {
