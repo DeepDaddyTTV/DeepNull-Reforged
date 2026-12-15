@@ -75,8 +75,9 @@ public final class NullWorkbenchRegressionGameTests {
         workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.CREEPER_HEAD));
 
         helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566), "Workbench style apply should succeed");
-        ItemStack styledOutput = workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT);
-        helper.assertFalse(styledOutput.isEmpty(), "Style apply should place the Null into the output slot");
+        ItemStack styledOutput = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
+        helper.assertFalse(styledOutput.isEmpty(), "Style apply should keep the Null in its slot");
+        helper.assertTrue(workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).isEmpty(), "Style apply should leave the output slot empty");
 
         DeepNullInventory styledInventory = new DeepNullInventory(DeepNullTier.DIAMOND, styledOutput, helper.getLevel().registryAccess(), null);
         helper.assertValueEqual(styledInventory.getFrameColor(), 0x112233, "Styled output frame color");
@@ -84,11 +85,9 @@ public final class NullWorkbenchRegressionGameTests {
         helper.assertValueEqual(styledInventory.getStyleVariant(), StyleGlassVariant.CREEPER, "Styled output variant");
         helper.assertTrue(workbench.getStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT).isEmpty(), "Style modifier should be consumed on apply");
 
-        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT, ItemStack.EMPTY);
-        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, styledOutput);
         helper.assertTrue(workbench.resetStyleColors(), "Workbench style reset should succeed");
 
-        ItemStack resetOutput = workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT);
+        ItemStack resetOutput = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
         DeepNullInventory resetInventory = new DeepNullInventory(DeepNullTier.DIAMOND, resetOutput, helper.getLevel().registryAccess(), null);
         helper.assertValueEqual(resetInventory.getStyleVariant(), StyleGlassVariant.DEFAULT, "Style reset should clear the variant");
         helper.assertFalse(DeepNullInventory.hasCustomStyle(resetOutput), "Style reset should restore the default look");
@@ -103,21 +102,17 @@ public final class NullWorkbenchRegressionGameTests {
         workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.deepNullStack(DeepNullTier.DIAMOND));
         workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.CREEPER_HEAD));
         helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, player), "Apply with a creeper head");
-        backToNullSlot(workbench);
         workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.IRON_PICKAXE));
         helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, player), "Apply with a pickaxe over the creeper glass");
-        backToNullSlot(workbench);
         helper.assertValueEqual(countInInventory(player, Items.CREEPER_HEAD), 1, "Replacing a glass variant hands back the item it used");
 
         helper.assertTrue(workbench.resetStyleColors(player), "Reset");
-        backToNullSlot(workbench);
         ItemStack reset = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
         helper.assertValueEqual(DeepNullInventory.getStyleVariant(reset), StyleGlassVariant.DEFAULT, "Reset clears the glass variant");
         helper.assertValueEqual(countInInventory(player, Items.IRON_PICKAXE), 1, "Reset hands back the pickaxe");
         helper.assertTrue(workbench.getStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT).isEmpty(), "The refund goes to the player, not the style slot");
 
         helper.assertTrue(workbench.applyStyleColors(0x778899, 0x112233, player), "Apply right after Reset");
-        backToNullSlot(workbench);
         ItemStack again = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
         helper.assertValueEqual(DeepNullInventory.getStyleVariant(again), StyleGlassVariant.DEFAULT, "No glass variant without a new item");
         helper.assertValueEqual(countInInventory(player, Items.IRON_PICKAXE), 1, "Apply after Reset uses nothing");
@@ -211,13 +206,6 @@ public final class NullWorkbenchRegressionGameTests {
         menu.quickMoveStack(player, playerSlot);
         helper.assertFalse(workbench.getStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT).isEmpty(), "A style item goes into the style slot");
         helper.succeed();
-    }
-
-    /** On 1.21.1 Apply and Reset hand the Null over in the output slot; put it back for the next step. */
-    private static void backToNullSlot(NullWorkbenchBlockEntity workbench) {
-        ItemStack output = workbench.getItemHandler().getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT);
-        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT, ItemStack.EMPTY);
-        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, output);
     }
 
     private static int countInInventory(net.minecraft.world.entity.player.Player player, net.minecraft.world.item.Item item) {
@@ -676,7 +664,6 @@ public final class NullWorkbenchRegressionGameTests {
         handler.setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD));
         handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE, 2));
         helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, 0xCB2B18, player), "Apply with a Sentry template");
-        styledBackToNullSlot(workbench);
         ItemStack trimmed = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
         DeepNullInventory.StyleRenderData style = DeepNullInventory.readStyleRenderData(trimmed, DeepNullTier.GOLD, false);
         helper.assertValueEqual(style.trimPattern(), NullTrimPattern.SENTRY, "The template sets the trim pattern");
@@ -686,7 +673,6 @@ public final class NullWorkbenchRegressionGameTests {
         // Recolouring alone keeps the pattern and uses no template.
         handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, ItemStack.EMPTY);
         helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, 0x3C68C7, player), "Recolour the trim");
-        styledBackToNullSlot(workbench);
         style = DeepNullInventory.readStyleRenderData(workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT), DeepNullTier.GOLD, false);
         helper.assertValueEqual(style.trimPattern(), NullTrimPattern.SENTRY, "Recolouring keeps the pattern");
         helper.assertValueEqual(style.trimColor(), 0x3C68C7, "Recolouring changes the trim colour");
@@ -694,19 +680,15 @@ public final class NullWorkbenchRegressionGameTests {
         // A new pattern hands back the template it replaces.
         handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.BOLT_ARMOR_TRIM_SMITHING_TEMPLATE));
         helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, 0x3C68C7, player), "Apply with a Bolt template");
-        styledBackToNullSlot(workbench);
         helper.assertValueEqual(DeepNullInventory.getTrimPattern(workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT)), NullTrimPattern.BOLT, "Bolt replaces Sentry");
         helper.assertValueEqual(countInInventory(player, Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE), 1, "The Sentry template comes back");
 
         helper.assertTrue(workbench.resetStyleColors(player), "Reset");
-
-        styledBackToNullSlot(workbench);
         ItemStack reset = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
         helper.assertValueEqual(DeepNullInventory.getTrimPattern(reset), NullTrimPattern.NONE, "Reset clears the trim");
         helper.assertFalse(DeepNullInventory.hasCustomStyle(reset), "Reset restores the default look");
         helper.assertValueEqual(countInInventory(player, Items.BOLT_ARMOR_TRIM_SMITHING_TEMPLATE), 1, "Reset hands back the Bolt template");
         helper.assertTrue(workbench.resetStyleColors(player), "A second Reset");
-        styledBackToNullSlot(workbench);
         helper.assertValueEqual(countInInventory(player, Items.BOLT_ARMOR_TRIM_SMITHING_TEMPLATE), 1, "A second Reset refunds nothing more");
         helper.succeed();
     }
@@ -750,7 +732,6 @@ public final class NullWorkbenchRegressionGameTests {
         handler.setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON));
         handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE));
         helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, 0x534B4D), "Apply a trim to a DampNull");
-        styledBackToNullSlot(workbench);
         ItemStack trimmed = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
         helper.assertValueEqual(DeepNullInventory.getTrimPattern(trimmed), NullTrimPattern.SILENCE, "DampNulls take trims too");
         helper.succeed();
@@ -817,15 +798,5 @@ public final class NullWorkbenchRegressionGameTests {
             helper.assertFalse(bench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT).isEmpty(), "Its items are in the real bench");
             helper.succeed();
         });
-    }
-
-    /** On 1.21.1 Style Apply and Reset hand the Null out through the output slot; put it back to style it again. */
-    private static void styledBackToNullSlot(NullWorkbenchBlockEntity workbench) {
-        var handler = workbench.getItemHandler();
-        ItemStack output = handler.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT);
-        if (!output.isEmpty()) {
-            handler.setStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT, ItemStack.EMPTY);
-            handler.setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, output);
-        }
     }
 }
