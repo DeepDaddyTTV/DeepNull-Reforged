@@ -40,9 +40,26 @@ The outline around a docked Null covers its spin but leaves the corners open, so
 - A docked DampNull holding water lets touching docked DeepNulls make clay with Stoneworks, using 250 mB of its water per block of clay
 - Shift-right-click a docked Null with an Ender Upgrade to start an Ender channel; see [Ender Upgrade](ender-upgrade.md)
 
+## Dock Screen
+
+Right-click a Docking Station that holds a Null to open the Null's own screen. Shown in the Legacy Reimagined theme, the default from 4.4.0.
+
+![Docked DeepNull screen with numbered parts](images/ui/ui-dock.png)
+
+1. **Storage.** The docked Null's slots, the same as when you hold it.
+2. **Dock Sides.** Sets what each face of the dock does (below).
+3. **Dock Access.** Sets which Null Controllers can use this dock (below).
+
+![A slot on Keep 1 with 64 Cobblestone gives 63 to a hopper, and AE2 shows 63](images/ui/keep-rules.png)
+
 ## Dock Sides
 
 Open a docked Null and click the Dock Sides tab on its side rail. The panel shows the dock's six faces as a cross: Front in the middle (the face the Null sits on), Top, Bottom, Left and Right around it, and Back (the side the dock is mounted on) at the bottom right. Each face shows the block touching it, in its mode's colour. Hold the mouse on a face to see which face it is, its compass direction, its mode and what it touches.
+
+
+![Diagram of the five Dock Sides modes around a Docking Station](images/ui/dock-sides.png)
+
+![Dock Sides panel open beside a docked Null](images/ui/ui-dock-sides.png)
 
 Left-click a face to step forward through the modes, right-click to step back:
 
@@ -63,6 +80,9 @@ A Synchronizer copies Dock Sides: crouch right-click a dock to copy its faces (t
 ## Dock Access
 
 The Dock Access tab, under Dock Sides, sets which Null Controllers can list the dock: Only me (default), My team (FTB Teams) or Everyone. It also shows the owner and the linked controller, with Unlink. See [Null Controller](null-controller.md).
+
+
+![Dock Access panel open beside a docked Null](images/ui/ui-dock-access.png)
 
 ## Crafting
 
