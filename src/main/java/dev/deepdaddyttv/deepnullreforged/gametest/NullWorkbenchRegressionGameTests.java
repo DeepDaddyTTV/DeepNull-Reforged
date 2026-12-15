@@ -750,6 +750,29 @@ public final class NullWorkbenchRegressionGameTests {
             helper.assertValueEqual(moved.layout(), NullWorkbenchBlockEntity.LAYOUT_4_4, "Converted once");
             int after = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(helper.absolutePos(main)).inflate(4)).size();
             helper.assertValueEqual(after, before, "Nothing dropped");
+            helper.assertTrue(helper.getLevel().getBlockEntity(helper.absolutePos(main)) == null, "The turned bench's new extension has no block entity of its own");
+            var handler = helper.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, helper.absolutePos(main), net.minecraft.core.Direction.UP);
+            helper.assertTrue(handler != null, "The new extension still exposes the bench");
+            helper.succeed();
+        });
+    }
+
+    public static void a_stray_block_entity_on_the_extension_hands_its_items_to_the_bench(GameTestHelper helper) {
+        BlockPos main = new BlockPos(2, 2, 2);
+        var facing = net.minecraft.core.Direction.NORTH;
+        BlockPos extension = main.relative(facing.getCounterClockWise());
+        var state = ModBlocks.NULL_WORKBENCH.get().defaultBlockState().setValue(NullWorkbenchBlock.FACING, facing);
+        var extensionState = state.setValue(NullWorkbenchBlock.PART, dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.EXTENSION);
+        helper.setBlock(extension, extensionState);
+        helper.setBlock(main, state.setValue(NullWorkbenchBlock.PART, dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.MAIN));
+        // What 110f2ad left behind: a block entity on the extension holding items hoppers fed it.
+        var stray = new NullWorkbenchBlockEntity(helper.absolutePos(extension), extensionState);
+        helper.getLevel().setBlockEntity(stray);
+        stray.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(helper.getLevel().getBlockEntity(helper.absolutePos(extension)) == null, "The stray block entity is gone");
+            var bench = (NullWorkbenchBlockEntity) helper.getBlockEntity(main, NullWorkbenchBlockEntity.class);
+            helper.assertFalse(bench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT).isEmpty(), "Its items are in the real bench");
             helper.succeed();
         });
     }

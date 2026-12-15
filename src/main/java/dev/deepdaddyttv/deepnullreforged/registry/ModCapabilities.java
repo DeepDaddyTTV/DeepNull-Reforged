@@ -355,7 +355,10 @@ public final class ModCapabilities {
     }
 
     private static @Nullable ResourceHandler<ItemResource> createNullWorkbenchHandler(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity, @Nullable Direction side) {
-        if (blockEntity instanceof NullWorkbenchBlockEntity workbench) {
+        // Only the main half's block entity is the bench; a stray one on the other half (left by the 110f2ad
+        // layout turn) must never take items.
+        if (blockEntity instanceof NullWorkbenchBlockEntity workbench
+                && state.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.PART) == dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.MAIN) {
             IItemHandler automation = workbench.getAutomationHandler();
             return automation instanceof IItemHandlerModifiable modifiable
                     ? TransferCapabilityAdapters.item(modifiable)

@@ -284,6 +284,9 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
         } finally {
             converting = false;
         }
+        // Same block, so the chunk keeps the old main half's block entity: drop it (already emptied) so the new
+        // extension has none.
+        level.removeBlockEntity(mainPos);
         if (level.getBlockEntity(extensionPos) instanceof NullWorkbenchBlockEntity moved) {
             moved.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
                     net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), data));
@@ -315,9 +318,10 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
 
     @Override
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> blockEntityType) {
-        if (state.getValue(PART) != NullWorkbenchPart.MAIN) {
+        if (level.isClientSide() && state.getValue(PART) != NullWorkbenchPart.MAIN) {
             return null;
         }
+        // The extension's ticker only runs while a stray block entity sits there (see NullWorkbenchBlockEntity#serverTick).
         return createTickerHelper(blockEntityType, ModBlockEntities.NULL_WORKBENCH.get(), NullWorkbenchBlockEntity::serverTick);
     }
 
@@ -351,6 +355,10 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
             rotated = buffer[0];
         }
         return rotated;
+    }
+
+    public static BlockPos mainPosOf(BlockState state, BlockPos pos) {
+        return resolveMainPos(state, pos);
     }
 
     private static BlockPos resolveMainPos(BlockState state, BlockPos pos) {
