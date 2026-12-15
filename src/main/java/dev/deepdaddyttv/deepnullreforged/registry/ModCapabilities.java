@@ -72,12 +72,20 @@ public final class ModCapabilities {
                 ModItems.CREATIVE_DAMP_NULL.get()
         );
         // Expose docks to other mods' pipes, hoppers and storage networks through the Fabric Transfer API.
+        // Each face follows its Dock Sides mode: Blocked faces expose nothing.
         ItemStorage.SIDED.registerForBlockEntity(
-                (dock, side) -> dock.getTransferStorages().items(), ModBlockEntities.DEEP_NULL_DOCK.get());
+                (dock, side) -> dock.getTransferItemHandler(side), ModBlockEntities.DEEP_NULL_DOCK.get());
         FluidStorage.SIDED.registerForBlockEntity(
-                (dock, side) -> dock.getTransferStorages().fluids(), ModBlockEntities.DEEP_NULL_DOCK.get());
+                (dock, side) -> dock.getTransferFluidHandler(side), ModBlockEntities.DEEP_NULL_DOCK.get());
         EnergyStorage.SIDED.registerForBlockEntity(
-                (dock, side) -> dock.getTransferStorages().energy(), ModBlockEntities.DEEP_NULL_DOCK.get());
+                (dock, side) -> dock.getTransferEnergyHandler(side), ModBlockEntities.DEEP_NULL_DOCK.get());
+        // The Null Controller works its linked docks as one storage.
+        ItemStorage.SIDED.registerForBlockEntity(
+                (controller, side) -> controller.getItemHandler(), ModBlockEntities.NULL_CONTROLLER.get());
+        FluidStorage.SIDED.registerForBlockEntity(
+                (controller, side) -> controller.getFluidHandler(), ModBlockEntities.NULL_CONTROLLER.get());
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (controller, side) -> controller.getEnergyHandler(), ModBlockEntities.NULL_CONTROLLER.get());
         // Both halves of the Null Workbench reach its craft inputs and output, as on NeoForge.
         ItemStorage.SIDED.registerForBlocks((level, pos, state, blockEntity, side) -> {
             BlockPos mainPos = resolveNullWorkbenchMainPos(pos, state);

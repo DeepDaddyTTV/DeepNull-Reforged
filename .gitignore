@@ -33,3 +33,7 @@ layout-backups/
 logs/
 
 repo
+
+# documentation site build output
+_site
+__pycache__/

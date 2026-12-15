@@ -1,10 +1,13 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock;
+import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
 import dev.deepdaddyttv.deepnullreforged.integration.jei.NullWorkbenchTransferSupport;
 import dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem;
@@ -38,10 +41,11 @@ public final class NullWorkbenchRegressionGameTests {
         ((net.minecraft.world.item.BlockItem) ModItems.NULL_WORKBENCH.get()).place(context);
         var state = helper.getLevel().getBlockState(pos);
         helper.assertTrue(state.is(dev.deepdaddyttv.deepnullreforged.registry.ModBlocks.NULL_WORKBENCH.get()), "Workbench item placement succeeds");
-        var extension = pos.relative(state.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.FACING).getCounterClockWise());
-        helper.assertTrue(helper.getLevel().getBlockState(extension).is(state.getBlock()), "Extension is placed");
-        helper.getLevel().destroyBlock(extension, true);
-        helper.assertTrue(helper.getLevel().getBlockState(pos).isAir(), "Removing extension removes main half");
+        // The clicked block is the left half (extension); the main half is added on the placer's right.
+        var main = pos.relative(state.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.FACING).getClockWise());
+        helper.assertTrue(helper.getLevel().getBlockState(main).is(state.getBlock()), "Main half is placed");
+        helper.getLevel().destroyBlock(main, true);
+        helper.assertTrue(helper.getLevel().getBlockState(pos).isAir(), "Removing the main half removes the extension");
         helper.succeed();
     }
 
@@ -75,36 +79,40 @@ public final class NullWorkbenchRegressionGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
     public void breaking_either_workbench_half_drops_one_workbench(GameTestHelper helper) {
-        for (boolean breakExtension : new boolean[]{false, true}) {
-            int z = breakExtension ? 5 : 1;
-            var player = DeepNullGameTestSupport.fakePlayer(helper);
-            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-            BlockPos base = new BlockPos(2, 1, z);
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        BlockPos base = new BlockPos(2, 1, 2);
+        for (boolean breakMain : new boolean[]{true, false}) {
             helper.setBlock(base, net.minecraft.world.level.block.Blocks.STONE);
-            player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 6.0D, z + 0.5D)));
+            player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 3.0D, 0.5D)));
             ItemStack stack = new ItemStack(ModItems.NULL_WORKBENCH.get());
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
             BlockPos absoluteBase = helper.absolutePos(base);
             stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
                     new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atBottomCenterOf(absoluteBase.above()),
                             net.minecraft.core.Direction.UP, absoluteBase, false)));
-            BlockPos mainPos = base.above();
-            var facing = helper.getBlockState(mainPos).getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.FACING);
-            BlockPos extensionPos = mainPos.relative(facing.getCounterClockWise());
-            helper.assertTrue(helper.getBlockState(extensionPos).is(ModBlocks.NULL_WORKBENCH.get()), "Both halves are placed");
-
-            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE));
-            player.gameMode.destroyBlock(helper.absolutePos(breakExtension ? extensionPos : mainPos));
-
-            helper.assertTrue(helper.getBlockState(mainPos).isAir() && helper.getBlockState(extensionPos).isAir(), "Both halves are gone");
-            var drops = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                    new net.minecraft.world.phys.AABB(helper.absolutePos(mainPos)).inflate(2.0D),
-                    entity -> entity.getItem().is(ModItems.NULL_WORKBENCH.get()));
-            int dropped = drops.stream().mapToInt(entity -> entity.getItem().getCount()).sum();
-            helper.assertValueEqual(dropped, 1, (breakExtension ? "Breaking the second half" : "Breaking the main half") + " drops one Workbench");
-            drops.forEach(net.minecraft.world.entity.Entity::discard);
+            // The clicked block is the left half; the main half sits on the placer's right.
+            BlockPos extensionPos = base.above();
+            var facing = helper.getBlockState(extensionPos).getValue(NullWorkbenchBlock.FACING);
+            BlockPos mainPos = extensionPos.relative(facing.getClockWise());
+            helper.assertTrue(helper.getBlockState(mainPos).is(ModBlocks.NULL_WORKBENCH.get()), "Both halves are placed");
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
+            player.gameMode.destroyBlock(helper.absolutePos(breakMain ? mainPos : extensionPos));
+            helper.assertBlockNotPresent(ModBlocks.NULL_WORKBENCH.get(), mainPos);
+            helper.assertBlockNotPresent(ModBlocks.NULL_WORKBENCH.get(), extensionPos);
+            // Stay near this test's own blocks and only touch Workbench drops: tests run side by side, and a
+            // wide sweep that discards every item entity can remove another test's drops.
+            var area = new net.minecraft.world.phys.AABB(helper.absolutePos(base)).inflate(3.0D);
+            int dropped = 0;
+            for (var entity : helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area)) {
+                if (entity.getItem().is(ModItems.NULL_WORKBENCH.get())) {
+                    dropped += entity.getItem().getCount();
+                    entity.discard();
+                }
+            }
+            helper.assertValueEqual(dropped, 1, "Breaking the " + (breakMain ? "main" : "second") + " half drops one Workbench");
         }
         helper.succeed();
     }
@@ -121,9 +129,9 @@ public final class NullWorkbenchRegressionGameTests {
         stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
                 new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atBottomCenterOf(absoluteBase.above()),
                         net.minecraft.core.Direction.UP, absoluteBase, false)));
-        BlockPos mainPos = base.above();
-        var facing = helper.getBlockState(mainPos).getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.FACING);
-        BlockPos extensionPos = mainPos.relative(facing.getCounterClockWise());
+        BlockPos extensionPos = base.above();
+        var facing = helper.getBlockState(extensionPos).getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.FACING);
+        BlockPos mainPos = extensionPos.relative(facing.getClockWise());
         BlockPos hopperPos = extensionPos.above();
         helper.setBlock(hopperPos, net.minecraft.world.level.block.Blocks.HOPPER.defaultBlockState()
                 .setValue(net.minecraft.world.level.block.HopperBlock.FACING, net.minecraft.core.Direction.DOWN));
@@ -140,7 +148,7 @@ public final class NullWorkbenchRegressionGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
     public void both_workbench_halves_expose_its_automation(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         BlockPos base = new BlockPos(2, 1, 2);
@@ -152,9 +160,9 @@ public final class NullWorkbenchRegressionGameTests {
         stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
                 new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atBottomCenterOf(absoluteBase.above()),
                         net.minecraft.core.Direction.UP, absoluteBase, false)));
-        BlockPos mainPos = base.above();
-        var facing = helper.getBlockState(mainPos).getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.FACING);
-        BlockPos extensionPos = mainPos.relative(facing.getCounterClockWise());
+        BlockPos extensionPos = base.above();
+        var facing = helper.getBlockState(extensionPos).getValue(NullWorkbenchBlock.FACING);
+        BlockPos mainPos = extensionPos.relative(facing.getClockWise());
         for (BlockPos half : new BlockPos[]{mainPos, extensionPos}) {
             for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
                 helper.assertTrue(net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(helper.getLevel(), helper.absolutePos(half), side) != null,
@@ -600,5 +608,198 @@ public final class NullWorkbenchRegressionGameTests {
             case EMERALD -> Items.GREEN_DYE;
             case CREATIVE -> throw new IllegalArgumentException("Creative tier has no crafting recipe");
         };
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void placed_workbench_has_both_halves_for_every_facing_and_breaks_as_one(GameTestHelper helper) {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        BlockPos base = new BlockPos(2, 1, 2);
+        BlockPos mainPos = base.above();
+        float[] yaws = {0.0F, 90.0F, 180.0F, 270.0F};
+        for (float yaw : yaws) {
+            helper.setBlock(base, net.minecraft.world.level.block.Blocks.STONE);
+            player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5D, 6.0D, 2.5D)));
+            player.setYRot(yaw);
+            player.setYHeadRot(yaw);
+            ItemStack stack = new ItemStack(ModItems.NULL_WORKBENCH.get());
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+            BlockPos absoluteBase = helper.absolutePos(base);
+            var hit = new net.minecraft.world.phys.BlockHitResult(
+                    net.minecraft.world.phys.Vec3.atBottomCenterOf(absoluteBase.above()),
+                    net.minecraft.core.Direction.UP, absoluteBase, false);
+            stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+
+            // Ryan 12-14: the clicked block is the left half (extension) and the main half is added on the player's right.
+            var look = net.minecraft.core.Direction.fromYRot(yaw);
+            BlockPos extensionPos = mainPos;
+            var extensionState = helper.getBlockState(extensionPos);
+            helper.assertTrue(extensionState.is(ModBlocks.NULL_WORKBENCH.get()), "The Workbench is placed (yaw " + yaw + ")");
+            helper.assertValueEqual(extensionState.getValue(NullWorkbenchBlock.PART), NullWorkbenchPart.EXTENSION, "The clicked block is the left half");
+            var facing = extensionState.getValue(NullWorkbenchBlock.FACING);
+            helper.assertValueEqual(facing, look, "The Workbench faces the way the player looks (yaw " + yaw + ")");
+            BlockPos realMainPos = extensionPos.relative(look.getClockWise());
+            var mainState = helper.getBlockState(realMainPos);
+            helper.assertTrue(mainState.is(ModBlocks.NULL_WORKBENCH.get()), "The main half is on the player's right, facing " + facing);
+            helper.assertValueEqual(mainState.getValue(NullWorkbenchBlock.PART), NullWorkbenchPart.MAIN, "The right half is the main half, facing " + facing);
+            helper.assertValueEqual(mainState.getValue(NullWorkbenchBlock.FACING), facing, "Both halves face the same way");
+            helper.assertValueEqual(realMainPos.relative(facing.getCounterClockWise()), extensionPos, "The halves join the way the model expects");
+
+            helper.getLevel().destroyBlock(helper.absolutePos(extensionPos), false);
+            helper.assertBlockNotPresent(ModBlocks.NULL_WORKBENCH.get(), realMainPos);
+            helper.assertBlockNotPresent(ModBlocks.NULL_WORKBENCH.get(), extensionPos);
+        }
+        helper.succeed();
+    }
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void workbench_trim_template_sets_pattern_and_reset_refunds_it(GameTestHelper helper) {
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        var handler = workbench.getItemHandler();
+        helper.assertFalse(handler.isItemValid(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE)),
+                "The Netherite upgrade template is not a trim");
+        helper.assertTrue(handler.isItemValid(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.EYE_ARMOR_TRIM_SMITHING_TEMPLATE)),
+                "The Eye template is accepted");
+        helper.assertFalse(handler.isItemValid(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.CREEPER_HEAD)),
+                "Only smithing templates go in the Template slot");
+        helper.assertTrue(handler.isItemValid(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE)),
+                "The Sentry template is accepted");
+
+        handler.setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD));
+        handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE, 2));
+        helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, 0xCB2B18, player), "Apply with a Sentry template");
+        ItemStack trimmed = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
+        DeepNullInventory.StyleRenderData style = DeepNullInventory.readStyleRenderData(trimmed, DeepNullTier.GOLD, false);
+        helper.assertValueEqual(style.trimPattern(), NullTrimPattern.SENTRY, "The template sets the trim pattern");
+        helper.assertValueEqual(style.trimColor(), 0xCB2B18, "The trim colour is applied");
+        helper.assertValueEqual(workbench.getStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT).getCount(), 1, "One template is used");
+
+        // Recolouring alone keeps the pattern and uses no template.
+        handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, ItemStack.EMPTY);
+        helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, 0x3C68C7, player), "Recolour the trim");
+        style = DeepNullInventory.readStyleRenderData(workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT), DeepNullTier.GOLD, false);
+        helper.assertValueEqual(style.trimPattern(), NullTrimPattern.SENTRY, "Recolouring keeps the pattern");
+        helper.assertValueEqual(style.trimColor(), 0x3C68C7, "Recolouring changes the trim colour");
+
+        // A new pattern hands back the template it replaces.
+        handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.BOLT_ARMOR_TRIM_SMITHING_TEMPLATE));
+        helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, 0x3C68C7, player), "Apply with a Bolt template");
+        helper.assertValueEqual(DeepNullInventory.getTrimPattern(workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT)), NullTrimPattern.BOLT, "Bolt replaces Sentry");
+        helper.assertValueEqual(countInInventory(player, Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE), 1, "The Sentry template comes back");
+
+        helper.assertTrue(workbench.resetStyleColors(player), "Reset");
+        ItemStack reset = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
+        helper.assertValueEqual(DeepNullInventory.getTrimPattern(reset), NullTrimPattern.NONE, "Reset clears the trim");
+        helper.assertFalse(DeepNullInventory.hasCustomStyle(reset), "Reset restores the default look");
+        helper.assertValueEqual(countInInventory(player, Items.BOLT_ARMOR_TRIM_SMITHING_TEMPLATE), 1, "Reset hands back the Bolt template");
+        helper.assertTrue(workbench.resetStyleColors(player), "A second Reset");
+        helper.assertValueEqual(countInInventory(player, Items.BOLT_ARMOR_TRIM_SMITHING_TEMPLATE), 1, "A second Reset refunds nothing more");
+        helper.succeed();
+    }
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void workbench_saved_before_the_template_slot_loads_and_keeps_items(GameTestHelper helper) {
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        // A 4.3.x Workbench saved 10 slots.
+        var old = new dev.deepdaddyttv.deepnullreforged.compat.items.ItemStackHandler(10);
+        old.setStackInSlot(0, new ItemStack(Items.DIAMOND, 5));
+        old.setStackInSlot(9, new ItemStack(Items.EMERALD, 3));
+        var output = net.minecraft.world.level.storage.TagValueOutput.createWithContext(
+                net.minecraft.util.ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        old.serialize(output);
+        var input = net.minecraft.world.level.storage.TagValueInput.create(
+                net.minecraft.util.ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), output.buildResult());
+        workbench.getItemHandler().deserialize(input);
+        helper.assertValueEqual(workbench.getItemHandler().getSlots(), NullWorkbenchBlockEntity.SLOT_COUNT, "Old Workbench grows to the current slot count");
+        helper.assertValueEqual(workbench.getItemHandler().getStackInSlot(0).getCount(), 5, "Slot 0 keeps its items");
+        helper.assertValueEqual(workbench.getItemHandler().getStackInSlot(9).getCount(), 3, "Slot 9 keeps its items");
+        helper.assertTrue(workbench.getItemHandler().getStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT).isEmpty(), "The new Template slot is empty and readable");
+        helper.succeed();
+    }
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void every_vanilla_trim_template_has_its_own_null_trim(GameTestHelper helper) {
+        for (NullTrimPattern pattern : NullTrimPattern.values()) {
+            if (pattern == NullTrimPattern.NONE || pattern == NullTrimPattern.GENERIC) {
+                continue;
+            }
+            var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                    net.minecraft.resources.Identifier.withDefaultNamespace(pattern.id() + "_armor_trim_smithing_template"));
+            helper.assertValueEqual(NullTrimPattern.fromTemplate(new ItemStack(item)), pattern, pattern.id() + " template");
+        }
+        helper.assertValueEqual(NullTrimPattern.values().length, 20, "NONE, 18 vanilla trims and the generic fallback");
+        helper.assertValueEqual(NullTrimPattern.fromTemplate(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE)), NullTrimPattern.NONE,
+                "The Netherite upgrade is not a trim");
+        helper.succeed();
+    }
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void workbench_trim_works_on_a_dampnull(GameTestHelper helper) {
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        var handler = workbench.getItemHandler();
+        handler.setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON));
+        handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE));
+        helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, 0x534B4D), "Apply a trim to a DampNull");
+        ItemStack trimmed = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
+        helper.assertValueEqual(DeepNullInventory.getTrimPattern(trimmed), NullTrimPattern.SILENCE, "DampNulls take trims too");
+        helper.succeed();
+    }
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void legacy_block_recipes_stay_off_by_default(GameTestHelper helper) {
+        var recipes = helper.getLevel().getServer().getRecipeManager();
+        java.util.function.Predicate<String> present = id -> recipes.byKey(net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.RECIPE, net.minecraft.resources.Identifier.parse(id))).isPresent();
+        helper.assertFalse(dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy(), "replaceBlocksWithLegacy defaults to false");
+        helper.assertTrue(present.test("deepnullreforged:deepnull_dock"), "The 4.4.0 Dock recipe is loaded");
+        helper.assertTrue(present.test("deepnullreforged:null_workbench"), "The 4.4.0 Workbench recipe is loaded");
+        helper.assertFalse(present.test("deepnullreforged:deepnull_dock_legacy"), "The original Dock recipe stays off");
+        helper.assertFalse(present.test("deepnullreforged:null_workbench_legacy"), "The original Workbench recipe stays off");
+        helper.succeed();
+    }
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void an_original_workbench_turns_round_to_keep_facing_its_placer(GameTestHelper helper) {
+        // A pre-4.4.0 bench: facing points at the player who placed it, main half clicked, extension on its left.
+        BlockPos main = new BlockPos(2, 2, 2);
+        var facing = net.minecraft.core.Direction.SOUTH;
+        BlockPos extension = main.relative(facing.getCounterClockWise());
+        var state = ModBlocks.NULL_WORKBENCH.get().defaultBlockState().setValue(NullWorkbenchBlock.FACING, facing);
+        helper.setBlock(extension, state.setValue(NullWorkbenchBlock.PART, dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.EXTENSION));
+        helper.setBlock(main, state.setValue(NullWorkbenchBlock.PART, dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.MAIN));
+        var old = (NullWorkbenchBlockEntity) helper.getBlockEntity(main, NullWorkbenchBlockEntity.class);
+        old.setLayout(NullWorkbenchBlockEntity.LAYOUT_ORIGINAL);
+        old.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD));
+        int before = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(helper.absolutePos(main)).inflate(4)).size();
+        helper.runAfterDelay(2, () -> {
+            var newMain = helper.getBlockState(extension);
+            helper.assertValueEqual(newMain.getValue(NullWorkbenchBlock.PART), dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.MAIN, "The halves swap roles");
+            helper.assertValueEqual(newMain.getValue(NullWorkbenchBlock.FACING), facing.getOpposite(), "Facing follows the 4.4.0 placement");
+            helper.assertValueEqual(helper.getBlockState(main).getValue(NullWorkbenchBlock.PART), dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.EXTENSION, "The old main half is now the extension");
+            var moved = (NullWorkbenchBlockEntity) helper.getBlockEntity(extension, NullWorkbenchBlockEntity.class);
+            helper.assertFalse(moved.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT).isEmpty(), "The bench's contents moved with it");
+            helper.assertValueEqual(moved.layout(), NullWorkbenchBlockEntity.LAYOUT_4_4, "Converted once");
+            int after = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(helper.absolutePos(main)).inflate(4)).size();
+            helper.assertValueEqual(after, before, "Nothing dropped");
+            helper.assertTrue(helper.getLevel().getBlockEntity(helper.absolutePos(main)) == null, "The turned bench's new extension has no block entity of its own");
+            var handler = net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(helper.getLevel(), helper.absolutePos(main), net.minecraft.core.Direction.UP);
+            helper.assertTrue(handler != null, "The new extension still exposes the bench");
+            helper.succeed();
+        });
+    }
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void a_stray_block_entity_on_the_extension_hands_its_items_to_the_bench(GameTestHelper helper) {
+        BlockPos main = new BlockPos(2, 2, 2);
+        var facing = net.minecraft.core.Direction.NORTH;
+        BlockPos extension = main.relative(facing.getCounterClockWise());
+        var state = ModBlocks.NULL_WORKBENCH.get().defaultBlockState().setValue(NullWorkbenchBlock.FACING, facing);
+        var extensionState = state.setValue(NullWorkbenchBlock.PART, dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.EXTENSION);
+        helper.setBlock(extension, extensionState);
+        helper.setBlock(main, state.setValue(NullWorkbenchBlock.PART, dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.MAIN));
+        // What 110f2ad left behind: a block entity on the extension holding items hoppers fed it.
+        var stray = new NullWorkbenchBlockEntity(helper.absolutePos(extension), extensionState);
+        helper.getLevel().setBlockEntity(stray);
+        stray.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(helper.getLevel().getBlockEntity(helper.absolutePos(extension)) == null, "The stray block entity is gone");
+            var bench = (NullWorkbenchBlockEntity) helper.getBlockEntity(main, NullWorkbenchBlockEntity.class);
+            helper.assertFalse(bench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT).isEmpty(), "Its items are in the real bench");
+            helper.succeed();
+        });
     }
 }

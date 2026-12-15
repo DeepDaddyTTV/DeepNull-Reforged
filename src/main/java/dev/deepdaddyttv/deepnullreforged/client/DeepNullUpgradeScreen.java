@@ -20,18 +20,21 @@ import dev.deepdaddyttv.deepnullreforged.compat.network.PacketDistributor;
 import java.util.ArrayList;
 import java.util.List;
 
+import dev.deepdaddyttv.deepnullreforged.client.theme.NullTheme;
+import dev.deepdaddyttv.deepnullreforged.client.theme.ThemeSwitch;
+import dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts;
+import net.minecraft.client.renderer.Rect2i;
+
 public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu> {
     private static final Identifier BACKGROUND_TEXTURE = DeepNullReforged.id("textures/gui/deepnull_upgrade.png");
     private static final Identifier ENERGY_BACKGROUND_TEXTURE = DeepNullReforged.id("textures/gui/deepnull_upgrade_energy.png");
     private static final Identifier ENERGY_FILL_TEXTURE = DeepNullReforged.id("textures/gui/deepnull_upgrade_energy_fill.png");
-    private static final int BASE_IMAGE_WIDTH = 202;
-    private static final int ENERGY_IMAGE_WIDTH = 252;
-    private static final int IMAGE_HEIGHT = 141;
     private static final int ENERGY_LABEL_X = 57;
     private static final int ENERGY_TOOLTIP_WIDTH = 50;
 
     private final boolean integratedEnergyGui;
     private final Identifier backgroundTexture;
+    private final NullTheme theme;
     private Button filterButton;
     private Button autoSmeltButton;
     // The Unlink option opened by right-clicking the Ender Upgrade slot; null when closed.
@@ -40,7 +43,8 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     private static final int UNLINK_HEIGHT = 14;
 
     public DeepNullUpgradeScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
-        super(menu, playerInventory, title, imageWidthFor(menu), IMAGE_HEIGHT);
+        super(menu, playerInventory, title, imageWidthFor(menu), menu.getLayout().height(menu.getUpgradeRows()));
+        this.theme = ThemeSwitch.themeFor(menu);
         this.integratedEnergyGui = menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade();
         this.backgroundTexture = integratedEnergyGui ? ENERGY_BACKGROUND_TEXTURE : BACKGROUND_TEXTURE;
         this.inventoryLabelX = integratedEnergyGui ? ENERGY_LABEL_X : 7;
@@ -53,20 +57,14 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     protected void init() {
         super.init();
 
-        addRenderableWidget(Button.builder(Component.translatable("dn.back.desc"), button ->
-                        PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.MAIN.ordinal())))
-                .bounds(leftPos, topPos - 20, 50, 18)
-                .build());
+        addRenderableWidget(new ThemedButton(leftPos, topPos - 20, 50, 18, Component.translatable("dn.back.desc"), button ->
+                        PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.MAIN.ordinal())), () -> theme));
 
-        filterButton = addRenderableWidget(Button.builder(Component.translatable("dn.configure_filter.desc"), button ->
-                        PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.FILTER.ordinal())))
-                .bounds(leftPos + 55, topPos - 20, 146, 18)
-                .build());
+        filterButton = addRenderableWidget(new ThemedButton(leftPos + 55, topPos - 20, headerButtonWidth(), 18, Component.translatable("dn.configure_filter.desc"), button ->
+                        PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.FILTER.ordinal())), () -> theme));
 
-        autoSmeltButton = addRenderableWidget(Button.builder(Component.translatable("dn.configure_auto_smelt.desc"), button ->
-                        PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.AUTO_SMELT_FILTER.ordinal())))
-                .bounds(leftPos + 55, topPos - 20, 146, 18)
-                .build());
+        autoSmeltButton = addRenderableWidget(new ThemedButton(leftPos + 55, topPos - 20, headerButtonWidth(), 18, Component.translatable("dn.configure_auto_smelt.desc"), button ->
+                        PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.AUTO_SMELT_FILTER.ordinal())), () -> theme));
 
         layoutConfigButtons();
     }
@@ -79,11 +77,22 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
 
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
-        TitleBarDecoration.coverForTitle(graphics, backgroundTexture, leftPos, topPos,
-                integratedEnergyGui ? TitleBarDecoration.WIDE_X : TitleBarDecoration.STANDARD_X, titleLabelX,
-                font.width(ClientUiText.upgradeScreenTitle(menu.getDankInventory().isFluidOnly())));
-        renderEnergyFill(graphics);
+        if (theme.isLegacy()) {
+            blitRows(graphics, backgroundTexture, topPos, topPos + imageHeight);
+            TitleBarDecoration.coverForTitle(graphics, backgroundTexture, leftPos, topPos,
+                    integratedEnergyGui ? TitleBarDecoration.WIDE_X : TitleBarDecoration.STANDARD_X, titleLabelX,
+                    font.width(ClientUiText.upgradeScreenTitle(menu.getDankInventory().isFluidOnly())));
+            renderEnergyFill(graphics);
+        } else {
+            theme.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
+            ThemedParts.circuitHeader(graphics, theme, leftPos, topPos, imageWidth, leftPos + titleLabelX + font.width(ClientUiText.upgradeScreenTitle(menu.getDankInventory().isFluidOnly())));
+            for (Slot slot : menu.slots) {
+                theme.slot(graphics, leftPos + slot.x, topPos + slot.y);
+            }
+            if (integratedEnergyGui) {
+                ThemedParts.energyColumn(graphics, theme, menu, energyWellBounds());
+            }
+        }
 
         for (int visibleIndex = 0; visibleIndex < menu.getUpgradeSlotCount(); visibleIndex++) {
             Slot upgradeSlot = menu.slots.get(menu.getUpgradeSlotStartIndex() + visibleIndex);
@@ -107,7 +116,16 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        graphics.text(font, ClientUiText.upgradeScreenTitle(menu.getDankInventory().isFluidOnly()), titleLabelX, titleLabelY, 0xFFFFFFFF, false);
+        graphics.text(font, ClientUiText.upgradeScreenTitle(menu.getDankInventory().isFluidOnly()), titleLabelX, titleLabelY, theme.titleColor(), false);
+    }
+
+    private Rect2i energyWellBounds() {
+        int top = topPos + menu.getLayout().storageY() - 1;
+        int bottom = topPos + menu.getLayout().hotbarY(menu.getUpgradeRows()) + 17;
+        if (menu.getLayout().isLegacy()) {
+            return new Rect2i(leftPos + 6, top, 48, bottom - top);
+        }
+        return new Rect2i(leftPos + 8, top, 18, bottom - top);
     }
 
     @Override
@@ -200,6 +218,7 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
             case SPONGE -> "sponge_upgrade_placeholder";
             case GAS -> "gas_upgrade_placeholder";
             case ENDER -> "ender_upgrade_placeholder";
+            case FUZZY -> "fuzzy_upgrade_placeholder";
         };
         Identifier widgetTexture = DeepNullReforged.id("textures/gui/widgets/" + placeholderName + ".png");
         if (Minecraft.getInstance().getResourceManager().getResource(widgetTexture).isPresent()) {
@@ -220,6 +239,7 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
             case SPONGE -> "sponge_upgrade";
             case GAS -> "gas_upgrade";
             case ENDER -> "ender_upgrade";
+            case FUZZY -> "fuzzy_upgrade";
         };
         return DeepNullReforged.id("textures/item/" + itemIconName + ".png");
     }
@@ -238,21 +258,22 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         autoSmeltButton.active = hasAutoSmelt;
 
         if (hasFilter && hasAutoSmelt) {
+            int half = (headerButtonWidth() - 4) / 2;
             filterButton.setPosition(leftPos + 55, topPos - 20);
-            filterButton.setWidth(71);
-            autoSmeltButton.setPosition(leftPos + 130, topPos - 20);
-            autoSmeltButton.setWidth(71);
+            filterButton.setWidth(half);
+            autoSmeltButton.setPosition(leftPos + 59 + half, topPos - 20);
+            autoSmeltButton.setWidth(half);
             return;
         }
 
         if (hasFilter) {
             filterButton.setPosition(leftPos + 55, topPos - 20);
-            filterButton.setWidth(146);
+            filterButton.setWidth(headerButtonWidth());
         }
 
         if (hasAutoSmelt) {
             autoSmeltButton.setPosition(leftPos + 55, topPos - 20);
-            autoSmeltButton.setWidth(146);
+            autoSmeltButton.setWidth(headerButtonWidth());
         }
     }
 
@@ -287,8 +308,46 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         }
         int fillHeight = Math.max(1, Math.round(imageHeight * Math.min(1.0F, menu.getDisplayedEnergyStored() / (float) menu.getDisplayedEnergyCapacity())));
         int drawY = topPos + (imageHeight - fillHeight);
-        int sourceY = imageHeight - fillHeight;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, ENERGY_FILL_TEXTURE, leftPos, drawY, 0.0F, sourceY, imageWidth, fillHeight, 256, 256);
+        blitRows(graphics, ENERGY_FILL_TEXTURE, drawY, topPos + imageHeight);
+    }
+
+    /**
+     * Draws a one-row legacy texture at this screen's height: the upgrade row is repeated once per extra row, and
+     * everything below it moves down. Only the part between {@code fromY} and {@code toY} (screen coordinates) is drawn.
+     */
+    private void blitRows(GuiGraphicsExtractor graphics, Identifier texture, int fromY, int toY) {
+        int pitch = menu.getLayout().pitch();
+        int rowTop = menu.getLayout().storageY() - 1;
+        int split = rowTop + pitch;
+        int extra = (menu.getUpgradeRows() - 1) * pitch;
+        // Above and including the first row.
+        blitSlice(graphics, texture, 0, 0, split, fromY, toY);
+        // Repeated rows.
+        // Left of the slots (the energy column's frame) repeats a plain stretch from below the first row, so the
+        // column's top edge isn't copied into the middle of it.
+        int slotsLeft = menu.getLayout().storageX(integratedEnergyGui) - 2;
+        for (int row = 1; row < menu.getUpgradeRows(); row++) {
+            int destY = split + (row - 1) * pitch;
+            blitSlice(graphics, texture, slotsLeft, imageWidth - slotsLeft, destY, rowTop, pitch, fromY, toY);
+            blitSlice(graphics, texture, 0, slotsLeft, destY, split + 2, pitch, fromY, toY);
+        }
+        // The rest, moved down.
+        blitSlice(graphics, texture, split + extra, split, imageHeight - extra - split, fromY, toY);
+    }
+
+    private void blitSlice(GuiGraphicsExtractor graphics, Identifier texture, int destY, int sourceY, int height, int fromY, int toY) {
+        blitSlice(graphics, texture, 0, imageWidth, destY, sourceY, height, fromY, toY);
+    }
+
+    private void blitSlice(GuiGraphicsExtractor graphics, Identifier texture, int x, int width, int destY, int sourceY, int height,
+            int fromY, int toY) {
+        int top = Math.max(topPos + destY, fromY);
+        int bottom = Math.min(topPos + destY + height, toY);
+        if (bottom <= top || width <= 0) {
+            return;
+        }
+        int offset = top - (topPos + destY);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, leftPos + x, top, (float) x, sourceY + offset, width, bottom - top, 256, 256);
     }
 
     private void renderEnergyTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
@@ -297,7 +356,12 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         }
         int x = leftPos;
         int y = topPos;
-        if (mouseX < x || mouseX >= x + ENERGY_TOOLTIP_WIDTH || mouseY < y || mouseY >= y + imageHeight) {
+        if (!theme.isLegacy()) {
+            Rect2i well = energyWellBounds();
+            if (!isWithin(mouseX, mouseY, well.getX(), well.getY(), well.getWidth(), well.getHeight())) {
+                return;
+            }
+        } else if (mouseX < x || mouseX >= x + ENERGY_TOOLTIP_WIDTH || mouseY < y || mouseY >= y + imageHeight) {
             return;
         }
         graphics.setComponentTooltipForNextFrame(
@@ -316,6 +380,11 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
     }
 
     private static int imageWidthFor(DeepNullMenu menu) {
-        return menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade() ? ENERGY_IMAGE_WIDTH : BASE_IMAGE_WIDTH;
+        return menu.getLayout().width(menu.hasEnergyUpgrade() && menu.getTier().supportsEnergyUpgrade());
+    }
+
+    /** Width of the buttons above the screen beside Back: the legacy width, or the panel's width in the vanilla themes. */
+    private int headerButtonWidth() {
+        return ThemeSwitch.themeFor(menu.getLayout()).isLegacy() ? 146 : imageWidth - 56;
     }
 }

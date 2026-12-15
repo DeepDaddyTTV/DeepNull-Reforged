@@ -116,7 +116,9 @@ public final class DeepNullHudRenderer {
         if (inventory.supportsLocking() && inventory.isLocked()) {
             return Component.translatable("dn.infinite.desc").withStyle(ChatFormatting.LIGHT_PURPLE);
         }
-        return Component.literal(Integer.toString(selectedStack.getCount()));
+        return Component.literal(DeepNullConfig.showFullDeepNullCounts()
+                ? DeepNullCountFormatter.formatExact(selectedStack.getCount())
+                : DeepNullCountFormatter.formatCompact(selectedStack.getCount()));
     }
 
     private static Component tagText(DeepNullInventory inventory, int selectedSlot) {
