@@ -22,6 +22,16 @@ DampNulls are the fluid-storage half of the mod. They store fluids by tank, can 
 
 ## Tank Screen
 
+
+Shown in the Legacy Reimagined theme, the default from 4.4.0. An empty Gold DampNull:
+
+![Empty DampNull screen with numbered parts](images/ui/ui-dampnull.png)
+
+1. **Tanks.** Each tank holds one fluid (128,000 mB each on Gold). The tank with the gold border is selected, and it's the one the DampNull places from.
+2. **Shortcut rail.** Swap, Merge, Clear and Select. Tanks have no Cycle.
+3. **Rail tabs.** Info, Transfer Lock, Upgrades and Theme, the same as on a DeepNull.
+4. **Your inventory.**
+
 - Shift-right-click the air, or right-click a docked DampNull, to open the tank screen.
 - Left-click a tank to select it. The selected tank is the one the DampNull places from.
 - Right-click a tank while holding a bucket or other filled container to pour it into that tank. You get the empty container back.
