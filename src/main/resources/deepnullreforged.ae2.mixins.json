@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.deepdaddyttv.deepnullreforged.mixin.ae2",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "Ae2PlacementPreviewMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

@@ -100,6 +100,21 @@ public final class ModCapabilities {
                 }
         );
         event.registerBlockEntity(
+                Capabilities.Item.BLOCK,
+                ModBlockEntities.NULL_CONTROLLER.get(),
+                (controller, side) -> controller.getItemHandler()
+        );
+        event.registerBlockEntity(
+                Capabilities.Fluid.BLOCK,
+                ModBlockEntities.NULL_CONTROLLER.get(),
+                (controller, side) -> controller.getFluidHandler()
+        );
+        event.registerBlockEntity(
+                Capabilities.Energy.BLOCK,
+                ModBlockEntities.NULL_CONTROLLER.get(),
+                (controller, side) -> controller.getEnergyHandler()
+        );
+        event.registerBlockEntity(
                 Capabilities.Fluid.BLOCK,
                 ModBlockEntities.DEEP_NULL_DOCK.get(),
                 ModCapabilities::createDockEntityFluidHandler
@@ -340,7 +355,10 @@ public final class ModCapabilities {
     }
 
     private static @Nullable ResourceHandler<ItemResource> createNullWorkbenchHandler(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity, @Nullable Direction side) {
-        if (blockEntity instanceof NullWorkbenchBlockEntity workbench) {
+        // Only the main half's block entity is the bench; a stray one on the other half (left by the 110f2ad
+        // layout turn) must never take items.
+        if (blockEntity instanceof NullWorkbenchBlockEntity workbench
+                && state.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.PART) == dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.MAIN) {
             IItemHandler automation = workbench.getAutomationHandler();
             return automation instanceof IItemHandlerModifiable modifiable
                     ? TransferCapabilityAdapters.item(modifiable)

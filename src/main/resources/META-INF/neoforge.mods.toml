@@ -50,8 +50,18 @@ DeepNull Reforged ports the classic DeepNull storage tool to NeoForge for Minecr
 '''
 
 # The [[mixins]] block allows you to declare your mixin config to FML so that it gets loaded.
-#[[mixins]]
-#config="${mod_id}.mixins.json"
+[[mixins]]
+config="${mod_id}.mixins.json"
+
+# Only loaded with AE2: its placement preview shows the part selected in a held DeepNull.
+[[mixins]]
+config="${mod_id}.ae2.mixins.json"
+requiredMods=["ae2"]
+
+# Only loaded with Crafting Station and JEI: its JEI transfer falls back to the player's carried Nulls.
+[[mixins]]
+config="${mod_id}.craftingstation.mixins.json"
+requiredMods=["craftingstation", "jei"]
 
 # The [[accessTransformers]] block allows you to declare where your AT file is.
 # If this block is omitted, a fallback attempt will be made to load an AT from META-INF/accesstransformer.cfg

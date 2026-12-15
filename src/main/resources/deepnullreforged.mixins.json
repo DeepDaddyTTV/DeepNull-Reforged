@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.deepdaddyttv.deepnullreforged.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "IngredientMixin",
+    "ShapedRecipeMixin",
+    "ShapelessRecipeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

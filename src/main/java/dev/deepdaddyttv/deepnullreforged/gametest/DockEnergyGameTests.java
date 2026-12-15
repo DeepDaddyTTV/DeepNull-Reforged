@@ -115,6 +115,36 @@ public final class DockEnergyGameTests {
         helper.succeed();
     }
 
+    /** A battery that sends its energy to its neighbours, like a Powah cell, keeps what an Auto-Export dock sends. */
+    public static void auto_export_dock_takes_no_energy_back_from_a_battery(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        var dock = energyDock(helper, pos, 0);
+        int rate = dock.createInventory().getEnergyTransferRate();
+        dock.createInventory().receiveEnergy(rate, false);
+        dock.setAutoExportEnabled(true);
+        EnergyHandler dockEnergy = helper.getLevel().getCapability(Capabilities.Energy.BLOCK, helper.absolutePos(pos), null);
+        helper.assertTrue(dockEnergy != null, "The dock exposes energy");
+        int start = dock.createInventory().getEnergyStored();
+
+        Receiver battery = new Receiver(Integer.MAX_VALUE);
+        int sent = dock.pushEnergyTo(List.of(battery));
+        helper.assertTrue(sent > 0, "The dock sends energy");
+        // Like a Powah cell's tick: offer everything it holds to the neighbouring dock.
+        int back;
+        try (Transaction tx = Transaction.openRoot()) {
+            back = dockEnergy.insert(battery.stored, tx);
+            tx.commit();
+        }
+        helper.assertValueEqual(back, 0, "The Auto-Export dock takes nothing back");
+        helper.assertValueEqual(dock.createInventory().getEnergyStored(), start - sent, "Nothing comes back into the Null");
+
+        dock.setAutoExportEnabled(false);
+        try (Transaction tx = Transaction.openRoot()) {
+            helper.assertTrue(dockEnergy.insert(10, tx) > 0, "With Auto-Export off the dock takes energy in again");
+        }
+        helper.succeed();
+    }
+
     public static void docked_energy_push_skips_other_docks(GameTestHelper helper) {
         var source = energyDock(helper, new BlockPos(1, 1, 1), 0);
         source.createInventory().receiveEnergy(source.createInventory().getEnergyTransferRate(), false);
