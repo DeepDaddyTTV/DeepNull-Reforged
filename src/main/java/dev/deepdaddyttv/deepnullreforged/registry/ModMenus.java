@@ -22,6 +22,11 @@ public final class ModMenus {
             () -> IMenuTypeExtension.create((containerId, inventory, buf) -> new NullWorkbenchMenu(containerId, inventory, buf.readBlockPos()))
     );
 
+    public static final DeferredHolder<MenuType<?>, MenuType<dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu>> NULL_CONTROLLER_MENU = MENUS.register(
+            "null_controller",
+            () -> IMenuTypeExtension.create((containerId, inventory, buf) -> new dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu(containerId, inventory, buf.readBlockPos()))
+    );
+
     private ModMenus() {
     }
 }

@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "deepnullreforged:legacy_blocks"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " F ",
+    "PPP",
+    "I I"
+  ],
+  "key": {
+    "F": "#deepnullreforged:null_frames",
+    "P": "#minecraft:planks",
+    "I": "minecraft:iron_block"
+  },
+  "result": {
+    "count": 1,
+    "id": "deepnullreforged:null_workbench"
+  }
+}

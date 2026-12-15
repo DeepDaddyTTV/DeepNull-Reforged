@@ -90,6 +90,7 @@ final class DeepNullGameTestSupport {
             case GAS -> ModItems.GAS_UPGRADE.get();
             case STONEWORKS -> ModItems.STONEWORKS_UPGRADE.get();
             case ENDER -> ModItems.ENDER_UPGRADE.get();
+            case FUZZY -> ModItems.FUZZY_UPGRADE.get();
         });
     }
 
