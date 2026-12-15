@@ -3,6 +3,8 @@ package dev.deepdaddyttv.deepnullreforged.block.entity;
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
@@ -39,6 +41,9 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     public static final int SYNC_NULL_OUTPUT_SLOT = 7;
     public static final int SYNC_SYNCHRONIZER_OUTPUT_SLOT = 8;
     public static final int STYLE_MODIFIER_SLOT = 9;
+    /** Holds the smithing template that unlocks a trim pattern on the Style tab. */
+    public static final int STYLE_TEMPLATE_SLOT = 10;
+    public static final int SLOT_COUNT = 11;
     private static final int CRAFT_DURATION = 72;
     private static final int SYNC_DURATION = 60;
     private static final String ITEMS_TAG = "Items";
@@ -47,12 +52,25 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     private static final String SYNC_PROGRESS_TAG = "SyncProgress";
     private static final String SYNC_ACTION_TAG = "SyncAction";
     private static final String OUTPUT_QUEUE_TAG = "OutputQueue";
+    /** Which placement the bench's facing follows: 0 = original (pre-4.4.0, no tag), 1 = 4.4.0. */
+    private static final String LAYOUT_TAG = "Layout";
+    public static final int LAYOUT_ORIGINAL = 0;
+    public static final int LAYOUT_4_4 = 1;
 
-    private final ItemStackHandler items = new ItemStackHandler(10) {
+    private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
         public void deserialize(ValueInput input) {
-            setSize(10);
+            setSize(SLOT_COUNT);
             super.deserialize(input);
+            // The saved Size wins inside deserialize, so a Workbench saved before a slot was added
+            // (4.3.x had 10, the Template slot made 11) comes back too small. Grow it, keeping its items.
+            if (stacks.size() != SLOT_COUNT) {
+                net.minecraft.core.NonNullList<ItemStack> loaded = stacks;
+                stacks = net.minecraft.core.NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);
+                for (int slot = 0; slot < Math.min(loaded.size(), SLOT_COUNT); slot++) {
+                    stacks.set(slot, loaded.get(slot));
+                }
+            }
             onLoad();
         }
 
@@ -73,13 +91,16 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
                 return false;
             }
             if (slot == NULL_SLOT) {
-                return stack.getItem() instanceof DeepNullItem;
+                return stack.getItem() instanceof DeepNullItem || isCardToCopy(stack);
             }
             if (slot == SYNCHRONIZER_SLOT) {
-                return stack.is(ModItems.SYNCHRONIZER.get());
+                return stack.is(ModItems.SYNCHRONIZER.get()) || isBlankCard(stack);
             }
             if (slot == STYLE_MODIFIER_SLOT) {
                 return StyleGlassVariant.isSupportedModifier(stack);
+            }
+            if (slot == STYLE_TEMPLATE_SLOT) {
+                return NullTrimPattern.isTemplate(stack);
             }
             if (slot == SYNC_NULL_OUTPUT_SLOT || slot == SYNC_SYNCHRONIZER_OUTPUT_SLOT) {
                 return false;
@@ -100,10 +121,86 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     public NullWorkbenchBlockEntity(BlockPos pos, BlockState blockState) {
         super(ModBlockEntities.NULL_WORKBENCH.get(), pos, blockState);
         ticksUntilMirrorRefresh = Math.floorMod(pos.hashCode(), 5);
+        // A bench made now follows the current placement; a saved one says which it follows (none = original).
+        layout = currentLayout();
+    }
+
+    private int layout;
+
+    public static int currentLayout() {
+        return dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy() ? LAYOUT_ORIGINAL : LAYOUT_4_4;
+    }
+
+    public int layout() {
+        return layout;
+    }
+
+    public void setLayout(int layout) {
+        this.layout = layout;
+        setChanged();
+    }
+
+    private void mergeIntoMainAndRemove(Level level, BlockPos pos, BlockState state) {
+        BlockPos mainPos = dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.mainPosOf(state, pos);
+        NullWorkbenchBlockEntity main = level.getBlockEntity(mainPos) instanceof NullWorkbenchBlockEntity found && found != this ? found : null;
+        java.util.List<ItemStack> leftovers = new java.util.ArrayList<>();
+        for (int slot = 0; slot < items.getSlots(); slot++) {
+            ItemStack stack = items.getStackInSlot(slot);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            ItemStack rest = stack.copy();
+            if (main != null && main.items.getStackInSlot(slot).isEmpty()) {
+                main.items.setStackInSlot(slot, rest);
+                rest = ItemStack.EMPTY;
+            } else if (main != null && ItemStack.isSameItemSameComponents(main.items.getStackInSlot(slot), rest)) {
+                ItemStack there = main.items.getStackInSlot(slot);
+                int move = Math.min(rest.getCount(), there.getMaxStackSize() - there.getCount());
+                if (move > 0) {
+                    there.grow(move);
+                    main.items.setStackInSlot(slot, there);
+                    rest.shrink(move);
+                }
+            }
+            if (!rest.isEmpty()) {
+                leftovers.add(rest);
+            }
+        }
+        leftovers.addAll(outputQueue);
+        if (main != null) {
+            main.outputQueue.addAll(leftovers);
+            main.setChanged();
+        } else {
+            for (ItemStack stack : leftovers) {
+                Containers.dropItemStack(level, pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D, stack);
+            }
+        }
+        clearForMove();
+        level.removeBlockEntity(pos);
+    }
+
+    /** Empties the bench without dropping anything, after its data was copied to the other half. */
+    public void clearForMove() {
+        for (int slot = 0; slot < items.getSlots(); slot++) {
+            items.setStackInSlot(slot, ItemStack.EMPTY);
+        }
+        outputQueue.clear();
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, NullWorkbenchBlockEntity workbench) {
-        if (level.isClientSide() || state.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.PART) != NullWorkbenchPart.MAIN) {
+        if (level.isClientSide()) {
+            return;
+        }
+        if (state.getValue(dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.PART) != NullWorkbenchPart.MAIN) {
+            // A stray block entity on the extension (left by the 110f2ad layout turn): hand its items to the real bench
+            // and remove it.
+            workbench.mergeIntoMainAndRemove(level, pos, state);
+            return;
+        }
+        if (workbench.layout != currentLayout()) {
+            // Placed under the other placement (pre-4.4.0 benches, or replaceBlocksWithLegacy switched): turn it to face
+            // the same way it did before.
+            dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.convertLayout(level, pos, state, workbench, currentLayout());
             return;
         }
         workbench.tickCrafting();
@@ -182,6 +279,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         return switch (syncAction) {
             case BACKUP -> Component.translatable("container.deepnullreforged.null_workbench.backup");
             case RESTORE -> Component.translatable("container.deepnullreforged.null_workbench.restore");
+            case COPY -> Component.translatable("container.deepnullreforged.null_workbench.copy_card");
             case NONE -> Component.empty();
         };
     }
@@ -210,6 +308,39 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         return true;
     }
 
+    /**
+     * Sync tab: an Ender card on a channel in the Null slot plus a blank Ender Upgrade in the Synchronizer slot make
+     * a second card on the same channel. The original card comes back in the left output and the copy in the right.
+     */
+    public boolean startCopy() {
+        if (isSyncing() || !canCopy()) {
+            return false;
+        }
+        syncAction = SyncAction.COPY;
+        syncProgress = 0;
+        setChangedAndSync();
+        return true;
+    }
+
+    public boolean canCopy() {
+        ItemStack card = items.getStackInSlot(NULL_SLOT);
+        ItemStack copy = EnderUpgradeItem.channelCopy(card, items.getStackInSlot(SYNCHRONIZER_SLOT));
+        return !copy.isEmpty() && canSyncOutput(card, copy);
+    }
+
+    /** True when the Sync tab holds an Ender card to copy rather than a Null. */
+    public boolean holdsCardToCopy() {
+        return isCardToCopy(items.getStackInSlot(NULL_SLOT));
+    }
+
+    private static boolean isCardToCopy(ItemStack stack) {
+        return stack.getItem() instanceof EnderUpgradeItem && EnderUpgradeItem.getChannel(stack) != null;
+    }
+
+    private static boolean isBlankCard(ItemStack stack) {
+        return stack.getItem() instanceof EnderUpgradeItem && !EnderUpgradeItem.isLinked(stack);
+    }
+
     public boolean canBackup() {
         return createNullInventory() != null
                 && !items.getStackInSlot(SYNCHRONIZER_SLOT).isEmpty()
@@ -227,11 +358,24 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     public boolean applyStyleColors(int frameColor, int glassColor) {
-        return applyStyleColors(frameColor, glassColor, null);
+        return applyStyleColors(frameColor, glassColor, (Player) null);
     }
 
-    /** Applies colours, and a glass variant when a style item is in its slot. The item replaced is handed back. */
+    /** Applies colours and keeps the Null's current trim colour. */
     public boolean applyStyleColors(int frameColor, int glassColor, @Nullable Player player) {
+        int trimColor = DeepNullInventory.readStyleRenderData(items.getStackInSlot(NULL_SLOT), DeepNullTier.IRON, false).trimColor();
+        return applyStyleColors(frameColor, glassColor, trimColor, player);
+    }
+
+    public boolean applyStyleColors(int frameColor, int glassColor, int trimColor) {
+        return applyStyleColors(frameColor, glassColor, trimColor, null);
+    }
+
+    /**
+     * Applies colours, a glass variant when a style item is in its slot, and a trim pattern when a smithing template
+     * is in the Template slot. Any item or template replaced is handed back.
+     */
+    public boolean applyStyleColors(int frameColor, int glassColor, int trimColor, @Nullable Player player) {
         ItemStack input = items.getStackInSlot(NULL_SLOT);
         if (!(input.getItem() instanceof DeepNullItem deepNullItem) || level == null) {
             return false;
@@ -243,9 +387,24 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         if (!modifier.isEmpty() && variant == StyleGlassVariant.DEFAULT) {
             return false;
         }
+        ItemStack template = items.getStackInSlot(STYLE_TEMPLATE_SLOT);
+        NullTrimPattern trim = template.isEmpty()
+                ? DeepNullInventory.getTrimPattern(input)
+                : NullTrimPattern.fromTemplate(template);
+        if (!template.isEmpty() && trim == NullTrimPattern.NONE) {
+            return false;
+        }
         ItemStack styled = input.copy();
         DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), styled, level.registryAccess(), null);
         inventory.setStyle(frameColor, glassColor, variant);
+        inventory.setTrim(trim, trimColor);
+        if (!template.isEmpty()) {
+            ItemStack remaining = template.copy();
+            remaining.shrink(1);
+            items.setStackInSlot(STYLE_TEMPLATE_SLOT, remaining.isEmpty() ? ItemStack.EMPTY : remaining);
+            refund(DeepNullInventory.takeTrimTemplate(styled), player);
+            DeepNullInventory.rememberTrimTemplate(styled, template);
+        }
         if (!modifier.isEmpty() && variant != StyleGlassVariant.DEFAULT) {
             ItemStack remaining = modifier.copy();
             remaining.shrink(1);
@@ -275,6 +434,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), styled, level.registryAccess(), null);
         inventory.resetStyleColors();
         refund(DeepNullInventory.takeStyleModifier(styled), player);
+        refund(DeepNullInventory.takeTrimTemplate(styled), player);
         items.setStackInSlot(NULL_SLOT, styled);
         setChangedAndSync();
         return true;
@@ -316,6 +476,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         super.saveAdditional(output);
         items.serialize(output.child(ITEMS_TAG));
         output.putInt(CRAFT_PROGRESS_TAG, craftProgress);
+        output.putInt(LAYOUT_TAG, layout);
         output.putInt(CRAFT_DURATION_TAG, craftDuration);
         output.putInt(SYNC_PROGRESS_TAG, syncProgress);
         output.putInt(SYNC_ACTION_TAG, syncAction.ordinal());
@@ -329,6 +490,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         super.loadAdditional(input);
         items.deserialize(input.childOrEmpty(ITEMS_TAG));
         craftProgress = input.getIntOr(CRAFT_PROGRESS_TAG, 0);
+        layout = input.getIntOr(LAYOUT_TAG, LAYOUT_ORIGINAL);
         craftDuration = input.getIntOr(CRAFT_DURATION_TAG, CRAFT_DURATION);
         syncProgress = input.getIntOr(SYNC_PROGRESS_TAG, 0);
         syncAction = SyncAction.byId(input.getIntOr(SYNC_ACTION_TAG, SyncAction.NONE.ordinal()));
@@ -348,7 +510,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
 
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        if (level == null) {
+        if (level == null || dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.isConverting()) {
             return;
         }
         for (int slot = 0; slot < items.getSlots(); slot++) {
@@ -414,7 +576,8 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             return;
         }
 
-        if ((syncAction == SyncAction.BACKUP && !canBackup()) || (syncAction == SyncAction.RESTORE && !canRestore())) {
+        if ((syncAction == SyncAction.BACKUP && !canBackup()) || (syncAction == SyncAction.RESTORE && !canRestore())
+                || (syncAction == SyncAction.COPY && !canCopy())) {
             syncAction = SyncAction.NONE;
             syncProgress = 0;
             setChangedAndSync();
@@ -431,6 +594,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         switch (syncAction) {
             case BACKUP -> performBackup();
             case RESTORE -> performRestore();
+            case COPY -> performCopy();
             case NONE -> {
             }
         }
@@ -453,6 +617,19 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         items.setStackInSlot(NULL_SLOT, ItemStack.EMPTY);
         items.setStackInSlot(SYNCHRONIZER_SLOT, ItemStack.EMPTY);
         placeSyncOutputs(outputNull, outputSynchronizer);
+    }
+
+    private void performCopy() {
+        ItemStack card = items.getStackInSlot(NULL_SLOT).copy();
+        ItemStack blanks = items.getStackInSlot(SYNCHRONIZER_SLOT).copy();
+        ItemStack copy = EnderUpgradeItem.channelCopy(card, blanks);
+        if (copy.isEmpty() || !canSyncOutput(card, copy)) {
+            return;
+        }
+        blanks.shrink(1);
+        items.setStackInSlot(NULL_SLOT, ItemStack.EMPTY);
+        items.setStackInSlot(SYNCHRONIZER_SLOT, blanks.isEmpty() ? ItemStack.EMPTY : blanks);
+        placeSyncOutputs(card, copy);
     }
 
     private void performRestore() {
@@ -553,10 +730,6 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     private @Nullable WorkbenchCraft findCraft() {
-        WorkbenchCraft enderCopy = findEnderCopy();
-        if (enderCopy != null) {
-            return enderCopy;
-        }
         NullWorkbenchRecipes.CraftRecipe recipe = findCraftRecipe();
         if (recipe == null) {
             return null;
@@ -644,44 +817,6 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         return false;
     }
 
-    /**
-     * A card on an Ender channel plus a blank Ender Upgrade, and nothing else, copy the card: the output is a
-     * second card on the same channel, the blank card is used up, and the original stays in its slot.
-     */
-    private @Nullable WorkbenchCraft findEnderCopy() {
-        int linkedSlot = -1;
-        int blankSlot = -1;
-        for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
-            ItemStack stack = items.getStackInSlot(slot);
-            if (stack.isEmpty()) {
-                continue;
-            }
-            if (!(stack.getItem() instanceof EnderUpgradeItem)) {
-                return null;
-            }
-            if (EnderUpgradeItem.getChannel(stack) != null && linkedSlot < 0) {
-                linkedSlot = slot;
-            } else if (!EnderUpgradeItem.isLinked(stack) && blankSlot < 0) {
-                blankSlot = slot;
-            } else {
-                return null;
-            }
-        }
-        if (linkedSlot < 0 || blankSlot < 0) {
-            return null;
-        }
-        ItemStack copy = EnderUpgradeItem.channelCopy(items.getStackInSlot(linkedSlot), items.getStackInSlot(blankSlot));
-        if (copy.isEmpty()) {
-            return null;
-        }
-        int consumedSlot = blankSlot;
-        return new WorkbenchCraft(copy, () -> {
-            ItemStack blank = items.getStackInSlot(consumedSlot).copy();
-            blank.shrink(1);
-            items.setStackInSlot(consumedSlot, blank.isEmpty() ? ItemStack.EMPTY : blank);
-        });
-    }
-
     private @Nullable NullWorkbenchRecipes.CraftRecipe findCraftRecipe() {
         for (NullWorkbenchRecipes.CraftRecipe recipe : NullWorkbenchRecipes.all()) {
             if (matches(recipe)) {
@@ -720,7 +855,8 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     public enum SyncAction {
         NONE,
         BACKUP,
-        RESTORE;
+        RESTORE,
+        COPY;
 
         public static SyncAction byId(int id) {
             SyncAction[] values = values();
