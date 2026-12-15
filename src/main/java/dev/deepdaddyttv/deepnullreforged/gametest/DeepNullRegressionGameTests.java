@@ -1514,6 +1514,33 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void structure_chests_can_hold_panels_and_empty_nulls(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var tables = level.getServer().reloadableRegistries();
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, helper.absoluteVec(net.minecraft.world.phys.Vec3.ZERO))
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
+        try {
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(true, 100.0D);
+            var dungeon = tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.SIMPLE_DUNGEON).getRandomItems(params);
+            helper.assertTrue(dungeon.stream().anyMatch(s -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).getPath().matches("deep_null_panel_[012]")), "A dungeon chest gets an early panel at full chance: " + dungeon);
+            helper.assertTrue(dungeon.stream().anyMatch(s -> s.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem nul
+                    && nul.tier() == DeepNullTier.REDSTONE && !DeepNullInventory.hasCustomStyle(s)), "A dungeon chest gets an MK I Null at full chance: " + dungeon);
+            var city = tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.ANCIENT_CITY).getRandomItems(params);
+            helper.assertTrue(city.stream().anyMatch(s -> s.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem nul
+                    && nul.tier() == DeepNullTier.IRON), "An ancient city chest gets an MK III Null at full chance: " + city);
+
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(false, 20.0D);
+            var off = tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.SIMPLE_DUNGEON).getRandomItems(params);
+            helper.assertFalse(off.stream().anyMatch(s -> s.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem
+                    || s.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullPanelItem), "lootInChests off adds nothing: " + off);
+        } finally {
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(true, 1.0D);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void extraction_edit_syncs_the_applied_setting_to_the_client_copy(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().clearContent();

@@ -106,6 +106,8 @@ public final class DeepNullConfig {
     private static final ModConfigSpec.IntValue SERVER_DOCK_GENERATOR_BUFFER_SIZE;
     private static final ModConfigSpec.BooleanValue SERVER_NETWORKED_STORAGE_COMPATIBILITY;
     private static final ModConfigSpec.BooleanValue SERVER_ALLOW_DAMPNULL_IN_RECIPES;
+    private static final ModConfigSpec.BooleanValue SERVER_LOOT_IN_CHESTS;
+    private static final ModConfigSpec.DoubleValue SERVER_LOOT_CHANCE_MULTIPLIER;
     private static final ModConfigSpec.IntValue SERVER_CONTROLLER_BASE_RANGE;
     private static final ModConfigSpec.ConfigValue<List<? extends Integer>> SERVER_CONTROLLER_RANGE_BY_TIER;
     private static final ModConfigSpec.IntValue SERVER_CONTROLLER_MAX_RANGE;
@@ -161,6 +163,8 @@ public final class DeepNullConfig {
     private static volatile int dockGeneratorBufferSize = 64;
     private static volatile boolean networkedStorageCompatibility = true;
     private static volatile boolean allowDampNullInRecipes = true;
+    private static volatile boolean lootInChests = true;
+    private static volatile double lootChanceMultiplier = 1.0D;
     private static volatile int controllerBaseRange = 8;
     private static volatile int[] controllerRangeByTier = DEFAULT_CONTROLLER_RANGE_BY_TIER.clone();
     private static volatile int controllerMaxRange = 128;
@@ -300,6 +304,16 @@ public final class DeepNullConfig {
                         "bucket in shaped and shapeless crafting recipes, and gives back the DampNull with 1000 mB drained.",
                         "Turn this off if it conflicts with another mod's recipes.")
                 .define("allowDampNullInRecipes", true);
+        SERVER_BUILDER.pop();
+
+        SERVER_BUILDER.push("loot");
+        SERVER_LOOT_IN_CHESTS = SERVER_BUILDER.comment(
+                        "Add DeepNull Panels and empty DeepNulls/DampNulls (up to MK III) to vanilla structure chests:",
+                        "dungeons, mineshafts, temples, strongholds, mansions, buried treasure, ancient cities, End cities and bastions.")
+                .define("lootInChests", true);
+        SERVER_LOOT_CHANCE_MULTIPLIER = SERVER_BUILDER.comment(
+                        "Multiplies every chance of finding DeepNull loot in a chest. 0.5 halves it, 2.0 doubles it.")
+                .defineInRange("lootChanceMultiplier", 1.0D, 0.0D, 20.0D);
         SERVER_BUILDER.pop();
 
         SERVER_BUILDER.push("controller");
@@ -568,6 +582,21 @@ public final class DeepNullConfig {
         return networkedStorageCompatibility;
     }
 
+    /** Whether DeepNull loot is added to structure chests. */
+    public static boolean lootInChests() {
+        return lootInChests;
+    }
+
+    public static double lootChanceMultiplier() {
+        return lootChanceMultiplier;
+    }
+
+    /** For GameTests: switches the options without touching the config file. Not saved. */
+    public static void setLootForTests(boolean enabled, double multiplier) {
+        lootInChests = enabled;
+        lootChanceMultiplier = multiplier;
+    }
+
     /** Whether a DampNull may stand in for a filled bucket in crafting recipes. */
     public static boolean allowDampNullInRecipes() {
         return allowDampNullInRecipes;
@@ -703,6 +732,8 @@ public final class DeepNullConfig {
         dockGeneratorBufferSize = SERVER_DOCK_GENERATOR_BUFFER_SIZE.getAsInt();
         networkedStorageCompatibility = SERVER_NETWORKED_STORAGE_COMPATIBILITY.getAsBoolean();
         allowDampNullInRecipes = SERVER_ALLOW_DAMPNULL_IN_RECIPES.getAsBoolean();
+        lootInChests = SERVER_LOOT_IN_CHESTS.getAsBoolean();
+        lootChanceMultiplier = SERVER_LOOT_CHANCE_MULTIPLIER.getAsDouble();
         controllerBaseRange = SERVER_CONTROLLER_BASE_RANGE.getAsInt();
         List<? extends Integer> ranges = SERVER_CONTROLLER_RANGE_BY_TIER.get();
         controllerRangeByTier = ranges.size() == DEFAULT_CONTROLLER_RANGE_BY_TIER.length

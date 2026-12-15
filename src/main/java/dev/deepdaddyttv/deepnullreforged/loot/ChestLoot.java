@@ -1,0 +1,94 @@
+package dev.deepdaddyttv.deepnullreforged.loot;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
+import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
+import java.util.List;
+import java.util.Map;
+import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.LootPool;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.entries.LootItem;
+import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
+import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
+import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
+
+/**
+ * Adds DeepNull Panels and empty MK I-III Nulls to vanilla structure chests, as the NeoForge lines' global loot
+ * modifiers do: one extra pool per group, rolled once, kept with the group's chance times the server's
+ * {@code lootChanceMultiplier}, and nothing at all while {@code lootInChests} is off. The config is read each time a
+ * chest is filled, so changing it needs no reload.
+ */
+public final class ChestLoot {
+    private record Group(List<String> chests, List<String> items, float chance, int max) {
+    }
+
+    private static final List<String> EARLY = List.of("simple_dungeon", "abandoned_mineshaft", "desert_pyramid", "jungle_temple");
+    private static final List<Group> GROUPS = List.of(
+            new Group(EARLY, List.of("deep_null_panel_0", "deep_null_panel_1", "deep_null_panel_2"), 0.2F, 3),
+            new Group(List.of("stronghold_corridor", "stronghold_crossing", "stronghold_library", "woodland_mansion", "ancient_city", "end_city_treasure"),
+                    List.of("deep_null_panel_3", "deep_null_panel_4"), 0.1F, 2),
+            new Group(EARLY, List.of("deep_null_0", "damp_null_0"), 0.05F, 1),
+            new Group(List.of("stronghold_corridor", "stronghold_crossing", "stronghold_library", "woodland_mansion", "buried_treasure"),
+                    List.of("deep_null_1", "damp_null_1"), 0.03F, 1),
+            new Group(List.of("ancient_city", "end_city_treasure", "bastion_treasure"), List.of("deep_null_2", "damp_null_2"), 0.015F, 1));
+
+    /** Passes with the given chance times the configured multiplier, and never while chest loot is off. */
+    public record ConfiguredChance(float chance) implements LootItemCondition {
+        public static final MapCodec<ConfiguredChance> CODEC = Codec.floatRange(0.0F, 1.0F).fieldOf("chance").xmap(ConfiguredChance::new, ConfiguredChance::chance);
+        public static final LootItemConditionType TYPE = new LootItemConditionType(CODEC);
+
+        @Override
+        public LootItemConditionType getType() {
+            return TYPE;
+        }
+
+        @Override
+        public boolean test(LootContext context) {
+            return DeepNullConfig.lootInChests() && context.getRandom().nextFloat() < chance * DeepNullConfig.lootChanceMultiplier();
+        }
+    }
+
+    private ChestLoot() {
+    }
+
+    public static void register() {
+        Registry.register(BuiltInRegistries.LOOT_CONDITION_TYPE, DeepNullReforged.id("configured_chance"), ConfiguredChance.TYPE);
+        Map<ResourceKey<LootTable>, List<Group>> byTable = new java.util.HashMap<>();
+        for (Group group : GROUPS) {
+            for (String chest : group.chests()) {
+                byTable.computeIfAbsent(ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.withDefaultNamespace("chests/" + chest)), key -> new java.util.ArrayList<>()).add(group);
+            }
+        }
+        LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
+            List<Group> groups = byTable.get(key);
+            if (groups == null) {
+                return;
+            }
+            for (Group group : groups) {
+                tableBuilder.withPool(pool(group));
+            }
+        });
+    }
+
+    private static LootPool.Builder pool(Group group) {
+        LootPool.Builder pool = LootPool.lootPool().setRolls(ConstantValue.exactly(1)).when(() -> new ConfiguredChance(group.chance()));
+        for (String item : group.items()) {
+            LootItem.Builder<?> entry = LootItem.lootTableItem(BuiltInRegistries.ITEM.get(DeepNullReforged.id(item)));
+            if (group.max() > 1) {
+                entry.apply(SetItemCountFunction.setCount(UniformGenerator.between(1, group.max())));
+            }
+            pool.add(entry);
+        }
+        return pool;
+    }
+}
