@@ -46,6 +46,7 @@ public final class DeepNullReforged {
         ModRecipeSerializers.RECIPE_SERIALIZERS.register(modEventBus);
         ModCreativeTabs.CREATIVE_MODE_TABS.register(modEventBus);
         dev.deepdaddyttv.deepnullreforged.recipe.LegacyBlocksCondition.register(modEventBus);
+        dev.deepdaddyttv.deepnullreforged.loot.ChestLootModifier.register(modEventBus);
 
         modEventBus.addListener(DeepNullPayloads::register);
         modEventBus.addListener(NullWorkbenchPayloads::register);
