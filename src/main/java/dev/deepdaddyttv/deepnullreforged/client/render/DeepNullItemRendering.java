@@ -83,8 +83,11 @@ public final class DeepNullItemRendering {
         }
         event.register(styledBaseModelLocation());
         event.register(styledDampBaseModelLocation());
-        event.register(styledVariantModelLocation(false, StyleGlassVariant.CREEPER));
-        event.register(styledVariantModelLocation(false, StyleGlassVariant.PICKAXE));
+        for (StyleGlassVariant variant : StyleGlassVariant.values()) {
+            if (variant.deepNullOnly()) {
+                event.register(styledVariantModelLocation(false, variant));
+            }
+        }
         event.register(styledVariantModelLocation(true, StyleGlassVariant.FISH));
         event.register(styledVariantModelLocation(true, StyleGlassVariant.FISHING_ROD));
         for (NullTrimPattern pattern : NullTrimPattern.values()) {
@@ -178,7 +181,7 @@ public final class DeepNullItemRendering {
             StyleGlassVariant styleVariant = style.styleVariant();
             if (styleVariant != StyleGlassVariant.DEFAULT) {
                 return Minecraft.getInstance().getModelManager().getModel(
-                        style.hasColorOverrides()
+                        style.hasColorOverrides() || !hasTierBaseModel(styleVariant)
                                 ? styledVariantModelLocation(fluidOnly, styleVariant)
                                 : variantBaseModelLocation(deepNullItem.tier(), fluidOnly, styleVariant)
                 );
@@ -531,6 +534,14 @@ public final class DeepNullItemRendering {
         return ModelResourceLocation.standalone(id);
     }
 
+    /** The older designs have a coloured model per tier; the newer outline and rare designs are tinted only. */
+    private static boolean hasTierBaseModel(StyleGlassVariant variant) {
+        return switch (variant) {
+            case DEFAULT, CREEPER, PICKAXE, FISH, FISHING_ROD -> true;
+            default -> false;
+        };
+    }
+
     private static ModelResourceLocation variantBaseModelLocation(DeepNullTier tier, boolean fluidOnly, StyleGlassVariant variant) {
         String path = switch (variant) {
             case CREEPER -> "item/deep_null_creeper_base_" + tier.ordinalId();
@@ -540,6 +551,7 @@ public final class DeepNullItemRendering {
             case DEFAULT -> fluidOnly
                     ? "item/damp_null_base_" + tier.ordinalId()
                     : "item/deep_null_base_" + tier.ordinalId();
+            default -> throw new IllegalArgumentException("No per-tier base model for " + variant);
         };
         return ModelResourceLocation.standalone(DeepNullReforged.id(path));
     }
@@ -551,6 +563,7 @@ public final class DeepNullItemRendering {
             case FISH -> "item/damp_null_fish_styled";
             case FISHING_ROD -> "item/damp_null_fishing_rod_styled";
             case DEFAULT -> fluidOnly ? "item/damp_null_styled" : "item/deep_null_styled";
+            default -> "item/deep_null_" + variant.id() + "_styled";
         };
         return ModelResourceLocation.standalone(DeepNullReforged.id(path));
     }
