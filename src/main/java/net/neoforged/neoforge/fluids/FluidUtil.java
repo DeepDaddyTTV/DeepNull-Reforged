@@ -33,7 +33,8 @@ public final class FluidUtil {
         if (stack.getItem() instanceof BucketItem || stack.is(Items.BUCKET)) {
             return Optional.of(new BucketFluidHandler(stack));
         }
-        return Optional.empty();
+        // Any other container (a DampNull, modded tanks and cells) through the Fabric Transfer API.
+        return Optional.ofNullable(net.neoforged.neoforge.fluids.capability.wrappers.TransferItemFluidHandler.of(stack));
     }
 
     public static Optional<IFluidHandler> getFluidHandler(Level level, BlockPos pos, Direction side) {

@@ -2,7 +2,6 @@
   "replace": false,
   "values": [
     "deepnullreforged:deepnull_dock",
-    "deepnullreforged:null_workbench",
-    "deepnullreforged:null_controller"
+    "deepnullreforged:null_workbench"
   ]
 }

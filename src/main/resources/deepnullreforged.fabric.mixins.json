@@ -4,7 +4,10 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "ItemEntityMixin",
-    "PlayerMixin"
+    "PlayerMixin",
+    "IngredientMixin",
+    "ShapedRecipeMixin",
+    "ShapelessRecipeMixin"
   ],
   "client": [
     "client.AbstractContainerScreenMixin",
