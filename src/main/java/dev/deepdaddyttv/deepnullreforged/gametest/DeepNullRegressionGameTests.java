@@ -2355,4 +2355,18 @@ public final class DeepNullRegressionGameTests {
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 4, "Dirt takes the empty slot");
         helper.succeed();
     }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void an_empty_auto_smelt_whitelist_smelts_everything(GameTestHelper helper) {
+        ItemStack stack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.GOLD, stack, helper.getLevel().registryAccess(), null);
+        inventory.getUpgradeHandler().setStackInSlot(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType.AUTO_SMELTING.slot(),
+                new ItemStack(dev.deepdaddyttv.deepnullreforged.registry.ModItems.AUTO_SMELTING_UPGRADE.get()));
+        inventory.setAutoSmeltFilterMode(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.WHITELIST);
+        helper.assertTrue(inventory.autoSmeltFilterAllows(new ItemStack(net.minecraft.world.item.Items.RAW_IRON)), "An empty Whitelist smelts raw iron");
+        inventory.setAutoSmeltFilterStack(0, new ItemStack(net.minecraft.world.item.Items.RAW_GOLD));
+        helper.assertFalse(inventory.autoSmeltFilterAllows(new ItemStack(net.minecraft.world.item.Items.RAW_IRON)), "A Whitelist with items only smelts those");
+        helper.assertTrue(inventory.autoSmeltFilterAllows(new ItemStack(net.minecraft.world.item.Items.RAW_GOLD)), "It smelts what it lists");
+        helper.succeed();
+    }
 }
