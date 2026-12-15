@@ -265,6 +265,11 @@ def rewrite_links(body, rel):
         attr, url = m.groups()
         if re.match(r"^[a-z]+:|^#|^/", url):
             return m.group(0)
+        if url.startswith("images/") and (WIKI / url).is_file() and not (SITE / "media" / f"{Path(url).stem}.jpg").exists():
+            # Pictures kept with the wiki pages (UI callouts, diagrams) are published as they are.
+            (OUT / url).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(WIKI / url, OUT / url)
+            return f'{attr}="{rel}{url}"'
         if url.startswith("images/"):
             stem = Path(url).stem
             if stem == "upgrades":
