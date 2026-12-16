@@ -73,9 +73,22 @@ public final class ChestLoot {
                     List.of(new Content(Items.NETHERRACK, 256, 1024), new Content(Items.BLAZE_ROD, 16, 48), new Content(Items.NETHER_WART, 32, 128))),
             // RSNull: only with Refined Storage installed (rare_rs_null on main, gated by mod_loaded).
             new Rule(Set.of(BuiltInLootTables.ANCIENT_CITY), List.of("deep_null_3"), 0.005F, 1, 1, "rs",
-                    List.of(new Content("refinedstorage:quartz_enriched_iron", 32, 128), new Content("refinedstorage:silicon", 16, 64),
-                            new Content("refinedstorage:basic_processor", 4, 16)))
+                    rsNullContents())
     );
+
+    /** RSNull load (Ryan): the plain cable and 15 coloured cables (RS has no gray) at 2048, then 64 of each device and processor. */
+    private static List<Content> rsNullContents() {
+        List<Content> contents = new java.util.ArrayList<>();
+        contents.add(new Content("refinedstorage:cable", 2048, 2048));
+        for (String colour : List.of("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "light_gray",
+                "cyan", "purple", "blue", "brown", "green", "red", "black")) {
+            contents.add(new Content("refinedstorage:" + colour + "_cable", 2048, 2048));
+        }
+        for (String part : List.of("importer", "exporter", "interface", "basic_processor", "improved_processor", "advanced_processor")) {
+            contents.add(new Content("refinedstorage:" + part, 64, 64));
+        }
+        return List.copyOf(contents);
+    }
 
     private ChestLoot() {
     }
