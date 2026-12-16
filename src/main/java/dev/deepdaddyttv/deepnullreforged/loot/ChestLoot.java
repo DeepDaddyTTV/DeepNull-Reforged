@@ -10,6 +10,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.item.Items;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
+import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
+import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 
 import java.util.List;
 import java.util.Set;
@@ -20,7 +27,15 @@ import java.util.Set;
  * applied at roll time so the server's [loot] config takes effect without a reload.
  */
 public final class ChestLoot {
-    private record Rule(Set<ResourceKey<LootTable>> tables, List<String> items, float chance, int min, int max) {
+    private record Rule(Set<ResourceKey<LootTable>> tables, List<String> items, float chance, int min, int max,
+                        String style, List<Content> contents) {
+        Rule(Set<ResourceKey<LootTable>> tables, List<String> items, float chance, int min, int max) {
+            this(tables, items, chance, min, max, "", List.of());
+        }
+    }
+
+    /** One slot of a pre-filled Null: a random amount of the item between min and max. */
+    private record Content(Item item, int min, int max) {
     }
 
     private static final Set<ResourceKey<LootTable>> EARLY = Set.of(
@@ -40,7 +55,14 @@ public final class ChestLoot {
             new Rule(EARLY, List.of("deep_null_0", "damp_null_0"), 0.05F, 1, 1),
             new Rule(DEEP_PANELS, List.of("deep_null_panel_3", "deep_null_panel_4"), 0.1F, 1, 2),
             new Rule(MK2, List.of("deep_null_1", "damp_null_1"), 0.03F, 1, 1),
-            new Rule(MK3, List.of("deep_null_2", "damp_null_2"), 0.015F, 1, 1)
+            new Rule(MK3, List.of("deep_null_2", "damp_null_2"), 0.015F, 1, 1),
+            // The rare Nulls are loot only (no Workbench recipe): a Gold Null with its design, name and contents.
+            new Rule(Set.of(BuiltInLootTables.ANCIENT_CITY), List.of("deep_null_3"), 0.005F, 1, 1, "cake",
+                    List.of(new Content(Items.CAKE, 16, 64))),
+            new Rule(Set.of(BuiltInLootTables.END_CITY_TREASURE), List.of("deep_null_3"), 0.005F, 1, 1, "ender",
+                    List.of(new Content(Items.ENDER_PEARL, 16, 64), new Content(Items.END_STONE, 256, 1024), new Content(Items.SHULKER_SHELL, 2, 8))),
+            new Rule(Set.of(BuiltInLootTables.BASTION_TREASURE), List.of("deep_null_3"), 0.005F, 1, 1, "nether",
+                    List.of(new Content(Items.NETHERRACK, 256, 1024), new Content(Items.BLAZE_ROD, 16, 48), new Content(Items.NETHER_WART, 32, 128)))
     );
 
     private ChestLoot() {
@@ -48,10 +70,11 @@ public final class ChestLoot {
 
     public static void register() {
         LootTableEvents.MODIFY_DROPS.register((table, context, drops) -> table.unwrapKey()
-                .ifPresent(key -> addLoot(key, context.getRandom(), drops)));
+                .ifPresent(key -> addLoot(key, context, drops)));
     }
 
-    private static void addLoot(ResourceKey<LootTable> table, RandomSource random, List<ItemStack> drops) {
+    private static void addLoot(ResourceKey<LootTable> table, LootContext context, List<ItemStack> drops) {
+        RandomSource random = context.getRandom();
         if (!DeepNullConfig.lootInChests()) {
             return;
         }
@@ -64,7 +87,44 @@ public final class ChestLoot {
             }
             Item item = BuiltInRegistries.ITEM.getValue(DeepNullReforged.id(rule.items().get(random.nextInt(rule.items().size()))));
             int count = rule.min() + random.nextInt(rule.max() - rule.min() + 1);
-            drops.add(new ItemStack(item, count));
+            ItemStack stack = new ItemStack(item, count);
+            if (!rule.style().isEmpty() || !rule.contents().isEmpty()) {
+                stack = prefilled(stack, rule, context);
+            }
+            drops.add(stack);
         }
+    }
+
+    /** A rare Null found in loot: its glass design (which names it, like the Workbench does) and its stored items. */
+    private static ItemStack prefilled(ItemStack stack, Rule rule, LootContext context) {
+        if (!(stack.getItem() instanceof DeepNullItem nullItem)) {
+            return stack;
+        }
+        stack.setCount(1);
+        DeepNullInventory inventory = new DeepNullInventory(nullItem.tier(), stack, context.getLevel().registryAccess(), null);
+        int slot = 0;
+        for (Content content : rule.contents()) {
+            if (slot >= inventory.getSlots()) {
+                break;
+            }
+            int amount = content.min() + context.getRandom().nextInt(Math.max(1, content.max() - content.min() + 1));
+            int chunk = Math.max(1, new ItemStack(content.item()).getMaxStackSize());
+            while (amount > 0) {
+                int part = Math.min(chunk, amount);
+                if (!inventory.insertItem(slot, new ItemStack(content.item(), part), false).isEmpty()) {
+                    break;
+                }
+                amount -= part;
+            }
+            slot++;
+        }
+        if (!rule.style().isEmpty()) {
+            StyleGlassVariant variant = StyleGlassVariant.byId(rule.style());
+            inventory.setStyle(inventory.getFrameColor(), inventory.getGlassColor(), variant);
+            if (variant.rareName() != null && !stack.has(DataComponents.CUSTOM_NAME)) {
+                stack.set(DataComponents.CUSTOM_NAME, Component.literal(variant.rareName()));
+            }
+        }
+        return inventory.backingStack();
     }
 }
