@@ -104,7 +104,7 @@ public final class DeepNullHudRenderer {
 
         if (!fluidMode) {
             guiGraphics.renderItem(selectedStack.copyWithCount(1), x + PADDING, y + HEADER_HEIGHT + PADDING);
-            guiGraphics.renderItemDecorations(font, selectedStack, x + PADDING, y + HEADER_HEIGHT + PADDING);
+            guiGraphics.renderItemDecorations(font, selectedStack.copyWithCount(1), x + PADDING, y + HEADER_HEIGHT + PADDING);
         }
 
         int textX = x + 28;
