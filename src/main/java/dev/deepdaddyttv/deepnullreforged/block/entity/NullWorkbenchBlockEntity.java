@@ -381,6 +381,16 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             return false;
         }
         ItemStack modifier = items.getStackInSlot(STYLE_MODIFIER_SLOT);
+        // A loot-only rare Null keeps its design, colours and name; only a trim can be added (Ryan).
+        boolean rareLocked = isRareNull(input);
+        if (rareLocked && !modifier.isEmpty()) {
+            return false;
+        }
+        if (rareLocked) {
+            DeepNullInventory current = new DeepNullInventory(deepNullItem.tier(), input.copy(), level.registryAccess(), null);
+            frameColor = current.getFrameColor();
+            glassColor = current.getGlassColor();
+        }
         StyleGlassVariant variant = modifier.isEmpty()
                 ? DeepNullInventory.getStyleVariant(input)
                 : StyleGlassVariant.fromModifier(input, modifier);
@@ -435,6 +445,17 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         ItemStack styled = input.copy();
         StyleGlassVariant before = DeepNullInventory.getStyleVariant(input);
         DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), styled, level.registryAccess(), null);
+        if (isRareNull(input)) {
+            // Reset on a loot-only rare Null only takes its trim off; the design and name stay.
+            if (inventory.getTrimPattern() == dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern.NONE) {
+                return false;
+            }
+            inventory.setTrim(dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern.NONE, dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern.DEFAULT_COLOR);
+            refund(DeepNullInventory.takeTrimTemplate(styled), player);
+            items.setStackInSlot(NULL_SLOT, styled);
+            setChangedAndSync();
+            return true;
+        }
         inventory.resetStyleColors();
         applyRareName(styled, before, StyleGlassVariant.DEFAULT);
         refund(DeepNullInventory.takeStyleModifier(styled), player);
@@ -442,6 +463,15 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         items.setStackInSlot(NULL_SLOT, styled);
         setChangedAndSync();
         return true;
+    }
+
+    /**
+     * NetherNull, EnderNull and CakeNull are loot only: the Workbench neither restyles nor resets them (Ryan), unless
+     * the server turns on enableRareNullCrafting.
+     */
+    public static boolean isRareNull(ItemStack stack) {
+        return !dev.deepdaddyttv.deepnullreforged.DeepNullConfig.enableRareNullCrafting()
+                && DeepNullInventory.getStyleVariant(stack).rareName() != null;
     }
 
     /**
