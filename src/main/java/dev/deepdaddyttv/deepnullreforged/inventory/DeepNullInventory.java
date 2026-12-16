@@ -2672,7 +2672,7 @@ public class DeepNullInventory extends ItemStackHandler {
     @Override
     protected void onContentsChanged(int slot) {
         super.onContentsChanged(slot);
-        // An emptied slot keeps its extraction setting, like its placement setting (always remember slot settings).
+        // An emptied slot keeps its extraction setting, like its placement setting (slot settings are always remembered).
         if (!fluidOnly && contentMode == DeepNullContentMode.ITEMS) {
             if (selectedSlot >= 0 && getStackInSlot(selectedSlot).isEmpty()) {
                 selectedSlot = findNextOccupiedSlot(selectedSlot, true);
