@@ -3315,7 +3315,7 @@ public class DeepNullInventory extends ItemStackHandler {
             root.put(ITEMS_TAG, writeStoredItemList(registries, stacks, root.get(ITEMS_TAG)));
         }
         if (supportsFluidStorage()) {
-            putOrRemoveList(root, FLUIDS_TAG, writeFluidList(registries, fluidStacks));
+            putOrRemoveList(root, FLUIDS_TAG, writeFluidList(registries, fluidStacks, root.get(FLUIDS_TAG)));
             putOrRemoveList(root, CHEMICALS_TAG, writeChemicalList(chemicalStacks));
         } else {
             root.remove(FLUIDS_TAG);
@@ -3328,7 +3328,7 @@ public class DeepNullInventory extends ItemStackHandler {
             putOrRemoveList(root, ENDER_MIRROR_ITEMS_TAG, writeStoredItemList(registries, stacks, root.get(ENDER_MIRROR_ITEMS_TAG)));
         }
         if (supportsFluidStorage()) {
-            putOrRemoveList(root, ENDER_MIRROR_FLUIDS_TAG, writeFluidList(registries, fluidStacks));
+            putOrRemoveList(root, ENDER_MIRROR_FLUIDS_TAG, writeFluidList(registries, fluidStacks, root.get(ENDER_MIRROR_FLUIDS_TAG)));
             putOrRemoveList(root, ENDER_MIRROR_CHEMICALS_TAG, writeChemicalList(chemicalStacks));
         } else {
             root.remove(ENDER_MIRROR_FLUIDS_TAG);
@@ -3348,7 +3348,7 @@ public class DeepNullInventory extends ItemStackHandler {
             putOrRemoveList(storage, ITEMS_TAG, writeStoredItemList(registries, stacks, storage.get(ITEMS_TAG)));
         }
         if (supportsFluidStorage()) {
-            putOrRemoveList(storage, FLUIDS_TAG, writeFluidList(registries, fluidStacks));
+            putOrRemoveList(storage, FLUIDS_TAG, writeFluidList(registries, fluidStacks, storage.get(FLUIDS_TAG)));
             putOrRemoveList(storage, CHEMICALS_TAG, writeChemicalList(chemicalStacks));
         }
         if (!storage.equals(channel.storage())) {
@@ -4646,7 +4646,8 @@ public class DeepNullInventory extends ItemStackHandler {
 
     private static net.minecraft.nbt.ListTag writeStoredItemList(HolderLookup.Provider registries, NonNullList<ItemStack> sourceStacks, @Nullable Tag previous) {
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
-        java.util.Map<Integer, CompoundTag> unreadable = unreadableEntries(previous, sourceStacks.size());
+        java.util.Map<Integer, CompoundTag> unreadable = unreadableEntries(previous, sourceStacks.size(),
+                net.minecraft.core.registries.BuiltInRegistries.ITEM);
         for (int slot = 0; slot < sourceStacks.size(); slot++) {
             ItemStack stack = sourceStacks.get(slot);
             if (stack.isEmpty()) {
@@ -4668,11 +4669,12 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     /**
-     * Stored entries whose item no longer exists, e.g. items from a mod that was removed. They show as an empty slot but are
+     * Stored entries whose item or fluid no longer exists, e.g. from a mod that was removed. They show as an empty slot but are
      * written back unchanged while that slot stays empty, so adding the mod again brings them back. Storing a new
-     * item in the slot replaces the entry.
+     * item or fluid in the slot or tank replaces the entry.
      */
-    private static java.util.Map<Integer, CompoundTag> unreadableEntries(@Nullable Tag previous, int slots) {
+    private static java.util.Map<Integer, CompoundTag> unreadableEntries(@Nullable Tag previous, int slots,
+                                                                         net.minecraft.core.Registry<?> registry) {
         if (!(previous instanceof ListTag listTag) || listTag.isEmpty()) {
             return java.util.Map.of();
         }
@@ -4680,7 +4682,7 @@ public class DeepNullInventory extends ItemStackHandler {
         for (int i = 0; i < listTag.size(); i++) {
             CompoundTag entry = listTag.getCompound(i);
             int slot = entry.contains(SLOT_TAG, Tag.TAG_INT) ? entry.getInt(SLOT_TAG) : -1;
-            if (slot < 0 || slot >= slots || !isUnreadableStoredEntry(entry)) {
+            if (slot < 0 || slot >= slots || !isUnreadableStoredEntry(entry, registry)) {
                 continue;
             }
             kept.put(slot, entry);
@@ -4688,15 +4690,15 @@ public class DeepNullInventory extends ItemStackHandler {
         return kept;
     }
 
-    static boolean isUnreadableStoredEntry(CompoundTag entry) {
+    static boolean isUnreadableStoredEntry(CompoundTag entry, net.minecraft.core.Registry<?> registry) {
         String id = entry.getCompound(STACK_TAG).getString("id");
         if (id.isEmpty()) {
             return false;
         }
-        // Only an item id the game doesn't know is kept. A registered item is never re-added, so a slot the player
+        // Only an id the game doesn't know is kept. A registered item or fluid is never re-added, so a slot the player
         // just emptied can't get its old stack back.
         net.minecraft.resources.ResourceLocation key = net.minecraft.resources.ResourceLocation.tryParse(id);
-        return key != null && !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(key);
+        return key != null && !registry.containsKey(key);
     }
 
     private static void readFluidList(HolderLookup.Provider registries, Tag storedList, NonNullList<FluidStack> targetStacks) {
@@ -4716,11 +4718,17 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    private static net.minecraft.nbt.ListTag writeFluidList(HolderLookup.Provider registries, NonNullList<FluidStack> sourceStacks) {
+    private static net.minecraft.nbt.ListTag writeFluidList(HolderLookup.Provider registries, NonNullList<FluidStack> sourceStacks, @Nullable Tag previous) {
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        java.util.Map<Integer, CompoundTag> unreadable = unreadableEntries(previous, sourceStacks.size(),
+                net.minecraft.core.registries.BuiltInRegistries.FLUID);
         for (int slot = 0; slot < sourceStacks.size(); slot++) {
             FluidStack stack = sourceStacks.get(slot);
             if (stack.isEmpty()) {
+                CompoundTag kept = unreadable.get(slot);
+                if (kept != null) {
+                    list.add(kept.copy());
+                }
                 continue;
             }
             CompoundTag entry = new CompoundTag();
