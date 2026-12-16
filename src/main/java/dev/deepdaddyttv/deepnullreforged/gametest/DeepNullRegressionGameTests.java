@@ -2814,7 +2814,46 @@ public final class DeepNullRegressionGameTests {
         // Storing a new item in that slot replaces the unreadable entry.
         helper.assertTrue(inventory.insertItem(2, new ItemStack(Items.STONE, 3), false).isEmpty(), "The empty-looking slot takes items");
         helper.assertTrue(removedModEntry(inventory.backingStack()) == null, "The new item replaced the unreadable one");
+
+        // DampNull tanks keep a fluid from a removed mod the same way.
+        ItemStack damp = DeepNullGameTestSupport.dampNullStack(DeepNullTier.GOLD);
+        DeepNullInventory tanks = new DeepNullInventory(DeepNullTier.GOLD, damp, registries, null);
+        helper.assertTrue(tanks.getFluidSlotCount() >= 3, "A Gold DampNull has at least 3 tanks");
+        tanks.fillFluid(0, new dev.deepdaddyttv.deepnullreforged.compat.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 1000), false);
+        damp = tanks.backingStack();
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, damp, tag -> {
+            var root = tag.getCompoundOrEmpty("DeepNull");
+            var list = root.getListOrEmpty("Fluids");
+            var entry = new net.minecraft.nbt.CompoundTag();
+            entry.putInt("Slot", 1);
+            var stack = new net.minecraft.nbt.CompoundTag();
+            stack.putString("FluidName", "removedmod:goo");
+            stack.putInt("Amount", 4000);
+            entry.put("Stack", stack);
+            list.add(entry);
+            root.put("Fluids", list);
+            tag.put("DeepNull", root);
+        });
+        tanks = new DeepNullInventory(DeepNullTier.GOLD, damp, registries, null);
+        helper.assertTrue(tanks.getFluidInSlot(1).isEmpty(), "The unknown fluid shows as an empty tank");
+        helper.assertValueEqual(tanks.fillFluid(0, new dev.deepdaddyttv.deepnullreforged.compat.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 500), false), 500, "Fluids still go in");
+        helper.assertTrue(removedModFluid(tanks.backingStack()) != null, "The unknown fluid is written back when the DampNull saves");
+        helper.assertValueEqual(removedModFluid(tanks.backingStack()).getCompoundOrEmpty("Stack").getIntOr("Amount", 0), 4000, "Its amount is kept");
+        tanks = new DeepNullInventory(DeepNullTier.GOLD, tanks.backingStack(), registries, null);
+        helper.assertValueEqual(tanks.getFluidInSlot(0).getAmount(), 1500, "Known fluids load as before");
+        helper.assertValueEqual(tanks.fillFluid(1, new dev.deepdaddyttv.deepnullreforged.compat.fluids.FluidStack(net.minecraft.world.level.material.Fluids.LAVA, 500), false), 500, "The empty-looking tank takes a fluid");
+        helper.assertTrue(removedModFluid(tanks.backingStack()) == null, "A new fluid in that tank replaces the unknown one");
         helper.succeed();
+    }
+
+    private static net.minecraft.nbt.CompoundTag removedModFluid(ItemStack dampStack) {
+        var list = dampStack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY)
+                .copyTag().getCompoundOrEmpty("DeepNull").getListOrEmpty("Fluids");
+        for (int i = 0; i < list.size(); i++) {
+            var entry = list.getCompoundOrEmpty(i);
+            if (entry.getCompoundOrEmpty("Stack").getStringOr("FluidName", "").equals("removedmod:goo")) return entry;
+        }
+        return null;
     }
 
     private static net.minecraft.nbt.CompoundTag removedModEntry(ItemStack nullStack) {
