@@ -58,7 +58,7 @@ public final class CommonEvents {
 
     /**
      * Right-clicking with a Null in the main hand and an upgrade in the off-hand installs the upgrade, if the
-     * Upgrades screen would take it. An upgrade it can't take does nothing at all (Ryan: like Mekanism): the
+     * Upgrades screen would take it. An upgrade it can't take does nothing at all (like Mekanism): the
      * click is used up, no screen opens and the upgrade stays in the off-hand.
      */
     private static boolean installOffhandUpgrade(Player player) {

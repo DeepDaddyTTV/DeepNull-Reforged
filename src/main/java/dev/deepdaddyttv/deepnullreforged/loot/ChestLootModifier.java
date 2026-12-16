@@ -110,7 +110,7 @@ public final class ChestLootModifier extends LootModifier {
         if (!style.isEmpty()) {
             var variant = dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.byId(style);
             inventory.setStyle(inventory.getFrameColor(), inventory.getGlassColor(), variant);
-            // Legendary loot (Ryan): item name + Epic rarity, the same marks the Workbench gives.
+            // Legendary loot: item name + Epic rarity, the same marks the Workbench gives.
             dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.applyRareMarks(stack, null, variant);
         }
         return inventory.backingStack();
