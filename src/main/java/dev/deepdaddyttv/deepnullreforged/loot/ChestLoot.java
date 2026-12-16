@@ -76,7 +76,7 @@ public final class ChestLoot {
                     rsNullContents())
     );
 
-    /** RSNull load (Ryan): the plain cable and 15 coloured cables (RS has no gray) at 2048, then 64 of each device and processor. */
+    /** RSNull load: the plain cable and 15 coloured cables (RS has no gray) at 2048, then 64 of each device and processor. */
     private static List<Content> rsNullContents() {
         List<Content> contents = new java.util.ArrayList<>();
         contents.add(new Content("refinedstorage:cable", 2048, 2048));
