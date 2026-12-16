@@ -674,13 +674,17 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         if (stack.isEmpty()) {
             return;
         }
+        // The Legacy art has its big boxes one pixel in from the slot origin; the themed wells are drawn at the
+        // hitbox, so the doubled item sits squarely in them there.
+        int itemX = theme.isLegacy() ? x + 1 : x + LARGE_SLOT_HITBOX_X_OFFSET;
+        int itemY = theme.isLegacy() ? y + 1 : y + LARGE_SLOT_HITBOX_Y_OFFSET;
         graphics.pose().pushMatrix();
-        graphics.pose().translate(x + 1.0F, y + 1.0F);
+        graphics.pose().translate(itemX, itemY);
         graphics.pose().scale(2.0F, 2.0F);
         graphics.item(stack, 0, 0);
         graphics.pose().popMatrix();
         // Count (and durability) at normal size in the big slot's bottom-right corner, like any slot.
-        graphics.itemDecorations(font, stack, x + 17, y + 17);
+        graphics.itemDecorations(font, stack, itemX + 16, itemY + 16);
     }
 
     private void renderLargeSlotFrame(GuiGraphicsExtractor graphics, int x, int y) {
