@@ -1,6 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
+import dev.deepdaddyttv.deepnullreforged.client.theme.NullTheme;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullHudState;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullContentMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
@@ -75,14 +76,31 @@ public final class DeepNullHudRenderer {
         int panelHeight = HEADER_HEIGHT + PADDING + Math.max(16, lineCount * LINE_HEIGHT) + PADDING;
         int x = Math.max(8, guiGraphics.guiWidth() - PANEL_WIDTH - 8 + DeepNullConfig.getHudOffsetX());
         int y = Math.max(8, guiGraphics.guiHeight() - panelHeight - 8 + DeepNullConfig.getHudOffsetY());
-        int bodyColor = withOpacity(0xFF121720, DeepNullConfig.getHudBackgroundOpacity());
-        int outlineColor = withOpacity(0xFF697487, Math.min(1.0F, DeepNullConfig.getHudBackgroundOpacity() + 0.18F));
-        int headerColor = withOpacity(0xFF1A2230, Math.min(1.0F, DeepNullConfig.getHudBackgroundOpacity() + 0.05F));
-
-        guiGraphics.fill(x, y, x + PANEL_WIDTH, y + panelHeight, bodyColor);
-        guiGraphics.outline(x, y, PANEL_WIDTH, panelHeight, outlineColor);
-        guiGraphics.fill(x + 1, y + 1, x + PANEL_WIDTH - 1, y + HEADER_HEIGHT - 1, headerColor);
-        guiGraphics.text(font, held.stack().getHoverName(), x + PADDING, y + 4, 0xFFFFFFFF, false);
+        // The panel follows the UI theme: its own panel sprite (Reimagined in the held Null's tier colours, Modern and
+        // Reimagined tinted by its Style glass), faded by the HUD opacity setting. Legacy keeps the original dark panel.
+        NullTheme theme = NullTheme.current();
+        int titleColor = 0xFFFFFFFF;
+        int nameColor = 0xFFFFFFFF;
+        int detailColor = 0xFFE8EDF5;
+        if (theme.isLegacy()) {
+            int bodyColor = withOpacity(0xFF121720, DeepNullConfig.getHudBackgroundOpacity());
+            int outlineColor = withOpacity(0xFF697487, Math.min(1.0F, DeepNullConfig.getHudBackgroundOpacity() + 0.18F));
+            int headerColor = withOpacity(0xFF1A2230, Math.min(1.0F, DeepNullConfig.getHudBackgroundOpacity() + 0.05F));
+            guiGraphics.fill(x, y, x + PANEL_WIDTH, y + panelHeight, bodyColor);
+            guiGraphics.outline(x, y, PANEL_WIDTH, panelHeight, outlineColor);
+            guiGraphics.fill(x + 1, y + 1, x + PANEL_WIDTH - 1, y + HEADER_HEIGHT - 1, headerColor);
+        } else {
+            if (held.stack().getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem nullItem) {
+                theme = theme.forTier(nullItem.tier()).withAccent(DeepNullInventory.getGlassOverride(held.stack()));
+            }
+            int alpha = Math.round(Math.max(0.0F, Math.min(1.0F, DeepNullConfig.getHudBackgroundOpacity() + 0.15F)) * 255.0F);
+            theme.blit(guiGraphics, "panel", x, y, PANEL_WIDTH, panelHeight, (alpha << 24) | 0xFFFFFF);
+            guiGraphics.fill(x + 4, y + HEADER_HEIGHT - 1, x + PANEL_WIDTH - 4, y + HEADER_HEIGHT, theme.faintColor());
+            titleColor = theme.titleColor();
+            nameColor = theme.bodyColor();
+            detailColor = theme.labelColor();
+        }
+        guiGraphics.text(font, held.stack().getHoverName(), x + PADDING, y + 4, titleColor, false);
 
         if (!fluidMode) {
             guiGraphics.item(selectedStack.copyWithCount(1), x + PADDING, y + HEADER_HEIGHT + PADDING);
@@ -92,11 +110,11 @@ public final class DeepNullHudRenderer {
         int textX = x + 28;
         int textY = y + HEADER_HEIGHT + PADDING;
         for (FormattedCharSequence line : nameLines) {
-            guiGraphics.text(font, line, textX, textY, 0xFFFFFFFF, false);
+            guiGraphics.text(font, line, textX, textY, nameColor, false);
             textY += LINE_HEIGHT;
         }
         for (FormattedCharSequence line : detailLines) {
-            guiGraphics.text(font, line, textX, textY, 0xFFE8EDF5, false);
+            guiGraphics.text(font, line, textX, textY, detailColor, false);
             textY += LINE_HEIGHT;
         }
     }
