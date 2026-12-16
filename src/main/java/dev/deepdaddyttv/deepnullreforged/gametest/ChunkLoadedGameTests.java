@@ -1,0 +1,38 @@
+package dev.deepdaddyttv.deepnullreforged.gametest;
+
+import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
+import net.minecraft.gametest.framework.GameTestHelper;
+
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+
+/**
+ * Runs every test once the chunks round it are force-loaded and entity-ticking. A test near a chunk edge could
+ * otherwise miss its own entities or blocks in a neighbouring chunk that isn't ticking yet.
+ * Uses a sequence, not runAfterDelay: a body that schedules its own delays would change the test's delay map while
+ * it is being walked and crash the server.
+ */
+interface ChunkLoadedGameTests extends CustomTestMethodInvoker {
+    @Override
+    default void invokeTestMethod(GameTestHelper helper, Method method) {
+        DeepNullGameTestSupport.forceLoadAround(helper);
+        helper.startSequence().thenIdle(3).thenExecute(() -> invoke(helper, method));
+    }
+
+    private void invoke(GameTestHelper helper, Method method) {
+        try {
+            method.invoke(this, helper);
+        } catch (InvocationTargetException exception) {
+            Throwable cause = exception.getTargetException();
+            if (cause instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
+            if (cause instanceof Error error) {
+                throw error;
+            }
+            throw new RuntimeException("Failed to invoke test method " + method.getName(), cause);
+        } catch (IllegalAccessException exception) {
+            throw new RuntimeException("Failed to invoke test method " + method.getName(), exception);
+        }
+    }
+}

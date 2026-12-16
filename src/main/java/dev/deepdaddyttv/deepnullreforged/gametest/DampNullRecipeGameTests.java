@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Map;
 
 /** A DampNull standing in for a filled bucket in shaped and shapeless crafting recipes. */
-public final class DampNullRecipeGameTests {
+public final class DampNullRecipeGameTests implements ChunkLoadedGameTests {
     public DampNullRecipeGameTests() {
     }
 
