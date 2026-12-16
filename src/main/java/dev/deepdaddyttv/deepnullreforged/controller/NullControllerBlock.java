@@ -40,7 +40,7 @@ public class NullControllerBlock extends BaseEntityBlock {
         return CODEC;
     }
 
-    // Hugs null_controller.json element for element (Ryan 12-14: outlines follow the model exactly).
+    // Hugs null_controller.json element for element (outlines follow the model exactly).
     private static final net.minecraft.world.phys.shapes.VoxelShape SHAPE = net.minecraft.world.phys.shapes.Shapes.or(
             net.minecraft.world.phys.shapes.Shapes.empty(),
             Block.box(0.0D, 0.0D, 0.0D, 16.0D, 2.0D, 16.0D), // Base

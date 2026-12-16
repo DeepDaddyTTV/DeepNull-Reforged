@@ -1012,7 +1012,7 @@ public class DeepNullMenu extends AbstractContainerMenu {
         int playerEnd = playerStart + getPlayerSlotCount();
 
         if (index < storageSlots) {
-            // Every way out of a Null, docked or held, leaves the slot's keep amount (Ryan).
+            // Every way out of a Null, docked or held, leaves the slot's keep amount.
             ItemStack movable = dankInventory.getExtractableStackInSlot(index);
             if (movable.isEmpty()) {
                 return ItemStack.EMPTY;

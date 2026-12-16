@@ -1071,7 +1071,7 @@ public class DeepNullFluidScreen extends dev.deepdaddyttv.deepnullreforged.clien
         return 3 + (menu.hasUpgrade(DeepNullUpgradeType.STONE_GENERATOR) ? 1 : 0) + (isDocked() ? 2 : 0) + 1;
     }
 
-    /** How many tabs fit along the panel's right edge; the rest go to a column on the left (Ryan 12-14). */
+    /** How many tabs fit along the panel's right edge; the rest go to a column on the left. */
     private int rightTabCount() {
         return Math.min(tabCount(), Math.max(1, (imageHeight - theme.railHeight()) / 21 + 1));
     }
@@ -1081,7 +1081,7 @@ public class DeepNullFluidScreen extends dev.deepdaddyttv.deepnullreforged.clien
     }
 
     private int columnTop(int tabs) {
-        // Always centred on the screen's height, in every theme and GUI scale (Ryan 12-14).
+        // Always centred on the screen's height, in every theme and GUI scale.
         return topPos + (imageHeight - ((tabs - 1) * 21 + theme.railHeight())) / 2;
     }
 

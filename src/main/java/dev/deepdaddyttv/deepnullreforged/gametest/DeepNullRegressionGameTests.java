@@ -110,7 +110,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
             pickup.invoke(null, helper.getLevel(), player, stack, inventory, pos, net.minecraft.core.Direction.UP);
         }
         helper.assertValueEqual(inventory.getFluidInSlot(0).getAmount(), 16000, "First tank should fill before overflow");
-        // Ryan: a full tank of the fluid claims it; the overflow is voided and no second tank is started.
+        // A full tank of the fluid claims it; the overflow is voided and no second tank is started.
         helper.assertTrue(inventory.getFluidInSlot(1).isEmpty(), "Overflow is voided instead of starting a second tank");
         helper.assertTrue(inventory.getFluidInSlot(0).getFluid() == Fluids.WATER, "Bucket fluid must be the source variant");
         var lava = net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(new ItemStack(Items.LAVA_BUCKET)).orElseThrow();
@@ -1566,7 +1566,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         helper.succeed();
     }
 
-    /** Ryan's network Null loads: which slots hold what, how many, and how many slots are used. */
+    /** The network Null loads: which slots hold what, how many, and how many slots are used. */
     private static void assertNetworkSlots(GameTestHelper helper, net.minecraft.world.level.storage.loot.LootParams params,
                                            net.minecraft.server.ReloadableServerRegistries.Holder tables,
                                            dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant variant, int usedSlots, Object[][] checks) {
@@ -1802,7 +1802,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         helper.assertFalse(containsPixel(filled, 1, 10, 1), "No overhanging outline past the Null");
         helper.assertFalse(containsPixel(filled, 2, 8, 2), "The corners around the spinning Null stay open for clicks");
         helper.assertFalse(containsPixel(filled, 13, 8, 13), "The corners around the spinning Null stay open for clicks");
-        helper.assertFalse(containsPixel(filled, 2, 8, 8), "The outline no longer reaches past the cube mid-spin (Ryan 12-14)");
+        helper.assertFalse(containsPixel(filled, 2, 8, 8), "The outline no longer reaches past the cube mid-spin");
         helper.assertFalse(state.getCollisionShape(helper.getLevel(), pos).isEmpty(), "The dock still has collision");
 
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);

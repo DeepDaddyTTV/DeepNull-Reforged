@@ -296,6 +296,9 @@ public class DeepNullItem extends Item {
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slotId, boolean isSelected) {
         super.inventoryTick(stack, level, entity, slotId, isSelected);
+        if (!level.isClientSide) {
+            dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.repairRemovedDefaults(stack);
+        }
         if (level.isClientSide || !(entity instanceof Player player) || level.getGameTime() % 5L != Math.floorMod(slotId, 5)) {
             return;
         }

@@ -203,7 +203,7 @@ public class NullControllerScreen extends dev.deepdaddyttv.deepnullreforged.clie
             "+", new String[]{"..#..", "..#..", "#####", "..#..", "..#.."},
             "\u2191", new String[]{"..#..", ".###.", "#.#.#", "..#..", "..#.."},
             "\u00d7", new String[]{"#...#", ".#.#.", "..#..", ".#.#.", "#...#"},
-            // Edit: a box open at its top-right corner with a pen stroke running into the gap (Ryan's sketch).
+            // Edit: a box open at its top-right corner with a pen stroke running into the gap.
             PENCIL, new String[]{"####..#", "#....#.", "#...#..", "#..#...", "#.....#", "#.....#", "#######"},
             BOX, new String[]{"#.#.#", ".....", "#...#", ".....", "#.#.#"},
             "<", new String[]{"...#.", "..#..", ".#...", "..#..", "...#."},

@@ -2723,7 +2723,7 @@ public class DeepNullInventory extends ItemStackHandler {
     @Override
     protected void onContentsChanged(int slot) {
         super.onContentsChanged(slot);
-        // An emptied slot keeps its extraction setting, like its placement setting (Ryan: always remember slot settings).
+        // An emptied slot keeps its extraction setting, like its placement setting (slot settings are always remembered).
         if (!fluidOnly && contentMode == DeepNullContentMode.ITEMS) {
             if (selectedSlot >= 0 && getStackInSlot(selectedSlot).isEmpty()) {
                 selectedSlot = findNextOccupiedSlot(selectedSlot, true);
@@ -3926,7 +3926,7 @@ public class DeepNullInventory extends ItemStackHandler {
         if (!supportsAutoSmeltFiltering() || stack.isEmpty()) {
             return true;
         }
-        // An empty Whitelist smelts everything (Ryan 12-14): a fresh Auto-Smelt upgrade works before it is set up.
+        // An empty Whitelist smelts everything: a fresh Auto-Smelt upgrade works before it is set up.
         if (autoSmeltFilterStacks.stream().allMatch(ItemStack::isEmpty)) {
             return true;
         }

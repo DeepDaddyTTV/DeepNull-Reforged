@@ -447,8 +447,8 @@ public class NullWorkbenchScreen extends dev.deepdaddyttv.deepnullreforged.clien
             if (activeTab == WorkbenchTab.SYNC && clickLargeSlot(event, leftPos + PREVIEW_RIGHT_X, topPos + PREVIEW_RIGHT_Y, NullWorkbenchBlockEntity.SYNC_SYNCHRONIZER_OUTPUT_SLOT)) {
                 return true;
             }
-            // Taking the Null from the output preview applies the chosen style first, the same as pressing Apply
-            // (Ryan). Taking it from the input slot returns it as it is.
+            // Taking the Null from the output preview applies the chosen style first, the same as pressing
+            // Apply. Taking it from the input slot returns it as it is.
             if (activeTab == WorkbenchTab.STYLE && hasStyledNull() && menu.getCarried().isEmpty()
                     && insideAbsolute(event.x(), event.y(), leftPos + STYLE_OUTPUT_PREVIEW_X + LARGE_SLOT_HITBOX_X_OFFSET,
                     topPos + STYLE_OUTPUT_PREVIEW_Y + LARGE_SLOT_HITBOX_Y_OFFSET, SLOT_SIZE, SLOT_SIZE)) {
