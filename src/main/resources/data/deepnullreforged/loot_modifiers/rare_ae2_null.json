@@ -1,0 +1,37 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2"
+    }
+  ],
+  "type": "deepnullreforged:chest_loot",
+  "conditions": [
+    {
+      "condition": "neoforge:loot_table_id",
+      "loot_table_id": "minecraft:chests/ancient_city"
+    }
+  ],
+  "items": [
+    "deepnullreforged:deep_null_3"
+  ],
+  "chance": 0.005,
+  "style": "ae2",
+  "contents": [
+    {
+      "item": "ae2:certus_quartz_crystal",
+      "min": 32,
+      "max": 128
+    },
+    {
+      "item": "ae2:fluix_crystal",
+      "min": 16,
+      "max": 64
+    },
+    {
+      "item": "ae2:silicon",
+      "min": 16,
+      "max": 64
+    }
+  ]
+}
