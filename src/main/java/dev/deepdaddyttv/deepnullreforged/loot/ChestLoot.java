@@ -61,7 +61,14 @@ public final class ChestLoot {
                             new Content("minecraft:shulker_shell", 2, 8))),
             new Group(List.of("bastion_treasure"), List.of("deep_null_3"), 0.005F, 1, "nether",
                     List.of(new Content("minecraft:netherrack", 256, 1024), new Content("minecraft:blaze_rod", 16, 48),
-                            new Content("minecraft:nether_wart", 32, 128))));
+                            new Content("minecraft:nether_wart", 32, 128))),
+            // Network Nulls: only added while their mod is installed.
+            new Group(List.of("ancient_city"), List.of("deep_null_3"), 0.005F, 1, "ae2",
+                    List.of(new Content("ae2:certus_quartz_crystal", 32, 128), new Content("ae2:fluix_crystal", 16, 64),
+                            new Content("ae2:silicon", 16, 64))),
+            new Group(List.of("ancient_city"), List.of("deep_null_3"), 0.005F, 1, "rs",
+                    List.of(new Content("refinedstorage:quartz_enriched_iron", 32, 128), new Content("refinedstorage:silicon", 16, 64),
+                            new Content("refinedstorage:basic_processor", 4, 16))));
 
     /** Passes with the given chance times the configured multiplier, and never while chest loot is off. */
     public record ConfiguredChance(float chance) implements LootItemCondition {
@@ -135,6 +142,9 @@ public final class ChestLoot {
         Registry.register(BuiltInRegistries.LOOT_FUNCTION_TYPE, DeepNullReforged.id("prefilled_null"), PrefilledNull.TYPE);
         Map<ResourceKey<LootTable>, List<Group>> byTable = new java.util.HashMap<>();
         for (Group group : GROUPS) {
+            if (!group.style().isEmpty() && !dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.byId(group.style()).available()) {
+                continue;
+            }
             for (String chest : group.chests()) {
                 byTable.computeIfAbsent(ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.withDefaultNamespace("chests/" + chest)), key -> new java.util.ArrayList<>()).add(group);
             }
