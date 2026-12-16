@@ -32,7 +32,7 @@ import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.material.Fluids;
 
 /** Fluid and item transfers into and out of held and docked Nulls through the Fabric Transfer API. */
-public final class AutomationTransferGameTests {
+public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
     private static final BlockPos DOCK = new BlockPos(1, 1, 1);
     private static final int BUCKET = FluidType.BUCKET_VOLUME;
     private static final long BUCKET_DROPLETS = FluidConstants.BUCKET;
