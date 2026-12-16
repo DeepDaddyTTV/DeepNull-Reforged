@@ -2,9 +2,6 @@ package dev.deepdaddyttv.deepnullreforged;
 
 import com.mojang.logging.LogUtils;
 import dev.deepdaddyttv.deepnullreforged.event.CommonEvents;
-import dev.deepdaddyttv.deepnullreforged.gametest.CraftingTransferRegressionGameTests;
-import dev.deepdaddyttv.deepnullreforged.gametest.DeepNullRegressionGameTests;
-import dev.deepdaddyttv.deepnullreforged.gametest.NullWorkbenchRegressionGameTests;
 import dev.deepdaddyttv.deepnullreforged.integration.craftingtweaks.CraftingTweaksCompat;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 import dev.deepdaddyttv.deepnullreforged.network.NullWorkbenchPayloads;
@@ -83,25 +80,8 @@ public final class DeepNullReforged {
     }
 
     private static void registerGameTests(RegisterGameTestsEvent event) {
-        event.register(DeepNullRegressionGameTests.class);
-        event.register(NullWorkbenchRegressionGameTests.class);
-        event.register(CraftingTransferRegressionGameTests.class);
-        if (classPresent("appeng.api.storage.MEStorage")) {
-            registerOptionalGameTest(event, "dev.deepdaddyttv.deepnullreforged.gametest.Ae2RegressionGameTests");
-        }
-        if (classPresent("mekanism.api.chemical.ChemicalStack")) {
-            registerOptionalGameTest(event, "dev.deepdaddyttv.deepnullreforged.gametest.MekanismRegressionGameTests");
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static void registerOptionalGameTest(RegisterGameTestsEvent event, String className) {
-        try {
-            Class<?> clazz = Class.forName(className);
-            event.register((Class<?>) clazz);
-        } catch (ClassNotFoundException | LinkageError exception) {
-            LOGGER.warn("Skipping optional GameTest registration for {}", className, exception);
-        }
+        // Every test class is registered through this generator, which force-loads the chunks round each test first.
+        event.register(dev.deepdaddyttv.deepnullreforged.gametest.ChunkLoadedGameTests.class);
     }
 
     private static boolean classPresent(String className) {

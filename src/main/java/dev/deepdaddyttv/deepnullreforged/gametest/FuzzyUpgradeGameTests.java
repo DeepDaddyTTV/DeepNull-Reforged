@@ -2,7 +2,6 @@ package dev.deepdaddyttv.deepnullreforged.gametest;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import net.minecraft.gametest.framework.GameTest;
-import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
@@ -16,7 +15,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /** The Fuzzy upgrade: per-slot "ignore components" and "match a tag", which void what they claim. */
-@GameTestHolder(DeepNullReforged.MODID)
 @PrefixGameTestTemplate(false)
 public final class FuzzyUpgradeGameTests {
     private static final String STONE_TOOLS = "minecraft:stone_tool_materials";

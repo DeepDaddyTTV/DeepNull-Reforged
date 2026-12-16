@@ -6,7 +6,6 @@ import net.minecraft.core.component.DataComponentPatch;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
@@ -28,7 +27,6 @@ import static net.minecraft.world.item.Items.STICK;
  * Refined Storage shift-click transfer, against a stand-in network storage. Runs only when Refined Storage is on the
  * classpath (it needs NeoForge 26.1.2.22 or newer); otherwise each test passes without checking anything.
  */
-@GameTestHolder(DeepNullReforged.MODID)
 @PrefixGameTestTemplate(false)
 public final class RefinedStorageRegressionGameTests {
     private static final String COMPAT = "dev.deepdaddyttv.deepnullreforged.integration.refinedstorage.RefinedStorageTransferCompat";

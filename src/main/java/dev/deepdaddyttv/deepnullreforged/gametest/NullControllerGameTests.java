@@ -2,7 +2,6 @@ package dev.deepdaddyttv.deepnullreforged.gametest;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import net.minecraft.gametest.framework.GameTest;
-import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
@@ -24,7 +23,6 @@ import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.items.IItemHandler;
 
 /** The Null Controller's linking, range and combined storage. */
-@GameTestHolder(DeepNullReforged.MODID)
 @PrefixGameTestTemplate(false)
 public final class NullControllerGameTests {
     private static final BlockPos CONTROLLER = new BlockPos(1, 1, 1);

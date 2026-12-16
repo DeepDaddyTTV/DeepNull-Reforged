@@ -8,7 +8,6 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
-import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -26,7 +25,6 @@ import java.util.List;
 import java.util.Map;
 
 /** A DampNull standing in for a filled bucket in shaped and shapeless crafting recipes. */
-@GameTestHolder(DeepNullReforged.MODID)
 @PrefixGameTestTemplate(false)
 public final class DampNullRecipeGameTests {
     private DampNullRecipeGameTests() {
