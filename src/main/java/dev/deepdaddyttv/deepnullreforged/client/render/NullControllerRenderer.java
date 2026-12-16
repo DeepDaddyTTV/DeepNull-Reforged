@@ -55,7 +55,7 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
         PoseStack.Pose pose = poseStack.last();
         if (range >= 0) {
             AABB area = new AABB(0, 0, 0, 1, 1, 1).inflate(range);
-            fill(pose, buffers.getBuffer(RenderType.debugFilledBox()), area, FILL_COLOR);
+            fill(pose, buffers.getBuffer(RangeFillRenderType.FILL), area, FILL_COLOR);
             box(pose, buffers.getBuffer(RenderType.lines()), area, LINE_COLOR);
         }
         List<Vec3> docks = new ArrayList<>();
