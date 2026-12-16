@@ -25,7 +25,7 @@ import static net.minecraft.world.item.Items.STICK;
  * Refined Storage shift-click transfer, against a stand-in network storage. Runs only when Refined Storage is on the
  * classpath (with includeRefinedStorageRuntime); otherwise each test passes without checking anything.
  */
-public final class RefinedStorageRegressionGameTests {
+public final class RefinedStorageRegressionGameTests implements ChunkLoadedGameTests {
     private static final String COMPAT = "dev.deepdaddyttv.deepnullreforged.integration.refinedstorage.RefinedStorageTransferCompat";
     private static final String STORAGE = "com.refinedmods.refinedstorage.api.network.storage.StorageNetworkComponent";
     private static final String ACTOR = "com.refinedmods.refinedstorage.api.storage.Actor";

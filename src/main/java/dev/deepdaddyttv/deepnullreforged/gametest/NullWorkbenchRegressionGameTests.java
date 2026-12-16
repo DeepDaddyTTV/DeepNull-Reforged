@@ -27,7 +27,7 @@ import net.minecraft.world.item.Items;
 
 import java.util.List;
 
-public final class NullWorkbenchRegressionGameTests {
+public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTests {
     private static final BlockPos WORKBENCH_POS = new BlockPos(1, 1, 1);
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)

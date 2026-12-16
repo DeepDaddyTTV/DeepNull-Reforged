@@ -58,7 +58,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-public final class DeepNullRegressionGameTests {
+public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public void fabric_fluid_bridge_preserves_unrepresentable_amounts(GameTestHelper helper) {
         var storage = new net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant>() {
