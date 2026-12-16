@@ -15,7 +15,7 @@ import team.reborn.energy.api.EnergyStorage;
 import java.util.List;
 
 /** Docking Station energy push with Auto-Export on. */
-public final class DockEnergyGameTests {
+public final class DockEnergyGameTests implements ChunkLoadedGameTests {
     public DockEnergyGameTests() {
     }
 

@@ -12,7 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /** The Fuzzy upgrade: per-slot "ignore components" and "match a tag", which void what they claim. */
-public final class FuzzyUpgradeGameTests {
+public final class FuzzyUpgradeGameTests implements ChunkLoadedGameTests {
     private static final String STONE_TOOLS = "minecraft:stone_tool_materials";
 
     public FuzzyUpgradeGameTests() {
