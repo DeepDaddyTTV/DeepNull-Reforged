@@ -18,7 +18,7 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
- * The Fuzzy panel's tag box (Ryan's pick "C"): an empty box lists the slot item's own tags, typing searches every
+ * The Fuzzy panel's tag box (design "C"): an empty box lists the slot item's own tags, typing searches every
  * item tag in the game with the item's own tags first (gold). Arrows or the wheel move the highlight, Tab copies it
  * into the box, Enter or a click sets it, and Enter on an empty box clears the tag.
  */
