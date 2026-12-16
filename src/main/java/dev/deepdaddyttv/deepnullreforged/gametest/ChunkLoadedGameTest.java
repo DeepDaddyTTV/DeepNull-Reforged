@@ -3,6 +3,8 @@ package dev.deepdaddyttv.deepnullreforged.gametest;
 import java.lang.reflect.Method;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 /**
@@ -17,6 +19,17 @@ interface ChunkLoadedGameTest extends FabricGameTest {
         DeepNullGameTestSupport.forceLoadAround(helper);
         // A sequence, not runAfterDelay: a body that schedules its own delays would change the delay map while the
         // test is walking it.
-        helper.startSequence().thenIdle(SETUP_DELAY_TICKS).thenExecute(() -> FabricGameTest.super.invokeTestMethod(helper, method));
+        // A sequence only catches assertion failures, so any other exception becomes one here instead of escaping the
+        // server tick.
+        helper.startSequence().thenIdle(SETUP_DELAY_TICKS).thenExecute(() -> {
+            try {
+                FabricGameTest.super.invokeTestMethod(helper, method);
+            } catch (GameTestAssertException exception) {
+                throw exception;
+            } catch (RuntimeException exception) {
+                DeepNullReforged.LOGGER.error("GameTest {} threw", method.getName(), exception);
+                helper.fail(exception.toString());
+            }
+        });
     }
 }
