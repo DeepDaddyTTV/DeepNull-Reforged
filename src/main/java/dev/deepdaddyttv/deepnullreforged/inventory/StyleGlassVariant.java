@@ -27,18 +27,36 @@ public enum StyleGlassVariant {
     SUN("sun"),
     NETHER("nether", "NetherNull"),
     ENDER("ender", "EnderNull"),
-    CAKE("cake", "CakeNull");
+    CAKE("cake", "CakeNull"),
+    // Network Null: only exists with Refined Storage installed (controller frame, crafting grid glass).
+    RS("rs", "RSNull", "refinedstorage");
 
     private final String id;
     private final @Nullable String rareName;
+    private final @Nullable String requiredMod;
 
     StyleGlassVariant(String id) {
-        this(id, null);
+        this(id, null, null);
     }
 
     StyleGlassVariant(String id, @Nullable String rareName) {
+        this(id, rareName, null);
+    }
+
+    StyleGlassVariant(String id, @Nullable String rareName, @Nullable String requiredMod) {
         this.id = id;
         this.rareName = rareName;
+        this.requiredMod = requiredMod;
+    }
+
+    /** The mod this design needs (its textures come from it), or null. */
+    public @Nullable String requiredMod() {
+        return requiredMod;
+    }
+
+    /** Whether this design can show: its mod, if any, is installed. */
+    public boolean available() {
+        return requiredMod == null || net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded(requiredMod);
     }
 
     public String id() {
@@ -120,6 +138,10 @@ public enum StyleGlassVariant {
                 }
                 if (modifier.is(Items.CAKE)) {
                     return CAKE;
+                }
+                var key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(modifier.getItem());
+                if (RS.available() && key.getNamespace().equals("refinedstorage") && key.getPath().endsWith("controller")) {
+                    return RS;
                 }
             }
             return DEFAULT;
