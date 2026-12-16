@@ -57,6 +57,7 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `allowDampNullInRecipes` | On by default: a DampNull whose selected tank holds at least 1000 mB of a fluid with a bucket counts as that filled bucket in shaped and shapeless crafting recipes, and comes back with 1000 mB drained. Turn it off if it conflicts with another mod's recipes. |
 | `lootInChests` | From 4.4.0. On by default: structure chests can hold DeepNull Panels and empty DeepNulls and DampNulls up to MK III. Early panels and plain Nulls turn up in dungeons, mineshafts and temples; better panels and MK II/III Nulls in strongholds, mansions, buried treasure, ancient cities, End cities and bastions. |
 | `lootChanceMultiplier` | From 4.4.0. Multiplies every chance of finding DeepNull loot in a chest (default 1.0, 0 to 20). |
+| `enableRareNullCrafting` | From 4.4.0. Lets the Null Workbench make, restyle and reset the rare Nulls. Off by default: they are only found in structure chests, and the Workbench can only add or remove their trim. |
 
 ## Tier Value Arrays
 
