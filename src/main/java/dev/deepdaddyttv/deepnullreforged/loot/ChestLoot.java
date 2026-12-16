@@ -23,13 +23,25 @@ import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
 
 /**
- * Adds DeepNull Panels and empty MK I-III Nulls to vanilla structure chests, as the NeoForge lines' global loot
+ * Adds DeepNull Panels, empty MK I-III Nulls and the rare pre-filled Nulls to vanilla structure chests, as the NeoForge lines' global loot
  * modifiers do: one extra pool per group, rolled once, kept with the group's chance times the server's
  * {@code lootChanceMultiplier}, and nothing at all while {@code lootInChests} is off. The config is read each time a
  * chest is filled, so changing it needs no reload.
  */
 public final class ChestLoot {
-    private record Group(List<String> chests, List<String> items, float chance, int max) {
+    private record Group(List<String> chests, List<String> items, float chance, int max, String style, List<Content> contents) {
+        Group(List<String> chests, List<String> items, float chance, int max) {
+            this(chests, items, chance, max, "", List.of());
+        }
+    }
+
+    /** One slot of a pre-filled Null: a random amount of the item between min and max. */
+    public record Content(String item, int min, int max) {
+        static final Codec<Content> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.create(i -> i.group(
+                Codec.STRING.fieldOf("item").forGetter(Content::item),
+                Codec.INT.fieldOf("min").forGetter(Content::min),
+                Codec.INT.fieldOf("max").forGetter(Content::max)
+        ).apply(i, Content::new));
     }
 
     private static final List<String> EARLY = List.of("simple_dungeon", "abandoned_mineshaft", "desert_pyramid", "jungle_temple");
@@ -40,7 +52,16 @@ public final class ChestLoot {
             new Group(EARLY, List.of("deep_null_0", "damp_null_0"), 0.05F, 1),
             new Group(List.of("stronghold_corridor", "stronghold_crossing", "stronghold_library", "woodland_mansion", "buried_treasure"),
                     List.of("deep_null_1", "damp_null_1"), 0.03F, 1),
-            new Group(List.of("ancient_city", "end_city_treasure", "bastion_treasure"), List.of("deep_null_2", "damp_null_2"), 0.015F, 1));
+            new Group(List.of("ancient_city", "end_city_treasure", "bastion_treasure"), List.of("deep_null_2", "damp_null_2"), 0.015F, 1),
+            // The rare Nulls are loot only: a Gold Null with its design, name and stored items, in its dimension's rarest chest.
+            new Group(List.of("ancient_city"), List.of("deep_null_3"), 0.005F, 1, "cake",
+                    List.of(new Content("minecraft:cake", 16, 64))),
+            new Group(List.of("end_city_treasure"), List.of("deep_null_3"), 0.005F, 1, "ender",
+                    List.of(new Content("minecraft:ender_pearl", 16, 64), new Content("minecraft:end_stone", 256, 1024),
+                            new Content("minecraft:shulker_shell", 2, 8))),
+            new Group(List.of("bastion_treasure"), List.of("deep_null_3"), 0.005F, 1, "nether",
+                    List.of(new Content("minecraft:netherrack", 256, 1024), new Content("minecraft:blaze_rod", 16, 48),
+                            new Content("minecraft:nether_wart", 32, 128))));
 
     /** Passes with the given chance times the configured multiplier, and never while chest loot is off. */
     public record ConfiguredChance(float chance) implements LootItemCondition {
@@ -58,11 +79,61 @@ public final class ChestLoot {
         }
     }
 
+    /** Gives a looted Null its glass design (which names it, as the rare designs do) and fills its slots in order. */
+    public record PrefilledNull(String style, List<Content> contents) implements net.minecraft.world.level.storage.loot.functions.LootItemFunction {
+        public static final MapCodec<PrefilledNull> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.mapCodec(i -> i.group(
+                Codec.STRING.optionalFieldOf("style", "").forGetter(PrefilledNull::style),
+                Content.CODEC.listOf().optionalFieldOf("contents", List.of()).forGetter(PrefilledNull::contents)
+        ).apply(i, PrefilledNull::new));
+        public static final net.minecraft.world.level.storage.loot.functions.LootItemFunctionType<PrefilledNull> TYPE =
+                new net.minecraft.world.level.storage.loot.functions.LootItemFunctionType<>(CODEC);
+
+        @Override
+        public net.minecraft.world.level.storage.loot.functions.LootItemFunctionType<PrefilledNull> getType() {
+            return TYPE;
+        }
+
+        @Override
+        public net.minecraft.world.item.ItemStack apply(net.minecraft.world.item.ItemStack stack, LootContext context) {
+            if (!(stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem nullItem)) {
+                return stack;
+            }
+            stack.setCount(1);
+            var inventory = new dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory(nullItem.tier(), stack, context.getLevel().registryAccess(), null);
+            int slot = 0;
+            for (Content content : contents) {
+                if (slot >= inventory.getSlots()) {
+                    break;
+                }
+                var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(content.item()));
+                int amount = content.min() + context.getRandom().nextInt(Math.max(1, content.max() - content.min() + 1));
+                int chunk = Math.max(1, new net.minecraft.world.item.ItemStack(item).getMaxStackSize());
+                while (amount > 0) {
+                    int part = Math.min(chunk, amount);
+                    if (!inventory.insertItem(slot, new net.minecraft.world.item.ItemStack(item, part), false).isEmpty()) {
+                        break;
+                    }
+                    amount -= part;
+                }
+                slot++;
+            }
+            if (!style.isEmpty()) {
+                var variant = dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.byId(style);
+                inventory.setStyle(inventory.getFrameColor(), inventory.getGlassColor(), variant);
+                if (variant.rareName() != null && !stack.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) {
+                    stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(variant.rareName()));
+                }
+            }
+            return inventory.backingStack();
+        }
+    }
+
     private ChestLoot() {
     }
 
     public static void register() {
         Registry.register(BuiltInRegistries.LOOT_CONDITION_TYPE, DeepNullReforged.id("configured_chance"), ConfiguredChance.TYPE);
+        Registry.register(BuiltInRegistries.LOOT_FUNCTION_TYPE, DeepNullReforged.id("prefilled_null"), PrefilledNull.TYPE);
         Map<ResourceKey<LootTable>, List<Group>> byTable = new java.util.HashMap<>();
         for (Group group : GROUPS) {
             for (String chest : group.chests()) {
@@ -86,6 +157,9 @@ public final class ChestLoot {
             LootItem.Builder<?> entry = LootItem.lootTableItem(BuiltInRegistries.ITEM.get(DeepNullReforged.id(item)));
             if (group.max() > 1) {
                 entry.apply(SetItemCountFunction.setCount(UniformGenerator.between(1, group.max())));
+            }
+            if (!group.style().isEmpty() || !group.contents().isEmpty()) {
+                entry.apply(() -> new PrefilledNull(group.style(), group.contents()));
             }
             pool.add(entry);
         }

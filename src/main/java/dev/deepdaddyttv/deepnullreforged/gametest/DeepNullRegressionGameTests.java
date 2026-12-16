@@ -1530,6 +1530,15 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
             helper.assertTrue(city.stream().anyMatch(s -> s.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem nul
                     && nul.tier() == DeepNullTier.IRON), "An ancient city chest gets an MK III Null at full chance: " + city);
 
+            // The rare Nulls (0.5%): forced in at chance x 200 and checked for their design, name and contents.
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(true, 200.0D);
+            assertRareNull(helper, tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.ANCIENT_CITY).getRandomItems(params),
+                    dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.CAKE, DeepNullTier.GOLD, "CakeNull", Items.CAKE);
+            assertRareNull(helper, tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.END_CITY_TREASURE).getRandomItems(params),
+                    dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.ENDER, DeepNullTier.GOLD, "EnderNull", Items.ENDER_PEARL, Items.END_STONE, Items.SHULKER_SHELL);
+            assertRareNull(helper, tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.BASTION_TREASURE).getRandomItems(params),
+                    dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.NETHER, DeepNullTier.GOLD, "NetherNull", Items.NETHERRACK, Items.BLAZE_ROD, Items.NETHER_WART);
+
             dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(false, 20.0D);
             var off = tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.SIMPLE_DUNGEON).getRandomItems(params);
             helper.assertFalse(off.stream().anyMatch(s -> s.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem
@@ -1538,6 +1547,20 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
             dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(true, 1.0D);
         }
         helper.succeed();
+    }
+
+    private static void assertRareNull(GameTestHelper helper, java.util.List<ItemStack> loot,
+                                       dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant variant, DeepNullTier tier, String name,
+                                       net.minecraft.world.item.Item... contents) {
+        ItemStack rare = loot.stream().filter(s -> DeepNullInventory.getStyleVariant(s) == variant).findFirst().orElse(ItemStack.EMPTY);
+        helper.assertFalse(rare.isEmpty(), name + " is in the chest at full chance: " + loot);
+        helper.assertValueEqual(((dev.deepdaddyttv.deepnullreforged.item.DeepNullItem) rare.getItem()).tier(), tier, name + " tier");
+        helper.assertValueEqual(rare.getHoverName().getString(), name, name + " comes named");
+        DeepNullInventory inventory = new DeepNullInventory(tier, rare, helper.getLevel().registryAccess(), null);
+        for (int i = 0; i < contents.length; i++) {
+            helper.assertValueEqual(inventory.getStackInSlot(i).getItem(), contents[i], name + " slot " + i);
+            helper.assertTrue(!inventory.getStackInSlot(i).isEmpty(), name + " slot " + i + " holds items");
+        }
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
