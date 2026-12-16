@@ -110,6 +110,7 @@ public final class DeepNullConfig {
     private static final ForgeConfigSpec.BooleanValue SERVER_ALLOW_DAMPNULL_IN_RECIPES;
     private static final ForgeConfigSpec.BooleanValue SERVER_LOOT_IN_CHESTS;
     private static final ForgeConfigSpec.DoubleValue SERVER_LOOT_CHANCE_MULTIPLIER;
+    private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_RARE_NULL_CRAFTING;
     private static final ForgeConfigSpec.IntValue SERVER_CONTROLLER_BASE_RANGE;
     private static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SERVER_CONTROLLER_RANGE_BY_TIER;
     private static final ForgeConfigSpec.IntValue SERVER_CONTROLLER_MAX_RANGE;
@@ -171,6 +172,7 @@ public final class DeepNullConfig {
     private static volatile boolean allowDampNullInRecipes = true;
     private static volatile boolean lootInChests = true;
     private static volatile double lootChanceMultiplier = 1.0D;
+    private static volatile boolean enableRareNullCrafting = false;
     private static volatile int controllerBaseRange = 8;
     private static volatile int[] controllerRangeByTier = DEFAULT_CONTROLLER_RANGE_BY_TIER.clone();
     private static volatile int controllerMaxRange = 128;
@@ -320,6 +322,11 @@ public final class DeepNullConfig {
         SERVER_LOOT_CHANCE_MULTIPLIER = SERVER_BUILDER.comment(
                         "Multiplies every chance of finding DeepNull loot in a chest. 0.5 halves it, 2.0 doubles it.")
                 .defineInRange("lootChanceMultiplier", 1.0D, 0.0D, 20.0D);
+        SERVER_ENABLE_RARE_NULL_CRAFTING = SERVER_BUILDER.comment(
+                        "Let the Null Workbench make the rare Nulls (NetherNull from flint and steel, EnderNull from a dragon egg,",
+                        "CakeNull from a cake) and restyle or reset them. Off: they are only found in structure chests, and the",
+                        "Workbench leaves them alone.")
+                .define("enableRareNullCrafting", false);
         SERVER_BUILDER.pop();
 
         SERVER_BUILDER.push("controller");
@@ -597,6 +604,16 @@ public final class DeepNullConfig {
         return lootChanceMultiplier;
     }
 
+    /** Whether the Workbench may make, restyle and reset NetherNull, EnderNull and CakeNull. */
+    public static boolean enableRareNullCrafting() {
+        return enableRareNullCrafting;
+    }
+
+    /** For GameTests. Not saved. */
+    public static void setRareNullCraftingForTests(boolean enabled) {
+        enableRareNullCrafting = enabled;
+    }
+
     /** For GameTests: switches the options without touching the config file. Not saved. */
     public static void setLootForTests(boolean enabled, double multiplier) {
         lootInChests = enabled;
@@ -728,6 +745,7 @@ public final class DeepNullConfig {
         allowDampNullInRecipes = SERVER_ALLOW_DAMPNULL_IN_RECIPES.get();
         lootInChests = SERVER_LOOT_IN_CHESTS.get();
         lootChanceMultiplier = SERVER_LOOT_CHANCE_MULTIPLIER.get();
+        enableRareNullCrafting = SERVER_ENABLE_RARE_NULL_CRAFTING.get();
         controllerBaseRange = SERVER_CONTROLLER_BASE_RANGE.get();
         List<? extends Integer> ranges = SERVER_CONTROLLER_RANGE_BY_TIER.get();
         controllerRangeByTier = ranges.size() == DEFAULT_CONTROLLER_RANGE_BY_TIER.length
