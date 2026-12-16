@@ -16,7 +16,18 @@ interface ChunkLoadedGameTests extends CustomTestMethodInvoker {
     @Override
     default void invokeTestMethod(GameTestHelper helper, Method method) {
         DeepNullGameTestSupport.forceLoadAround(helper);
-        helper.startSequence().thenIdle(3).thenExecute(() -> invoke(helper, method));
+        // A sequence only catches assertion failures, so any other exception becomes one here instead of escaping the
+        // server tick.
+        helper.startSequence().thenIdle(3).thenExecute(() -> {
+            try {
+                invoke(helper, method);
+            } catch (net.minecraft.gametest.framework.GameTestException exception) {
+                throw exception;
+            } catch (RuntimeException exception) {
+                dev.deepdaddyttv.deepnullreforged.DeepNullReforged.LOGGER.error("GameTest {} threw", method.getName(), exception);
+                helper.fail(exception.toString());
+            }
+        });
     }
 
     private void invoke(GameTestHelper helper, Method method) {
