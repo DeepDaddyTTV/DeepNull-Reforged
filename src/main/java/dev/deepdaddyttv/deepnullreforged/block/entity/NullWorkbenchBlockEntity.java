@@ -463,13 +463,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         if (before == after) {
             return;
         }
-        net.minecraft.network.chat.Component current = styled.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
-        if (before.rareName() != null && current != null && before.rareName().equals(current.getString())) {
-            styled.remove(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
-        }
-        if (after.rareName() != null && !styled.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) {
-            styled.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(after.rareName()));
-        }
+        StyleGlassVariant.applyRareMarks(styled, before, after);
     }
 
     private void refund(ItemStack stack, @Nullable Player player) {
