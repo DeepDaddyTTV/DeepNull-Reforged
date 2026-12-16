@@ -1,4 +1,9 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:never"
+    }
+  ],
   "replace": false,
   "entries": [
     "deepnullreforged:early_panels",
