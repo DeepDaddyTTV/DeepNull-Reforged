@@ -110,7 +110,7 @@ public final class DeepNullItemModel implements ItemModel {
         }
         models.add(model("deep_null_styled_display"));
         for (StyleGlassVariant variant : StyleGlassVariant.values()) {
-            if (variant.deepNullOnly()) {
+            if (variant.deepNullOnly() && variant.available()) {
                 models.add(deepNullStyleModel(variant));
             }
         }
@@ -187,7 +187,7 @@ public final class DeepNullItemModel implements ItemModel {
             Map<StyleGlassVariant, ItemModel> deepNullStyles = new EnumMap<>(StyleGlassVariant.class);
             deepNullStyles.put(StyleGlassVariant.DEFAULT, bakeModel(context, transformation, model("deep_null_styled_display"), tints));
             for (StyleGlassVariant variant : StyleGlassVariant.values()) {
-                if (variant.deepNullOnly()) {
+                if (variant.deepNullOnly() && variant.available()) {
                     deepNullStyles.put(variant, bakeModel(context, transformation, deepNullStyleModel(variant), tints));
                 }
             }
