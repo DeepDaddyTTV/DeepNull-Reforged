@@ -4688,7 +4688,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     /**
-     * Stored entries that no longer load, e.g. items from a mod that was removed. They show as an empty slot but are
+     * Stored entries whose item no longer exists, e.g. items from a mod that was removed. They show as an empty slot but are
      * written back unchanged while that slot stays empty, so adding the mod again brings them back. Storing a new
      * item in the slot replaces the entry.
      */
@@ -4714,14 +4714,13 @@ public class DeepNullInventory extends ItemStackHandler {
 
     static boolean isUnreadableStoredEntry(HolderLookup.Provider registries, CompoundTag entry) {
         String id = entry.getCompoundOrEmpty(STACK_TAG).getStringOr("id", "");
-        if (id.isEmpty() || id.equals("minecraft:air")) {
+        if (id.isEmpty()) {
             return false;
         }
-        try {
-            return NbtCodecs.decodeItemStack(registries, entry.getCompoundOrEmpty(STACK_TAG)).isEmpty();
-        } catch (RuntimeException exception) {
-            return true;
-        }
+        // Only an item id the game doesn't know is kept. A registered item is never re-added, so a slot the player
+        // just emptied can't get its old stack back, whatever the decoder does without registries.
+        net.minecraft.resources.Identifier key = net.minecraft.resources.Identifier.tryParse(id);
+        return key != null && !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(key);
     }
 
     private static void readFluidList(HolderLookup.Provider registries, Tag storedList, NonNullList<FluidStack> targetStacks) {
