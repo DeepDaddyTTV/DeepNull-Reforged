@@ -3305,7 +3305,7 @@ public class DeepNullInventory extends ItemStackHandler {
 
     private void writePrimaryStorageToRoot(CompoundTag root, HolderLookup.Provider registries) {
         if (!fluidOnly) {
-            root.put(ITEMS_TAG, writeStoredItemList(registries, stacks));
+            root.put(ITEMS_TAG, writeStoredItemList(registries, stacks, root.get(ITEMS_TAG)));
         }
         if (supportsFluidStorage()) {
             putOrRemoveList(root, FLUIDS_TAG, writeFluidList(registries, fluidStacks));
@@ -3318,7 +3318,7 @@ public class DeepNullInventory extends ItemStackHandler {
 
     private void writeMirrorStorageToRoot(CompoundTag root, HolderLookup.Provider registries) {
         if (!fluidOnly) {
-            putOrRemoveList(root, ENDER_MIRROR_ITEMS_TAG, writeStoredItemList(registries, stacks));
+            putOrRemoveList(root, ENDER_MIRROR_ITEMS_TAG, writeStoredItemList(registries, stacks, root.get(ENDER_MIRROR_ITEMS_TAG)));
         }
         if (supportsFluidStorage()) {
             putOrRemoveList(root, ENDER_MIRROR_FLUIDS_TAG, writeFluidList(registries, fluidStacks));
@@ -3338,7 +3338,7 @@ public class DeepNullInventory extends ItemStackHandler {
     private void writeChannelStorage(HolderLookup.Provider registries, EnderChannels.Channel channel) {
         CompoundTag storage = channel.storage().copy();
         if (!fluidOnly) {
-            putOrRemoveList(storage, ITEMS_TAG, writeStoredItemList(registries, stacks));
+            putOrRemoveList(storage, ITEMS_TAG, writeStoredItemList(registries, stacks, storage.get(ITEMS_TAG)));
         }
         if (supportsFluidStorage()) {
             putOrRemoveList(storage, FLUIDS_TAG, writeFluidList(registries, fluidStacks));
@@ -3566,7 +3566,7 @@ public class DeepNullInventory extends ItemStackHandler {
     /** Writes a channel's item stacks back, keeping its fluids and chemicals. */
     public static void setChannelItems(HolderLookup.Provider registries, EnderChannels.Channel channel, NonNullList<ItemStack> stacks) {
         CompoundTag storage = channel.storage().copy();
-        ListTag list = writeStoredItemList(registries, stacks);
+        ListTag list = writeStoredItemList(registries, stacks, storage.get(ITEMS_TAG));
         if (list.isEmpty()) {
             storage.remove(ITEMS_TAG);
         } else {
@@ -4663,11 +4663,17 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    private static net.minecraft.nbt.ListTag writeStoredItemList(HolderLookup.Provider registries, NonNullList<ItemStack> sourceStacks) {
+    private static net.minecraft.nbt.ListTag writeStoredItemList(HolderLookup.Provider registries, NonNullList<ItemStack> sourceStacks,
+                                                                 net.minecraft.nbt.@Nullable Tag previous) {
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        java.util.Map<Integer, CompoundTag> unreadable = unreadableEntries(registries, previous, sourceStacks.size());
         for (int slot = 0; slot < sourceStacks.size(); slot++) {
             ItemStack stack = sourceStacks.get(slot);
             if (stack.isEmpty()) {
+                CompoundTag kept = unreadable.get(slot);
+                if (kept != null) {
+                    list.add(kept.copy());
+                }
                 continue;
             }
 
@@ -4679,6 +4685,43 @@ public class DeepNullInventory extends ItemStackHandler {
             list.add(entry);
         }
         return list;
+    }
+
+    /**
+     * Stored entries that no longer load, e.g. items from a mod that was removed. They show as an empty slot but are
+     * written back unchanged while that slot stays empty, so adding the mod again brings them back. Storing a new
+     * item in the slot replaces the entry.
+     */
+    private static java.util.Map<Integer, CompoundTag> unreadableEntries(@Nullable HolderLookup.Provider registries,
+                                                                         net.minecraft.nbt.@Nullable Tag previous, int slots) {
+        if (registries == null) {
+            return java.util.Map.of(); // can't tell readable from unreadable: never re-add anything
+        }
+        if (!(previous instanceof ListTag listTag) || listTag.isEmpty()) {
+            return java.util.Map.of();
+        }
+        java.util.Map<Integer, CompoundTag> kept = new java.util.HashMap<>();
+        for (int i = 0; i < listTag.size(); i++) {
+            CompoundTag entry = listTag.getCompoundOrEmpty(i);
+            int slot = entry.getIntOr(SLOT_TAG, -1);
+            if (slot < 0 || slot >= slots || !isUnreadableStoredEntry(registries, entry)) {
+                continue;
+            }
+            kept.put(slot, entry);
+        }
+        return kept;
+    }
+
+    static boolean isUnreadableStoredEntry(HolderLookup.Provider registries, CompoundTag entry) {
+        String id = entry.getCompoundOrEmpty(STACK_TAG).getStringOr("id", "");
+        if (id.isEmpty() || id.equals("minecraft:air")) {
+            return false;
+        }
+        try {
+            return NbtCodecs.decodeItemStack(registries, entry.getCompoundOrEmpty(STACK_TAG)).isEmpty();
+        } catch (RuntimeException exception) {
+            return true;
+        }
     }
 
     private static void readFluidList(HolderLookup.Provider registries, Tag storedList, NonNullList<FluidStack> targetStacks) {
@@ -4917,14 +4960,14 @@ public class DeepNullInventory extends ItemStackHandler {
         }
 
         CompoundTag storage = channel.storage().copy();
-        putOrRemoveList(storage, ITEMS_TAG, writeStoredItemList(registries, scratch.stacks));
+        putOrRemoveList(storage, ITEMS_TAG, writeStoredItemList(registries, scratch.stacks, storage.get(ITEMS_TAG)));
         channel.setStorage(storage);
 
         NonNullList<ItemStack> remainingOwn = NonNullList.withSize(tier.slotCount(), ItemStack.EMPTY);
         for (int index = 0; index < leftovers.size() && index < remainingOwn.size(); index++) {
             remainingOwn.set(index, leftovers.get(index));
         }
-        ListTag ownList = writeStoredItemList(registries, remainingOwn);
+        ListTag ownList = writeStoredItemList(registries, remainingOwn, own.get(ITEMS_TAG));
         CustomData.update(DataComponents.CUSTOM_DATA, backingStack, customTag -> {
             CompoundTag root = hasCompound(customTag, ROOT_TAG) ? customTag.getCompoundOrEmpty(ROOT_TAG) : new CompoundTag();
             root.put(ITEMS_TAG, ownList);
