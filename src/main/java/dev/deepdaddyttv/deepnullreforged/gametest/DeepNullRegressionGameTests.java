@@ -2306,6 +2306,12 @@ public final class DeepNullRegressionGameTests {
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public void mining_filled_dock_preserves_null_contents_and_generator_buffer(GameTestHelper helper) {
+        // Wait for the force-loaded chunks so the drops are visible to the entity lookup even at a chunk edge.
+        DeepNullGameTestSupport.forceLoadAround(helper);
+        helper.startSequence().thenIdle(3).thenExecute(() -> mineFilledDock(helper)).thenSucceed();
+    }
+
+    private static void mineFilledDock(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
         helper.setBlock(relativeDockPos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -2354,7 +2360,6 @@ public final class DeepNullRegressionGameTests {
         helper.assertValueEqual(droppedInventory.getSelectedSlot(), 0, "The dropped Null must preserve its selected slot");
         java.util.UUID preservedChannel = EnderUpgradeItem.getChannel(droppedInventory.getUpgradeHandler().getStackInSlot(DeepNullUpgradeType.ENDER.slot()));
         helper.assertTrue(preservedChannel != null && preservedChannel.equals(linkedDock.createInventory().getEnderChannelId()), "The dropped Null must preserve its Ender channel");
-        helper.succeed();
     }
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
@@ -2465,9 +2470,17 @@ public final class DeepNullRegressionGameTests {
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 100)
     public void storage_throw_is_bounded_and_respects_extraction_modes(GameTestHelper helper) {
+        // Wait for the force-loaded chunks so the drops are visible to the entity lookup even at a chunk edge.
+        DeepNullGameTestSupport.forceLoadAround(helper);
+        helper.startSequence().thenIdle(3).thenExecute(() -> throwFromHeldNull(helper));
+        // The body's own sequence waits for the drops and succeeds the test.
+    }
+
+    private static void throwFromHeldNull(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
         player.getInventory().setItem(0, deepNull);
+        dropAtFeet(player);
         DeepNullMenu menu = DeepNullMenu.forItem(1, player.getInventory(), 0, DeepNullTier.EMERALD);
         DeepNullInventory inventory = menu.getDankInventory();
         inventory.setStackInSlot(0, new ItemStack(Items.CLAY, 500_000));
@@ -2491,6 +2504,13 @@ public final class DeepNullRegressionGameTests {
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 100)
     public void docked_and_ender_linked_storage_throw_is_bounded(GameTestHelper helper) {
+        // Wait for the force-loaded chunks so the drops are visible to the entity lookup even at a chunk edge.
+        DeepNullGameTestSupport.forceLoadAround(helper);
+        helper.startSequence().thenIdle(3).thenExecute(() -> throwFromDockedAndLinkedNull(helper));
+        // The body's own sequence waits for the drops and succeeds the test.
+    }
+
+    private static void throwFromDockedAndLinkedNull(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
@@ -2509,6 +2529,9 @@ public final class DeepNullRegressionGameTests {
         dockInventory.setStackInSlot(0, new ItemStack(Items.CLAY, 500_000));
         dockInventory.setExtractionMode(0, ItemExtractionMode.KEEP_1);
 
+        // Stand beside the dock, not inside it.
+        player.setPos(helper.absoluteVec(new Vec3(2.5D, 1.0D, 1.5D)));
+        dropAtFeet(player);
         DeepNullMenu dockMenu = DeepNullMenu.forDock(1, player.getInventory(), dock);
         dockMenu.clicked(0, 1, ContainerInput.THROW, player);
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 499_936, "Docked Ctrl+Q must be bounded");
@@ -2686,6 +2709,15 @@ public final class DeepNullRegressionGameTests {
                 entity -> entity.isAlive() && entity.getOwner() == player && entity.getItem().is(item));
         helper.assertValueEqual(droppedItemCount(drops, item), expectedCount, message);
         helper.assertValueEqual(drops.size(), expectedEntities, message + " (item entities)");
+    }
+
+    /**
+     * Thrown stacks fly out along the look direction and can land in a neighbouring test's area, which is cleared when
+     * that test ends. Looking straight down keeps them at the player's feet, inside this test.
+     */
+    private static void dropAtFeet(ServerPlayer player) {
+        player.setXRot(90.0F);
+        player.setYRot(0.0F);
     }
 
     private static int droppedItemCount(List<ItemEntity> drops, Item item) {
