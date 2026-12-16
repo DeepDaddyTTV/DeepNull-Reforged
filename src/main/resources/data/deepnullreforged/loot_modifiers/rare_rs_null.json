@@ -17,19 +17,114 @@
   "style": "rs",
   "contents": [
     {
-      "item": "refinedstorage:quartz_enriched_iron",
-      "min": 32,
-      "max": 128
+      "item": "refinedstorage:cable",
+      "min": 2048,
+      "max": 2048
     },
     {
-      "item": "refinedstorage:silicon",
-      "min": 16,
+      "item": "refinedstorage:white_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:orange_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:magenta_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:light_blue_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:yellow_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:lime_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:pink_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:light_gray_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:cyan_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:purple_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:blue_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:brown_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:green_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:red_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:black_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:importer",
+      "min": 64,
+      "max": 64
+    },
+    {
+      "item": "refinedstorage:exporter",
+      "min": 64,
+      "max": 64
+    },
+    {
+      "item": "refinedstorage:interface",
+      "min": 64,
       "max": 64
     },
     {
       "item": "refinedstorage:basic_processor",
-      "min": 4,
-      "max": 16
+      "min": 64,
+      "max": 64
+    },
+    {
+      "item": "refinedstorage:improved_processor",
+      "min": 64,
+      "max": 64
+    },
+    {
+      "item": "refinedstorage:advanced_processor",
+      "min": 64,
+      "max": 64
     }
   ]
 }
