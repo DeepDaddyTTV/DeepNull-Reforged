@@ -381,7 +381,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             return false;
         }
         ItemStack modifier = items.getStackInSlot(STYLE_MODIFIER_SLOT);
-        // A loot-only rare Null keeps its design, colours and name; only a trim can be added (Ryan).
+        // A loot-only rare Null keeps its design, colours and name; only a trim can be added.
         boolean rareLocked = isRareNull(input);
         if (rareLocked && !modifier.isEmpty()) {
             return false;
@@ -466,7 +466,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     /**
-     * NetherNull, EnderNull and CakeNull are loot only: the Workbench neither restyles nor resets them (Ryan), unless
+     * NetherNull, EnderNull and CakeNull are loot only: the Workbench neither restyles nor resets them, unless
      * the server turns on enableRareNullCrafting.
      */
     public static boolean isRareNull(ItemStack stack) {
