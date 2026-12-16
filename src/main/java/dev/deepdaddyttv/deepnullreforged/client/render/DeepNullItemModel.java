@@ -110,7 +110,7 @@ public final class DeepNullItemModel implements ItemModel {
         }
         models.add(model("deep_null_styled_display"));
         for (StyleGlassVariant variant : StyleGlassVariant.values()) {
-            if (variant.deepNullOnly()) {
+            if (variant.deepNullOnly() && variant.available()) {
                 models.add(deepNullStyleModel(variant));
             }
         }
@@ -155,6 +155,10 @@ public final class DeepNullItemModel implements ItemModel {
             int rgb = switch (tintIndex) {
                 case 0 -> style.frameColor();
                 case 1 -> style.glassColor();
+                // AE2 Null terminal screen layers, in AE2's default (Fluix) cable colours.
+                case 3 -> 0x1B2344;
+                case 4 -> 0x895CA8;
+                case 5 -> 0xD7BBEC;
                 default -> style.trimColor();
             };
             return 0xFF000000 | (rgb & 0xFFFFFF);
@@ -183,11 +187,12 @@ public final class DeepNullItemModel implements ItemModel {
                 dampNullBases[tier.ordinalId()] = bakeModel(context, transformation, model("damp_null_base_" + tier.ordinalId()), List.of());
             }
 
-            List<ItemTintSource> tints = List.of(new StyleTintSource(0), new StyleTintSource(1), new StyleTintSource(2));
+            List<ItemTintSource> tints = List.of(new StyleTintSource(0), new StyleTintSource(1), new StyleTintSource(2),
+                    new StyleTintSource(3), new StyleTintSource(4), new StyleTintSource(5));
             Map<StyleGlassVariant, ItemModel> deepNullStyles = new EnumMap<>(StyleGlassVariant.class);
             deepNullStyles.put(StyleGlassVariant.DEFAULT, bakeModel(context, transformation, model("deep_null_styled_display"), tints));
             for (StyleGlassVariant variant : StyleGlassVariant.values()) {
-                if (variant.deepNullOnly()) {
+                if (variant.deepNullOnly() && variant.available()) {
                     deepNullStyles.put(variant, bakeModel(context, transformation, deepNullStyleModel(variant), tints));
                 }
             }
