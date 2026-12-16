@@ -1434,6 +1434,7 @@ public final class DeepNullRegressionGameTests {
         dockInventory.setExtractionMode(0, ItemExtractionMode.KEEP_16);
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().clearContent();
+
         DeepNullMenu dockMenu = DeepNullMenu.forDock(1, player.getInventory(), dock);
         dockMenu.quickMoveStack(player, 0);
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 16, "Shift-click from the dock screen leaves Keep 16");
