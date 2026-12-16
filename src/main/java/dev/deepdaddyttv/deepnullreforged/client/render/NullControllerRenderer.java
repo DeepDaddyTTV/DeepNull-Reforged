@@ -55,7 +55,7 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
         PoseStack.Pose pose = poseStack.last();
         if (range >= 0) {
             AABB area = new AABB(0, 0, 0, 1, 1, 1).inflate(range);
-            fill(pose, buffers.getBuffer(RenderType.debugFilledBox()), area, FILL_COLOR);
+            fill(pose, buffers.getBuffer(RangeFill.TYPE), area, FILL_COLOR);
             box(pose, buffers.getBuffer(RenderType.lines()), area, LINE_COLOR);
         }
         List<Vec3> docks = new ArrayList<>();
@@ -70,6 +70,28 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
             for (Vec3 dock : docks) {
                 box(pose, lines, new AABB(dock, dock.add(1, 1, 1)).inflate(0.02D), DOCK_COLOR);
             }
+        }
+    }
+
+    /**
+     * The faint fill: quads, translucent, both faces, and no depth write. 1.21.1's debugFilledBox is a triangle strip
+     * (quads drawn into it come out as stray triangles) and writes depth, which hid docked Nulls drawn after it.
+     */
+    private static final class RangeFill extends RenderType {
+        static final RenderType TYPE = RenderType.create("deepnullreforged_controller_range_fill",
+                com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS,
+                1536, false, true,
+                RenderType.CompositeState.builder()
+                        .setShaderState(POSITION_COLOR_SHADER)
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setCullState(NO_CULL)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .setLayeringState(VIEW_OFFSET_Z_LAYERING)
+                        .createCompositeState(false));
+
+        private RangeFill(String name, com.mojang.blaze3d.vertex.VertexFormat format, com.mojang.blaze3d.vertex.VertexFormat.Mode mode,
+                          int size, boolean crumbling, boolean sort, Runnable setup, Runnable clear) {
+            super(name, format, mode, size, crumbling, sort, setup, clear);
         }
     }
 
