@@ -825,6 +825,36 @@ public final class NullWorkbenchRegressionGameTests {
             helper.assertValueEqual(StyleGlassVariant.fromModifier(true, new ItemStack(item)), StyleGlassVariant.DEFAULT, item + " is not a DampNull design");
         });
 
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack rare = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
+        new DeepNullInventory(DeepNullTier.GOLD, rare, helper.getLevel().registryAccess(), null).setStyleVariant(StyleGlassVariant.CAKE);
+        rare.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("CakeNull"));
+        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, rare);
+        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.SKELETON_SKULL));
+        helper.assertFalse(workbench.applyStyleColors(0x112233, 0x445566, player), "A rare Null can't be restyled");
+        helper.assertFalse(workbench.resetStyleColors(player), "A rare Null without a trim can't be reset");
+        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, ItemStack.EMPTY);
+        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE));
+        helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, 0xCB2B18, player), "A rare Null can take a trim");
+        ItemStack kept = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
+        helper.assertValueEqual(DeepNullInventory.getTrimPattern(kept), dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern.SENTRY, "The trim goes on");
+        helper.assertValueEqual(DeepNullInventory.getStyleVariant(kept), StyleGlassVariant.CAKE, "The rare design stays");
+        helper.assertValueEqual(kept.getHoverName().getString(), "CakeNull", "The rare name stays");
+        helper.assertTrue(workbench.resetStyleColors(player), "Reset takes the trim off a rare Null");
+        kept = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
+        helper.assertValueEqual(DeepNullInventory.getTrimPattern(kept), dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern.NONE, "Trim gone");
+        helper.assertValueEqual(DeepNullInventory.getStyleVariant(kept), StyleGlassVariant.CAKE, "The rare design survives Reset");
+
+        // enableRareNullCrafting brings the Workbench recipes back.
+        try {
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setRareNullCraftingForTests(true);
+            helper.assertValueEqual(StyleGlassVariant.fromModifier(false, new ItemStack(Items.CAKE)), StyleGlassVariant.CAKE, "Cake makes a CakeNull when enabled");
+            helper.assertValueEqual(StyleGlassVariant.fromModifier(false, new ItemStack(Items.FLINT_AND_STEEL)), StyleGlassVariant.NETHER, "Flint and steel when enabled");
+            helper.assertValueEqual(StyleGlassVariant.fromModifier(false, new ItemStack(Items.DRAGON_EGG)), StyleGlassVariant.ENDER, "Dragon egg when enabled");
+        } finally {
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setRareNullCraftingForTests(false);
+        }
         helper.succeed();
     }
 }

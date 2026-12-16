@@ -2815,6 +2815,7 @@ public final class DeepNullRegressionGameTests {
         helper.assertFalse(rare.isEmpty(), name + " is in the chest at full chance: " + loot);
         helper.assertValueEqual(((dev.deepdaddyttv.deepnullreforged.item.DeepNullItem) rare.getItem()).tier(), tier, name + " tier");
         helper.assertValueEqual(rare.getHoverName().getString(), name, name + " comes named");
+        helper.assertValueEqual(rare.getRarity(), net.minecraft.world.item.Rarity.EPIC, name + " is Epic (legendary) loot");
         DeepNullInventory inventory = new DeepNullInventory(tier, rare, helper.getLevel().registryAccess(), null);
         for (int i = 0; i < contents.length; i++) {
             helper.assertValueEqual(inventory.getStackInSlot(i).getItem(), contents[i], name + " slot " + i);

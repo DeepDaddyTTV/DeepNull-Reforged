@@ -121,8 +121,11 @@ public final class ChestLoot {
         if (!rule.style().isEmpty()) {
             StyleGlassVariant variant = StyleGlassVariant.byId(rule.style());
             inventory.setStyle(inventory.getFrameColor(), inventory.getGlassColor(), variant);
-            if (variant.rareName() != null && !stack.has(DataComponents.CUSTOM_NAME)) {
-                stack.set(DataComponents.CUSTOM_NAME, Component.literal(variant.rareName()));
+            if (variant.rareName() != null) {
+                // Legendary loot: Epic rarity gives the purple name, and tooltip-border mods read it for their frame.
+                // The name is the item's own name (not italic like an anvil name), so an anvil can still rename it.
+                stack.set(DataComponents.ITEM_NAME, Component.literal(variant.rareName()));
+                stack.set(DataComponents.RARITY, net.minecraft.world.item.Rarity.EPIC);
             }
         }
         return inventory.backingStack();
