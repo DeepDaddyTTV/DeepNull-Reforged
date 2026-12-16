@@ -1339,12 +1339,18 @@ public final class DeepNullRegressionGameTests {
             if (net.neoforged.fml.ModList.get().isLoaded("ae2")) {
                 assertRareNull(helper, tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.ANCIENT_CITY).getRandomItems(params),
                         dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.AE2, DeepNullTier.GOLD, "AENull",
-                        modItem("ae2:certus_quartz_crystal"), modItem("ae2:fluix_crystal"), modItem("ae2:silicon"));
+                        modItem("ae2:white_smart_cable"), modItem("ae2:orange_smart_cable"), modItem("ae2:magenta_smart_cable"));
+                assertNetworkSlots(helper, params, tables, dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.AE2, 36,
+                        new Object[][]{{0, "ae2:white_smart_cable", 2048}, {16, "ae2:fluix_smart_cable", 2048}, {33, "ae2:fluix_smart_dense_cable", 2048},
+                                {34, "ae2:matter_ball", 2048}, {35, "ae2:singularity", 64}});
             }
             if (net.neoforged.fml.ModList.get().isLoaded("refinedstorage")) {
                 assertRareNull(helper, tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.ANCIENT_CITY).getRandomItems(params),
                         dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.RS, DeepNullTier.GOLD, "RSNull",
-                        modItem("refinedstorage:quartz_enriched_iron"), modItem("refinedstorage:silicon"), modItem("refinedstorage:basic_processor"));
+                        modItem("refinedstorage:cable"), modItem("refinedstorage:white_cable"), modItem("refinedstorage:orange_cable"));
+                assertNetworkSlots(helper, params, tables, dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.RS, 22,
+                        new Object[][]{{0, "refinedstorage:cable", 2048}, {15, "refinedstorage:black_cable", 2048}, {16, "refinedstorage:importer", 64},
+                                {18, "refinedstorage:interface", 64}, {21, "refinedstorage:advanced_processor", 64}});
             }
 
             dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(false, 20.0D);
@@ -1355,6 +1361,24 @@ public final class DeepNullRegressionGameTests {
             dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(true, 1.0D);
         }
         helper.succeed();
+    }
+
+    /** Ryan's network Null loads: which slots hold what, how many, and how many slots are used. */
+    private static void assertNetworkSlots(GameTestHelper helper, net.minecraft.world.level.storage.loot.LootParams params,
+                                           net.minecraft.server.ReloadableServerRegistries.Holder tables,
+                                           dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant variant, int usedSlots, Object[][] checks) {
+        ItemStack rare = tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.ANCIENT_CITY).getRandomItems(params).stream()
+                .filter(s -> DeepNullInventory.getStyleVariant(s) == variant).findFirst().orElse(ItemStack.EMPTY);
+        helper.assertFalse(rare.isEmpty(), variant + " in the chest");
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.GOLD, rare, helper.getLevel().registryAccess(), null);
+        int used = 0;
+        for (int i = 0; i < inventory.getSlots(); i++) if (!inventory.getStackInSlot(i).isEmpty()) used++;
+        helper.assertValueEqual(used, usedSlots, variant + " slots used");
+        for (Object[] c : checks) {
+            int slot = (Integer) c[0];
+            helper.assertValueEqual(inventory.getStackInSlot(slot).getItem(), modItem((String) c[1]), variant + " slot " + slot);
+            helper.assertValueEqual(inventory.getStackInSlot(slot).getCount(), (Integer) c[2], variant + " slot " + slot + " count");
+        }
     }
 
     private static net.minecraft.world.item.Item modItem(String id) {
