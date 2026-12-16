@@ -308,7 +308,7 @@ final class NullShortcutController {
             case RIGHT, GAP -> left + screenWidth + EDGE_GAP + rightTabClearance;
         };
         int y = switch (anchor) {
-            // Side columns sit centred on the screen's height, anchor button included (Ryan 12-14).
+            // Side columns sit centred on the screen's height, anchor button included.
             case LEFT, RIGHT -> top + Math.max(0, (screenHeight - (totalHeight + CHIP_GAP + 12)) / 2);
             case TOP -> header ? Math.max(0, top + 1) : Math.max(4, top - h - EDGE_GAP);
             case GAP -> Math.min(top + screenHeight - totalHeight - 8, top + Math.max(54, screenHeight / 2));
@@ -367,7 +367,7 @@ final class NullShortcutController {
     static Anchor visibleAnchor(Anchor anchor, int left, int top, int width, int height, int count, int rightTabClearance,
                                 @Nullable Rect2i panel) {
         // With no room above the screen the rail goes to the left in every theme, even under an open side popup,
-        // which draws over it while it is open (Ryan 12-14: hidden by a dialogue is fine, hidden behind the screen
+        // which draws over it while it is open (hidden by a dialogue is fine, hidden behind the screen
         // is not). Only a screen with room above it trades a covered rail for the Top row.
         boolean cramped = usesHeaderRail(top);
         if (anchor == Anchor.TOP && cramped && left >= CHIP_WIDTH + EDGE_GAP) {

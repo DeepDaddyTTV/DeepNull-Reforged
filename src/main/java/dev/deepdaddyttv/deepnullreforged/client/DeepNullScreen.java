@@ -1155,7 +1155,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 + (isDocked() ? 2 : 0) + 1;
     }
 
-    /** How many tabs fit along the panel's right edge; the rest go to a column on the left (Ryan 12-14). */
+    /** How many tabs fit along the panel's right edge; the rest go to a column on the left. */
     private int rightTabCount() {
         int fit = Math.max(1, (imageHeight - railH()) / 21 + 1);
         return Math.min(tabCount(), fit);
@@ -1167,7 +1167,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     private int columnTop(int tabs) {
         int column = (tabs - 1) * 21 + railH();
-        // Always centred on the screen's height, in every theme and GUI scale (Ryan 12-14).
+        // Always centred on the screen's height, in every theme and GUI scale.
         return topPos + (imageHeight - column) / 2;
     }
 
