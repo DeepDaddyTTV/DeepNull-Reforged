@@ -4069,8 +4069,14 @@ public class DeepNullInventory extends ItemStackHandler {
         return template;
     }
 
+    // Tints that turn the greyscale frame textures into the unstyled frame.png colours (measured per pixel: DeepNull
+    // frame = greyscale x 0.355, DampNull = greyscale x (0.18, 0.228, 0.613)). White would make a styled Null's frame
+    // light grey instead of its normal dark grey.
+    private static final int DEFAULT_DEEPNULL_FRAME_COLOR = 0x5A5A5A;
+    private static final int DEFAULT_DAMPNULL_FRAME_COLOR = 0x2E3A9C;
+
     private static int defaultFrameColor(DeepNullTier tier, boolean fluidOnly) {
-        return DEFAULT_STYLE_COLOR;
+        return fluidOnly ? DEFAULT_DAMPNULL_FRAME_COLOR : DEFAULT_DEEPNULL_FRAME_COLOR;
     }
 
     private static int defaultGlassColor(DeepNullTier tier, boolean fluidOnly) {
