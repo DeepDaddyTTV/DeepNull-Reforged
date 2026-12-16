@@ -145,6 +145,24 @@ public final class NullWorkbenchRegressionGameTests {
             helper.assertValueEqual(StyleGlassVariant.fromModifier(false, new ItemStack(Items.DRAGON_EGG)), StyleGlassVariant.ENDER, "Dragon egg when enabled");
             var itemName = net.minecraft.core.component.DataComponents.ITEM_NAME;
             var epic = net.minecraft.world.item.Rarity.EPIC;
+            // Network Nulls (AE2 / RS lanes): the mod's controller makes them in the Workbench, named and Epic.
+            for (String[] mod : new String[][]{{"ae2", "ae2:controller", "AENull"}, {"refinedstorage", "refinedstorage:controller", "RSNull"}}) {
+                if (!net.neoforged.fml.ModList.get().isLoaded(mod[0])) continue;
+                ItemStack controller = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(mod[1])));
+                StyleGlassVariant expected = mod[0].equals("ae2") ? StyleGlassVariant.AE2 : StyleGlassVariant.RS;
+                helper.assertValueEqual(StyleGlassVariant.fromModifier(false, controller), expected, mod[1] + " makes " + mod[2]);
+                workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD));
+                workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, controller);
+                helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, player), "Apply " + mod[1]);
+                ItemStack made = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
+                helper.assertValueEqual(DeepNullInventory.getStyleVariant(made), expected, mod[2] + " design");
+                helper.assertValueEqual(made.getHoverName().getString(), mod[2], mod[2] + " name");
+                helper.assertValueEqual(made.getRarity(), epic, mod[2] + " is Epic");
+                helper.assertTrue(workbench.resetStyleColors(player), "Reset " + mod[2]);
+                dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setRareNullCraftingForTests(false);
+                helper.assertValueEqual(StyleGlassVariant.fromModifier(false, controller), StyleGlassVariant.DEFAULT, mod[1] + " does nothing with crafting off");
+                dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setRareNullCraftingForTests(true);
+            }
             // Restyling a found rare Null takes its rare marks off.
             workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.SKELETON_SKULL));
             helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, player), "Enabled: a rare Null can be restyled");
