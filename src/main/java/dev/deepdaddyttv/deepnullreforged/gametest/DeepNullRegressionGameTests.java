@@ -2810,10 +2810,11 @@ public final class DeepNullRegressionGameTests {
             if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("refinedstorage")) {
                 assertRareNull(helper, tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.ANCIENT_CITY).getRandomItems(params),
                         dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.RS, DeepNullTier.GOLD, "RSNull",
-                        modItem("refinedstorage:cable"), modItem("refinedstorage:white_cable"), modItem("refinedstorage:orange_cable"));
-                assertNetworkSlots(helper, params, tables, dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.RS, 22,
-                        new Object[][]{{0, "refinedstorage:cable", 2048}, {15, "refinedstorage:black_cable", 2048}, {16, "refinedstorage:importer", 64},
-                                {18, "refinedstorage:interface", 64}, {21, "refinedstorage:advanced_processor", 64}});
+                        modItem("refinedstorage:cable"), modItem("refinedstorage:cable"), modItem("refinedstorage:cable"));
+                assertNetworkSlots(helper, params, tables, dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.RS, 36,
+                        new Object[][]{{0, "refinedstorage:cable", 2048}, {4, "refinedstorage:cable", 2048}, {5, "refinedstorage:white_cable", 2048},
+                                {29, "refinedstorage:black_cable", 2048}, {30, "refinedstorage:importer", 64},
+                                {32, "refinedstorage:interface", 64}, {35, "refinedstorage:advanced_processor", 64}});
             }
 
             dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(false, 20.0D);
