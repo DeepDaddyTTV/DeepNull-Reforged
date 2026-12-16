@@ -2828,7 +2828,7 @@ public final class DeepNullRegressionGameTests {
         helper.succeed();
     }
 
-    /** The network Null loads: which slots hold what, how many, and how many slots are used. */
+    /** Network Null loads: which slots hold what, how many, and how many slots are used. */
     private static void assertNetworkSlots(GameTestHelper helper, net.minecraft.world.level.storage.loot.LootParams params,
                                            net.minecraft.server.ReloadableServerRegistries.Holder tables,
                                            dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant variant, int usedSlots, Object[][] checks) {
