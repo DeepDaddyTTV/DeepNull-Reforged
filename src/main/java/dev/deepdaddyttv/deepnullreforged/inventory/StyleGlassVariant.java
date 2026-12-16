@@ -133,6 +133,28 @@ public enum StyleGlassVariant {
         return DEFAULT;
     }
 
+    /**
+     * Rare designs mark the Null as legendary: its own item name (CakeNull, NetherNull, EnderNull; not italic) and Epic
+     * rarity. Taking the design off removes both. A name the player gave it in an anvil is never touched. Also clears
+     * the old 4.4.0-dev custom name a rare design used to write.
+     */
+    public static void applyRareMarks(net.minecraft.world.item.ItemStack stack, StyleGlassVariant before, StyleGlassVariant after) {
+        var itemName = net.minecraft.core.component.DataComponents.ITEM_NAME;
+        var customName = net.minecraft.core.component.DataComponents.CUSTOM_NAME;
+        if (before != null && before.rareName() != null) {
+            net.minecraft.network.chat.Component custom = stack.get(customName);
+            if (custom != null && before.rareName().equals(custom.getString())) {
+                stack.remove(customName);
+            }
+            stack.remove(itemName);
+            stack.remove(net.minecraft.core.component.DataComponents.RARITY);
+        }
+        if (after != null && after.rareName() != null) {
+            stack.set(itemName, net.minecraft.network.chat.Component.literal(after.rareName()));
+            stack.set(net.minecraft.core.component.DataComponents.RARITY, net.minecraft.world.item.Rarity.EPIC);
+        }
+    }
+
     public static StyleGlassVariant byId(String id) {
         for (StyleGlassVariant variant : values()) {
             if (variant.id.equals(id)) {
