@@ -1,0 +1,31 @@
+{
+  "type": "deepnullreforged:chest_loot",
+  "conditions": [
+    {
+      "condition": "neoforge:loot_table_id",
+      "loot_table_id": "minecraft:chests/end_city_treasure"
+    }
+  ],
+  "items": [
+    "deepnullreforged:deep_null_3"
+  ],
+  "chance": 0.005,
+  "style": "ender",
+  "contents": [
+    {
+      "item": "minecraft:ender_pearl",
+      "min": 16,
+      "max": 64
+    },
+    {
+      "item": "minecraft:end_stone",
+      "min": 256,
+      "max": 1024
+    },
+    {
+      "item": "minecraft:shulker_shell",
+      "min": 2,
+      "max": 8
+    }
+  ]
+}

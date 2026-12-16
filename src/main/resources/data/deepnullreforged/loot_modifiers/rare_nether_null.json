@@ -1,0 +1,31 @@
+{
+  "type": "deepnullreforged:chest_loot",
+  "conditions": [
+    {
+      "condition": "neoforge:loot_table_id",
+      "loot_table_id": "minecraft:chests/bastion_treasure"
+    }
+  ],
+  "items": [
+    "deepnullreforged:deep_null_3"
+  ],
+  "chance": 0.005,
+  "style": "nether",
+  "contents": [
+    {
+      "item": "minecraft:netherrack",
+      "min": 256,
+      "max": 1024
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "min": 16,
+      "max": 48
+    },
+    {
+      "item": "minecraft:nether_wart",
+      "min": 32,
+      "max": 128
+    }
+  ]
+}
