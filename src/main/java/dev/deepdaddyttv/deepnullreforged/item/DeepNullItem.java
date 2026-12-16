@@ -298,6 +298,7 @@ public class DeepNullItem extends Item {
     @Override
     public void inventoryTick(ItemStack stack, ServerLevel level, Entity entity, EquipmentSlot slot) {
         super.inventoryTick(stack, level, entity, slot);
+        dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.repairRemovedDefaults(stack);
         if (!(entity instanceof Player player)) {
             return;
         }
