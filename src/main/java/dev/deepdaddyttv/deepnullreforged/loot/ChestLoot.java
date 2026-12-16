@@ -76,13 +76,21 @@ public final class ChestLoot {
                     rsNullContents())
     );
 
-    /** RSNull load: the plain cable and 15 coloured cables (RS has no gray) at 2048, then 64 of each device and processor. */
+    /**
+     * RSNull load, all 36 slots: 5 stacks of plain cable and every RS cable colour (RS has no gray), with a second
+     * stack of the common colours next to the first, all at 2048; then 64 of each device and processor.
+     */
     private static List<Content> rsNullContents() {
         List<Content> contents = new java.util.ArrayList<>();
-        contents.add(new Content("refinedstorage:cable", 2048, 2048));
+        for (int i = 0; i < 5; i++) {
+            contents.add(new Content("refinedstorage:cable", 2048, 2048));
+        }
+        Set<String> doubled = Set.of("white", "orange", "light_blue", "yellow", "lime", "cyan", "blue", "green", "red", "black");
         for (String colour : List.of("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "light_gray",
                 "cyan", "purple", "blue", "brown", "green", "red", "black")) {
-            contents.add(new Content("refinedstorage:" + colour + "_cable", 2048, 2048));
+            for (int i = doubled.contains(colour) ? 2 : 1; i > 0; i--) {
+                contents.add(new Content("refinedstorage:" + colour + "_cable", 2048, 2048));
+            }
         }
         for (String part : List.of("importer", "exporter", "interface", "basic_processor", "improved_processor", "advanced_processor")) {
             contents.add(new Content("refinedstorage:" + part, 64, 64));
