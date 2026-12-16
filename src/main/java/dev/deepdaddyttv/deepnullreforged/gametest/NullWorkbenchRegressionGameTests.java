@@ -130,40 +130,15 @@ public final class NullWorkbenchRegressionGameTests implements FabricGameTest {
         designs.put(Items.DIAMOND, StyleGlassVariant.GEM);
         designs.put(Items.HEART_OF_THE_SEA, StyleGlassVariant.ANCHOR);
         designs.put(Items.DAYLIGHT_DETECTOR, StyleGlassVariant.SUN);
-        designs.put(Items.FLINT_AND_STEEL, StyleGlassVariant.NETHER);
-        designs.put(Items.DRAGON_EGG, StyleGlassVariant.ENDER);
-        designs.put(Items.CAKE, StyleGlassVariant.CAKE);
+        // The rare Nulls are loot only: their old unlock items do nothing in the Workbench.
+        designs.put(Items.FLINT_AND_STEEL, StyleGlassVariant.DEFAULT);
+        designs.put(Items.DRAGON_EGG, StyleGlassVariant.DEFAULT);
+        designs.put(Items.CAKE, StyleGlassVariant.DEFAULT);
         designs.forEach((item, variant) -> {
             helper.assertValueEqual(StyleGlassVariant.fromModifier(false, new ItemStack(item)), variant, item + " design");
             helper.assertValueEqual(StyleGlassVariant.fromModifier(true, new ItemStack(item)), StyleGlassVariant.DEFAULT, item + " is not a DampNull design");
         });
 
-        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
-        var player = DeepNullGameTestSupport.fakePlayer(helper);
-        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD));
-        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.CAKE));
-        helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, player), "Apply the cake");
-        ItemStack cake = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
-        helper.assertValueEqual(DeepNullInventory.getStyleVariant(cake), StyleGlassVariant.CAKE, "Cake design");
-        helper.assertValueEqual(cake.getHoverName().getString(), "CakeNull", "The cake names the Null");
-
-        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.FLINT_AND_STEEL));
-        helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, player), "Apply flint and steel over the cake");
-        helper.assertValueEqual(workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT).getHoverName().getString(), "NetherNull",
-                "Switching rare designs switches the name");
-
-        helper.assertTrue(workbench.resetStyleColors(player), "Reset");
-        ItemStack reset = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
-        helper.assertFalse(reset.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME), "Reset takes the rare name off");
-
-        ItemStack named = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
-        named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Ores"));
-        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, named);
-        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.DRAGON_EGG));
-        helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, player), "Apply the dragon egg");
-        ItemStack ender = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
-        helper.assertValueEqual(DeepNullInventory.getStyleVariant(ender), StyleGlassVariant.ENDER, "Ender design");
-        helper.assertValueEqual(ender.getHoverName().getString(), "Ores", "A Null the player named keeps its name");
         helper.succeed();
     }
 

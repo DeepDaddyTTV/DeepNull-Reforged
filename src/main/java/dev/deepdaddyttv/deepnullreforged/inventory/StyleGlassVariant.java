@@ -110,15 +110,7 @@ public enum StyleGlassVariant {
             if (modifier.is(Items.DAYLIGHT_DETECTOR)) {
                 return SUN;
             }
-            if (modifier.is(Items.FLINT_AND_STEEL)) {
-                return NETHER;
-            }
-            if (modifier.is(Items.DRAGON_EGG)) {
-                return ENDER;
-            }
-            if (modifier.is(Items.CAKE)) {
-                return CAKE;
-            }
+            // NetherNull, EnderNull and CakeNull have no Workbench recipe: they are only found in loot (rare_*_null).
             return DEFAULT;
         }
         if (modifier.is(ItemTags.FISHES)) {
