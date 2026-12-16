@@ -22,7 +22,7 @@ import dev.deepdaddyttv.deepnullreforged.compat.fluids.FluidType;
 import java.util.UUID;
 
 /** Ender Upgrade channels: cards share server-side storage, items exist exactly once. */
-public final class EnderChannelGameTests {
+public final class EnderChannelGameTests implements ChunkLoadedGameTests {
     private static final BlockPos DOCK = new BlockPos(1, 1, 1);
 
     public EnderChannelGameTests() {

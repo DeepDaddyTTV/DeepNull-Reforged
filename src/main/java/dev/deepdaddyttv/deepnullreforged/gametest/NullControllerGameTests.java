@@ -21,7 +21,7 @@ import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 
 /** The Null Controller's linking, range and combined storage. */
-public final class NullControllerGameTests {
+public final class NullControllerGameTests implements ChunkLoadedGameTests {
     private static final BlockPos CONTROLLER = new BlockPos(1, 1, 1);
 
     public NullControllerGameTests() {
