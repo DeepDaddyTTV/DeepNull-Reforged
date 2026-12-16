@@ -199,6 +199,16 @@ public final class NullWorkbenchRegressionGameTests {
         helper.succeed();
     }
 
+
+    /** Same name and rarity as a fresh Gold Null, with no item_name / rarity entry left in the stack's patch. */
+    private static void assertPlainNullMarks(GameTestHelper helper, ItemStack stack, String when) {
+        ItemStack fresh = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
+        helper.assertValueEqual(stack.getHoverName().getString(), fresh.getHoverName().getString(), "Normal name " + when);
+        helper.assertValueEqual(stack.getRarity(), fresh.getRarity(), "Normal rarity " + when);
+        helper.assertTrue(StyleGlassVariant.patchEntry(stack, net.minecraft.core.component.DataComponents.ITEM_NAME) == null
+                && StyleGlassVariant.patchEntry(stack, net.minecraft.core.component.DataComponents.RARITY) == null, "No name/rarity override or marker " + when);
+    }
+
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public void workbench_style_reset_refunds_the_glass_item(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
@@ -874,8 +884,7 @@ public final class NullWorkbenchRegressionGameTests {
             workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.SKELETON_SKULL));
             helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, player), "Enabled: a rare Null can be restyled");
             ItemStack plain = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
-            helper.assertFalse(plain.has(itemName) || plain.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME), "No rare name after restyle");
-            helper.assertFalse(plain.getRarity() == epic, "No Epic rarity after restyle");
+            assertPlainNullMarks(helper, plain, "after restyle");
             // A crafted rare Null gets the same marks as loot: item name (not an anvil name) and Epic.
             workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.CAKE));
             helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, player), "Enabled: cake makes a CakeNull");
@@ -885,7 +894,13 @@ public final class NullWorkbenchRegressionGameTests {
             helper.assertValueEqual(crafted.getRarity(), epic, "Crafted CakeNull is Epic");
             helper.assertTrue(workbench.resetStyleColors(player), "Enabled: reset");
             ItemStack reset = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
-            helper.assertFalse(reset.has(itemName) || reset.getRarity() == epic, "Reset removes the rare marks");
+            assertPlainNullMarks(helper, reset, "after reset");
+            // A Null blanked by an older build ("!item_name" / "!rarity" markers) is repaired.
+            ItemStack blanked = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
+            blanked.remove(itemName);
+            blanked.remove(net.minecraft.core.component.DataComponents.RARITY);
+            helper.assertTrue(StyleGlassVariant.repairRemovedDefaults(blanked), "Markers found on a blanked Null");
+            assertPlainNullMarks(helper, blanked, "after repair");
             // A player's own name survives.
             ItemStack named = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
             named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Ores"));
