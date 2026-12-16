@@ -20,7 +20,7 @@ import net.neoforged.fml.ModList;
  * Nulls worn in Trinkets slots. Runs only when Trinkets is loaded (-PincludeTrinketsRuntime=true); otherwise each
  * test passes without checking anything.
  */
-public final class TrinketsRegressionGameTests {
+public final class TrinketsRegressionGameTests implements ChunkLoadedGameTest {
     public TrinketsRegressionGameTests() {
     }
 

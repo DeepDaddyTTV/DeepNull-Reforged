@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.items.IItemHandler;
 
 /** Dock faces (Push, Pull, Push/Pull, Neutral, Blocked), Transfer Rate and the Synchronizer copy of dock sides. */
-public final class DockSidesGameTests {
+public final class DockSidesGameTests implements ChunkLoadedGameTest {
     private static final BlockPos DOCK = new BlockPos(1, 1, 1);
 
     public DockSidesGameTests() {

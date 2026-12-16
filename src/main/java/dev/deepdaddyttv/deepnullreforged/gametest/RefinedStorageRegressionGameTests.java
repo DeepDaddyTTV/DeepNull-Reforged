@@ -26,7 +26,7 @@ import static net.minecraft.world.item.Items.STICK;
  * classpath (-PincludeRefinedStorageRuntime=true); otherwise each test passes without checking anything. Fluids are
  * counted in droplets on the network side, as Refined Storage does on Fabric.
  */
-public final class RefinedStorageRegressionGameTests {
+public final class RefinedStorageRegressionGameTests implements ChunkLoadedGameTest {
     private static final String COMPAT = "dev.deepdaddyttv.deepnullreforged.integration.refinedstorage.RefinedStorageTransferCompat";
     private static final String STORAGE = "com.refinedmods.refinedstorage.api.network.storage.StorageNetworkComponent";
     private static final String ACTOR = "com.refinedmods.refinedstorage.api.storage.Actor";

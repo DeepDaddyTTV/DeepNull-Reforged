@@ -14,7 +14,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /** UI themes move slots on the client only; the server's menus keep the legacy positions. */
-public final class ThemeLayoutGameTests {
+public final class ThemeLayoutGameTests implements ChunkLoadedGameTest {
     public ThemeLayoutGameTests() {
     }
 
