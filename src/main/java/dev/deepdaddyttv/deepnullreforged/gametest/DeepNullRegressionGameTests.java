@@ -367,7 +367,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void construction_stick_accounts_for_survival_placements(GameTestHelper helper) {
-        if (!net.neoforged.fml.ModList.get().isLoaded("constructionstick")) {
+        if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("constructionstick")) {
             helper.succeed();
             return;
         }
@@ -435,7 +435,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void dampnull_menu_stacked_bucket_click_conserves_contents(GameTestHelper helper) {
         verifyMenuBucketAccounting(helper, Items.WATER_BUCKET);
-        if (net.neoforged.fml.ModList.get().isLoaded("allthemodium")) {
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("allthemodium")) {
             Item soulBucket = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("allthemodium:soul_lava_bucket"));
             helper.assertTrue(soulBucket != Items.AIR, "Allthemodium must register its Soul Lava bucket");
             verifyMenuBucketAccounting(helper, soulBucket);
@@ -1538,6 +1538,17 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
                     dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.ENDER, DeepNullTier.GOLD, "EnderNull", Items.ENDER_PEARL, Items.END_STONE, Items.SHULKER_SHELL);
             assertRareNull(helper, tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.BASTION_TREASURE).getRandomItems(params),
                     dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.NETHER, DeepNullTier.GOLD, "NetherNull", Items.NETHERRACK, Items.BLAZE_ROD, Items.NETHER_WART);
+            // Network Nulls: only when their mod is installed (AE2 / RS lanes).
+            if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("ae2")) {
+                assertRareNull(helper, tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.ANCIENT_CITY).getRandomItems(params),
+                        dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.AE2, DeepNullTier.GOLD, "AENull",
+                        modItem("ae2:certus_quartz_crystal"), modItem("ae2:fluix_crystal"), modItem("ae2:silicon"));
+            }
+            if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("refinedstorage")) {
+                assertRareNull(helper, tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.ANCIENT_CITY).getRandomItems(params),
+                        dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.RS, DeepNullTier.GOLD, "RSNull",
+                        modItem("refinedstorage:quartz_enriched_iron"), modItem("refinedstorage:silicon"), modItem("refinedstorage:basic_processor"));
+            }
 
             dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(false, 20.0D);
             var off = tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.SIMPLE_DUNGEON).getRandomItems(params);
@@ -1547,6 +1558,10 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
             dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(true, 1.0D);
         }
         helper.succeed();
+    }
+
+    private static net.minecraft.world.item.Item modItem(String id) {
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id));
     }
 
     private static void assertRareNull(GameTestHelper helper, java.util.List<ItemStack> loot,
@@ -2245,7 +2260,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         helper.assertTrue(steam.isSameChemical(steam.copyWithAmount(1L)), "Chemical identity comparisons must ignore amount");
         helper.assertFalse(steam.isSameChemical(oxygen), "Chemical identity comparisons must reject cross-type conversion");
         helper.assertValueEqual(steam.copyWithAmount(9L).tint(), 0xFFBBDDEE, "Chemical copies should preserve tint");
-        if (!net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
+        if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("mekanism")) {
             helper.succeed();
             return;
         }
