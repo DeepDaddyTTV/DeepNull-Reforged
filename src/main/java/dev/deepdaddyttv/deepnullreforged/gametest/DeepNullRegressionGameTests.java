@@ -110,7 +110,7 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
             pickup.invoke(null, helper.getLevel(), player, stack, inventory, pos, net.minecraft.core.Direction.UP);
         }
         helper.assertValueEqual(inventory.getFluidInSlot(0).getAmount(), 16000, "First tank should fill before overflow");
-        // a full tank of the fluid claims it; the overflow is voided and no second tank is started.
+        // A full tank of the fluid claims it; the overflow is voided and no second tank is started.
         helper.assertTrue(inventory.getFluidInSlot(1).isEmpty(), "Overflow is voided instead of starting a second tank");
         helper.assertTrue(inventory.getFluidInSlot(0).getFluid() == Fluids.WATER, "Bucket fluid must be the source variant");
         var lava = net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(new ItemStack(Items.LAVA_BUCKET)).orElseThrow();
