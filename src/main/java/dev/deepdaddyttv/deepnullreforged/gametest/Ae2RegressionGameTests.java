@@ -10,7 +10,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.lang.reflect.InvocationHandler;
@@ -23,7 +22,6 @@ import static net.minecraft.world.item.Items.COBBLESTONE;
 import static net.minecraft.world.item.Items.DIRT;
 import static net.minecraft.world.item.Items.STICK;
 
-@GameTestHolder(DeepNullReforged.MODID)
 @PrefixGameTestTemplate(false)
 public final class Ae2RegressionGameTests {
     private Ae2RegressionGameTests() {

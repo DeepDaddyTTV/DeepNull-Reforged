@@ -2,7 +2,6 @@ package dev.deepdaddyttv.deepnullreforged.gametest;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import net.minecraft.gametest.framework.GameTest;
-import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import dev.deepdaddyttv.deepnullreforged.UiTheme;
@@ -16,7 +15,6 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /** UI themes move slots on the client only; the server's menus keep the legacy positions. */
-@GameTestHolder(DeepNullReforged.MODID)
 @PrefixGameTestTemplate(false)
 public final class ThemeLayoutGameTests {
     private ThemeLayoutGameTests() {

@@ -25,12 +25,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 
-@GameTestHolder(DeepNullReforged.MODID)
 @PrefixGameTestTemplate(false)
 public final class NullWorkbenchRegressionGameTests {
     private static final BlockPos WORKBENCH_POS = new BlockPos(1, 1, 1);

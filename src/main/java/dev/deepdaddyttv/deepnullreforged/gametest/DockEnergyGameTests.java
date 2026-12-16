@@ -10,13 +10,11 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import net.minecraft.gametest.framework.GameTest;
 import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 
 /** Docking Station energy push with Auto-Export on. */
-@GameTestHolder(DeepNullReforged.MODID)
 @PrefixGameTestTemplate(false)
 public final class DockEnergyGameTests {
     private DockEnergyGameTests() {

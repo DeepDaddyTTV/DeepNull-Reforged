@@ -19,7 +19,6 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
@@ -31,7 +30,6 @@ import java.util.List;
 
 import static net.minecraft.world.item.Items.OAK_PLANKS;
 
-@GameTestHolder(DeepNullReforged.MODID)
 @PrefixGameTestTemplate(false)
 public final class CraftingTransferRegressionGameTests {
     private CraftingTransferRegressionGameTests() {

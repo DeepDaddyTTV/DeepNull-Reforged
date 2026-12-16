@@ -13,7 +13,6 @@ import net.minecraft.core.BlockPos;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -25,7 +24,6 @@ import net.neoforged.neoforge.fluids.FluidType;
 import java.util.UUID;
 
 /** Ender Upgrade channels: cards share server-side storage, items exist exactly once. */
-@GameTestHolder(DeepNullReforged.MODID)
 @PrefixGameTestTemplate(false)
 public final class EnderChannelGameTests {
     private static final BlockPos DOCK = new BlockPos(1, 1, 1);
