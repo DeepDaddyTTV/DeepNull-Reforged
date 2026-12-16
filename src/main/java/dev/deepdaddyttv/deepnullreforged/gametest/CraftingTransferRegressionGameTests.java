@@ -45,26 +45,7 @@ import net.minecraft.server.level.ServerLevel;
 
 import static net.minecraft.world.item.Items.OAK_PLANKS;
 
-public final class CraftingTransferRegressionGameTests implements CustomTestMethodInvoker {
-    @Override
-    public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
-        try {
-            method.invoke(this, helper);
-        } catch (InvocationTargetException exception) {
-            Throwable cause = exception.getTargetException();
-            if (cause instanceof ReflectiveOperationException reflectiveOperationException) {
-                throw reflectiveOperationException;
-            }
-            if (cause instanceof RuntimeException runtimeException) {
-                throw runtimeException;
-            }
-            if (cause instanceof Error error) {
-                throw error;
-            }
-            throw new RuntimeException("Failed to invoke test method " + method.getName(), cause);
-        }
-    }
-
+public final class CraftingTransferRegressionGameTests implements ChunkLoadedGameTests {
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public void jei_transfer_detects_carried_deepnull_in_player_two_by_two(GameTestHelper helper) {
         var player = craftingPlayer(helper);
