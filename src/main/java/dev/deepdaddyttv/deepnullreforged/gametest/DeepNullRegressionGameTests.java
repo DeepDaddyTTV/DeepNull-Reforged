@@ -2808,6 +2808,12 @@ public final class DeepNullRegressionGameTests {
                     dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.ENDER, DeepNullTier.GOLD, "EnderNull", Items.ENDER_PEARL, Items.END_STONE, Items.SHULKER_SHELL);
             assertRareNull(helper, tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.BASTION_TREASURE).getRandomItems(params),
                     dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.NETHER, DeepNullTier.GOLD, "NetherNull", Items.NETHERRACK, Items.BLAZE_ROD, Items.NETHER_WART);
+            // Network Null: only when Refined Storage is installed (RS lane).
+            if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("refinedstorage")) {
+                assertRareNull(helper, tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.ANCIENT_CITY).getRandomItems(params),
+                        dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.RS, DeepNullTier.GOLD, "RSNull",
+                        modItem("refinedstorage:quartz_enriched_iron"), modItem("refinedstorage:silicon"), modItem("refinedstorage:basic_processor"));
+            }
 
             dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(false, 20.0D);
             var off = tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.SIMPLE_DUNGEON).getRandomItems(params);
@@ -2817,6 +2823,10 @@ public final class DeepNullRegressionGameTests {
             dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(true, 1.0D);
         }
         helper.succeed();
+    }
+
+    private static net.minecraft.world.item.Item modItem(String id) {
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(id));
     }
 
     private static void assertRareNull(GameTestHelper helper, java.util.List<ItemStack> loot,
