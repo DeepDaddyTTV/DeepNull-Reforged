@@ -32,7 +32,7 @@ import net.minecraft.world.item.Items;
 
 import java.util.List;
 
-public final class NullWorkbenchRegressionGameTests implements FabricGameTest {
+public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTest {
     private static final BlockPos WORKBENCH_POS = new BlockPos(1, 1, 1);
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)

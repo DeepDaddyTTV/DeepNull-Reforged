@@ -25,7 +25,7 @@ import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.items.IItemHandler;
 
 /** The Null Controller's linking, range and combined storage. */
-public final class NullControllerGameTests {
+public final class NullControllerGameTests implements ChunkLoadedGameTest {
     private static final BlockPos CONTROLLER = new BlockPos(1, 1, 1);
 
     public NullControllerGameTests() {

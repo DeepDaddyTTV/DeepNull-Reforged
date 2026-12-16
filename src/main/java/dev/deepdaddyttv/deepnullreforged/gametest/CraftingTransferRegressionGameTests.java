@@ -43,7 +43,7 @@ import static net.minecraft.world.item.Items.CHEST;
 import static net.minecraft.world.item.Items.CRAFTING_TABLE;
 import static net.minecraft.world.item.Items.OAK_PLANKS;
 
-public final class CraftingTransferRegressionGameTests implements FabricGameTest {
+public final class CraftingTransferRegressionGameTests implements ChunkLoadedGameTest {
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void jei_transfer_detects_carried_deepnull_in_player_two_by_two(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);

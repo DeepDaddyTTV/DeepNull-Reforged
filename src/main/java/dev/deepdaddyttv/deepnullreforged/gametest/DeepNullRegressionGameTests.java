@@ -57,7 +57,7 @@ import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
-public final class DeepNullRegressionGameTests implements FabricGameTest {
+public final class DeepNullRegressionGameTests implements ChunkLoadedGameTest {
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void fluid_names_use_the_fluid_not_its_bucket(GameTestHelper helper) {
         net.minecraft.network.chat.Component name = new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 1000).getHoverName();

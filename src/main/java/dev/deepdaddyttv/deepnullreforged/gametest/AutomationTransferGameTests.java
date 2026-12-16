@@ -31,7 +31,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
 
 /** Fluid and item transfers into and out of held and docked Nulls through the Fabric Transfer API. */
-public final class AutomationTransferGameTests {
+public final class AutomationTransferGameTests implements ChunkLoadedGameTest {
     private static final BlockPos DOCK = new BlockPos(1, 1, 1);
     private static final int BUCKET = FluidType.BUCKET_VOLUME;
     private static final long DROPLETS = FluidConstants.BUCKET;
