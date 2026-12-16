@@ -830,6 +830,39 @@ public final class NullWorkbenchRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void a_workbench_saved_before_4_4_0_turns_round_after_loading(GameTestHelper helper) {
+        // DeepPC b2dac3f: the Layout tag was saved but never read back, so benches from 4.3 worlds never converted.
+        BlockPos main = new BlockPos(2, 2, 2);
+        var facing = net.minecraft.core.Direction.SOUTH;
+        BlockPos extension = main.relative(facing.getCounterClockWise());
+        var state = ModBlocks.NULL_WORKBENCH.get().defaultBlockState().setValue(NullWorkbenchBlock.FACING, facing);
+        helper.setBlock(extension, state.setValue(NullWorkbenchBlock.PART, dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.EXTENSION));
+        helper.setBlock(main, state.setValue(NullWorkbenchBlock.PART, dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.MAIN));
+        var bench = (NullWorkbenchBlockEntity) helper.getBlockEntity(main);
+        bench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD));
+        var registries = helper.getLevel().registryAccess();
+        var saved = bench.saveWithoutMetadata(registries);
+        helper.assertTrue(saved.contains("Layout"), "The bench saves its layout");
+
+        var reloaded = bench.saveWithoutMetadata(registries);
+        reloaded.putInt("Layout", NullWorkbenchBlockEntity.LAYOUT_ORIGINAL);
+        bench.loadWithComponents(reloaded, registries);
+        helper.assertValueEqual(bench.layout(), NullWorkbenchBlockEntity.LAYOUT_ORIGINAL, "A saved Layout is read back");
+
+        saved.remove("Layout");
+        bench.loadWithComponents(saved, registries);
+        helper.assertValueEqual(bench.layout(), NullWorkbenchBlockEntity.LAYOUT_ORIGINAL, "A 4.3 save with no Layout loads as the original placement");
+        helper.runAfterDelay(2, () -> {
+            var newMain = helper.getBlockState(extension);
+            helper.assertValueEqual(newMain.getValue(NullWorkbenchBlock.PART), dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.MAIN, "The loaded bench turns round");
+            var moved = (NullWorkbenchBlockEntity) helper.getBlockEntity(extension);
+            helper.assertFalse(moved.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT).isEmpty(), "Its contents move with it");
+            helper.assertValueEqual(moved.layout(), NullWorkbenchBlockEntity.LAYOUT_4_4, "Converted once");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void a_stray_block_entity_on_the_extension_hands_its_items_to_the_bench(GameTestHelper helper) {
         BlockPos main = new BlockPos(2, 2, 2);
         var facing = net.minecraft.core.Direction.NORTH;
