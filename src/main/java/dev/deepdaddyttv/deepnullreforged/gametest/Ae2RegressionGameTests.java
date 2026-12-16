@@ -326,7 +326,7 @@ public final class Ae2RegressionGameTests {
         var list = Class.forName("appeng.api.storage.MEStorage").getMethod("getAvailableStacks", counterClass);
         var counter = counterClass.getConstructor().newInstance();
         list.invoke(facade, counter);
-        // Storage buses can pull with Auto-Export off (Ryan 2026-12-09), so the stock is listed either way.
+        // Storage buses can pull with Auto-Export off, so the stock is listed either way.
         helper.assertValueEqual((int) counterClass.getMethod("size").invoke(counter), 8, "Auto-Export off: AE2 still sees the stock");
         long[] times = new long[32];
         for (int i = -8; i < times.length; i++) {

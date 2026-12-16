@@ -83,7 +83,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             box(4.5D, 2.75D, 4.5D, 11.5D, 2.9D, 11.5D) // Core-Plate
     ).optimize();
     // The docked Null is an 8 px cube centred 7.68 px up, turning around its vertical axis. Its outline is the cube
-    // itself (Ryan 12-14), so the empty space round the spinning corners shows and clicks there reach past it.
+    // itself, so the empty space round the spinning corners shows and clicks there reach past it.
     public static final VoxelShape FILLED_SHAPE = Shapes.or(
             EMPTY_SHAPE,
             box(4.0D, 3.68D, 4.0D, 12.0D, 11.68D, 12.0D)).optimize();
@@ -91,7 +91,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
     private static final VoxelShape LEGACY_EMPTY_SHAPE = Shapes.or(
             box(0.0D, 0.0D, 0.0D, 16.0D, 1.0D, 16.0D),
             box(3.0D, 1.0D, 3.0D, 13.0D, 3.0D, 13.0D));
-    // Like the 4.4.0 dock (Ryan 12-15): the docked Null's outline is its 8 px cube, not the old spin cross.
+    // Like the 4.4.0 dock: the docked Null's outline is its 8 px cube, not the old spin cross.
     private static final VoxelShape LEGACY_FILLED_SHAPE = Shapes.or(
             LEGACY_EMPTY_SHAPE,
             box(4.0D, 3.68D, 4.0D, 12.0D, 11.68D, 12.0D));
@@ -223,7 +223,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
 
         if (dock.hasStoredDeepNull() && player.isShiftKeyDown() && UpgradeInstall.isUpgrade(stack)) {
             // Crouch right-click with an upgrade installs it in the docked Null instead of taking the Null out.
-            // An upgrade the Null can't take does nothing (Ryan: like Mekanism).
+            // An upgrade the Null can't take does nothing (like Mekanism).
             if (!level.isClientSide()) {
                 if (UpgradeInstall.tryInstall(dock.getStoredDeepNull(), stack, level.registryAccess(), false)) {
                     dock.markStoredDeepNullChanged();

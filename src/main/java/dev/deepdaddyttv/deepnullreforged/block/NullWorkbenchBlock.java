@@ -47,7 +47,7 @@ import java.util.NoSuchElementException;
 public class NullWorkbenchBlock extends BaseEntityBlock {
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final EnumProperty<NullWorkbenchPart> PART = EnumProperty.create("part", NullWorkbenchPart.class);
-    // Hug null_workbench.json / null_workbench_extension.json element for element (Ryan 12-14).
+    // Hug null_workbench.json / null_workbench_extension.json element for element.
     private static final VoxelShape MAIN_NORTH_SHAPE = Shapes.or(
             Shapes.empty(),
             box(0.5D, 0.0D, 1.5D, 7.5D, 1.0D, 14.5D), // Plinth-L
@@ -156,7 +156,7 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
         // Facing follows the player's look, so the designed front faces them. The clicked block becomes the left
         // half (the extension, with the corner Null panel) and the main half is added on the player's right
-        // (Ryan 12-14: primary on the left, secondary on the right, front facing you).
+        // (primary on the left, secondary on the right, front facing you).
         if (dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy()) {
             // Original placement: the clicked block is the main half, facing the player, extension on its left.
             Direction legacyFacing = context.getHorizontalDirection().getOpposite();
