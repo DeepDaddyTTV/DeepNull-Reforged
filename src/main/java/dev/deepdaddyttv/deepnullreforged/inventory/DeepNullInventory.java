@@ -4748,16 +4748,17 @@ public class DeepNullInventory extends ItemStackHandler {
         return kept;
     }
 
+    /**
+     * Only an item id the game doesn't know counts as unreadable. The stack is not decoded: a decode that comes back
+     * empty for another reason could re-add a stack the player just took out.
+     */
     static boolean isUnreadableStoredEntry(HolderLookup.Provider registries, CompoundTag entry) {
         String id = entry.getCompound(STACK_TAG).getString("id");
-        if (id.isEmpty() || id.equals("minecraft:air")) {
+        if (id.isEmpty()) {
             return false;
         }
-        try {
-            return ItemStack.parseOptional(registries, entry.getCompound(STACK_TAG)).isEmpty();
-        } catch (RuntimeException exception) {
-            return true;
-        }
+        net.minecraft.resources.ResourceLocation key = net.minecraft.resources.ResourceLocation.tryParse(id);
+        return key != null && !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(key);
     }
 
     private static void readFluidList(HolderLookup.Provider registries, Tag storedList, NonNullList<FluidStack> targetStacks) {
