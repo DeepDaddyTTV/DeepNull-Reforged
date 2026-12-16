@@ -116,6 +116,18 @@ public final class NullWorkbenchRegressionGameTests {
             helper.assertValueEqual(StyleGlassVariant.fromModifier(true, new ItemStack(item)), StyleGlassVariant.DEFAULT, item + " is not a DampNull design");
         });
 
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack rare = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
+        new DeepNullInventory(DeepNullTier.GOLD, rare, helper.getLevel().registryAccess(), null).setStyleVariant(StyleGlassVariant.CAKE);
+        rare.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("CakeNull"));
+        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, rare);
+        workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.SKELETON_SKULL));
+        helper.assertFalse(workbench.applyStyleColors(0x112233, 0x445566, player), "A rare Null can't be restyled");
+        helper.assertFalse(workbench.resetStyleColors(player), "A rare Null can't be reset");
+        ItemStack kept = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
+        helper.assertValueEqual(DeepNullInventory.getStyleVariant(kept), StyleGlassVariant.CAKE, "The rare design stays");
+        helper.assertValueEqual(kept.getHoverName().getString(), "CakeNull", "The rare name stays");
         helper.succeed();
     }
 

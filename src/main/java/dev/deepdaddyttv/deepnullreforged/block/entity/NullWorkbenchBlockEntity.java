@@ -353,7 +353,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
      */
     public boolean applyStyleColors(int frameColor, int glassColor, int trimColor, @Nullable Player player) {
         ItemStack input = items.getStackInSlot(NULL_SLOT);
-        if (!(input.getItem() instanceof DeepNullItem deepNullItem) || level == null) {
+        if (!(input.getItem() instanceof DeepNullItem deepNullItem) || level == null || isRareNull(input)) {
             return false;
         }
         ItemStack modifier = items.getStackInSlot(STYLE_MODIFIER_SLOT);
@@ -405,7 +405,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
      */
     public boolean resetStyleColors(@Nullable Player player) {
         ItemStack input = items.getStackInSlot(NULL_SLOT);
-        if (!(input.getItem() instanceof DeepNullItem deepNullItem) || level == null) {
+        if (!(input.getItem() instanceof DeepNullItem deepNullItem) || level == null || isRareNull(input)) {
             return false;
         }
         ItemStack styled = input.copy();
@@ -418,6 +418,11 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         items.setStackInSlot(NULL_SLOT, styled);
         setChangedAndSync();
         return true;
+    }
+
+    /** NetherNull, EnderNull and CakeNull are loot only: the Workbench neither restyles nor resets them (Ryan). */
+    public static boolean isRareNull(ItemStack stack) {
+        return DeepNullInventory.getStyleVariant(stack).rareName() != null;
     }
 
     /**
