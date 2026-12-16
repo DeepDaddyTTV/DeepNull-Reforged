@@ -67,7 +67,7 @@ public final class ModGameTests {
         for (Method method : testMethods) {
             String path = suiteName + "/" + method.getName();
             Identifier id = DeepNullReforged.id(path);
-            TEST_FUNCTIONS.register(path, () -> helper -> invoke(method, helper));
+            TEST_FUNCTIONS.register(path, () -> helper -> runAfterChunksLoad(method, helper));
             REGISTERED_TESTS.add(new RegisteredGameTest(id, ResourceKey.create(Registries.TEST_FUNCTION, id)));
         }
     }
@@ -95,6 +95,19 @@ public final class ModGameTests {
             event.registerTest(test.id(), testData -> new FunctionGameTestInstance(test.functionKey(), testData), data);
         }
     }
+
+    /**
+     * Every test force-loads the chunks round it and starts a few ticks later. A test placed at a chunk edge would
+     * otherwise have blocks in a neighbouring chunk that don't tick and drops hidden from entity lookups.
+     */
+    private static void runAfterChunksLoad(Method method, GameTestHelper helper) {
+        DeepNullGameTestSupport.forceLoadAround(helper);
+        // A sequence, not runAfterDelay: a body that schedules its own delays would change the delay map while the
+        // test is walking it.
+        helper.startSequence().thenIdle(SETUP_DELAY_TICKS).thenExecute(() -> invoke(method, helper));
+    }
+
+    private static final int SETUP_DELAY_TICKS = 3;
 
     private static void invoke(Method method, GameTestHelper helper) {
         try {
