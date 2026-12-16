@@ -103,8 +103,9 @@ public final class DeepNullHudRenderer {
         guiGraphics.text(font, held.stack().getHoverName(), x + PADDING, y + 4, titleColor, false);
 
         if (!fluidMode) {
+            // The Count line shows the amount; a count on the icon spills past the panel and over the text.
             guiGraphics.item(selectedStack.copyWithCount(1), x + PADDING, y + HEADER_HEIGHT + PADDING);
-            guiGraphics.itemDecorations(font, selectedStack, x + PADDING, y + HEADER_HEIGHT + PADDING);
+            guiGraphics.itemDecorations(font, selectedStack.copyWithCount(1), x + PADDING, y + HEADER_HEIGHT + PADDING);
         }
 
         int textX = x + 28;
