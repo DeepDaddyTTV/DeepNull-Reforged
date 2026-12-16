@@ -33,8 +33,19 @@ public final class ChestLootModifier implements IGlobalLootModifier {
             BuiltInRegistries.ITEM.byNameCodec().listOf().fieldOf("items").forGetter(m -> m.items),
             Codec.floatRange(0.0F, 1.0F).fieldOf("chance").forGetter(m -> m.chance),
             Codec.intRange(1, 64).optionalFieldOf("min", 1).forGetter(m -> m.min),
-            Codec.intRange(1, 64).optionalFieldOf("max", 1).forGetter(m -> m.max)
+            Codec.intRange(1, 64).optionalFieldOf("max", 1).forGetter(m -> m.max),
+            Codec.STRING.optionalFieldOf("style", "").forGetter(m -> m.style),
+            Content.CODEC.listOf().optionalFieldOf("contents", List.of()).forGetter(m -> m.contents)
     ).apply(instance, ChestLootModifier::new));
+
+    /** One slot of a pre-filled Null: a random amount of the item between min and max. */
+    public record Content(Item item, int min, int max) {
+        public static final Codec<Content> CODEC = RecordCodecBuilder.create(i -> i.group(
+                BuiltInRegistries.ITEM.byNameCodec().fieldOf("item").forGetter(Content::item),
+                Codec.intRange(1, Integer.MAX_VALUE).fieldOf("min").forGetter(Content::min),
+                Codec.intRange(1, Integer.MAX_VALUE).fieldOf("max").forGetter(Content::max)
+        ).apply(i, Content::new));
+    }
 
     private static final DeferredRegister<MapCodec<? extends IGlobalLootModifier>> SERIALIZERS =
             DeferredRegister.create(NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, DeepNullReforged.MODID);
@@ -47,8 +58,13 @@ public final class ChestLootModifier implements IGlobalLootModifier {
     private final float chance;
     private final int min;
     private final int max;
+    private final String style;
+    private final List<Content> contents;
 
-    public ChestLootModifier(LootItemCondition[] conditions, int priority, List<Item> items, float chance, int min, int max) {
+    public ChestLootModifier(LootItemCondition[] conditions, int priority, List<Item> items, float chance, int min, int max,
+                             String style, List<Content> contents) {
+        this.style = style;
+        this.contents = List.copyOf(contents);
         this.conditions = conditions;
         this.combinedConditions = context -> {
             for (LootItemCondition condition : conditions) {
@@ -85,8 +101,43 @@ public final class ChestLootModifier implements IGlobalLootModifier {
         }
         Item item = items.get(context.getRandom().nextInt(items.size()));
         int count = min + context.getRandom().nextInt(max - min + 1);
-        generatedLoot.add(new ItemStack(item, count));
+        ItemStack stack = new ItemStack(item, count);
+        if (!style.isEmpty() || !contents.isEmpty()) {
+            stack = prefilled(stack, context);
+        }
+        generatedLoot.add(stack);
         return generatedLoot;
+    }
+
+    /** A rare Null found in loot: its glass design (which names it, like the Workbench does) and its stored items. */
+    private ItemStack prefilled(ItemStack stack, LootContext context) {
+        if (!(stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem nullItem)) {
+            return stack;
+        }
+        stack.setCount(1);
+        var inventory = new dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory(
+                nullItem.tier(), stack, context.getLevel().registryAccess(), null);
+        int slot = 0;
+        for (Content content : contents) {
+            if (slot >= inventory.getSlots()) break;
+            int amount = content.min() + context.getRandom().nextInt(Math.max(1, content.max() - content.min() + 1));
+            int chunk = Math.max(1, new ItemStack(content.item()).getMaxStackSize());
+            while (amount > 0) {
+                int part = Math.min(chunk, amount);
+                ItemStack rest = inventory.insertItem(slot, new ItemStack(content.item(), part), false);
+                if (!rest.isEmpty()) break;
+                amount -= part;
+            }
+            slot++;
+        }
+        if (!style.isEmpty()) {
+            var variant = dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.byId(style);
+            inventory.setStyle(inventory.getFrameColor(), inventory.getGlassColor(), variant);
+            if (variant.rareName() != null && !stack.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) {
+                stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(variant.rareName()));
+            }
+        }
+        return inventory.backingStack();
     }
 
     @Override

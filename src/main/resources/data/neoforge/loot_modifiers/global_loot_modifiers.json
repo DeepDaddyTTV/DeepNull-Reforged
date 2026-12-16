@@ -10,6 +10,9 @@
     "deepnullreforged:deep_panels",
     "deepnullreforged:nulls_mk1",
     "deepnullreforged:nulls_mk2",
-    "deepnullreforged:nulls_mk3"
+    "deepnullreforged:nulls_mk3",
+    "deepnullreforged:rare_cake_null",
+    "deepnullreforged:rare_ender_null",
+    "deepnullreforged:rare_nether_null"
   ]
 }
