@@ -493,6 +493,8 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             items.deserializeNBT(registries, tag.getCompound(ITEMS_TAG));
         }
         craftProgress = tag.getInt(CRAFT_PROGRESS_TAG);
+        // A bench saved before 4.4.0 has no Layout tag: it was placed the original way and gets turned on its next tick.
+        layout = tag.contains(LAYOUT_TAG, Tag.TAG_ANY_NUMERIC) ? tag.getInt(LAYOUT_TAG) : LAYOUT_ORIGINAL;
         craftDuration = tag.contains(CRAFT_DURATION_TAG) ? tag.getInt(CRAFT_DURATION_TAG) : CRAFT_DURATION;
         syncProgress = tag.getInt(SYNC_PROGRESS_TAG);
         syncAction = SyncAction.byId(tag.getInt(SYNC_ACTION_TAG));
