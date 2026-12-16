@@ -101,7 +101,7 @@ public final class DeepNullItemRendering {
         models.add(styledBaseModelLocation());
         models.add(styledDampBaseModelLocation());
         for (StyleGlassVariant variant : StyleGlassVariant.values()) {
-            if (variant.deepNullOnly()) {
+            if (variant.deepNullOnly() && variant.available()) {
                 models.add(styledVariantModelLocation(false, variant));
             }
         }

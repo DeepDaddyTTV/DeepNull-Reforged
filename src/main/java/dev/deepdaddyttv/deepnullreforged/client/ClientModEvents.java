@@ -99,8 +99,18 @@ public final class ClientModEvents {
         BlockEntityRendererRegistry.register(ModBlockEntities.NULL_WORKBENCH.get(), dev.deepdaddyttv.deepnullreforged.client.render.NullWorkbenchRenderer::new);
 
         ColorProviderRegistry.ITEM.register((stack, tintIndex) -> {
-                    if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || tintIndex < 0 || tintIndex > 2) {
+                    if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || tintIndex < 0 || tintIndex > 5) {
                         return 0xFFFFFF;
+                    }
+                    // AENull terminal screen layers, in AE2's default (Fluix) cable colours.
+                    if (tintIndex == 3) {
+                        return 0xFF1B2344;
+                    }
+                    if (tintIndex == 4) {
+                        return 0xFF895CA8;
+                    }
+                    if (tintIndex == 5) {
+                        return 0xFFD7BBEC;
                     }
                     DeepNullInventory.StyleRenderData style = DeepNullInventory.readStyleRenderData(
                             stack,
