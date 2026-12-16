@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.UiTheme;
+
 import dev.deepdaddyttv.deepnullreforged.client.theme.NullTheme;
 import dev.deepdaddyttv.deepnullreforged.controller.ControllerMemberView;
 import dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu;
@@ -85,7 +87,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
                 Component.translatable("screen.deepnullreforged.controller.rename")));
         renameBox.setMaxLength(dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerActionPayload.MAX_TEXT);
         renameBox.setBordered(false);
-        renameBox.setTextColor(theme.bodyColor());
+        renameBox.setTextColor(usesVanillaTextField() ? 0xFFE0E0E0 : theme.bodyColor());
         renameBox.setVisible(false);
     }
 
@@ -153,7 +155,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
             int textColor = row.linked() ? theme.bodyColor() : theme.mutedColor();
             boolean editing = row.dock().equals(renaming);
             if (editing && renameBox != null) {
-                well(graphics, x + 20, y + 1, PENCIL_X - 22, 12);
+                textField(graphics, x + 20, y + 1, PENCIL_X - 22, 12);
                 renameBox.setX(x + 22);
                 renameBox.setY(y + 3);
             } else {
@@ -197,13 +199,14 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
 
     private static final Identifier LEGACY_TEXTURE = dev.deepdaddyttv.deepnullreforged.DeepNullReforged.id("textures/gui/deepnull_filter.png");
 
-    /** 5x5 symbols for the small Legacy buttons, centred on the face (inside the rim, left of / above the shadow). */
+    /** 5x5 (edit: 7x7) symbols for the small Legacy buttons, centred on the face (inside the rim, left of / above the shadow). */
     private static final java.util.Map<String, String[]> LEGACY_GLYPHS = java.util.Map.of(
             "-", new String[]{".....", ".....", "#####", ".....", "....."},
             "+", new String[]{"..#..", "..#..", "#####", "..#..", "..#.."},
             "\u2191", new String[]{"..#..", ".###.", "#.#.#", "..#..", "..#.."},
             "\u00d7", new String[]{"#...#", ".#.#.", "..#..", ".#.#.", "#...#"},
-            PENCIL, new String[]{"...##", "..###", ".###.", "###..", "##..."},
+            // Edit: a box open at its top-right corner with a pen stroke running into the gap (Ryan's sketch).
+            PENCIL, new String[]{"####..#", "#....#.", "#...#..", "#..#...", "#.....#", "#.....#", "#######"},
             BOX, new String[]{"#.#.#", ".....", "#...#", ".....", "#.#.#"},
             "<", new String[]{"...#.", "..#..", ".#...", "..#..", "...#."},
             ">", new String[]{".#...", "..#..", "...#.", "..#..", ".#..."});
@@ -213,15 +216,37 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
         if (rows == null) {
             return;
         }
-        int gx = x + 1 + (CONTROL_SIZE - 3 - 5) / 2;
-        int gy = y + 1 + (CONTROL_SIZE - 3 - 5) / 2;
-        for (int j = 0; j < 5; j++) {
-            for (int i = 0; i < 5; i++) {
+        int size = rows.length;
+        int gx = x + 1 + (CONTROL_SIZE - 3 - size) / 2;
+        int gy = y + 1 + (CONTROL_SIZE - 3 - size) / 2;
+        for (int j = 0; j < size; j++) {
+            for (int i = 0; i < size; i++) {
                 if (rows[j].charAt(i) == '#') {
                     graphics.fill(gx + i, gy + j, gx + i + 1, gy + j + 1, color);
                 }
             }
         }
+    }
+
+    /**
+     * The rename box. The vanilla themes' list is itself drawn as a slot well, so a well there vanishes into it: they
+     * get vanilla's own text field (black with a grey border) instead.
+     */
+    private void textField(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+        if (!usesVanillaTextField()) {
+            well(graphics, x, y, width, height);
+            return;
+        }
+        graphics.fill(x, y, x + width, y + height, 0xFFA0A0A0);
+        graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, 0xFF000000);
+    }
+
+    private boolean usesVanillaTextField() {
+        if (menu.isLegacyLook()) {
+            return false;
+        }
+        UiTheme ui = theme.theme();
+        return ui == UiTheme.VANILLA || ui == UiTheme.VANILLA_DARK || ui == UiTheme.VANILLA_EXTRA_DARK;
     }
 
     /** A sunken box: the theme's well, or for Legacy a dark box with a white outline and corner ticks like its slots. */
