@@ -35,7 +35,15 @@ public final class ChestLoot {
     }
 
     /** One slot of a pre-filled Null: a random amount of the item between min and max. */
-    private record Content(Item item, int min, int max) {
+    private record Content(String id, int min, int max) {
+        Content(Item item, int min, int max) {
+            this(BuiltInRegistries.ITEM.getKey(item).toString(), min, max);
+        }
+
+        /** Looked up when the loot rolls, so a modded item needs no compile-time reference. */
+        Item item() {
+            return BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(id));
+        }
     }
 
     private static final Set<ResourceKey<LootTable>> EARLY = Set.of(
@@ -62,7 +70,11 @@ public final class ChestLoot {
             new Rule(Set.of(BuiltInLootTables.END_CITY_TREASURE), List.of("deep_null_3"), 0.005F, 1, 1, "ender",
                     List.of(new Content(Items.ENDER_PEARL, 16, 64), new Content(Items.END_STONE, 256, 1024), new Content(Items.SHULKER_SHELL, 2, 8))),
             new Rule(Set.of(BuiltInLootTables.BASTION_TREASURE), List.of("deep_null_3"), 0.005F, 1, 1, "nether",
-                    List.of(new Content(Items.NETHERRACK, 256, 1024), new Content(Items.BLAZE_ROD, 16, 48), new Content(Items.NETHER_WART, 32, 128)))
+                    List.of(new Content(Items.NETHERRACK, 256, 1024), new Content(Items.BLAZE_ROD, 16, 48), new Content(Items.NETHER_WART, 32, 128))),
+            // RSNull: only with Refined Storage installed (rare_rs_null on main, gated by mod_loaded).
+            new Rule(Set.of(BuiltInLootTables.ANCIENT_CITY), List.of("deep_null_3"), 0.005F, 1, 1, "rs",
+                    List.of(new Content("refinedstorage:quartz_enriched_iron", 32, 128), new Content("refinedstorage:silicon", 16, 64),
+                            new Content("refinedstorage:basic_processor", 4, 16)))
     );
 
     private ChestLoot() {
@@ -81,6 +93,9 @@ public final class ChestLoot {
         for (Rule rule : RULES) {
             if (!rule.tables().contains(table) || rule.items().isEmpty()) {
                 continue;
+            }
+            if (!rule.style().isEmpty() && !StyleGlassVariant.byId(rule.style()).available()) {
+                continue; // a network Null without its mod
             }
             if (random.nextFloat() >= rule.chance() * DeepNullConfig.lootChanceMultiplier()) {
                 continue;
