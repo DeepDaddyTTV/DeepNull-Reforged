@@ -110,8 +110,11 @@ public final class ChestLootModifier extends LootModifier {
         if (!style.isEmpty()) {
             var variant = dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.byId(style);
             inventory.setStyle(inventory.getFrameColor(), inventory.getGlassColor(), variant);
-            if (variant.rareName() != null && !stack.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) {
-                stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(variant.rareName()));
+            if (variant.rareName() != null) {
+                // Legendary loot (Ryan): Epic rarity gives the purple name, and tooltip-border mods read it for their
+                // frame. The name is the item's own name (not italic like an anvil name), so an anvil can still rename it.
+                stack.set(net.minecraft.core.component.DataComponents.ITEM_NAME, net.minecraft.network.chat.Component.literal(variant.rareName()));
+                stack.set(net.minecraft.core.component.DataComponents.RARITY, net.minecraft.world.item.Rarity.EPIC);
             }
         }
         return inventory.backingStack();
