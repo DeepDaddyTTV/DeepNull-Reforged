@@ -79,7 +79,7 @@ public final class NullWorkbenchRegressionGameTests {
                     net.minecraft.core.Direction.UP, absoluteBase, false);
             stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
 
-            // Ryan 12-14: the clicked block is the left half (extension) and the main half is added on the player's right.
+            // The clicked block is the left half (extension) and the main half is added on the player's right.
             var look = net.minecraft.core.Direction.fromYRot(yaw);
             BlockPos extensionPos = mainPos;
             var extensionState = helper.getBlockState(extensionPos);
