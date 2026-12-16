@@ -168,13 +168,46 @@ public enum StyleGlassVariant {
             if (custom != null && before.rareName().equals(custom.getString())) {
                 stack.remove(customName);
             }
-            stack.remove(itemName);
-            stack.remove(net.minecraft.core.component.DataComponents.RARITY);
+            restoreDefault(stack, itemName);
+            restoreDefault(stack, net.minecraft.core.component.DataComponents.RARITY);
         }
+        repairRemovedDefaults(stack);
         if (after != null && after.rareName() != null) {
             stack.set(itemName, net.minecraft.network.chat.Component.literal(after.rareName()));
             stack.set(net.minecraft.core.component.DataComponents.RARITY, net.minecraft.world.item.Rarity.EPIC);
         }
+    }
+
+    /**
+     * Puts a component back to the item's own default. Removing a default component would store a "!" marker that
+     * hides the default for good (a blank name and no rarity colour), so set the prototype value, which clears the patch.
+     */
+    private static <T> void restoreDefault(net.minecraft.world.item.ItemStack stack, net.minecraft.core.component.DataComponentType<T> type) {
+        stack.set(type, stack.getPrototype().get(type));
+    }
+
+    /** The stack's own entry for a component: null if none, empty for a "!" removal marker. */
+    public static java.util.@Nullable Optional<?> patchEntry(net.minecraft.world.item.ItemStack stack, net.minecraft.core.component.DataComponentType<?> type) {
+        for (var entry : stack.getComponentsPatch().entrySet()) {
+            if (entry.getKey() == type) {
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    /** Clears "!item_name" / "!rarity" markers left on Nulls by older 4.4.0 builds. Returns true if it changed anything. */
+    public static boolean repairRemovedDefaults(net.minecraft.world.item.ItemStack stack) {
+        boolean changed = false;
+        for (var type : java.util.List.<net.minecraft.core.component.DataComponentType<?>>of(
+                net.minecraft.core.component.DataComponents.ITEM_NAME, net.minecraft.core.component.DataComponents.RARITY)) {
+            java.util.Optional<?> entry = patchEntry(stack, type);
+            if (entry != null && entry.isEmpty() && stack.getPrototype().has(type)) {
+                restoreDefault(stack, type);
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     public static StyleGlassVariant byId(String id) {
