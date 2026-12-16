@@ -24,7 +24,37 @@
       "max": 2048
     },
     {
+      "item": "refinedstorage:cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
       "item": "refinedstorage:white_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:white_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:orange_cable",
       "min": 2048,
       "max": 2048
     },
@@ -44,7 +74,22 @@
       "max": 2048
     },
     {
+      "item": "refinedstorage:light_blue_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
       "item": "refinedstorage:yellow_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:yellow_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:lime_cable",
       "min": 2048,
       "max": 2048
     },
@@ -69,7 +114,17 @@
       "max": 2048
     },
     {
+      "item": "refinedstorage:cyan_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
       "item": "refinedstorage:purple_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:blue_cable",
       "min": 2048,
       "max": 2048
     },
@@ -89,7 +144,22 @@
       "max": 2048
     },
     {
+      "item": "refinedstorage:green_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
       "item": "refinedstorage:red_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:red_cable",
+      "min": 2048,
+      "max": 2048
+    },
+    {
+      "item": "refinedstorage:black_cable",
       "min": 2048,
       "max": 2048
     },
