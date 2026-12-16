@@ -854,6 +854,22 @@ public final class NullWorkbenchRegressionGameTests {
             helper.assertValueEqual(StyleGlassVariant.fromModifier(false, new ItemStack(Items.DRAGON_EGG)), StyleGlassVariant.ENDER, "Dragon egg when enabled");
             var itemName = net.minecraft.core.component.DataComponents.ITEM_NAME;
             var epic = net.minecraft.world.item.Rarity.EPIC;
+            // Network Null (RS lane): an RS controller makes RSNull in the Workbench, named and Epic.
+            if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("refinedstorage")) {
+                ItemStack controller = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse("refinedstorage:controller")));
+                helper.assertValueEqual(StyleGlassVariant.fromModifier(false, controller), StyleGlassVariant.RS, "refinedstorage:controller makes RSNull");
+                workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD));
+                workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, controller);
+                helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, player), "Apply refinedstorage:controller");
+                ItemStack made = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
+                helper.assertValueEqual(DeepNullInventory.getStyleVariant(made), StyleGlassVariant.RS, "RSNull design");
+                helper.assertValueEqual(made.getHoverName().getString(), "RSNull", "RSNull name");
+                helper.assertValueEqual(made.getRarity(), epic, "RSNull is Epic");
+                helper.assertTrue(workbench.resetStyleColors(player), "Reset RSNull");
+                dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setRareNullCraftingForTests(false);
+                helper.assertValueEqual(StyleGlassVariant.fromModifier(false, controller), StyleGlassVariant.DEFAULT, "refinedstorage:controller does nothing with crafting off");
+                dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setRareNullCraftingForTests(true);
+            }
             // Restyling a found rare Null takes its rare marks off.
             workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.SKELETON_SKULL));
             helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, player), "Enabled: a rare Null can be restyled");
