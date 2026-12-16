@@ -114,6 +114,23 @@ final class DeepNullGameTestSupport {
 
     private static final Map<GameTestHelper, ServerPlayer> TEST_PLAYERS = Collections.synchronizedMap(new WeakHashMap<>());
 
+    /**
+     * Force-loads the chunks round a test. Entities in a border chunk that isn't entity-ticking exist but are hidden from
+     * entity lookups, so a test near a chunk edge could miss its own drops. Players keep the chunks round them ticking.
+     */
+    static void forceLoadAround(GameTestHelper helper) {
+        var bounds = helper.getBounds().inflate(16.0D);
+        int minX = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.minX);
+        int maxX = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.maxX);
+        int minZ = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.minZ);
+        int maxZ = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.maxZ);
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                helper.getLevel().setChunkForced(x, z, true);
+            }
+        }
+    }
+
     static ServerPlayer fakePlayer(GameTestHelper helper) {
         // One player per test: tests run side by side, so each gets its own inventory, open menu and position.
         // Repeat calls in the same test get the same player.

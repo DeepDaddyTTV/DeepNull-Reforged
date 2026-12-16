@@ -2091,6 +2091,12 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     }
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void mining_filled_dock_preserves_null_contents_and_generator_buffer(GameTestHelper helper) {
+        // Wait for the force-loaded chunks so the drops are visible to the entity lookup even at a chunk edge.
+        DeepNullGameTestSupport.forceLoadAround(helper);
+        helper.startSequence().thenIdle(3).thenExecute(() -> runMiningFilledDockPreservesNullContentsAndGeneratorBuffer(helper)).thenSucceed();
+    }
+
+    private static void runMiningFilledDockPreservesNullContentsAndGeneratorBuffer(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
         helper.setBlock(relativeDockPos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -2138,7 +2144,6 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         helper.assertValueEqual(droppedInventory.getSelectedSlot(), 0, "The dropped Null must preserve its selected slot");
         java.util.UUID preservedChannel = EnderUpgradeItem.getChannel(droppedInventory.getUpgradeHandler().getStackInSlot(DeepNullUpgradeType.ENDER.slot()));
         helper.assertTrue(preservedChannel != null && preservedChannel.equals(linkedDock.createInventory().getEnderChannelId()), "The dropped Null must preserve its Ender channel");
-        helper.succeed();
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
@@ -2199,9 +2204,16 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void storage_throw_is_bounded_and_respects_extraction_modes(GameTestHelper helper) {
+        // Wait for the force-loaded chunks so the drops are visible to the entity lookup even at a chunk edge.
+        DeepNullGameTestSupport.forceLoadAround(helper);
+        helper.startSequence().thenIdle(5).thenExecute(() -> runStorageThrowIsBoundedAndRespectsExtractionModes(helper)).thenSucceed();
+    }
+
+    private static void runStorageThrowIsBoundedAndRespectsExtractionModes(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
         player.getInventory().setItem(0, deepNull);
+        dropAtFeet(player);
         DeepNullMenu menu = DeepNullMenu.forItem(1, player.getInventory(), 0, DeepNullTier.EMERALD);
         DeepNullInventory inventory = menu.getDankInventory();
         inventory.setStackInSlot(0, new ItemStack(Items.CLAY, 500_000));
@@ -2221,11 +2233,16 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         menu.clicked(0, 0, ClickType.THROW, player);
         helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 499_935, "Q must remove exactly one stored item");
         helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D), Items.CLAY), 65, "Q must add exactly one dropped item");
-        helper.succeed();
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void docked_and_ender_linked_storage_throw_is_bounded(GameTestHelper helper) {
+        // Wait for the force-loaded chunks so the drops are visible to the entity lookup even at a chunk edge.
+        DeepNullGameTestSupport.forceLoadAround(helper);
+        helper.startSequence().thenIdle(5).thenExecute(() -> runDockedAndEnderLinkedStorageThrowIsBounded(helper)).thenSucceed();
+    }
+
+    private static void runDockedAndEnderLinkedStorageThrowIsBounded(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
@@ -2244,6 +2261,9 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         dockInventory.setStackInSlot(0, new ItemStack(Items.CLAY, 500_000));
         dockInventory.setExtractionMode(0, ItemExtractionMode.KEEP_1);
 
+        // Stand beside the dock, not inside it.
+        player.setPos(helper.absoluteVec(new Vec3(2.5D, 1.0D, 1.5D)));
+        dropAtFeet(player);
         DeepNullMenu dockMenu = DeepNullMenu.forDock(1, player.getInventory(), dock);
         dockMenu.clicked(0, 1, ClickType.THROW, player);
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 499_936, "Docked Ctrl+Q must be bounded");
@@ -2261,7 +2281,6 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         linkedMenu.clicked(0, 1, ClickType.THROW, player);
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 499_872, "Ender-linked Ctrl+Q must remove only one normal stack from the dock");
         helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Ender-linked Ctrl+Q must create one bounded drop");
-        helper.succeed();
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
@@ -2390,6 +2409,15 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         helper.assertValueEqual(chemicalReload.getChemicalInSlot(1).chemicalId(), "mekanism:steam", "Chemical identity should survive save and reload");
         helper.assertValueEqual(chemicalReload.getChemicalInSlot(1).tint(), 0xFFBBDDEE, "Chemical tint should survive save and reload");
         helper.succeed();
+    }
+
+    /**
+     * Thrown stacks fly out along the look direction and can land in a neighbouring test's area, which is cleared when
+     * that test ends. Looking straight down keeps them at the player's feet, inside this test.
+     */
+    private static void dropAtFeet(ServerPlayer player) {
+        player.setXRot(90.0F);
+        player.setYRot(0.0F);
     }
 
     private static int droppedItemCount(List<ItemEntity> drops, Item item) {
