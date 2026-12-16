@@ -1514,6 +1514,54 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void items_from_a_removed_mod_stay_in_the_null(GameTestHelper helper) {
+        var registries = helper.getLevel().registryAccess();
+        ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.GOLD, nullStack, registries, null);
+        inventory.insertItem(0, new ItemStack(Items.COBBLESTONE, 10), false);
+        nullStack = inventory.backingStack();
+        // Slot 2 holds an item whose mod is gone.
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, nullStack, tag -> {
+            var root = tag.getCompound("DeepNull");
+            var list = root.getList("Inventory", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            var entry = new net.minecraft.nbt.CompoundTag();
+            entry.putInt("Slot", 2);
+            entry.putInt("Count", 500);
+            var stack = new net.minecraft.nbt.CompoundTag();
+            stack.putString("id", "removedmod:widget");
+            stack.putInt("count", 1);
+            entry.put("Stack", stack);
+            list.add(entry);
+            root.put("Inventory", list);
+            tag.put("DeepNull", root);
+        });
+        inventory = new DeepNullInventory(DeepNullTier.GOLD, nullStack, registries, null);
+        helper.assertTrue(inventory.getStackInSlot(2).isEmpty(), "The unreadable item shows as an empty slot");
+        helper.assertTrue(inventory.insertItem(1, new ItemStack(Items.DIRT, 5), false).isEmpty(), "New items still go in");
+        helper.assertTrue(removedModEntry(inventory.backingStack()) != null, "The unreadable item is written back when the Null saves");
+        helper.assertValueEqual(removedModEntry(inventory.backingStack()).getInt("Count"), 500, "Its count is kept");
+        inventory = new DeepNullInventory(DeepNullTier.GOLD, inventory.backingStack(), registries, null);
+        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 10, "Readable items load as before");
+        helper.assertValueEqual(inventory.getStackInSlot(1).getItem(), Items.DIRT, "The new item was saved");
+        // Storing a new item in that slot replaces the unreadable entry.
+        helper.assertTrue(inventory.insertItem(2, new ItemStack(Items.STONE, 3), false).isEmpty(), "The empty-looking slot takes items");
+        helper.assertTrue(removedModEntry(inventory.backingStack()) == null, "The new item replaced the unreadable one");
+        helper.succeed();
+    }
+
+    private static net.minecraft.nbt.CompoundTag removedModEntry(ItemStack nullStack) {
+        var list = nullStack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY)
+                .copyTag().getCompound("DeepNull").getList("Inventory", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            var entry = list.getCompound(i);
+            if (entry.getCompound("Stack").getString("id").equals("removedmod:widget")) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void structure_chests_can_hold_panels_and_empty_nulls(GameTestHelper helper) {
         var level = helper.getLevel();
         var tables = level.getServer().reloadableRegistries();
