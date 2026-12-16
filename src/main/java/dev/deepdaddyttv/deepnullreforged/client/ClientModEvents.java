@@ -131,7 +131,7 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void registerItemColors(RegisterColorHandlersEvent.Item event) {
         event.register((stack, tintIndex) -> {
-                    if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || tintIndex < 0 || tintIndex > 2) {
+                    if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || tintIndex < 0 || tintIndex > 5) {
                         return 0xFFFFFF;
                     }
                     DeepNullInventory.StyleRenderData style = DeepNullInventory.readStyleRenderData(
@@ -139,6 +139,16 @@ public final class ClientModEvents {
                             deepNullItem.tier(),
                             stack.getItem() instanceof DampNullItem
                     );
+                    // AE2 Null terminal screen layers, in AE2's default (Fluix) cable colours.
+                    if (tintIndex == 3) {
+                        return 0xFF1B2344;
+                    }
+                    if (tintIndex == 4) {
+                        return 0xFF895CA8;
+                    }
+                    if (tintIndex == 5) {
+                        return 0xFFD7BBEC;
+                    }
                     if (tintIndex == 2) {
                         return 0xFF000000 | (style.trimColor() & 0xFFFFFF);
                     }

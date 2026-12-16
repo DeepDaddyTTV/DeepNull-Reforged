@@ -84,7 +84,7 @@ public final class DeepNullItemRendering {
         event.register(styledBaseModelLocation());
         event.register(styledDampBaseModelLocation());
         for (StyleGlassVariant variant : StyleGlassVariant.values()) {
-            if (variant.deepNullOnly()) {
+            if (variant.deepNullOnly() && variant.available()) {
                 event.register(styledVariantModelLocation(false, variant));
             }
         }
@@ -179,6 +179,10 @@ public final class DeepNullItemRendering {
             boolean fluidOnly = stack.getItem() instanceof DampNullItem;
             DeepNullInventory.StyleRenderData style = DeepNullInventory.readStyleRenderData(stack, deepNullItem.tier(), fluidOnly);
             StyleGlassVariant styleVariant = style.styleVariant();
+            if (!styleVariant.available()) {
+                // A network Null whose mod is gone: its model was never loaded, so it shows as a plain styled Null.
+                styleVariant = StyleGlassVariant.DEFAULT;
+            }
             if (styleVariant != StyleGlassVariant.DEFAULT) {
                 return Minecraft.getInstance().getModelManager().getModel(
                         style.hasColorOverrides() || !hasTierBaseModel(styleVariant)
