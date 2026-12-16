@@ -143,6 +143,32 @@ public final class NullWorkbenchRegressionGameTests {
             helper.assertValueEqual(StyleGlassVariant.fromModifier(false, new ItemStack(Items.CAKE)), StyleGlassVariant.CAKE, "Cake makes a CakeNull when enabled");
             helper.assertValueEqual(StyleGlassVariant.fromModifier(false, new ItemStack(Items.FLINT_AND_STEEL)), StyleGlassVariant.NETHER, "Flint and steel when enabled");
             helper.assertValueEqual(StyleGlassVariant.fromModifier(false, new ItemStack(Items.DRAGON_EGG)), StyleGlassVariant.ENDER, "Dragon egg when enabled");
+            var itemName = net.minecraft.core.component.DataComponents.ITEM_NAME;
+            var epic = net.minecraft.world.item.Rarity.EPIC;
+            // Restyling a found rare Null takes its rare marks off.
+            workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.SKELETON_SKULL));
+            helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, player), "Enabled: a rare Null can be restyled");
+            ItemStack plain = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
+            helper.assertFalse(plain.has(itemName) || plain.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME), "No rare name after restyle");
+            helper.assertFalse(plain.getRarity() == epic, "No Epic rarity after restyle");
+            // A crafted rare Null gets the same marks as loot: item name (not an anvil name) and Epic.
+            workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.CAKE));
+            helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, player), "Enabled: cake makes a CakeNull");
+            ItemStack crafted = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
+            helper.assertValueEqual(crafted.getHoverName().getString(), "CakeNull", "Crafted CakeNull name");
+            helper.assertFalse(crafted.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME), "Crafted name is the item name");
+            helper.assertValueEqual(crafted.getRarity(), epic, "Crafted CakeNull is Epic");
+            helper.assertTrue(workbench.resetStyleColors(player), "Enabled: reset");
+            ItemStack reset = workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT);
+            helper.assertFalse(reset.has(itemName) || reset.getRarity() == epic, "Reset removes the rare marks");
+            // A player's own name survives.
+            ItemStack named = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
+            named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Ores"));
+            workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, named);
+            workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.DRAGON_EGG));
+            helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, player), "Enabled: dragon egg");
+            helper.assertTrue(workbench.resetStyleColors(player), "Enabled: reset the EnderNull");
+            helper.assertValueEqual(workbench.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT).getHoverName().getString(), "Ores", "The player's name stays");
         } finally {
             dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setRareNullCraftingForTests(false);
         }
