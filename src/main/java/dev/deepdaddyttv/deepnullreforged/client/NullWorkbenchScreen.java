@@ -616,8 +616,8 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     }
 
     private void renderThemedCraftLines(GuiGraphicsExtractor graphics) {
-        int base = theme.isReimagined() ? 0xFF45484F : theme.isDark() ? 0xFF2A2A2A : 0xFF555555;
-        int done = theme.isReimagined() ? theme.accentColor() : theme.isDark() ? 0xFFAAAAAA : 0xFFFFFFFF;
+        int base = theme.isReimagined() ? 0xFF45484F : theme.isDark() ? 0xFF6E6E6E : 0xFF555555;
+        int done = theme.isReimagined() ? theme.accentColor() : theme.theme() == dev.deepdaddyttv.deepnullreforged.UiTheme.MODERN ? 0xFF38B6C6 : theme.isDark() ? 0xFFE6E6E6 : 0xFFFFFFFF;
         int filled = Math.round(CRAFT_PROGRESS_WIDTH * (menu.getCraftProgress() / (float) Math.max(1, menu.getCraftDuration())));
         int doneRight = CRAFT_PROGRESS_X + filled;
         for (int[] line : CRAFT_LINES) {
@@ -904,8 +904,20 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || minecraft == null || minecraft.level == null) {
             return stack;
         }
+        // A locked rare Null shows only what Apply would do: nothing with a design item, otherwise just the trim.
+        boolean rareLocked = dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity.isRareNull(stack);
+        if (rareLocked && !menu.getStyleModifierStack().isEmpty()) {
+            return stack;
+        }
         ItemStack preview = stack.copy();
         DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), preview, minecraft.level.registryAccess(), null);
+        if (rareLocked) {
+            NullTrimPattern lockedTrim = menu.getStyleTemplateStack().isEmpty()
+                    ? inventory.getTrimPattern()
+                    : NullTrimPattern.fromTemplate(menu.getStyleTemplateStack());
+            inventory.setTrim(lockedTrim, parseHex(trimColorBox.getValue(), inventory.getTrimColor()));
+            return preview;
+        }
         StyleGlassVariant variant = menu.getStyleModifierStack().isEmpty()
                 ? DeepNullInventory.getStyleVariant(preview)
                 : StyleGlassVariant.fromModifier(preview, menu.getStyleModifierStack());
