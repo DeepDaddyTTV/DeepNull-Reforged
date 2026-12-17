@@ -317,9 +317,13 @@ final class NullShortcutController {
                 anchor == Anchor.TOP ? y : y + index * (h + CHIP_GAP), chipWidth, h);
     }
 
-    /** True when the screen sits so high that a Top rail has to share the title bar. */
+    /**
+     * True when the screen sits too high for a Top rail with its normal gap above the panel. Squeezed into less
+     * room, the chips would sit on the panel's header (Legacy at GUI scale 3), so they go to the left instead,
+     * or share the title bar when there is no room on the left either.
+     */
     static boolean usesHeaderRail(int top) {
-        return top < chipHeight + 4;
+        return top - chipHeight - EDGE_GAP < 4;
     }
 
     /** Width reserved for the title when the Top rail shares the title bar. */
