@@ -1309,6 +1309,40 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void enchanted_items_store_and_reload_in_a_null(GameTestHelper helper) {
+        var registries = helper.getLevel().registryAccess();
+        var sharpness = registries.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS);
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.enchant(sharpness, 3);
+        ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+        book.set(DataComponents.STORED_ENCHANTMENTS, sword.get(DataComponents.ENCHANTMENTS));
+
+        ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.GOLD, nullStack, registries, null);
+        helper.assertTrue(inventory.insertPickedUpIntoFirstAvailableSlot(sword.copy(), false).isEmpty(), "Pickup stores the enchanted sword");
+        helper.assertTrue(inventory.insertPickedUpIntoFirstAvailableSlot(book.copy(), false).isEmpty(), "Pickup stores the enchanted book");
+
+        DeepNullInventory reloaded = new DeepNullInventory(DeepNullTier.GOLD, inventory.backingStack(), registries, null);
+        ItemStack swordBack = ItemStack.EMPTY;
+        ItemStack bookBack = ItemStack.EMPTY;
+        for (int slot = 0; slot < reloaded.getSlots(); slot++) {
+            if (reloaded.getStackInSlot(slot).is(Items.DIAMOND_SWORD)) swordBack = reloaded.getStackInSlot(slot);
+            if (reloaded.getStackInSlot(slot).is(Items.ENCHANTED_BOOK)) bookBack = reloaded.getStackInSlot(slot);
+        }
+        helper.assertTrue(ItemStack.isSameItemSameComponents(swordBack, sword), "The sword keeps Sharpness III after a reload: " + swordBack);
+        helper.assertTrue(ItemStack.isSameItemSameComponents(bookBack, book), "The book keeps its stored enchantment after a reload: " + bookBack);
+
+        // Docked: the same through the dock's item handler.
+        helper.setBlock(new BlockPos(1, 1, 1), ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(1, 1, 1)));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD));
+        dock.createInventory().insertItem(0, sword.copy(), false);
+        helper.assertTrue(ItemStack.isSameItemSameComponents(dock.createInventory().getStackInSlot(0), sword), "A docked Null keeps the enchantment");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void items_from_a_removed_mod_stay_in_the_null(GameTestHelper helper) {
         var registries = helper.getLevel().registryAccess();
         ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
