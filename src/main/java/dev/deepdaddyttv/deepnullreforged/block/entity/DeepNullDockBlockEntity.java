@@ -356,15 +356,15 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     /**
-     * True when a Docking Station touching this one (sides, edges or corners) holds a DampNull with at least one
-     * bucket of water. That water lets a docked DeepNull's Stoneworks make clay, like carrying a DampNull does.
+     * True when a Docking Station touching this one (sides, edges or corners), or one on the same Null Controller,
+     * holds a DampNull with at least one bucket of water. That water lets a docked DeepNull's Stoneworks make clay, like carrying a DampNull does.
      * The water is not used up.
      */
     public static boolean hasNearbyWaterDampNull(Level level, BlockPos pos) {
         return nearbyWaterDampNull(level, pos, DeepNullInventory.STONEWORKS_CLAY_WATER) != null;
     }
 
-    /** Water for Stoneworks clay, drawn from a docked water DampNull touching this dock (corners included). */
+    /** Water for Stoneworks clay, drawn from a docked water DampNull touching this dock (corners included) or on its controller. */
     public static DeepNullInventory.StoneworksWater nearbyStoneworksWater(Level level, BlockPos pos) {
         return new DeepNullInventory.StoneworksWater() {
             @Override
@@ -389,6 +389,39 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
             if (level.getBlockEntity(neighbor) instanceof DeepNullDockBlockEntity other
                     && other.getStoredDeepNull().getItem() instanceof DampNullItem) {
+                DeepNullInventory dampInventory = other.createInventory();
+                if (dampInventory != null && dampInventory.containsFluidAmountAtLeast(Fluids.WATER, amount)) {
+                    return dampInventory;
+                }
+            }
+        }
+        return controllerWaterDampNull(level, pos, amount);
+    }
+
+    /**
+     * A water DampNull on the same Null Controller as this dock counts as touching it, wherever its dock stands.
+     * Both docks must be active members (linked, in range, allowed and holding a Null).
+     */
+    private static @Nullable DeepNullInventory controllerWaterDampNull(Level level, BlockPos pos, int amount) {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel serverLevel)
+                || !(level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity self)) {
+            return null;
+        }
+        net.minecraft.core.GlobalPos link = self.getControllerLink();
+        if (link == null) {
+            return null;
+        }
+        Level controllerLevel = serverLevel.getServer().getLevel(link.dimension());
+        if (controllerLevel == null || !controllerLevel.isLoaded(link.pos())
+                || !(controllerLevel.getBlockEntity(link.pos()) instanceof dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity controller)) {
+            return null;
+        }
+        java.util.List<DeepNullDockBlockEntity> docks = controller.activeDocks();
+        if (!docks.contains(self)) {
+            return null;
+        }
+        for (DeepNullDockBlockEntity other : docks) {
+            if (other != self && other.getStoredDeepNull().getItem() instanceof DampNullItem) {
                 DeepNullInventory dampInventory = other.createInventory();
                 if (dampInventory != null && dampInventory.containsFluidAmountAtLeast(Fluids.WATER, amount)) {
                     return dampInventory;

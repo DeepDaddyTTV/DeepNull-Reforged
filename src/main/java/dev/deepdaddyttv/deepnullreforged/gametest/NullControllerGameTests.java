@@ -53,6 +53,47 @@ public final class NullControllerGameTests {
         return total;
     }
 
+    /** A DeepNull's Stoneworks can use a DampNull's water when both docks are on one controller, apart or not. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    public static void stoneworks_uses_a_dampnull_on_the_same_controller(GameTestHelper helper) {
+        var controller = controller(helper);
+        BlockPos deepPos = new BlockPos(4, 1, 1);
+        BlockPos dampPos = new BlockPos(1, 1, 5);
+        var deepDock = dock(helper, deepPos, false);
+        var dampDock = dock(helper, dampPos, false);
+        deepDock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        DeepNullInventory deep = deepDock.createInventory();
+        deep.getUpgradeHandler().setStackInSlot(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType.STONEWORKS.slot(),
+                DeepNullGameTestSupport.upgradeStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType.STONEWORKS));
+        deep.setStoneworksTargetStacks(4);
+        deep.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        deep.setStoneworksMonitoring(dev.deepdaddyttv.deepnullreforged.inventory.StoneworksMaterial.CLAY, true);
+        dampDock.setStoredDeepNull(DeepNullGameTestSupport.dampNullStack(DeepNullTier.EMERALD));
+        dampDock.createInventory().fillFluid(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 4000), false);
+
+        BlockPos absoluteDeep = helper.absolutePos(deepPos);
+        helper.assertFalse(DeepNullDockBlockEntity.hasNearbyWaterDampNull(helper.getLevel(), absoluteDeep), "Apart and unlinked: no water");
+        helper.assertValueEqual(controller.link(absoluteDeep), LinkResult.LINKED, "DeepNull dock links");
+        helper.assertFalse(DeepNullDockBlockEntity.hasNearbyWaterDampNull(helper.getLevel(), absoluteDeep), "Only the DeepNull linked: no water");
+        helper.assertValueEqual(controller.link(helper.absolutePos(dampPos)), LinkResult.LINKED, "DampNull dock links");
+        helper.assertTrue(DeepNullDockBlockEntity.hasNearbyWaterDampNull(helper.getLevel(), absoluteDeep), "Both on the controller: the DampNull's water counts");
+
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    DeepNullInventory now = deepDock.createInventory();
+                    int clay = 0;
+                    for (int slot = 0; slot < now.getSlots(); slot++) {
+                        if (now.getStackInSlot(slot).is(Items.CLAY)) clay += now.getStackInSlot(slot).getCount();
+                    }
+                    helper.assertTrue(clay > 0, "Stoneworks made clay with the controller's DampNull water");
+                })
+                .thenExecute(() -> {
+                    controller.unlink(controller.here(helper.absolutePos(dampPos)));
+                    helper.assertFalse(DeepNullDockBlockEntity.hasNearbyWaterDampNull(helper.getLevel(), absoluteDeep), "Unlinked again: no water");
+                })
+                .thenSucceed();
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
     public static void scan_finds_docks_in_range_and_nothing_joins_until_linked(GameTestHelper helper) {
         var controller = controller(helper);
