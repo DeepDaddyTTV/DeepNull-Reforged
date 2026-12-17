@@ -89,6 +89,19 @@ public final class NullControllerGameTests {
                 .thenSucceed();
     }
 
+    public static void mined_controller_drops_itself(GameTestHelper helper) {
+        controller(helper);
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
+        var pos = helper.absolutePos(CONTROLLER);
+        helper.assertTrue(player.gameMode.destroyBlock(pos), "The controller breaks");
+        var drops = helper.getLevel().getEntities(net.minecraft.world.entity.EntityType.ITEM, new net.minecraft.world.phys.AABB(pos).inflate(2.0D),
+                entity -> entity.getItem().is(ModBlocks.NULL_CONTROLLER.get().asItem()));
+        helper.assertValueEqual(drops.size(), 1, "Mining it with a diamond pickaxe drops the controller");
+        helper.succeed();
+    }
+
     public static void scan_finds_docks_in_range_and_nothing_joins_until_linked(GameTestHelper helper) {
         var controller = controller(helper);
         dock(helper, new BlockPos(3, 1, 1), true);
