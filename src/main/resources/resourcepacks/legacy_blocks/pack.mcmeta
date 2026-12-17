@@ -1,7 +1,10 @@
 {
   "pack": {
     "description": "DeepNull Reforged: original Dock and Null Workbench",
-    "min_format": 84,
-    "max_format": 84
+    "pack_format": 34,
+    "supported_formats": {
+      "min_inclusive": 34,
+      "max_inclusive": 48
+    }
   }
 }
