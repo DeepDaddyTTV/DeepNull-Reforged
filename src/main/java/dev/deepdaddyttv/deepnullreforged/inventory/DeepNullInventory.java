@@ -168,6 +168,9 @@ public class DeepNullInventory extends ItemStackHandler {
     private boolean showingLinkedStorage;
 
     public DeepNullInventory(DeepNullTier tier, ItemStack backingStack, @Nullable HolderLookup.Provider registries, @Nullable Runnable changeListener) {
+        if (registries != null) {
+            lastRegistries = registries;
+        }
         this(tier, backingStack, () -> registries, changeListener);
     }
 
@@ -3983,19 +3986,40 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     private static ItemStack readItemValue(CompoundTag tag, String key) {
-        return tag.read(key, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        return tag.read(key, ItemStack.OPTIONAL_CODEC, nbtOps()).orElse(ItemStack.EMPTY);
     }
 
     private static void storeItemValue(CompoundTag tag, String key, ItemStack stack) {
-        tag.store(key, ItemStack.OPTIONAL_CODEC, stack);
+        tag.store(key, ItemStack.OPTIONAL_CODEC, nbtOps(), stack);
     }
 
     private static FluidStack readFluidValue(CompoundTag tag, String key) {
-        return tag.read(key, FluidStack.OPTIONAL_CODEC).orElse(FluidStack.EMPTY);
+        return tag.read(key, FluidStack.OPTIONAL_CODEC, nbtOps()).orElse(FluidStack.EMPTY);
     }
 
     private static void storeFluidValue(CompoundTag tag, String key, FluidStack stack) {
-        tag.store(key, FluidStack.OPTIONAL_CODEC, stack);
+        tag.store(key, FluidStack.OPTIONAL_CODEC, nbtOps(), stack);
+    }
+
+    /** The registries last handed to a Null inventory: the client's, when no integrated or dedicated server runs here. */
+    private static volatile @Nullable HolderLookup.Provider lastRegistries;
+
+    /**
+     * NBT ops that can read and write registry entries. Enchantments, trims and other data-driven components are
+     * registry holders: plain NbtOps can't write them ("Can't access registry minecraft:enchantment" on pickup of an
+     * enchanted item) and reads them back as nothing.
+     */
+    private static com.mojang.serialization.DynamicOps<net.minecraft.nbt.Tag> nbtOps() {
+        HolderLookup.Provider registries = null;
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server != null) {
+            registries = server.registryAccess();
+        } else {
+            registries = lastRegistries;
+        }
+        return registries != null
+                ? registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE)
+                : net.minecraft.nbt.NbtOps.INSTANCE;
     }
 
     // Tints that turn the greyscale frame textures into the unstyled frame.png colours (measured per pixel: DeepNull
