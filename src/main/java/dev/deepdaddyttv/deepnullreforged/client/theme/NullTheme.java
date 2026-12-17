@@ -21,12 +21,12 @@ public final class NullTheme {
     public static final NullTheme VANILLA = new NullTheme(UiTheme.VANILLA, "vanilla",
             0xFF404040, 0xFF404040, 0xFF404040, 0xFF555555, 0xFF707070);
     public static final NullTheme VANILLA_DARK = new NullTheme(UiTheme.VANILLA_DARK, "vanilla_dark",
-            0xFFAAAAAA, 0xFFAAAAAA, 0xFFCCCCCC, 0xFFAAAAAA, 0xFF888888);
+            0xFFCCCCCC, 0xFFAAAAAA, 0xFFCCCCCC, 0xFFAAAAAA, 0xFF888888);
     public static final NullTheme MODERN = new NullTheme(UiTheme.MODERN, "modern",
             0xFFE6F7F9, 0xFFB8C7D0, 0xFFC9D0DB, 0xFF7F8C99, 0xFF5F6B77);
     /** Vanilla Dark in charcoal tones (its sprites are Vanilla Dark's with the greys taken down). */
     public static final NullTheme VANILLA_EXTRA_DARK = new NullTheme(UiTheme.VANILLA_EXTRA_DARK, "vanilla_extra_dark",
-            0xFF969696, 0xFF969696, 0xFFB4B4B4, 0xFF969696, 0xFF6E6E6E);
+            0xFFB4B4B4, 0xFF969696, 0xFFB4B4B4, 0xFF969696, 0xFF6E6E6E);
     private static final java.util.Map<DeepNullTier, NullTheme> REIMAGINED_BY_TIER = new java.util.EnumMap<>(DeepNullTier.class);
     static {
         for (DeepNullTier tier : DeepNullTier.values()) {

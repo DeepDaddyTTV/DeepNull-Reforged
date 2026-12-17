@@ -317,7 +317,7 @@
   "container.deepnullreforged.null_workbench.frame_color": "Frame Color",
   "container.deepnullreforged.null_workbench.glass_color": "Glass Color",
   "container.deepnullreforged.null_workbench.trim_color": "Trim Color",
-  "container.deepnullreforged.null_workbench.template_hint": "Smithing template: Sentry, Rib, Coast, Bolt or Silence",
+  "container.deepnullreforged.null_workbench.template_hint": "Any armor trim smithing template",
   "container.deepnullreforged.null_workbench.trim_preset.gold": "Gold",
   "container.deepnullreforged.null_workbench.trim_preset.iron": "Iron",
   "container.deepnullreforged.null_workbench.trim_preset.copper": "Copper",
