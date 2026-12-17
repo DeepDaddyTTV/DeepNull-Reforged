@@ -2898,6 +2898,79 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         return null;
     }
 
+    /** Enchantments are registry entries: storing an enchanted item must save and load them (it crashed on pickup). */
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void enchanted_items_store_and_reload_in_a_null(GameTestHelper helper) {
+        var registries = helper.getLevel().registryAccess();
+        var sharpness = registries.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS);
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.enchant(sharpness, 3);
+        ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+        book.set(DataComponents.STORED_ENCHANTMENTS, sword.get(DataComponents.ENCHANTMENTS));
+
+        ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.GOLD, nullStack, registries, null);
+        helper.assertTrue(inventory.insertPickedUpIntoFirstAvailableSlot(sword.copy(), false).isEmpty(), "Pickup stores the enchanted sword");
+        helper.assertTrue(inventory.insertPickedUpIntoFirstAvailableSlot(book.copy(), false).isEmpty(), "Pickup stores the enchanted book");
+
+        DeepNullInventory reloaded = new DeepNullInventory(DeepNullTier.GOLD, inventory.backingStack(), registries, null);
+        ItemStack swordBack = ItemStack.EMPTY;
+        ItemStack bookBack = ItemStack.EMPTY;
+        for (int slot = 0; slot < reloaded.getSlots(); slot++) {
+            if (reloaded.getStackInSlot(slot).is(Items.DIAMOND_SWORD)) swordBack = reloaded.getStackInSlot(slot);
+            if (reloaded.getStackInSlot(slot).is(Items.ENCHANTED_BOOK)) bookBack = reloaded.getStackInSlot(slot);
+        }
+        helper.assertTrue(ItemStack.isSameItemSameComponents(swordBack, sword), "The sword keeps Sharpness III after a reload: " + swordBack);
+        helper.assertTrue(ItemStack.isSameItemSameComponents(bookBack, book), "The book keeps its stored enchantment after a reload: " + bookBack);
+
+        // Docked: the same through the dock's item handler.
+        helper.setBlock(new BlockPos(1, 1, 1), ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(1, 1, 1)));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD));
+        dock.createInventory().insertItem(0, sword.copy(), false);
+        helper.assertTrue(ItemStack.isSameItemSameComponents(dock.createInventory().getStackInSlot(0), sword), "A docked Null keeps the enchantment");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    public void bastion_loot_at_high_multiplier_round_trips(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var tables = level.getServer().reloadableRegistries();
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, helper.absoluteVec(net.minecraft.world.phys.Vec3.ZERO))
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
+        try {
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(true, 20.0D);
+            int nulls = 0;
+            for (int roll = 0; roll < 60; roll++) {
+                for (var key : java.util.List.of(net.minecraft.world.level.storage.loot.BuiltInLootTables.BASTION_TREASURE,
+                        net.minecraft.world.level.storage.loot.BuiltInLootTables.ANCIENT_CITY, net.minecraft.world.level.storage.loot.BuiltInLootTables.END_CITY_TREASURE)) {
+                    for (ItemStack stack : tables.getLootTable(key).getRandomItems(params)) {
+                        if (!(stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem)
+                                && !(stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DampNullItem)) continue;
+                        nulls++;
+                        var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), level.registryAccess());
+                        ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, stack);
+                        ItemStack back = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
+                        helper.assertTrue(ItemStack.matches(stack, back), "Network round trip " + stack);
+                        var tag = ItemStack.OPTIONAL_CODEC.encodeStart(level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), stack).getOrThrow();
+                        ItemStack fromNbt = ItemStack.OPTIONAL_CODEC.parse(level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), tag).getOrThrow();
+                        helper.assertTrue(ItemStack.matches(stack, fromNbt), "Save round trip " + stack);
+                        stack.getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(level), null, net.minecraft.world.item.TooltipFlag.ADVANCED);
+                        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+                        player.getInventory().setItem(0, stack.copy());
+                        stack.inventoryTick(level, player, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+                    }
+                }
+            }
+            helper.assertTrue(nulls > 0, "Some Nulls were rolled");
+        } finally {
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(true, 1.0D);
+        }
+        helper.succeed();
+    }
+
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
     public void structure_chests_can_hold_panels_and_empty_nulls(GameTestHelper helper) {
         var level = helper.getLevel();
