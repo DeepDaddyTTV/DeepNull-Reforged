@@ -823,8 +823,12 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         // replaceBlocksWithLegacy turns on the bundled legacy_blocks pack; a pack.mcmeta this version can't read crashes startup.
         int clientFormat = net.minecraft.SharedConstants.getCurrentVersion().getPackVersion(net.minecraft.server.packs.PackType.CLIENT_RESOURCES);
         for (String path : java.util.List.of("pack.mcmeta", "resourcepacks/legacy_blocks/pack.mcmeta")) {
-            try (var stream = NullWorkbenchRegressionGameTests.class.getClassLoader().getResourceAsStream(path)) {
-                helper.assertTrue(stream != null, path + " is bundled");
+            // Read through DeepNull's own mod container: the class loader can hand back another mod's pack.mcmeta.
+            var file = net.fabricmc.loader.api.FabricLoader.getInstance()
+                    .getModContainer(dev.deepdaddyttv.deepnullreforged.DeepNullReforged.MODID)
+                    .flatMap(container -> container.findPath(path));
+            helper.assertTrue(file.isPresent(), path + " is bundled");
+            try (var stream = java.nio.file.Files.newInputStream(file.get())) {
                 var json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
                 var section = net.minecraft.server.packs.metadata.pack.PackMetadataSection.TYPE.fromJson(json.getAsJsonObject("pack"));
                 var range = section.supportedFormats().orElse(new net.minecraft.util.InclusiveRange<>(section.packFormat(), section.packFormat()));
