@@ -37,7 +37,7 @@ The outline around a docked Null covers its spin but leaves the corners open, so
 - The dock's screen leaves each slot's extraction limit behind, the same as a Null in your hand
 - Mining the Docking Station drops its stored Null and generator buffer as well as the dock itself
 - Docked generator DampNulls use the dock buffer for generated item output
-- A docked DampNull holding water lets touching docked DeepNulls make clay with Stoneworks, using 250 mB of its water per block of clay
+- A docked DampNull holding water lets touching docked DeepNulls, and docked DeepNulls on the same Null Controller, make clay with Stoneworks, using 250 mB of its water per block of clay
 - Shift-right-click a docked Null with an Ender Upgrade to start an Ender channel; see [Ender Upgrade](ender-upgrade.md)
 
 ## Dock Screen
