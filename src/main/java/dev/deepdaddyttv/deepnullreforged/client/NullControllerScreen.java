@@ -360,7 +360,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
 
     private int statusColor(ControllerMemberView row) {
         if (!row.linked()) {
-            return theme.faintColor();
+            return theme.mutedColor();
         }
         return row.active() ? theme.text(0xFF55FF55) : theme.text(0xFFFFAA00);
     }
