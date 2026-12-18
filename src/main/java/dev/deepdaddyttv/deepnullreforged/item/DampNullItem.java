@@ -32,6 +32,11 @@ public class DampNullItem extends DeepNullItem {
                     .append(": ")
                     .append(inventory.getSelectedFluid().getHoverName())
                     .withStyle(ChatFormatting.GRAY));
+            ItemStack bucket = dev.deepdaddyttv.deepnullreforged.DeepNullConfig.allowDampNullInRecipes()
+                    ? dev.deepdaddyttv.deepnullreforged.recipe.DampNullBucketStandIn.bucketFor(stack) : ItemStack.EMPTY;
+            if (!bucket.isEmpty()) {
+                builder.accept(Component.translatable("dn.crafts_as.desc", bucket.getHoverName()).withStyle(ChatFormatting.DARK_AQUA));
+            }
         } else if (inventory.hasAnyChemical()) {
             StoredChemical selectedChemical = inventory.getSelectedChemical();
             if (!selectedChemical.isEmpty()) {
