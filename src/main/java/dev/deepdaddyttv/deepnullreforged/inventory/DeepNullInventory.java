@@ -978,6 +978,17 @@ public class DeepNullInventory extends ItemStackHandler {
             return existing.copyWithAmount(amount);
         }
 
+        if (isUnlimitedSource(existing)) {
+            // Unlimited Water / Lava: the tank hands out what is asked (up to a full tank) and stays full.
+            int capacity = getFluidCapacity();
+            FluidStack result = existing.copyWithAmount(Math.min(amount, capacity));
+            if (!simulate && existing.getAmount() < capacity) {
+                existing.setAmount(capacity);
+                save();
+            }
+            return result;
+        }
+
         int drained = Math.min(amount, existing.getAmount());
         if (drained <= 0) {
             return FluidStack.EMPTY;
@@ -992,6 +1003,39 @@ public class DeepNullInventory extends ItemStackHandler {
             save();
         }
         return result;
+    }
+
+    /**
+     * Whether a tank is an endless source: water with the Unlimited Water upgrade once it holds two buckets, lava
+     * with the Unlimited Lava upgrade (Emerald DampNull) once the tank is full.
+     */
+    public boolean isUnlimitedSource(FluidStack stack) {
+        if (!fluidOnly || stack.isEmpty() || !stack.getComponentsPatch().isEmpty()) {
+            return false;
+        }
+        if (stack.getFluid() == Fluids.WATER) {
+            return hasUpgrade(DeepNullUpgradeType.UNLIMITED_WATER) && stack.getAmount() >= UNLIMITED_WATER_MINIMUM;
+        }
+        if (stack.getFluid() == Fluids.LAVA) {
+            return hasUpgrade(DeepNullUpgradeType.UNLIMITED_LAVA) && getFluidCapacity() > 0 && stack.getAmount() >= getFluidCapacity();
+        }
+        return false;
+    }
+
+    /** Unlimited Water needs two buckets in the tank, like a vanilla infinite water source. */
+    public static final int UNLIMITED_WATER_MINIMUM = 2 * FluidType.BUCKET_VOLUME;
+
+    /** Keeps every endless tank full; runs whenever the Null saves. */
+    private void topUpUnlimitedSources() {
+        if (!fluidOnly || tier.creative()) {
+            return;
+        }
+        int capacity = getFluidCapacity();
+        for (FluidStack stack : fluidStacks) {
+            if (stack.getAmount() < capacity && isUnlimitedSource(stack)) {
+                stack.setAmount(capacity);
+            }
+        }
     }
 
     public boolean clearFluidSlot(int slot) {
@@ -3098,6 +3142,7 @@ public class DeepNullInventory extends ItemStackHandler {
         }
 
         sanitizeState();
+        topUpUnlimitedSources();
 
         CompoundTag tag = backingStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         CompoundTag root = tag.contains(ROOT_TAG, Tag.TAG_COMPOUND) ? tag.getCompound(ROOT_TAG).copy() : new CompoundTag();

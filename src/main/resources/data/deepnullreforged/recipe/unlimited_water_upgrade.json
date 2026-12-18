@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "III",
+    "DBD",
+    "III"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:blue_ice"
+    },
+    "D": {
+      "item": "deepnullreforged:damp_null_2"
+    },
+    "B": {
+      "item": "deepnullreforged:fluid_upgrade"
+    }
+  },
+  "result": {
+    "id": "deepnullreforged:unlimited_water_upgrade",
+    "count": 1
+  }
+}

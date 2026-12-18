@@ -48,10 +48,10 @@ final class ClientUiText {
     static Component supportedTierText(DeepNullUpgradeType type) {
         return switch (type) {
             case FILTER -> Component.translatable("upgrade.tiers.iron_plus");
-            case FLUID, AUTO_FEEDING, AUTO_SMELTING, BASIC_COMPRESSION, ADVANCED_COMPRESSION, STONEWORKS, STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS, ENDER, FUZZY ->
+            case FLUID, AUTO_FEEDING, AUTO_SMELTING, BASIC_COMPRESSION, ADVANCED_COMPRESSION, STONEWORKS, STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS, ENDER, FUZZY, UNLIMITED_WATER ->
                     Component.translatable("upgrade.tiers.every_tier");
             case ENERGY -> Component.translatable("upgrade.tiers.diamond_plus");
-            case DEEP_ENERGY -> Component.translatable("upgrade.tiers.emerald_only");
+            case DEEP_ENERGY, UNLIMITED_LAVA -> Component.translatable("upgrade.tiers.emerald_only");
         };
     }
 
