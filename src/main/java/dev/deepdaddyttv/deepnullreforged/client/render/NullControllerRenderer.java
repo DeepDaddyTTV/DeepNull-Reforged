@@ -50,13 +50,15 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
         if (!controller.showsOutline() && !holdingControllerItem()) {
             return;
         }
+        // With the highlight button on, the lines show through blocks; the faint fill stays behind them.
+        RenderType lineType = controller.showsOutline() ? SeeThroughLinesRenderType.LINES : RenderType.lines();
         BlockPos pos = controller.getBlockPos();
         int range = controller.isUnlimited() ? -1 : controller.getRange();
         PoseStack.Pose pose = poseStack.last();
         if (range >= 0) {
             AABB area = new AABB(0, 0, 0, 1, 1, 1).inflate(range);
             fill(pose, buffers.getBuffer(RangeFillRenderType.FILL), area, FILL_COLOR);
-            box(pose, buffers.getBuffer(RenderType.lines()), area, LINE_COLOR);
+            box(pose, buffers.getBuffer(lineType), area, LINE_COLOR);
         }
         List<Vec3> docks = new ArrayList<>();
         for (NullControllerBlockEntity.Member member : controller.getMembers()) {
@@ -66,7 +68,7 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
             }
         }
         if (!docks.isEmpty()) {
-            VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+            VertexConsumer lines = buffers.getBuffer(lineType);
             for (Vec3 dock : docks) {
                 box(pose, lines, new AABB(dock, dock.add(1, 1, 1)).inflate(0.02D), DOCK_COLOR);
             }
