@@ -127,6 +127,29 @@ final class DeepNullGameTestSupport {
         }
     }
 
+    /**
+     * Fails (so a sequence keeps waiting) until every chunk that {@link #forceLoadAround} loaded ticks entities, or
+     * until the test reaches {@code giveUpAtTick}: a slow machine then starts the test anyway rather than failing it
+     * here. Until a chunk ticks entities, its entities are hidden from lookups.
+     */
+    static void assertEntityTickingAround(GameTestHelper helper, long giveUpAtTick) {
+        if (helper.getTick() >= giveUpAtTick) {
+            return;
+        }
+        var bounds = helper.getBounds().inflate(16.0D);
+        int minX = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.minX);
+        int maxX = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.maxX);
+        int minZ = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.minZ);
+        int maxZ = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.maxZ);
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                if (!helper.getLevel().isPositionEntityTicking(new BlockPos(x << 4, (int) bounds.minY, z << 4))) {
+                    helper.fail("Waiting for chunk " + x + ", " + z + " to tick entities");
+                }
+            }
+        }
+    }
+
     static ServerPlayer fakePlayer(GameTestHelper helper) {
         // One fake player per test: tests run side by side, and a shared player would share its inventory,
         // open menu and position between them. Repeat calls in the same test get the same player.
