@@ -1,6 +1,6 @@
 # Unlimited Lava Upgrade
 
-From 4.4.0. Turns a full DampNull lava tank into an endless source.
+From 5.0.0. Turns a full DampNull lava tank into an endless source.
 
 ## How It Works
 

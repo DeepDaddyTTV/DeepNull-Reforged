@@ -30,8 +30,8 @@ The last two follow the Upgrades screen's rules. An upgrade the Null can't take,
 - [Stone Generator](Stone-Generator)
 - [Obsidian Generator](Obsidian-Generator)
 - [Sponge Upgrade](Sponge-Upgrade)
-- [Unlimited Water Upgrade](Unlimited-Water-Upgrade) (4.4.0)
-- [Unlimited Lava Upgrade](Unlimited-Lava-Upgrade) (4.4.0)
+- [Unlimited Water Upgrade](Unlimited-Water-Upgrade) (5.0.0)
+- [Unlimited Lava Upgrade](Unlimited-Lava-Upgrade) (5.0.0)
 - [Ender Upgrade](Ender-Upgrade)
 
 ## Shared Notes
