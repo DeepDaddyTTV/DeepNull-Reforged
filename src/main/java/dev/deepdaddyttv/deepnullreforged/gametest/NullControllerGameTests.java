@@ -177,6 +177,47 @@ public final class NullControllerGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    public static void dampnull_generators_fill_deepnulls_on_the_same_controller_by_priority(GameTestHelper helper) {
+        var controller = controller(helper);
+        BlockPos lowPos = new BlockPos(4, 1, 1);
+        BlockPos highPos = new BlockPos(1, 1, 5);
+        BlockPos dampPos = new BlockPos(5, 1, 5);
+        var low = dock(helper, lowPos, false);
+        var high = dock(helper, highPos, false);
+        var damp = dock(helper, dampPos, false);
+        for (var deepDock : java.util.List.of(low, high)) {
+            deepDock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+            deepDock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 1));
+        }
+        damp.setStoredDeepNull(DeepNullGameTestSupport.dampNullStack(DeepNullTier.EMERALD));
+        DeepNullInventory dampInventory = damp.createInventory();
+        dampInventory.getUpgradeHandler().setStackInSlot(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType.STONE_GENERATOR.slot(),
+                DeepNullGameTestSupport.upgradeStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType.STONE_GENERATOR));
+        damp.createInventory().fillFluid(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 4000), false);
+        damp.createInventory().fillFluid(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.LAVA, 4000), false);
+        damp.setAutoExportEnabled(false);
+
+        for (BlockPos pos : java.util.List.of(lowPos, highPos, dampPos)) {
+            helper.assertValueEqual(controller.link(helper.absolutePos(pos)), LinkResult.LINKED, "Dock at " + pos + " links");
+        }
+        controller.setPriority(helper.absolutePos(highPos), 5);
+
+        int[] before = new int[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(count(high, Items.COBBLESTONE) > 1,
+                        "The generator's cobblestone reached the highest-priority DeepNull on the controller"))
+                .thenExecute(() -> helper.assertValueEqual(count(low, Items.COBBLESTONE), 1,
+                        "The lower-priority DeepNull gets nothing while the higher one has room"))
+                .thenExecute(() -> {
+                    controller.unlink(controller.here(helper.absolutePos(dampPos)));
+                    before[0] = count(high, Items.COBBLESTONE);
+                })
+                .thenIdle(45)
+                .thenExecute(() -> helper.assertValueEqual(count(high, Items.COBBLESTONE), before[0], "Unlinked: no more deposits"))
+                .thenSucceed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
     public static void scan_finds_docks_in_range_and_nothing_joins_until_linked(GameTestHelper helper) {
         var controller = controller(helper);
         dock(helper, new BlockPos(3, 1, 1), true);
