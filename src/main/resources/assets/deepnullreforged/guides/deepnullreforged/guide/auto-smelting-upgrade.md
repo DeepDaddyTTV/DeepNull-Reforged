@@ -23,7 +23,7 @@ Automatically smelts supported world pickups when the raw or cooked result is al
 
 ## Notes
 
-- Has its own whitelist / blacklist filter screen. An empty whitelist smelts everything (from 4.4.0)
+- Has its own whitelist / blacklist filter screen. An empty whitelist smelts everything (from 5.0.0)
 - Ore blocks are intentionally excluded
 
 ## Crafting
