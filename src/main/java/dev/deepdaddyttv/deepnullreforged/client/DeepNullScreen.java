@@ -1049,6 +1049,8 @@ public class DeepNullScreen extends dev.deepdaddyttv.deepnullreforged.client.gui
             case GAS -> new ItemStack(ModItems.GAS_UPGRADE.get());
             case ENDER -> new ItemStack(ModItems.ENDER_UPGRADE.get());
             case FUZZY -> new ItemStack(ModItems.FUZZY_UPGRADE.get());
+            case UNLIMITED_WATER -> new ItemStack(ModItems.UNLIMITED_WATER_UPGRADE.get());
+            case UNLIMITED_LAVA -> new ItemStack(ModItems.UNLIMITED_LAVA_UPGRADE.get());
         };
     }
 

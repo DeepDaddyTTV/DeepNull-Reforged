@@ -16,6 +16,8 @@
   - [Stone Generator](Stone-Generator)
   - [Obsidian Generator](Obsidian-Generator)
   - [Sponge Upgrade](Sponge-Upgrade)
+  - [Unlimited Water Upgrade](Unlimited-Water-Upgrade)
+  - [Unlimited Lava Upgrade](Unlimited-Lava-Upgrade)
   - [Ender Upgrade](Ender-Upgrade)
 - [Items](Items)
   - [Docking Station](Docking-Station)

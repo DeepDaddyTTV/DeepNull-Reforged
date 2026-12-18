@@ -192,7 +192,7 @@ public class DeepNullUpgradeScreen extends dev.deepdaddyttv.deepnullreforged.cli
     }
 
     private void renderUpgradePreview(GuiGraphicsExtractor graphics, DeepNullUpgradeType type, Slot slot, int overlayColor) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, iconTexture(type), leftPos + slot.x, topPos + slot.y, 0.0F, 0.0F, 16, 16, 16, 16);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, themedIcon(iconTexture(type)), leftPos + slot.x, topPos + slot.y, 0.0F, 0.0F, 16, 16, 16, 16);
         graphics.fill(
                 leftPos + slot.x,
                 topPos + slot.y,
@@ -201,6 +201,18 @@ public class DeepNullUpgradeScreen extends dev.deepdaddyttv.deepnullreforged.cli
                 overlayColor
         );
     }
+
+    /** On the dark themes (Legacy aside) the black slot outlines vanish, so they use light copies of the same art. */
+    private ResourceLocation themedIcon(ResourceLocation texture) {
+        String path = texture.getPath();
+        if (!theme.isDark() || theme.isLegacy() || !path.startsWith(PLACEHOLDER_FOLDER)) {
+            return texture;
+        }
+        ResourceLocation light = DeepNullReforged.id(PLACEHOLDER_FOLDER + "light/" + path.substring(PLACEHOLDER_FOLDER.length()));
+        return Minecraft.getInstance().getResourceManager().getResource(light).isPresent() ? light : texture;
+    }
+
+    private static final String PLACEHOLDER_FOLDER = "textures/gui/widgets/";
 
     private ResourceLocation iconTexture(DeepNullUpgradeType type) {
         String placeholderName = switch (type) {
@@ -219,6 +231,7 @@ public class DeepNullUpgradeScreen extends dev.deepdaddyttv.deepnullreforged.cli
             case GAS -> "gas_upgrade_placeholder";
             case ENDER -> "ender_upgrade_placeholder";
             case FUZZY -> "fuzzy_upgrade_placeholder";
+            case UNLIMITED_WATER, UNLIMITED_LAVA -> "unlimited_upgrade_placeholder";
         };
         ResourceLocation widgetTexture = DeepNullReforged.id("textures/gui/widgets/" + placeholderName + ".png");
         if (Minecraft.getInstance().getResourceManager().getResource(widgetTexture).isPresent()) {
@@ -240,6 +253,8 @@ public class DeepNullUpgradeScreen extends dev.deepdaddyttv.deepnullreforged.cli
             case GAS -> "gas_upgrade";
             case ENDER -> "ender_upgrade";
             case FUZZY -> "fuzzy_upgrade";
+            case UNLIMITED_WATER -> "unlimited_water_upgrade";
+            case UNLIMITED_LAVA -> "unlimited_lava_upgrade";
         };
         return DeepNullReforged.id("textures/item/" + itemIconName + ".png");
     }
