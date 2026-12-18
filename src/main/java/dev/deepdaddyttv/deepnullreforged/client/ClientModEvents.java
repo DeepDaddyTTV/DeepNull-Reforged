@@ -115,6 +115,7 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void registerClientExtensions(RegisterClientExtensionsEvent event) {
         DeepNullItemRendering.registerClientExtensions(event);
+        BlockBreakParticles.register(event);
     }
 
     @SubscribeEvent
