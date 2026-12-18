@@ -247,6 +247,30 @@ def model_figure(slug, rel):
             f'<script type="module" src="{rel}viewer.js"></script>')
 
 
+def nav_tree(items, current):
+    """Sidebar list: a top-level page with sub-pages becomes a group that opens and closes."""
+    out, i = [], 0
+    while i < len(items):
+        depth, slug, link = items[i]
+        kids = []
+        j = i + 1
+        while j < len(items) and items[j][0] > depth:
+            kids.append(items[j])
+            j += 1
+        if kids:
+            here = current == slug or any(k[1] == current for k in kids)
+            open_ = True  # groups start open; site.js applies what the reader closed before
+            sub = "".join(f'<li class="d1">{k[2]}</li>' for k in kids)
+            gid = "grp-" + slug
+            out.append(f'<li class="d0 grp" data-grp="{slug}" data-here="{str(here).lower()}"><div class="grow">{link}'
+                       f'<button type="button" class="tog" aria-expanded="{str(open_).lower()}" aria-controls="{gid}" aria-label="Show or hide {html.escape(slug.replace("-", " "))}"></button></div>'
+                       f'<ul class="sub" id="{gid}"{"" if open_ else " hidden"}>{sub}</ul></li>')
+        else:
+            out.append(f'<li class="d{depth}">{link}</li>')
+        i = j
+    return "".join(out)
+
+
 def read_sidebar():
     """Returns [(title, slug, depth)] from _Sidebar.md."""
     nav = []
@@ -263,7 +287,7 @@ LINK = re.compile(r'(href|src)="([^"]+)"')
 def rewrite_links(body, rel):
     def fix(m):
         attr, url = m.groups()
-        if re.match(r"^[a-z]+:|^#|^/", url):
+        if re.match(r"^[a-z]+:|^#|^/|^\{\{", url):
             return m.group(0)
         if url.startswith("images/") and (WIKI / url).is_file() and not (SITE / "media" / f"{Path(url).stem}.jpg").exists():
             # Pictures kept with the wiki pages (UI callouts, diagrams) are published as they are.
@@ -388,6 +412,9 @@ def build(ctx):
         body, toc = render_md(src)
         body = rewrite_links(body, rel)
         body = edition_notes(body)
+        # Pages may point into the site root ({{root}}) or the newest unreleased version ({{unreleased}}).
+        upcoming = next((v for v in ctx["versions"] if v.get("unreleased")), None)
+        body = body.replace("{{root}}", rel).replace("{{unreleased}}", rel + (upcoming["dir"] if upcoming else ""))
         crafts = grids.html_for(slug, rel)
         if crafts:
             body, n = re.subn(r'(<h2 id="crafting">.*?</h2>)', lambda m: m.group(1) + crafts, body, count=1, flags=re.S)
@@ -411,7 +438,8 @@ def build(ctx):
             cur = ' aria-current="page"' if s == slug else ""
             ic = f'<img src="{rel}{icons[s]}" alt="" width="16" height="16">' if s in icons else '<span class="dot"></span>'
             href = rel + ("" if s == "Home" else s + "/")
-            navhtml.append(f'<li class="d{depth}"><a href="{href}"{cur}>{ic}<span>{html.escape(t)}</span></a></li>')
+            navhtml.append((depth, s, f'<a href="{href}"{cur}>{ic}<span>{html.escape(t)}</span></a>'))
+        navhtml = nav_tree(navhtml, slug)
 
         h2s = [t for t in toc for t in ([t] + t.get("children", []))] if toc else []
         tochtml = "".join(f'<li class="l{t["level"]}"><a href="#{t["id"]}">{t["name"]}</a></li>' for t in h2s if t["level"] in (2, 3))
@@ -435,7 +463,7 @@ def build(ctx):
                      .replace("{{editions}}", html.escape(json.dumps(EDITIONS, separators=(",", ":"))))
                      .replace("{{rel}}", rel)
                      .replace("{{bodyclass}}", "home" if is_home else "page")
-                     .replace("{{nav}}", "".join(navhtml))
+                     .replace("{{nav}}", navhtml)
                      .replace("{{toc}}", f'<nav class="toc" aria-label="On this page"><b>On this page</b><ul>{tochtml}</ul></nav>' if tochtml and not is_home else "")
                      .replace("{{hero}}", hero(rel, version, mc) if is_home else "")
                      .replace("{{hicon}}", head_icon)

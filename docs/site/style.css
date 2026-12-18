@@ -154,8 +154,9 @@ td[data-tier]::before { content: ""; display: inline-block; width: 10px; height:
 @media (max-width: 900px) {
   .menu { display: grid; }
   .shell { grid-template-columns: minmax(0, 1fr); }
-  .side { position: fixed; top: var(--top); left: 0; bottom: 0; height: auto; width: min(300px, 86vw); background: var(--bg); z-index: 15; transform: translateX(-100%); transition: transform .2s; box-shadow: 20px 0 40px #000a; }
+  .side { position: fixed; top: var(--top); left: 0; bottom: auto; height: calc(100vh - var(--top)); height: calc(100dvh - var(--top)); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; width: min(300px, 86vw); background: var(--bg); z-index: 15; transform: translateX(-100%); transition: transform .2s; box-shadow: 20px 0 40px #000a; }
   body.nav-open .side { transform: none; }
+  body.nav-open { overflow: hidden; }
   .ver { display: none; }
   .spin { width: 120px; margin: 6px auto 12px; }
   .lineup { gap: 6px; }
@@ -235,3 +236,26 @@ td[data-tier]::before { content: ""; display: inline-block; width: 10px; height:
 
 /* Annotated UI screenshots stay near their in-game size; diagrams use the full width */
 .doc figure.shot img[src*="images/ui/ui-"] { width: auto; max-width: min(100%, 520px); margin: 0 auto; display: block; }
+
+/* Sidebar groups that open and close */
+.side .grow { display: flex; align-items: center; }
+.side .grow > a { flex: 1; min-width: 0; }
+.side .tog { all: unset; cursor: pointer; flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 6px; color: var(--mute); }
+.side .tog::before { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+.side .tog[aria-expanded=true]::before { transform: rotate(45deg); }
+.side .tog:hover { background: var(--bg2); color: var(--ink); }
+.side .tog:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.side ul.sub[hidden] { display: none; }
+
+/* Upcoming page: item showcase cards and a row of 3D models */
+.showcase { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; margin: 16px 0 22px; clear: both; }
+.showcase.small { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+.nullcard { margin: 0; padding: 12px 6px 10px; text-align: center; border: 1px solid var(--line); border-radius: 12px;
+  background: radial-gradient(circle at 50% 40%, var(--bg2) 0%, var(--slot) 78%); }
+.doc .nullcard img { border: 0; border-radius: 0; max-width: none; width: 96px; height: 96px; image-rendering: pixelated; display: block; margin: 0 auto 6px; filter: drop-shadow(0 6px 10px #000a); }
+.doc .showcase.small .nullcard img { width: 64px; height: 64px; }
+.nullcard figcaption { font: 700 13px/1.25 "Pixelify Sans", sans-serif; color: var(--ink); }
+.nullcard figcaption small { display: block; font: 500 11px/1.3 Inter, sans-serif; color: var(--mute); margin-top: 2px; }
+.models3d { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; margin: 16px 0 22px; clear: both; }
+.models3d .model3d { float: none; width: 100%; margin: 0; }
+@media (max-width: 560px) { .showcase { grid-template-columns: repeat(2, 1fr); } .showcase.small { grid-template-columns: repeat(3, 1fr); } .models3d { grid-template-columns: 1fr 1fr; } .models3d .model3d { width: 100%; margin: 0; } }
