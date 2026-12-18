@@ -130,4 +130,20 @@ public final class DampNullRecipeGameTests {
         helper.assertFalse(Ingredient.of(Items.WATER_BUCKET).test(damp), "Outside crafting matches, ingredients never take a DampNull as a bucket");
         helper.succeed();
     }
+
+    public static void shift_scroll_in_a_crafting_grid_switches_the_dampnull_fluid(GameTestHelper helper) {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        var menu = new net.minecraft.world.inventory.CraftingMenu(7, player.getInventory(), net.minecraft.world.inventory.ContainerLevelAccess.NULL);
+        player.containerMenu = menu;
+        ItemStack stack = dampNull(helper, Fluids.WATER, 1000);
+        new DeepNullInventory(DeepNullTier.GOLD, stack, helper.getLevel().registryAccess(), null).fillFluid(1, new FluidStack(Fluids.LAVA, 1000), false);
+        menu.getSlot(1).set(stack);
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.recipe.DampNullBucketStandIn.bucketFor(menu.getSlot(1).getItem()).is(Items.WATER_BUCKET), "It starts as a water bucket");
+        dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads.handleCycleNullInSlot(
+                new dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads.CycleNullInSlotPayload(7, 1, true), player);
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.recipe.DampNullBucketStandIn.bucketFor(menu.getSlot(1).getItem()).is(Items.LAVA_BUCKET),
+                "Shift+scroll in the grid makes it a lava bucket");
+        player.containerMenu = player.inventoryMenu;
+        helper.succeed();
+    }
 }

@@ -237,6 +237,28 @@ public final class ClientGameEvents {
         DeepNullHudRenderer.render(event.getGuiGraphics(), event.getPartialTick());
     }
 
+    /**
+     * Shift+scroll over a Null in any inventory or crafting grid cycles its selected slot or tank, the same as
+     * Shift+scroll with it in hand. The Null's own screens are left alone, since they use the scroll wheel themselves.
+     */
+    @SubscribeEvent
+    public static void onScreenScroll(ScreenEvent.MouseScrolled.Pre event) {
+        if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen)
+                || screen.getMenu() instanceof dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu
+                || !DeepNullConfig.isShiftScrollSelectionEnabled()
+                || !Minecraft.getInstance().hasShiftDown()
+                || event.getScrollDeltaY() == 0.0D) {
+            return;
+        }
+        net.minecraft.world.inventory.Slot slot = screen.getSlotUnderMouse();
+        if (slot == null || !(slot.getItem().getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem) || slot.getItem().getCount() != 1) {
+            return;
+        }
+        ClientPacketDistributor.sendToServer(new DeepNullPayloads.CycleNullInSlotPayload(screen.getMenu().containerId,
+                screen.getMenu().slots.indexOf(slot), event.getScrollDeltaY() < 0.0D));
+        event.setCanceled(true);
+    }
+
     @SubscribeEvent
     public static void onScreenClosing(ScreenEvent.Closing event) {
         if (!(event.getScreen() instanceof AbstractContainerScreen<?> containerScreen)) {
