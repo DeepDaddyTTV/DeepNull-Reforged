@@ -13,12 +13,12 @@ Stoneworks keeps processed stone materials stocked by converting stored cobblest
 - Gravel
 - Sand
 - Dust, if a matching recipe exists in the pack
-- Clay, using 250 mB of water per block from a carried DampNull or, for a docked DeepNull, from a DampNull in a touching Docking Station (corners included), or from 4.4.0 in any dock on the same Null Controller. Without that water, Stoneworks makes no clay.
+- Clay, using 250 mB of water per block from a carried DampNull or, for a docked DeepNull, from a DampNull in a touching Docking Station (corners included), or from 5.0.0 in any dock on the same Null Controller. Without that water, Stoneworks makes no clay.
 - Glass, when Auto-Smelting is also installed
 
 ## Stoneworks Panel
 
-Click the Stoneworks tab on the Null's side rail. Shown in the Legacy Reimagined theme, the default from 4.4.0.
+Click the Stoneworks tab on the Null's side rail. Shown in the Legacy Reimagined theme, the default from 5.0.0.
 
 ![Stoneworks panel with numbered parts](images/ui/ui-stoneworks.png)
 

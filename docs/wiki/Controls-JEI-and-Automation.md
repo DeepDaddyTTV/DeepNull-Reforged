@@ -168,7 +168,7 @@ The crafting transfer button can fill a crafting grid from:
 
 It works with the player `2x2` grid, crafting tables, and modded crafting menus that use a normal crafting grid. The Null Workbench has its own recipe category for its reduced-cost recipes.
 
-From 4.4.0 (NeoForge 26.1) it also works with the Crafting Station mod. The station's own + button runs first and uses your inventory and the containers beside the station. If that can't complete the recipe, the button fills the grid from your carried Nulls instead.
+From 5.0.0 (NeoForge 26.1) it also works with the Crafting Station mod. The station's own + button runs first and uses your inventory and the containers beside the station. If that can't complete the recipe, the button fills the grid from your carried Nulls instead.
 
 If this causes trouble with a modded crafting table, set `enableJeiCraftingTransfer` to `false` in the common config.
 
@@ -198,7 +198,7 @@ The Docking Station exposes the docked Null to pipes, storage buses and other au
 - energy storage
 - chemical storage when the Chemical Upgrade is installed and Mekanism is available
 
-Automation can always put things in and take things out, but only takes what each slot's extraction setting allows. AE2, Refined Storage and other automation see the stored amount minus what is kept. **Auto-Export** is separate: it makes the dock push energy and generator output into touching blocks on its own. It doesn't push stored items yet. It is off by default. Shift-right-click the dock with an empty hand to toggle it. From 4.4.0, Dock Sides replace Auto-Export: each face can Pull, Push, Push/Pull, stay Neutral or be Blocked. See [Docking Station](Docking-Station).
+Automation can always put things in and take things out, but only takes what each slot's extraction setting allows. AE2, Refined Storage and other automation see the stored amount minus what is kept. **Auto-Export** is separate: it makes the dock push energy and generator output into touching blocks on its own. It doesn't push stored items yet. It is off by default. Shift-right-click the dock with an empty hand to toggle it. From 5.0.0, Dock Sides replace Auto-Export: each face can Pull, Push, Push/Pull, stay Neutral or be Blocked. See [Docking Station](Docking-Station).
 
 ## Related Pages
 

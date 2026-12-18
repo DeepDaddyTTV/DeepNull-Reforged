@@ -14,7 +14,7 @@ The last two follow the Upgrades screen's rules. An upgrade the Null can't take,
 
 ## Upgrades Screen
 
-Shown in the Legacy Reimagined theme, the default from 4.4.0.
+Shown in the Legacy Reimagined theme, the default from 5.0.0.
 
 ![Empty Upgrades screen with numbered parts](images/ui/ui-deepnull-upgrades.png)
 
@@ -33,7 +33,7 @@ Shown in the Legacy Reimagined theme, the default from 4.4.0.
 - [Basic Compression Upgrade](Basic-Compression-Upgrade)
 - [Advanced Compression Upgrade](Advanced-Compression-Upgrade)
 - [Stoneworks Upgrade](Stoneworks-Upgrade)
-- [Fuzzy Upgrade](Fuzzy-Upgrade) (4.4.0)
+- [Fuzzy Upgrade](Fuzzy-Upgrade) (5.0.0)
 - [Ender Upgrade](Ender-Upgrade)
 
 ## DampNull Upgrades
@@ -42,8 +42,8 @@ Shown in the Legacy Reimagined theme, the default from 4.4.0.
 - [Obsidian Generator](Obsidian-Generator)
 - [Sponge Upgrade](Sponge-Upgrade)
 - [Chemical Upgrade](Chemical-Upgrade)
-- [Unlimited Water Upgrade](Unlimited-Water-Upgrade) (4.4.0)
-- [Unlimited Lava Upgrade](Unlimited-Lava-Upgrade) (4.4.0)
+- [Unlimited Water Upgrade](Unlimited-Water-Upgrade) (5.0.0)
+- [Unlimited Lava Upgrade](Unlimited-Lava-Upgrade) (5.0.0)
 - [Ender Upgrade](Ender-Upgrade)
 
 ## Shared Notes

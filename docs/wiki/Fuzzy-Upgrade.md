@@ -1,6 +1,6 @@
 # Fuzzy Upgrade
 
-From 4.4.0 (NeoForge 26.1 and 1.21.1).
+From 5.0.0 (NeoForge 26.1 and 1.21.1).
 
 Lets a DeepNull slot claim more than its exact item. Use it to void unwanted variants automatically, such as worn tools from a mob farm or the different stones a quarry digs up.
 
