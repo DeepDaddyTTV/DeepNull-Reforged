@@ -49,6 +49,8 @@ Shown in the Legacy Reimagined theme, the default from 4.4.0.
 - [Obsidian Generator](obsidian-generator.md)
 - [Sponge Upgrade](sponge-upgrade.md)
 - [Chemical Upgrade](chemical-upgrade.md)
+- [Unlimited Water Upgrade](unlimited-water-upgrade.md)
+- [Unlimited Lava Upgrade](unlimited-lava-upgrade.md)
 - [Ender Upgrade](ender-upgrade.md)
 
 ## Shared Notes
