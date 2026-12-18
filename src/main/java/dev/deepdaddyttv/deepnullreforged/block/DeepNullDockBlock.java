@@ -86,7 +86,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
     private static final VoxelShape LEGACY_EMPTY_SHAPE = Shapes.or(
             box(0.0D, 0.0D, 0.0D, 16.0D, 1.0D, 16.0D),
             box(3.0D, 1.0D, 3.0D, 13.0D, 3.0D, 13.0D));
-    // Like the 4.4.0 dock: the docked Null's outline is its 8 px cube, not the old spin cross.
+    // Like the 5.0.0 dock: the docked Null's outline is its 8 px cube, not the old spin cross.
     private static final VoxelShape LEGACY_FILLED_SHAPE = Shapes.or(
             LEGACY_EMPTY_SHAPE,
             box(4.0D, 3.68D, 4.0D, 12.0D, 11.68D, 12.0D));
