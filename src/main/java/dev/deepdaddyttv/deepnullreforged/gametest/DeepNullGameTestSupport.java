@@ -120,6 +120,11 @@ final class DeepNullGameTestSupport {
      * Force-loads the chunks round a test. Entities in a border chunk that isn't entity-ticking exist but are hidden from
      * entity lookups, so a test near a chunk edge could miss its own drops. Players keep the chunks round them ticking.
      */
+    /** Keeps the chunks round a running test entity-ticking (distance 2 = entity-ticking level at the chunk itself). */
+    private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> TEST_AREA_TICKET =
+            net.minecraft.server.level.TicketType.create("deepnullreforged_gametest_area",
+                    java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong));
+
     static void forceLoadAround(GameTestHelper helper) {
         var bounds = helper.getBounds().inflate(16.0D);
         int minX = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.minX);
@@ -128,7 +133,32 @@ final class DeepNullGameTestSupport {
         int maxZ = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.maxZ);
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
-                helper.getLevel().setChunkForced(x, z, true);
+                // A ticket of our own, not setChunkForced: the GameTest runner unforces a finished test's chunks,
+                // which dropped the force for a neighbouring test still running on a shared chunk.
+                net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(x, z);
+                helper.getLevel().getChunkSource().addRegionTicket(TEST_AREA_TICKET, chunk, 2, chunk);
+            }
+        }
+    }
+
+    /**
+     * Fails (so a sequence keeps waiting) until every chunk that {@link #forceLoadAround} loaded ticks entities, or the
+     * test reaches {@code giveUpAtTick} (then a slow machine starts the test anyway; drop tests poll for their drops).
+     */
+    static void assertEntityTickingAround(GameTestHelper helper, long giveUpAtTick) {
+        if (giveUpAtTick >= 0 && helper.getTick() >= giveUpAtTick) {
+            return;
+        }
+        var bounds = helper.getBounds().inflate(16.0D);
+        int minX = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.minX);
+        int maxX = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.maxX);
+        int minZ = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.minZ);
+        int maxZ = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.maxZ);
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                if (!helper.getLevel().isPositionEntityTicking(new BlockPos(x << 4, (int) bounds.minY, z << 4))) {
+                    throw new net.minecraft.gametest.framework.GameTestAssertException("Waiting for chunk " + x + ", " + z + " to tick entities");
+                }
             }
         }
     }

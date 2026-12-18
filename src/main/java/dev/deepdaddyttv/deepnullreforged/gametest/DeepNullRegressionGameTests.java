@@ -2124,14 +2124,20 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTest {
         }
         helper.succeed();
     }
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
     public static void mining_filled_dock_preserves_null_contents_and_generator_buffer(GameTestHelper helper) {
-        // Wait for the force-loaded chunks so the drops are visible to the entity lookup even at a chunk edge.
+        // Force-load the chunks round the test so drops are visible to the entity lookup even at a chunk edge.
         DeepNullGameTestSupport.forceLoadAround(helper);
-        helper.startSequence().thenIdle(3).thenExecute(() -> runMiningFilledDockPreservesNullContentsAndGeneratorBuffer(helper)).thenSucceed();
+        // Wait for the chunks to tick entities, mine, then poll for the drops: they can land in the next chunk.
+        Object[] mined = new Object[2];
+        helper.startSequence()
+                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper, 120L))
+                .thenExecute(() -> mineFilledDock(helper, mined))
+                .thenWaitUntil(() -> assertMinedDockDrops(helper, (ItemStack) mined[0], (DeepNullDockBlockEntity) mined[1]))
+                .thenSucceed();
     }
 
-    private static void runMiningFilledDockPreservesNullContentsAndGeneratorBuffer(GameTestHelper helper) {
+    private static void mineFilledDock(GameTestHelper helper, Object[] mined) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
         helper.setBlock(relativeDockPos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -2160,13 +2166,18 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTest {
         EnderUpgradeItem.setLink(enderUpgrade, helper.getLevel().dimension(), preservedLinkPos, false, DeepNullTier.EMERALD);
         storedInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), enderUpgrade);
         dock.restoreState(new DeepNullDockBlockEntity.DockState(storedNull, new ItemStack(Items.COBBLESTONE, 20)));
+        dock.setAutoExportEnabled(false);
         ItemStack expectedNull = dock.getStoredDeepNull().copy();
 
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
         helper.assertTrue(helper.getLevel().destroyBlock(absoluteDockPos, true, player, 512), "Survival mining should remove the filled dock");
+        mined[0] = expectedNull;
+        mined[1] = linkedDock;
+    }
 
-        List<ItemEntity> drops = helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D);
+    private static void assertMinedDockDrops(GameTestHelper helper, ItemStack expectedNull, DeepNullDockBlockEntity linkedDock) {
+        List<ItemEntity> drops = helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D);
         List<ItemEntity> nullDrops = drops.stream().filter(entity -> entity.getItem().getItem() instanceof DeepNullItem).toList();
         helper.assertValueEqual(nullDrops.size(), 1, "A mined filled dock must drop exactly one stored Null");
         helper.assertTrue(ItemStack.isSameItemSameComponents(nullDrops.getFirst().getItem(), expectedNull), "The dropped Null must preserve all stored data and components");
@@ -2180,6 +2191,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTest {
         java.util.UUID preservedChannel = EnderUpgradeItem.getChannel(droppedInventory.getUpgradeHandler().getStackInSlot(DeepNullUpgradeType.ENDER.slot()));
         helper.assertTrue(preservedChannel != null && preservedChannel.equals(linkedDock.createInventory().getEnderChannelId()), "The dropped Null must preserve its Ender channel");
     }
+
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void direct_cursor_storage_uses_tier_capacity_and_conserves_the_cursor(GameTestHelper helper) {
@@ -2237,47 +2249,74 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
     public static void storage_throw_is_bounded_and_respects_extraction_modes(GameTestHelper helper) {
-        // Wait for the force-loaded chunks so the drops are visible to the entity lookup even at a chunk edge.
+        // Force-load the chunks round the test so drops are visible to the entity lookup even at a chunk edge.
         DeepNullGameTestSupport.forceLoadAround(helper);
-        helper.startSequence().thenIdle(5).thenExecute(() -> runStorageThrowIsBoundedAndRespectsExtractionModes(helper)).thenSucceed();
-    }
-
-    private static void runStorageThrowIsBoundedAndRespectsExtractionModes(GameTestHelper helper) {
+        // Drops can land in the next chunk at a chunk edge, so wait for the chunks to tick entities, then poll.
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
-        ItemStack deepNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
-        player.getInventory().setItem(0, deepNull);
-        dropAtFeet(player);
-        DeepNullMenu menu = DeepNullMenu.forItem(1, player.getInventory(), 0, DeepNullTier.EMERALD);
-        DeepNullInventory inventory = menu.getDankInventory();
-        inventory.setStackInSlot(0, new ItemStack(Items.CLAY, 500_000));
-
-        inventory.setExtractionMode(0, ItemExtractionMode.KEEP_ALL);
-        menu.clicked(0, 1, ClickType.THROW, player);
-        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 500_000, "KEEP_ALL must prevent Ctrl+Q extraction");
-        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D), Items.CLAY), 0, "KEEP_ALL must not create dropped items");
-
-        inventory.setExtractionMode(0, ItemExtractionMode.KEEP_1);
-        menu.clicked(0, 1, ClickType.THROW, player);
-        List<ItemEntity> drops = helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D);
-        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 499_936, "Ctrl+Q must remove at most one normal stack");
-        helper.assertValueEqual(droppedItemCount(drops, Items.CLAY), 64, "Ctrl+Q must drop exactly one normal stack");
-        helper.assertValueEqual(drops.stream().filter(entity -> entity.getItem().is(Items.CLAY)).count(), 1L, "Ctrl+Q must create at most one clay item entity");
-
-        menu.clicked(0, 0, ClickType.THROW, player);
-        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 499_935, "Q must remove exactly one stored item");
-        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, new BlockPos(1, 1, 1), 3.0D), Items.CLAY), 65, "Q must add exactly one dropped item");
+        DeepNullMenu[] menu = new DeepNullMenu[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper, 120L))
+                .thenExecute(() -> {
+                    player.getInventory().setItem(0, DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+                    dropAtFeet(player);
+                    menu[0] = DeepNullMenu.forItem(1, player.getInventory(), 0, DeepNullTier.EMERALD);
+                    DeepNullInventory inventory = menu[0].getDankInventory();
+                    inventory.setStackInSlot(0, new ItemStack(Items.CLAY, 500_000));
+                    inventory.setExtractionMode(0, ItemExtractionMode.KEEP_ALL);
+                    menu[0].clicked(0, 1, ClickType.THROW, player);
+                    helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 500_000, "KEEP_ALL must prevent Ctrl+Q extraction");
+                })
+                // Nothing to poll for: give a drop time to show up, then check there is none.
+                .thenIdle(5)
+                .thenExecute(() -> assertClayDrop(helper, 0, -1, "KEEP_ALL must not create dropped items"))
+                .thenExecute(() -> {
+                    DeepNullInventory inventory = menu[0].getDankInventory();
+                    inventory.setExtractionMode(0, ItemExtractionMode.KEEP_1);
+                    menu[0].clicked(0, 1, ClickType.THROW, player);
+                    helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 499_936, "Ctrl+Q must remove at most one normal stack");
+                })
+                .thenWaitUntil(() -> assertClayDrop(helper, 64, 1, "Ctrl+Q must drop exactly one normal stack, as one item entity"))
+                .thenExecute(() -> {
+                    menu[0].clicked(0, 0, ClickType.THROW, player);
+                    helper.assertValueEqual(menu[0].getDankInventory().getStackInSlot(0).getCount(), 499_935, "Q must remove exactly one stored item");
+                })
+                .thenWaitUntil(() -> assertClayDrop(helper, 65, 2, "Q must add exactly one dropped item"))
+                .thenSucceed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
     public static void docked_and_ender_linked_storage_throw_is_bounded(GameTestHelper helper) {
-        // Wait for the force-loaded chunks so the drops are visible to the entity lookup even at a chunk edge.
+        // Force-load the chunks round the test so drops are visible to the entity lookup even at a chunk edge.
         DeepNullGameTestSupport.forceLoadAround(helper);
-        helper.startSequence().thenIdle(5).thenExecute(() -> runDockedAndEnderLinkedStorageThrowIsBounded(helper)).thenSucceed();
+        // At a chunk edge the drop can land in the next chunk. Entities there are hidden from lookups until that chunk
+        // is entity-ticking, so wait for every chunk round the test first, then poll for the drops.
+        helper.startSequence()
+                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper, 120L))
+                .thenExecute(() -> throwFromDockedNull(helper))
+                .thenWaitUntil(() -> assertClayDrop(helper, 64, 1, "Docked Ctrl+Q must drop one normal stack"))
+                .thenExecute(() -> throwFromLinkedNull(helper))
+                .thenWaitUntil(() -> assertClayDrop(helper, 64, 1, "Ender-linked Ctrl+Q must create one bounded drop"))
+                .thenSucceed();
     }
 
-    private static void runDockedAndEnderLinkedStorageThrowIsBounded(GameTestHelper helper) {
+    private static void assertClayDrop(GameTestHelper helper, int expected, int expectedEntities, String message) {
+        List<ItemEntity> nearby = helper.getLevel().getEntities(EntityType.ITEM, helper.getBounds().inflate(16.0D),
+                entity -> entity.isAlive() && entity.getItem().is(Items.CLAY));
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        // Count only this test's throws: a neighbouring throw test drops clay too.
+        int count = droppedItemCount(nearby.stream().filter(entity -> entity.getOwner() == player).toList(), Items.CLAY);
+        long entities = nearby.stream().filter(entity -> entity.getOwner() == player).count();
+        if (count != expected || (expectedEntities >= 0 && entities != expectedEntities)) {
+            helper.fail(message + ": expected " + expected + " in " + expectedEntities + " entities, found " + count + " in " + entities + ": " + nearby.stream()
+                    .map(entity -> entity.getItem().getCount() + (entity.getOwner() == player ? " (ours)" : "") + " at " + entity.blockPosition()).toList()
+                    + ", player at " + player.blockPosition());
+        }
+    }
+
+    private static void throwFromDockedNull(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
@@ -2302,9 +2341,14 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTest {
         DeepNullMenu dockMenu = DeepNullMenu.forDock(1, player.getInventory(), dock);
         dockMenu.clicked(0, 1, ClickType.THROW, player);
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 499_936, "Docked Ctrl+Q must be bounded");
-        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Docked Ctrl+Q must drop one normal stack");
-        helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D).forEach(ItemEntity::discard);
+    }
 
+    private static void throwFromLinkedNull(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        helper.getLevel().getEntities(EntityType.ITEM, helper.getBounds().inflate(16.0D), entity -> entity.getOwner() == player)
+                .forEach(ItemEntity::discard);
+        BlockPos absoluteDockPos = helper.absolutePos(new BlockPos(1, 1, 1));
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(absoluteDockPos);
         ItemStack heldNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
         player.getInventory().setItem(0, heldNull);
         DeepNullInventory heldInventory = new DeepNullInventory(DeepNullTier.EMERALD, heldNull, helper.getLevel().registryAccess(), null);
@@ -2315,8 +2359,8 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTest {
         DeepNullMenu linkedMenu = DeepNullMenu.forItem(2, player.getInventory(), 0, DeepNullTier.EMERALD);
         linkedMenu.clicked(0, 1, ClickType.THROW, player);
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 499_872, "Ender-linked Ctrl+Q must remove only one normal stack from the dock");
-        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Ender-linked Ctrl+Q must create one bounded drop");
     }
+
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void dampnull_fluid_transfers_preserve_rejected_and_partial_contents(GameTestHelper helper) {
