@@ -1,6 +1,12 @@
 package dev.deepdaddyttv.deepnullreforged.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.variant.LineRenderPipelineVariant;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.deepdaddyttv.deepnullreforged.controller.ControllerUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity;
@@ -12,6 +18,9 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.rendertype.LayeringTransform;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
@@ -28,6 +37,9 @@ import java.util.List;
  * green fill, and a white box round each linked dock in this dimension. It draws only while the player holds a Null
  * Controller or a Controller upgrade, or while the Controller's box button is on, and uses vanilla line and debug-box
  * render types so shader packs draw it too. Unlimited range (Controller Ender upgrade) draws only the dock boxes.
+ *
+ * <p>While the Controller's highlight button is on, the lines skip the depth test and show through blocks, so the
+ * whole range and every linked dock stay visible. The faint fill stays behind blocks.
  */
 public final class NullControllerRenderer implements BlockEntityRenderer<NullControllerBlockEntity, NullControllerRenderer.RenderState> {
     private static final int LINE_COLOR = 0xFF80FF80;
@@ -35,6 +47,18 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
     private static final int DOCK_COLOR = 0xFFFFFFFF;
     private static final float LINE_WIDTH = 2.0F;
     private static final double MAX_DRAW = 160.0D;
+
+    /**
+     * Line variant like the vanilla translucent lines, but with no depth test and no depth write: drawn through blocks.
+     * 26.4 builds line pipelines on demand from a variant, so nothing needs registering.
+     */
+    private static final LineRenderPipelineVariant SEE_THROUGH_VARIANT = new LineRenderPipelineVariant(
+            "deepnullreforged_controller_outline_see_through",
+            new ColorTargetState(BlendFunction.TRANSLUCENT), new DepthStencilState(CompareOp.ALWAYS_PASS, false), false);
+    private static final RenderType SEE_THROUGH_LINES = RenderType.create("deepnullreforged_controller_outline_see_through",
+            RenderSetup.builder(stage -> RenderPipelines.lines(new RenderPipelines.LinesParameters(SEE_THROUGH_VARIANT, stage)))
+                    .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
+                    .createRenderSetup());
 
     public NullControllerRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -49,7 +73,8 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
                                    ModelFeatureRenderer.CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(controller, state, partialTick, cameraPosition, breakProgress);
         state.docks.clear();
-        state.visible = controller.showsOutline() || holdingControllerItem();
+        state.seeThrough = controller.showsOutline();
+        state.visible = state.seeThrough || holdingControllerItem();
         if (!state.visible) {
             return;
         }
@@ -77,14 +102,15 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
         if (!state.visible) {
             return;
         }
+        RenderType lines = state.seeThrough ? SEE_THROUGH_LINES : RenderTypes.linesTranslucent();
         if (state.range >= 0) {
             AABB area = new AABB(0, 0, 0, 1, 1, 1).inflate(state.range);
             collector.submitCustomGeometry(poseStack, RenderTypes.debugFilledBox(), (pose, buffer) -> fill(pose, buffer, area, FILL_COLOR));
-            collector.submitCustomGeometry(poseStack, RenderTypes.linesTranslucent(), (pose, buffer) -> box(pose, buffer, area, LINE_COLOR));
+            collector.submitCustomGeometry(poseStack, lines, (pose, buffer) -> box(pose, buffer, area, LINE_COLOR));
         }
         if (!state.docks.isEmpty()) {
             List<Vec3> docks = List.copyOf(state.docks);
-            collector.submitCustomGeometry(poseStack, RenderTypes.linesTranslucent(), (pose, buffer) -> {
+            collector.submitCustomGeometry(poseStack, lines, (pose, buffer) -> {
                 for (Vec3 dock : docks) {
                     box(pose, buffer, new AABB(dock, dock.add(1, 1, 1)).inflate(0.02D), DOCK_COLOR);
                 }
@@ -146,8 +172,10 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
         return (int) MAX_DRAW;
     }
 
+
     public static final class RenderState extends BlockEntityRenderState {
         private boolean visible;
+        private boolean seeThrough;
         private int range;
         private final List<Vec3> docks = new ArrayList<>();
     }
