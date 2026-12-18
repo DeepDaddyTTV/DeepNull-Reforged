@@ -1216,7 +1216,7 @@ public final class DeepNullPayloads {
 
     /**
      * Applies a Dock Access change from the docked Null's screen. Only the dock's owner may change it; a dock with no
-     * owner (placed before 4.4.0) can be changed by anyone, and setting its access makes them the owner.
+     * owner (placed before 5.0.0) can be changed by anyone, and setting its access makes them the owner.
      */
     public static boolean applyDockAccess(dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock,
                                           net.minecraft.world.entity.player.Player player, int action, int value) {
