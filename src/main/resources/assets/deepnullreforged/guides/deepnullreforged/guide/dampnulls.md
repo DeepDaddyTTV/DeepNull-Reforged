@@ -47,7 +47,7 @@ DampNulls are the fluid-storage half of the mod. They store fluids by tank, can 
 ## Tank Screen
 
 
-Shown in the Legacy Reimagined theme, the default from 4.4.0. An empty Gold DampNull:
+Shown in the Legacy Reimagined theme, the default from 5.0.0. An empty Gold DampNull:
 
 ![Empty DampNull screen with numbered parts](images/ui/ui-dampnull.png)
 
