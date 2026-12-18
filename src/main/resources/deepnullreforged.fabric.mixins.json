@@ -13,7 +13,8 @@
     "client.AbstractContainerScreenMixin",
     "client.MinecraftMixin",
     "client.MouseHandlerMixin",
-    "client.ParticleEngineMixin"
+    "client.ParticleEngineMixin",
+    "client.GuiGraphicsMixin"
   ],
   "injectors": {
     "defaultRequire": 1
