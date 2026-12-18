@@ -56,6 +56,8 @@ public final class ModCreativeTabs {
                 }
                 output.accept(ModItems.ENDER_UPGRADE.get());
                 output.accept(ModItems.FUZZY_UPGRADE.get());
+                output.accept(ModItems.UNLIMITED_WATER_UPGRADE.get());
+                output.accept(ModItems.UNLIMITED_LAVA_UPGRADE.get());
                 output.accept(ModItems.DEEP_NULL_DOCK.get());
                 output.accept(ModItems.NULL_WORKBENCH.get());
                 output.accept(ModItems.NULL_CONTROLLER.get());
