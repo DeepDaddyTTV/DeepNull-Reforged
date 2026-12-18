@@ -2431,10 +2431,42 @@ public final class DeepNullRegressionGameTests {
     public static void docked_and_ender_linked_storage_throw_is_bounded(GameTestHelper helper) {
         // Force-load the chunks round the test so drops are visible to the entity lookup even at a chunk edge.
         DeepNullGameTestSupport.forceLoadAround(helper);
-        helper.startSequence().thenIdle(3).thenExecute(() -> throwFromDockedAndLinkedNull(helper)).thenSucceed();
+        // At a chunk edge the drop can land in the next chunk. Entities there are hidden from lookups until that chunk
+        // is entity-ticking, so wait for every chunk round the test first, then poll for the drops.
+        helper.startSequence()
+                .thenWaitUntil(() -> assertEntityTickingAround(helper))
+                .thenExecute(() -> throwFromDockedNull(helper))
+                .thenWaitUntil(() -> assertClayDrop(helper, 64, "Docked Ctrl+Q must drop one normal stack"))
+                .thenExecute(() -> throwFromLinkedNull(helper))
+                .thenWaitUntil(() -> assertClayDrop(helper, 64, "Ender-linked Ctrl+Q must create one bounded drop"))
+                .thenSucceed();
     }
 
-    private static void throwFromDockedAndLinkedNull(GameTestHelper helper) {
+    private static void assertEntityTickingAround(GameTestHelper helper) {
+        var bounds = helper.getBounds().inflate(8.0D);
+        for (double x = bounds.minX; x <= bounds.maxX + 15; x += 16) {
+            for (double z = bounds.minZ; z <= bounds.maxZ + 15; z += 16) {
+                BlockPos pos = BlockPos.containing(Math.min(x, bounds.maxX), bounds.minY, Math.min(z, bounds.maxZ));
+                helper.assertTrue(helper.getLevel().isPositionEntityTicking(pos), "Waiting for the chunk at " + pos + " to tick entities");
+            }
+        }
+    }
+
+    /** Clay item entities near the test, all of them, so a stray or lost drop shows in the failure message. */
+    private static void assertClayDrop(GameTestHelper helper, int expected, String message) {
+        List<ItemEntity> nearby = helper.getLevel().getEntities(EntityType.ITEM, helper.getBounds().inflate(16.0D),
+                entity -> entity.isAlive() && entity.getItem().is(Items.CLAY));
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        // Count only this test's throws: a neighbouring throw test drops clay too.
+        int count = droppedItemCount(nearby.stream().filter(entity -> entity.getOwner() == player).toList(), Items.CLAY);
+        if (count != expected) {
+            helper.fail(message + ": expected " + expected + ", found " + count + " in " + nearby.stream()
+                    .map(entity -> entity.getItem().getCount() + (entity.getOwner() == player ? " (ours)" : "") + " at " + entity.blockPosition()).toList()
+                    + ", player at " + player.blockPosition());
+        }
+    }
+
+    private static void throwFromDockedNull(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
@@ -2459,9 +2491,14 @@ public final class DeepNullRegressionGameTests {
         DeepNullMenu dockMenu = DeepNullMenu.forDock(1, player.getInventory(), dock);
         dockMenu.clicked(0, 1, ClickType.THROW, player);
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 499_936, "Docked Ctrl+Q must be bounded");
-        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Docked Ctrl+Q must drop one normal stack");
-        helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D).forEach(ItemEntity::discard);
+    }
 
+    private static void throwFromLinkedNull(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        helper.getLevel().getEntities(EntityType.ITEM, helper.getBounds().inflate(16.0D), entity -> entity.getOwner() == player)
+                .forEach(ItemEntity::discard);
+        BlockPos absoluteDockPos = helper.absolutePos(new BlockPos(1, 1, 1));
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(absoluteDockPos);
         ItemStack heldNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
         player.getInventory().setItem(0, heldNull);
         DeepNullInventory heldInventory = new DeepNullInventory(DeepNullTier.EMERALD, heldNull, helper.getLevel().registryAccess(), null);
@@ -2472,7 +2509,6 @@ public final class DeepNullRegressionGameTests {
         DeepNullMenu linkedMenu = DeepNullMenu.forItem(2, player.getInventory(), 0, DeepNullTier.EMERALD);
         linkedMenu.clicked(0, 1, ClickType.THROW, player);
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 499_872, "Ender-linked Ctrl+Q must remove only one normal stack from the dock");
-        helper.assertValueEqual(droppedItemCount(helper.getEntities(EntityType.ITEM, relativeDockPos, 3.0D), Items.CLAY), 64, "Ender-linked Ctrl+Q must create one bounded drop");
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
