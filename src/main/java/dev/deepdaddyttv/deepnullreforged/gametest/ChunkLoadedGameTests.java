@@ -16,13 +16,15 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
- * Registers every DeepNull GameTest so it force-loads the chunks round it and starts a few ticks later. A test placed at
+ * Registers every DeepNull GameTest so it force-loads the chunks round it and starts once those chunks tick entities. A test placed at
  * a chunk edge would otherwise have blocks in a neighbouring chunk that don't tick and drops hidden from entity lookups.
  * Test names and templates are built the same way as for a plain {@code @GameTest} method.
  */
 @GameTestHolder(DeepNullReforged.MODID)
 public final class ChunkLoadedGameTests {
     private static final int SETUP_DELAY_TICKS = 3;
+    /** Added to every test's timeout: the time the chunks round it may take to start ticking entities. */
+    private static final int CHUNK_WAIT_TICKS = 100;
 
     private static final String[] TEST_CLASSES = {
             "DeepNullRegressionGameTests",
@@ -74,7 +76,7 @@ public final class ChunkLoadedGameTests {
         String template = DeepNullReforged.MODID + ":" + (test.template().isEmpty() ? testName : prefix + test.template());
         // Same argument order as GameTestRegistry uses for annotated methods.
         return new TestFunction(test.batch(), testName, template, StructureUtils.getRotationForRotationSteps(test.rotationSteps()),
-                test.timeoutTicks(), test.setupTicks(), test.required(), test.manualOnly(), test.requiredSuccesses(), test.attempts(),
+                test.timeoutTicks() + CHUNK_WAIT_TICKS, test.setupTicks(), test.required(), test.manualOnly(), test.requiredSuccesses(), test.attempts(),
                 test.skyAccess(), helper -> runAfterChunksLoad(method, helper));
     }
 
@@ -82,7 +84,12 @@ public final class ChunkLoadedGameTests {
         DeepNullGameTestSupport.forceLoadAround(helper);
         // A sequence, not runAfterDelay: a body that schedules its own delays would change the delay map while the
         // test is walking it.
-        helper.startSequence().thenIdle(SETUP_DELAY_TICKS).thenExecute(() -> invoke(method, helper));
+        helper.startSequence()
+                .thenIdle(SETUP_DELAY_TICKS)
+                // Then wait until every loaded chunk ticks entities: at a chunk edge, a test's drops or blocks can sit
+                // in the next chunk, which isn't ready after a fixed few ticks on a slower machine.
+                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper))
+                .thenExecute(() -> invoke(method, helper));
     }
 
     private static void invoke(Method method, GameTestHelper helper) {
