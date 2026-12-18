@@ -31,7 +31,7 @@ Preset modes now include a `Connections` option for common cables, pipes, ducts,
 
 ## Filter Screen
 
-Open it with the filter button on the Upgrades screen. Shown in the Legacy Reimagined theme, the default from 4.4.0.
+Open it with the filter button on the Upgrades screen. Shown in the Legacy Reimagined theme, the default from 5.0.0.
 
 ![Empty filter screen with numbered parts](images/ui/ui-deepnull-filter.png)
 
