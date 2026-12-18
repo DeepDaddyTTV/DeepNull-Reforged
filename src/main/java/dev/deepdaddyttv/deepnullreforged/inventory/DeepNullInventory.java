@@ -979,14 +979,8 @@ public class DeepNullInventory extends ItemStackHandler {
         }
 
         if (isUnlimitedSource(existing)) {
-            // Unlimited Water / Lava: the tank hands out what is asked (up to a full tank) and stays full.
-            int capacity = getFluidCapacity();
-            FluidStack result = existing.copyWithAmount(Math.min(amount, capacity));
-            if (!simulate && existing.getAmount() < capacity) {
-                existing.setAmount(capacity);
-                save();
-            }
-            return result;
+            // Unlimited Water / Lava: a full tank hands out what is asked (up to a full tank) and stays full.
+            return existing.copyWithAmount(Math.min(amount, getFluidCapacity()));
         }
 
         int drained = Math.min(amount, existing.getAmount());
@@ -1006,36 +1000,52 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     /**
-     * Whether a tank is an endless source: water with the Unlimited Water upgrade once it holds two buckets, lava
-     * with the Unlimited Lava upgrade (Emerald DampNull) once the tank is full.
+     * Whether a tank is an endless source: a FULL tank of water with the Unlimited Water upgrade, or a full tank of lava
+     * with the Unlimited Lava upgrade (Emerald DampNull). Water gets there by itself: see {@link #tickUnlimitedFill()}.
      */
     public boolean isUnlimitedSource(FluidStack stack) {
         if (!fluidOnly || stack.isEmpty() || !stack.getComponentsPatch().isEmpty()) {
             return false;
         }
+        int capacity = getFluidCapacity();
+        if (capacity <= 0 || stack.getAmount() < capacity) {
+            return false;
+        }
         if (stack.getFluid() == Fluids.WATER) {
-            return hasUpgrade(DeepNullUpgradeType.UNLIMITED_WATER) && stack.getAmount() >= UNLIMITED_WATER_MINIMUM;
+            return hasUpgrade(DeepNullUpgradeType.UNLIMITED_WATER);
         }
         if (stack.getFluid() == Fluids.LAVA) {
-            return hasUpgrade(DeepNullUpgradeType.UNLIMITED_LAVA) && getFluidCapacity() > 0 && stack.getAmount() >= getFluidCapacity();
+            return hasUpgrade(DeepNullUpgradeType.UNLIMITED_LAVA);
         }
         return false;
     }
 
-    /** Unlimited Water needs two buckets in the tank, like a vanilla infinite water source. */
+    /** Unlimited Water starts filling a tank once it holds two buckets, like a vanilla infinite water source. */
     public static final int UNLIMITED_WATER_MINIMUM = 2 * FluidType.BUCKET_VOLUME;
+    /** How much Unlimited Water adds to a filling tank each second. */
+    public static final int UNLIMITED_WATER_FILL_PER_SECOND = FluidType.BUCKET_VOLUME;
 
-    /** Keeps every endless tank full; runs whenever the Null saves. */
-    private void topUpUnlimitedSources() {
-        if (!fluidOnly || tier.creative()) {
-            return;
+    /**
+     * Called once a second: with Unlimited Water, every water tank holding at least two buckets gains a bucket until it
+     * is full (from then on it stays full). Returns whether anything changed.
+     */
+    public boolean tickUnlimitedFill() {
+        if (!fluidOnly || tier.creative() || !hasUpgrade(DeepNullUpgradeType.UNLIMITED_WATER)) {
+            return false;
         }
         int capacity = getFluidCapacity();
+        boolean changed = false;
         for (FluidStack stack : fluidStacks) {
-            if (stack.getAmount() < capacity && isUnlimitedSource(stack)) {
-                stack.setAmount(capacity);
+            if (stack.getFluid() == Fluids.WATER && stack.getComponentsPatch().isEmpty()
+                    && stack.getAmount() >= UNLIMITED_WATER_MINIMUM && stack.getAmount() < capacity) {
+                stack.setAmount(Math.min(capacity, stack.getAmount() + UNLIMITED_WATER_FILL_PER_SECOND));
+                changed = true;
             }
         }
+        if (changed) {
+            save();
+        }
+        return changed;
     }
 
     public boolean clearFluidSlot(int slot) {
@@ -3142,7 +3152,6 @@ public class DeepNullInventory extends ItemStackHandler {
         }
 
         sanitizeState();
-        topUpUnlimitedSources();
 
         CompoundTag tag = backingStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         CompoundTag root = tag.contains(ROOT_TAG, Tag.TAG_COMPOUND) ? tag.getCompound(ROOT_TAG).copy() : new CompoundTag();
