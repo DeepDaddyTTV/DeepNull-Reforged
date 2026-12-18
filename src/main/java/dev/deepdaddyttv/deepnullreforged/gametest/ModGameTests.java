@@ -41,6 +41,7 @@ public final class ModGameTests {
         registerSuite("dampnull_recipes", DampNullRecipeGameTests.class);
         registerSuite("null_controller", NullControllerGameTests.class);
         registerSuite("fuzzy_upgrade", FuzzyUpgradeGameTests.class);
+        registerSuite("unlimited_fluids", UnlimitedFluidGameTests.class);
     }
 
     private ModGameTests() {
