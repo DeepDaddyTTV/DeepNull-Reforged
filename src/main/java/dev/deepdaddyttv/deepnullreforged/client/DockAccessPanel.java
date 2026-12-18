@@ -20,7 +20,7 @@ import java.util.UUID;
 /**
  * The Dock Access popup on a docked Null's screen: who owns the dock, which Controllers may list it (only the owner's,
  * the owner's FTB team's too, or everyone's), and the Controller it is linked to, with Unlink. Only the owner, or
- * anyone on a dock placed before 4.4.0 (no owner), can change it.
+ * anyone on a dock placed before 5.0.0 (no owner), can change it.
  */
 public final class DockAccessPanel {
     private static final int BUTTON_H = 15;

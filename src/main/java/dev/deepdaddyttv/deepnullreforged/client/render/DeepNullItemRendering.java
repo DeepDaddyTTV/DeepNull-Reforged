@@ -635,7 +635,7 @@ public final class DeepNullItemRendering {
     }
 
     /**
-     * The original designs have a model per tier with the tier colours baked in. The 4.4.0 designs only have the
+     * The original designs have a model per tier with the tier colours baked in. The 5.0.0 designs only have the
      * greyscale styled model, which is tinted with the Null's (default) style colours instead.
      */
     public static boolean hasTierModels(StyleGlassVariant variant) {

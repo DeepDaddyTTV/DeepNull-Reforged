@@ -107,7 +107,7 @@ public class NullWorkbenchBlock extends BaseEntityBlock {
     ).optimize();
     private static final Map<Direction, VoxelShape> MAIN_SHAPES = createShapes(MAIN_NORTH_SHAPE);
     private static final Map<Direction, VoxelShape> EXTENSION_SHAPES = createShapes(EXTENSION_NORTH_SHAPE);
-    // replaceBlocksWithLegacy: the original (pre-4.4.0) table, wooden top on steel legs.
+    // replaceBlocksWithLegacy: the original (pre-5.0.0) table, wooden top on steel legs.
     private static final VoxelShape LEGACY_MAIN_NORTH_SHAPE = Shapes.or(
             box(0.0D, 11.0D, 1.0D, 16.0D, 12.0D, 13.0D),
             box(1.0D, 0.0D, 2.0D, 3.0D, 12.0D, 4.0D),
