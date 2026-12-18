@@ -149,6 +149,7 @@
   "dn.number_of_tanks.desc": "Number of tanks",
   "dn.buckets_per_tank.desc": "buckets per tank",
   "dn.fluid.desc": "Fluid",
+  "dn.crafts_as.desc": "Crafts as: %s",
   "dn.chemical.desc": "Chemical",
   "dn.fluids.desc": "Fluids",
   "dn.energy.desc": "Energy",
