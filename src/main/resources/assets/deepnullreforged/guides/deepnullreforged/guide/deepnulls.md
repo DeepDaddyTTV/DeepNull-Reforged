@@ -33,7 +33,7 @@ DeepNulls are the item-storage half of DeepNull Reforged. Each slot locks to one
 
 ## The DeepNull Screen
 
-Shown in the Legacy Reimagined theme, the default from 4.4.0. An empty Gold DeepNull:
+Shown in the Legacy Reimagined theme, the default from 5.0.0. An empty Gold DeepNull:
 
 ![Empty DeepNull screen with numbered parts](images/ui/ui-deepnull.png)
 

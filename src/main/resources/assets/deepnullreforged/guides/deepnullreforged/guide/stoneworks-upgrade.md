@@ -32,7 +32,7 @@ Stoneworks keeps processed stone materials stocked by converting stored cobblest
 
 ## Stoneworks Panel
 
-Click the Stoneworks tab on the Null's side rail. Shown in the Legacy Reimagined theme, the default from 4.4.0.
+Click the Stoneworks tab on the Null's side rail. Shown in the Legacy Reimagined theme, the default from 5.0.0.
 
 ![Stoneworks panel with numbered parts](images/ui/ui-stoneworks.png)
 
