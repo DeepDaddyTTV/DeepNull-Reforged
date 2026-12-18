@@ -131,6 +131,7 @@ public final class DampNullRecipeGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void shift_scroll_in_a_crafting_grid_switches_the_dampnull_fluid(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         var menu = new net.minecraft.world.inventory.CraftingMenu(7, player.getInventory(), net.minecraft.world.inventory.ContainerLevelAccess.NULL);

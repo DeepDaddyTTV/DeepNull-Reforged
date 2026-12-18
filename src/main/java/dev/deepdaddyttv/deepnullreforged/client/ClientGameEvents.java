@@ -246,7 +246,7 @@ public final class ClientGameEvents {
         if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen)
                 || screen.getMenu() instanceof dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu
                 || !DeepNullConfig.isShiftScrollSelectionEnabled()
-                || !Minecraft.getInstance().hasShiftDown()
+                || !net.minecraft.client.gui.screens.Screen.hasShiftDown()
                 || event.getScrollDeltaY() == 0.0D) {
             return;
         }
@@ -254,7 +254,7 @@ public final class ClientGameEvents {
         if (slot == null || !(slot.getItem().getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem) || slot.getItem().getCount() != 1) {
             return;
         }
-        ClientPacketDistributor.sendToServer(new DeepNullPayloads.CycleNullInSlotPayload(screen.getMenu().containerId,
+        PacketDistributor.sendToServer(new DeepNullPayloads.CycleNullInSlotPayload(screen.getMenu().containerId,
                 screen.getMenu().slots.indexOf(slot), event.getScrollDeltaY() < 0.0D));
         event.setCanceled(true);
     }
