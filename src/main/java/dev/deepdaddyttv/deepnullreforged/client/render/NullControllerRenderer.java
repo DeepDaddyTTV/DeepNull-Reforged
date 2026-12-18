@@ -1,23 +1,35 @@
 package dev.deepdaddyttv.deepnullreforged.client.render;
 
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.deepdaddyttv.deepnullreforged.controller.ControllerUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.rendertype.LayeringTransform;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -28,6 +40,9 @@ import java.util.List;
  * green fill, and a white box round each linked dock in this dimension. It draws only while the player holds a Null
  * Controller or a Controller upgrade, or while the Controller's box button is on, and uses vanilla line and debug-box
  * render types so shader packs draw it too. Unlimited range (Controller Ender upgrade) draws only the dock boxes.
+ *
+ * <p>While the Controller's highlight button is on, the lines skip the depth test and show through blocks, so the
+ * whole range and every linked dock stay visible. The faint fill stays behind blocks.
  */
 public final class NullControllerRenderer implements BlockEntityRenderer<NullControllerBlockEntity, NullControllerRenderer.RenderState> {
     private static final int LINE_COLOR = 0xFF80FF80;
@@ -35,6 +50,21 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
     private static final int DOCK_COLOR = 0xFFFFFFFF;
     private static final float LINE_WIDTH = 2.0F;
     private static final double MAX_DRAW = 160.0D;
+
+    /** Line pipeline like the block outline, but with no depth test and no depth write: drawn through blocks. */
+    private static final RenderPipeline SEE_THROUGH_LINES_PIPELINE = RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
+            .withLocation(Identifier.fromNamespaceAndPath(DeepNullReforged.MODID, "pipeline/controller_outline_see_through"))
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+            .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
+            .build();
+    private static final RenderType SEE_THROUGH_LINES = RenderType.create("deepnullreforged_controller_outline_see_through",
+            RenderSetup.builder(SEE_THROUGH_LINES_PIPELINE)
+                    .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
+                    .createRenderSetup());
+
+    public static void registerPipelines(RegisterRenderPipelinesEvent event) {
+        event.registerPipeline(SEE_THROUGH_LINES_PIPELINE);
+    }
 
     public NullControllerRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -49,7 +79,8 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
                                    ModelFeatureRenderer.CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(controller, state, partialTick, cameraPosition, breakProgress);
         state.docks.clear();
-        state.visible = controller.showsOutline() || holdingControllerItem();
+        state.seeThrough = controller.showsOutline();
+        state.visible = state.seeThrough || holdingControllerItem();
         if (!state.visible) {
             return;
         }
@@ -77,14 +108,15 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
         if (!state.visible) {
             return;
         }
+        RenderType lines = state.seeThrough ? SEE_THROUGH_LINES : RenderTypes.secondaryBlockOutline();
         if (state.range >= 0) {
             AABB area = new AABB(0, 0, 0, 1, 1, 1).inflate(state.range);
             collector.submitCustomGeometry(poseStack, RenderTypes.debugFilledBox(), (pose, buffer) -> fill(pose, buffer, area, FILL_COLOR));
-            collector.submitCustomGeometry(poseStack, RenderTypes.secondaryBlockOutline(), (pose, buffer) -> box(pose, buffer, area, LINE_COLOR));
+            collector.submitCustomGeometry(poseStack, lines, (pose, buffer) -> box(pose, buffer, area, LINE_COLOR));
         }
         if (!state.docks.isEmpty()) {
             List<Vec3> docks = List.copyOf(state.docks);
-            collector.submitCustomGeometry(poseStack, RenderTypes.secondaryBlockOutline(), (pose, buffer) -> {
+            collector.submitCustomGeometry(poseStack, lines, (pose, buffer) -> {
                 for (Vec3 dock : docks) {
                     box(pose, buffer, new AABB(dock, dock.add(1, 1, 1)).inflate(0.02D), DOCK_COLOR);
                 }
@@ -153,6 +185,7 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
 
     public static final class RenderState extends BlockEntityRenderState {
         private boolean visible;
+        private boolean seeThrough;
         private int range;
         private final List<Vec3> docks = new ArrayList<>();
     }
