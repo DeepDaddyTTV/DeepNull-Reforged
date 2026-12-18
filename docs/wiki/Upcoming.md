@@ -99,4 +99,4 @@ The Docking Station and Null Workbench get new models, and the new Null Controll
 - **Dock sides**: set each side of a Docking Station to push, pull, both, neutral or blocked
 - **Fuzzy Upgrade**: lets a slot take items whatever their damage or data, or by item tag
 - **Interface themes**: Legacy Reimagined becomes the default look, with Legacy, Modern and Vanilla themes one click away
-- **Crafting with DampNulls**: a DampNull can stand in for a water or lava bucket in recipes, and its tanks fill and empty buckets
+- **DampNull crafting**: use a DampNull in place of a water or lava bucket in recipes. Its tanks can also fill empty buckets and take fluid from full ones
