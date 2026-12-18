@@ -49,7 +49,7 @@ Mekanism support differs by version: gases only on Forge 1.20.1 and earlier, and
 ## Tank Screen
 
 
-Shown in the Legacy Reimagined theme, the default from 4.4.0. An empty Gold DampNull:
+Shown in the Legacy Reimagined theme, the default from 5.0.0. An empty Gold DampNull:
 
 ![Empty DampNull screen with numbered parts](images/ui/ui-dampnull.png)
 

@@ -256,7 +256,7 @@ public final class DeepNullConfig {
 
         COMMON_BUILDER.push("blocks");
         COMMON_REPLACE_BLOCKS_WITH_LEGACY = COMMON_BUILDER.comment(
-                        "Use the original (pre-4.4.0) Dock and Null Workbench: their old models, shapes, placement and crafting recipes.",
+                        "Use the original (pre-5.0.0) Dock and Null Workbench: their old models, shapes, placement and crafting recipes.",
                         "Set the same value on the server and every client. Takes effect after a restart.")
                 .define("replaceBlocksWithLegacy", false);
         COMMON_BUILDER.pop();
@@ -502,7 +502,7 @@ public final class DeepNullConfig {
     }
 
     /**
-     * True when the original Dock and Null Workbench (models, shapes, placement, recipes) replace the 4.4.0 ones.
+     * True when the original Dock and Null Workbench (models, shapes, placement, recipes) replace the 5.0.0 ones.
      * Reads the spec directly when it is loaded, so recipe conditions and the client pack finder see it at startup.
      */
     public static boolean replaceBlocksWithLegacy() {
