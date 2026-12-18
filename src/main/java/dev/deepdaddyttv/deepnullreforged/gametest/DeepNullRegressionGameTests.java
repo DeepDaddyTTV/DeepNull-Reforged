@@ -2161,10 +2161,16 @@ public final class DeepNullRegressionGameTests {
     public static void mining_filled_dock_preserves_null_contents_and_generator_buffer(GameTestHelper helper) {
         // Wait for the force-loaded chunks so the drops are visible to the entity lookup even at a chunk edge.
         DeepNullGameTestSupport.forceLoadAround(helper);
-        helper.startSequence().thenIdle(3).thenExecute(() -> mineFilledDock(helper)).thenSucceed();
+        // Mine, then poll for the drops: at a chunk edge they can land in the next chunk a tick later.
+        Object[] mined = new Object[2];
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> mineFilledDock(helper, mined))
+                .thenWaitUntil(() -> assertMinedDockDrops(helper, (ItemStack) mined[0], (DeepNullDockBlockEntity) mined[1]))
+                .thenSucceed();
     }
 
-    private static void mineFilledDock(GameTestHelper helper) {
+    private static void mineFilledDock(GameTestHelper helper, Object[] mined) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
         helper.setBlock(relativeDockPos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -2199,8 +2205,12 @@ public final class DeepNullRegressionGameTests {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
         helper.assertTrue(helper.getLevel().destroyBlock(absoluteDockPos, true, player, 512), "Survival mining should remove the filled dock");
+        mined[0] = expectedNull;
+        mined[1] = linkedDock;
+    }
 
-        List<ItemEntity> drops = helper.getEntities(EntityTypes.ITEM, relativeDockPos, 3.0D);
+    private static void assertMinedDockDrops(GameTestHelper helper, ItemStack expectedNull, DeepNullDockBlockEntity linkedDock) {
+        List<ItemEntity> drops = helper.getEntities(EntityTypes.ITEM, new BlockPos(1, 1, 1), 3.0D);
         List<ItemEntity> nullDrops = drops.stream().filter(entity -> entity.getItem().getItem() instanceof DeepNullItem).toList();
         helper.assertValueEqual(nullDrops.size(), 1, "A mined filled dock must drop exactly one stored Null");
         helper.assertTrue(ItemStack.isSameItemSameComponents(nullDrops.getFirst().getItem(), expectedNull), "The dropped Null must preserve all stored data and components");
