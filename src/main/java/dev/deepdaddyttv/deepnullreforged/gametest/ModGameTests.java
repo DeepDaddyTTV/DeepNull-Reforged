@@ -83,7 +83,7 @@ public final class ModGameTests {
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(
                     environment,
                     EMPTY_STRUCTURE,
-                    400,
+                    460,
                     0,
                     true,
                     Rotation.NONE,
@@ -107,7 +107,12 @@ public final class ModGameTests {
         // test is walking it.
         // A sequence only catches assertion failures, so any other exception becomes one here instead of escaping the
         // server tick.
-        helper.startSequence().thenIdle(SETUP_DELAY_TICKS).thenExecute(() -> {
+        helper.startSequence()
+                .thenIdle(SETUP_DELAY_TICKS)
+                // Then wait until the chunks round the test tick entities (at most CHUNK_WAIT_LIMIT_TICKS): at a chunk
+                // edge a test's drops or blocks can sit in the next chunk, which a slower machine hasn't readied yet.
+                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper, CHUNK_WAIT_LIMIT_TICKS))
+                .thenExecute(() -> {
             try {
                 invoke(method, helper);
             } catch (net.minecraft.gametest.framework.GameTestException exception) {
@@ -120,6 +125,10 @@ public final class ModGameTests {
     }
 
     private static final int SETUP_DELAY_TICKS = 3;
+
+    /** The test starts by this tick even if a chunk round it isn\'t ticking entities yet. */
+
+    private static final long CHUNK_WAIT_LIMIT_TICKS = 60L;
 
     private static void invoke(Method method, GameTestHelper helper) {
         try {
