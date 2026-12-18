@@ -276,7 +276,7 @@
   "dn.dock_access.title": "Dock Access",
   "dn.dock_access.far": "The dock is out of reach.",
   "dn.dock_access.owner": "Owner",
-  "dn.dock_access.no_owner": "Anyone (placed before 4.4.0)",
+  "dn.dock_access.no_owner": "Anyone (placed before 5.0.0)",
   "dn.dock_access.offline_owner": "A player who is offline",
   "dn.dock_access.who": "Controllers that can list it:",
   "dn.dock_access.owner_only": "Only the dock's owner can change this.",

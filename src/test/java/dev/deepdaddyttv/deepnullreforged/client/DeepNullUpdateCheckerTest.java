@@ -9,7 +9,7 @@ class DeepNullUpdateCheckerTest {
     @Test
     void aNewerReleaseIsReported() {
         assertTrue(DeepNullUpdateChecker.isNewerVersion("v4.3.1", "4.3.0"));
-        assertTrue(DeepNullUpdateChecker.isNewerVersion("v4.4.0-neoforge-26.1", "4.3.0"));
+        assertTrue(DeepNullUpdateChecker.isNewerVersion("v5.0.0-neoforge-26.1", "4.3.0"));
     }
 
     @Test

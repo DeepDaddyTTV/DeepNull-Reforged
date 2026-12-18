@@ -853,8 +853,8 @@ public final class NullWorkbenchRegressionGameTests {
         var recipes = helper.getLevel().getServer().getRecipeManager();
         java.util.function.Predicate<String> present = id -> recipes.byKey(net.minecraft.resources.ResourceLocation.parse(id)).isPresent();
         helper.assertFalse(dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy(), "replaceBlocksWithLegacy defaults to false");
-        helper.assertTrue(present.test("deepnullreforged:deepnull_dock"), "The 4.4.0 Dock recipe is loaded");
-        helper.assertTrue(present.test("deepnullreforged:null_workbench"), "The 4.4.0 Workbench recipe is loaded");
+        helper.assertTrue(present.test("deepnullreforged:deepnull_dock"), "The 5.0.0 Dock recipe is loaded");
+        helper.assertTrue(present.test("deepnullreforged:null_workbench"), "The 5.0.0 Workbench recipe is loaded");
         helper.assertFalse(present.test("deepnullreforged:deepnull_dock_legacy"), "The original Dock recipe stays off");
         helper.assertFalse(present.test("deepnullreforged:null_workbench_legacy"), "The original Workbench recipe stays off");
         helper.succeed();
@@ -862,7 +862,7 @@ public final class NullWorkbenchRegressionGameTests {
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void an_original_workbench_turns_round_to_keep_facing_its_placer(GameTestHelper helper) {
-        // A pre-4.4.0 bench: facing points at the player who placed it, main half clicked, extension on its left.
+        // A pre-5.0.0 bench: facing points at the player who placed it, main half clicked, extension on its left.
         BlockPos main = new BlockPos(2, 2, 2);
         var facing = net.minecraft.core.Direction.SOUTH;
         BlockPos extension = main.relative(facing.getCounterClockWise());
@@ -876,7 +876,7 @@ public final class NullWorkbenchRegressionGameTests {
         helper.runAfterDelay(2, () -> {
             var newMain = helper.getBlockState(extension);
             helper.assertValueEqual(newMain.getValue(NullWorkbenchBlock.PART), dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.MAIN, "The halves swap roles");
-            helper.assertValueEqual(newMain.getValue(NullWorkbenchBlock.FACING), facing.getOpposite(), "Facing follows the 4.4.0 placement");
+            helper.assertValueEqual(newMain.getValue(NullWorkbenchBlock.FACING), facing.getOpposite(), "Facing follows the 5.0.0 placement");
             helper.assertValueEqual(helper.getBlockState(main).getValue(NullWorkbenchBlock.PART), dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart.EXTENSION, "The old main half is now the extension");
             var moved = (NullWorkbenchBlockEntity) helper.getBlockEntity(extension);
             helper.assertFalse(moved.getStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT).isEmpty(), "The bench's contents moved with it");
