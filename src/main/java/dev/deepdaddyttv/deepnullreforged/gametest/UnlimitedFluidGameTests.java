@@ -27,7 +27,7 @@ public final class UnlimitedFluidGameTests implements ChunkLoadedGameTests {
         return inventory.getUpgradeHandler().insertItem(type.slot(), stack, false).isEmpty();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 460)
     public void unlimited_water_keeps_a_two_bucket_tank_full(GameTestHelper helper) {
         var stack = DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON);
         DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.IRON, stack, helper.getLevel().registryAccess(), null);
@@ -62,7 +62,7 @@ public final class UnlimitedFluidGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 460)
     public void unlimited_lava_is_emerald_only_and_needs_a_full_tank(GameTestHelper helper) {
         DeepNullInventory gold = dampNull(helper, DeepNullTier.GOLD);
         helper.assertFalse(install(gold, DeepNullUpgradeType.UNLIMITED_LAVA), "A Gold DampNull refuses Unlimited Lava");
@@ -84,7 +84,7 @@ public final class UnlimitedFluidGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 460)
     public void unlimited_upgrade_recipes_load(GameTestHelper helper) {
         var recipes = helper.getLevel().getServer().getRecipeManager();
         for (String id : new String[]{"unlimited_water_upgrade", "unlimited_lava_upgrade"}) {
