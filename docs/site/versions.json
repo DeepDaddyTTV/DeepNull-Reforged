@@ -1,4 +1,4 @@
 [
   {"label": "4.3.x"},
-  {"dir": "4.4.0/", "ref": "feature/4.4.0", "unreleased": true}
+  {"dir": "5.0.0/", "ref": "feature/4.4.0", "unreleased": true}
 ]

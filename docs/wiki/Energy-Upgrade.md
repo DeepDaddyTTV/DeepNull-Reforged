@@ -20,7 +20,7 @@ Adds FE storage and transfer to DeepNulls.
 
 ## Docked
 
-In a Docking Station with Auto-Export on, the DeepNull pushes its energy into touching blocks that accept it, such as cables, machines and chargers. Each block gets up to the transfer rate per tick. Shift-right-click the dock with an empty hand to turn Auto-Export on. From 4.4.0, energy goes out of Push and Push/Pull faces and comes in through Pull faces instead; see Dock Sides in [Docking Station](Docking-Station).
+In a Docking Station with Auto-Export on, the DeepNull pushes its energy into touching blocks that accept it, such as cables, machines and chargers. Each block gets up to the transfer rate per tick. Shift-right-click the dock with an empty hand to turn Auto-Export on. From 5.0.0, energy goes out of Push and Push/Pull faces and comes in through Pull faces instead; see Dock Sides in [Docking Station](Docking-Station).
 
 ## Crafting
 

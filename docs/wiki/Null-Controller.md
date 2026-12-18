@@ -1,6 +1,6 @@
 # Null Controller
 
-From 4.4.0 (NeoForge 26.1 and 1.21.1).
+From 5.0.0 (NeoForge 26.1 and 1.21.1).
 
 The Null Controller links Docking Stations around it and works them as one storage. Hoppers, pipes, AE2 and Refined Storage can use the controller instead of each dock, and you can open any linked Null from the controller screen.
 
@@ -27,7 +27,7 @@ The Null Controller links Docking Stations around it and works them as one stora
 ## Controller Screen
 
 
-Shown in the Legacy Reimagined theme, the default from 4.4.0.
+Shown in the Legacy Reimagined theme, the default from 5.0.0.
 
 ![Null Controller screen with numbered parts](images/ui/ui-controller.png)
 
@@ -64,7 +64,7 @@ Every docked Null has a **Dock Access** tab under Dock Sides. It decides which c
 - **My team**: your controllers and those of your FTB Teams team
 - **Everyone**: any player's controller in range
 
-The tab also shows the dock's owner (the player who placed it) and the controller it is linked to, with **Unlink**. Only the owner can change it. Docks placed before 4.4.0 have no owner and are open to everyone until someone sets their access, which makes that player the owner.
+The tab also shows the dock's owner (the player who placed it) and the controller it is linked to, with **Unlink**. Only the owner can change it. Docks placed before 5.0.0 have no owner and are open to everyone until someone sets their access, which makes that player the owner.
 
 ## Crafting
 
