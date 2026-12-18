@@ -66,6 +66,7 @@ public final class ClientModEvents {
         modEventBus.addListener(ClientModEvents::registerKeyMappings);
         modEventBus.addListener(ClientModEvents::registerItemModels);
         modEventBus.addListener(ClientModEvents::registerRenderers);
+        modEventBus.addListener(dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer::registerPipelines);
         modEventBus.addListener(ClientModEvents::addLegacyBlocksPack);
         modEventBus.addListener(BlockBreakParticles::register);
         modEventBus.addListener(DampNullBucketBadge::register);
