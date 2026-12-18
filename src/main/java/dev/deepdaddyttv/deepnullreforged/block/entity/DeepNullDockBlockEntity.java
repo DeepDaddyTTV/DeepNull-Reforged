@@ -554,6 +554,14 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
         }
 
+        if (fluidOnly && level.getGameTime() % 20L == 0L
+                && DeepNullInventory.peekHasAnyUpgrade(storedDeepNull, DeepNullUpgradeType.UNLIMITED_WATER)) {
+            DeepNullInventory inventory = dock.createInventory();
+            if (inventory != null && inventory.tickUnlimitedFill()) {
+                dock.setChangedAndSync(false);
+            }
+        }
+
         if (!fluidOnly) {
             if (!dock.generatorBuffer.isEmpty()) {
                 dock.generatorBuffer = ItemStack.EMPTY;

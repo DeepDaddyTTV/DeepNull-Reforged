@@ -167,6 +167,9 @@ public final class ClientGameEvents {
      */
     public static boolean tryPickBlockFromHeldNull(Minecraft minecraft) {
         Player player = minecraft.player;
+        if (player != null && minecraft.level != null && pickFluidForHeldDampNull(minecraft, player)) {
+            return true;
+        }
         if (player == null || minecraft.level == null || minecraft.hitResult == null
                 || minecraft.hitResult.getType() != HitResult.Type.BLOCK) {
             return false;
@@ -189,6 +192,36 @@ public final class ClientGameEvents {
             return false;
         }
 
+        held.inventory().setSelectedSlot(slot);
+        PacketDistributor.sendToServer(new DeepNullPayloads.SetSelectedSlotPayload(held.inventorySlot(), slot));
+        return true;
+    }
+
+    /**
+     * Middle-click with a DampNull in hand: when the crosshair is on a fluid (closer than any block), select the tank
+     * holding that fluid. Vanilla picks nothing from a fluid, so this takes no existing action away.
+     */
+    private static boolean pickFluidForHeldDampNull(Minecraft minecraft, Player player) {
+        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldDeepNull(player);
+        if (held == null || !held.inventory().isFluidOnly()) {
+            return false;
+        }
+        var hit = player.pick(player.blockInteractionRange(), 1.0F, true);
+        if (!(hit instanceof net.minecraft.world.phys.BlockHitResult blockHit) || hit.getType() != HitResult.Type.BLOCK) {
+            return false;
+        }
+        var fluidState = minecraft.level.getFluidState(blockHit.getBlockPos());
+        if (fluidState.isEmpty()) {
+            return false;
+        }
+        var fluid = fluidState.getType();
+        if (fluid instanceof net.minecraft.world.level.material.FlowingFluid flowing) {
+            fluid = flowing.getSource();
+        }
+        int slot = held.inventory().findMatchingFluidSlot(new dev.deepdaddyttv.deepnullreforged.compat.fluids.FluidStack(fluid, 1));
+        if (slot < 0) {
+            return false;
+        }
         held.inventory().setSelectedSlot(slot);
         PacketDistributor.sendToServer(new DeepNullPayloads.SetSelectedSlotPayload(held.inventorySlot(), slot));
         return true;
