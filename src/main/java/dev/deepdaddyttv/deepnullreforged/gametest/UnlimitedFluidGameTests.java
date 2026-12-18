@@ -34,11 +34,21 @@ public final class UnlimitedFluidGameTests implements ChunkLoadedGameTests {
         helper.assertTrue(install(inventory, DeepNullUpgradeType.UNLIMITED_WATER), "Unlimited Water goes into a DampNull");
         int capacity = inventory.getFluidCapacity();
         inventory.fillFluid(0, new FluidStack(Fluids.WATER, BUCKET), false);
+        helper.assertFalse(inventory.tickUnlimitedFill(), "One bucket doesn't start filling");
         helper.assertValueEqual(inventory.drainFluid(0, 500, false).getAmount(), 500, "One bucket drains normally");
         helper.assertValueEqual(inventory.getFluidInSlot(0).getAmount(), 500, "Below two buckets the tank runs down");
         inventory.fillFluid(0, new FluidStack(Fluids.WATER, 1500), false);
-        helper.assertValueEqual(inventory.getFluidInSlot(0).getAmount(), capacity, "At two buckets it tops itself up to full");
-        helper.assertValueEqual(inventory.drainFluid(0, BUCKET, false).getAmount(), BUCKET, "It hands out a bucket");
+        helper.assertTrue(inventory.tickUnlimitedFill(), "At two buckets it starts filling");
+        helper.assertValueEqual(inventory.getFluidInSlot(0).getAmount(), 3 * BUCKET, "One bucket per second");
+        inventory.drainFluid(0, BUCKET, false);
+        helper.assertValueEqual(inventory.getFluidInSlot(0).getAmount(), 2 * BUCKET, "While filling, it still drains");
+        int seconds = 0;
+        while (inventory.tickUnlimitedFill()) {
+            seconds++;
+        }
+        helper.assertValueEqual(inventory.getFluidInSlot(0).getAmount(), capacity, "It fills up to full");
+        helper.assertValueEqual(seconds, (capacity - 2 * BUCKET) / BUCKET, "At one bucket a second");
+        helper.assertValueEqual(inventory.drainFluid(0, BUCKET, false).getAmount(), BUCKET, "Full, it hands out a bucket");
         helper.assertValueEqual(inventory.getFluidInSlot(0).getAmount(), capacity, "And stays full");
         helper.assertValueEqual(inventory.drainFluid(new FluidStack(Fluids.WATER, capacity), false).getAmount(), capacity, "Even a full tank's worth");
         helper.assertValueEqual(inventory.getFluidInSlot(0).getAmount(), capacity, "Still full");
