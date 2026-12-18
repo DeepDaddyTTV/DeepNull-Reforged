@@ -480,25 +480,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
      * Both docks must be active members (linked, in range, allowed and holding a Null).
      */
     private static @Nullable DeepNullInventory controllerWaterDampNull(Level level, BlockPos pos, int amount) {
-        if (!(level instanceof net.minecraft.server.level.ServerLevel serverLevel)
-                || !(level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity self)) {
+        if (!(level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity self)) {
             return null;
         }
-        net.minecraft.core.GlobalPos link = self.getControllerLink();
-        if (link == null) {
-            return null;
-        }
-        Level controllerLevel = serverLevel.getServer().getLevel(link.dimension());
-        if (controllerLevel == null || !controllerLevel.isLoaded(link.pos())
-                || !(controllerLevel.getBlockEntity(link.pos()) instanceof dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity controller)) {
-            return null;
-        }
-        java.util.List<DeepNullDockBlockEntity> docks = controller.activeDocks();
-        if (!docks.contains(self)) {
-            return null;
-        }
-        for (DeepNullDockBlockEntity other : docks) {
-            if (other != self && other.getStoredDeepNull().getItem() instanceof DampNullItem) {
+        for (DeepNullDockBlockEntity other : self.controllerPeers()) {
+            if (other.getStoredDeepNull().getItem() instanceof DampNullItem) {
                 DeepNullInventory dampInventory = other.createInventory();
                 if (dampInventory != null && dampInventory.containsFluidAmountAtLeast(Fluids.WATER, amount)) {
                     return dampInventory;
@@ -506,6 +492,30 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
         }
         return null;
+    }
+
+    /**
+     * The other active docks on this dock's Null Controller, in the controller's order. Empty unless this dock is
+     * itself an active member (linked, in range, allowed and holding a Null).
+     */
+    private java.util.List<DeepNullDockBlockEntity> controllerPeers() {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel serverLevel)) {
+            return java.util.List.of();
+        }
+        net.minecraft.core.GlobalPos link = getControllerLink();
+        if (link == null) {
+            return java.util.List.of();
+        }
+        Level controllerLevel = serverLevel.getServer().getLevel(link.dimension());
+        if (controllerLevel == null || !controllerLevel.isLoaded(link.pos())
+                || !(controllerLevel.getBlockEntity(link.pos()) instanceof dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity controller)) {
+            return java.util.List.of();
+        }
+        java.util.List<DeepNullDockBlockEntity> docks = new ArrayList<>(controller.activeDocks());
+        if (!docks.remove(this)) {
+            return java.util.List.of();
+        }
+        return docks;
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, DeepNullDockBlockEntity dock) {
@@ -1061,11 +1071,46 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     private void pushGeneratorBuffer(Level level, BlockPos pos) {
-        if (!isAutoExportEnabled() || !exposesGeneratorBuffer() || generatorBuffer.isEmpty()) {
+        if (!exposesGeneratorBuffer() || generatorBuffer.isEmpty()) {
             return;
         }
 
         ItemStack remaining = generatorBuffer.copy();
+        if (isAutoExportEnabled()) {
+            remaining = pushGeneratorBufferToSides(level, pos, remaining);
+        }
+        if (!remaining.isEmpty() && level.getGameTime() % 20L == 0L) {
+            remaining = depositIntoControllerDeepNulls(remaining);
+        }
+
+        if (remaining.getCount() != generatorBuffer.getCount()) {
+            generatorBuffer = remaining;
+            setChangedAndSync(false);
+        }
+    }
+
+    /**
+     * Generator output also goes into DeepNulls docked on the same Null Controller, in the controller's priority order
+     * (highest first, then nearest). A DeepNull takes it when it already holds the item or its filter allows it, as
+     * with carried Nulls.
+     */
+    private ItemStack depositIntoControllerDeepNulls(ItemStack remaining) {
+        for (DeepNullDockBlockEntity peer : controllerPeers()) {
+            if (remaining.isEmpty()) {
+                break;
+            }
+            if (peer.getStoredDeepNull().getItem() instanceof DampNullItem) {
+                continue;
+            }
+            DeepNullInventory target = peer.createInventory();
+            if (target != null && target.allowsGeneratedOutput(remaining)) {
+                remaining = target.insertAutomationOutput(remaining.copy(), false);
+            }
+        }
+        return remaining;
+    }
+
+    private ItemStack pushGeneratorBufferToSides(Level level, BlockPos pos, ItemStack remaining) {
         for (Direction direction : Direction.values()) {
             if (!getSideMode(direction).pushes()) {
                 continue;
@@ -1082,11 +1127,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 break;
             }
         }
-
-        if (remaining.getCount() != generatorBuffer.getCount()) {
-            generatorBuffer = remaining;
-            setChangedAndSync(false);
-        }
+        return remaining;
     }
 
     private static ItemStack remainder(ItemStack stack, int extracted) {
