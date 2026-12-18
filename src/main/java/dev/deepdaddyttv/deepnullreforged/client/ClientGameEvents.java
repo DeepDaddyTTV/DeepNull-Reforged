@@ -168,7 +168,13 @@ public final class ClientGameEvents {
             return;
         }
 
-        if (player == null || minecraft.level == null || minecraft.hitResult == null || minecraft.hitResult.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
+        if (player == null || minecraft.level == null) {
+            return;
+        }
+        if (pickFluidForHeldDampNull(event, minecraft, player)) {
+            return;
+        }
+        if (minecraft.hitResult == null || minecraft.hitResult.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
             return;
         }
 
@@ -192,6 +198,38 @@ public final class ClientGameEvents {
             event.setSwingHand(false);
             event.setCanceled(true);
         }
+    }
+
+    /**
+     * Middle-click with a DampNull in hand: when the crosshair is on a fluid (closer than any block), select the tank
+     * holding that fluid. Vanilla picks nothing from a fluid, so this takes no existing action away.
+     */
+    private static boolean pickFluidForHeldDampNull(InputEvent.InteractionKeyMappingTriggered event, Minecraft minecraft, Player player) {
+        ClientDeepNullAccess.HeldDeepNull held = ClientDeepNullAccess.findHeldDeepNull(player);
+        if (held == null || !held.inventory().isFluidOnly()) {
+            return false;
+        }
+        var hit = player.pick(player.blockInteractionRange(), 1.0F, true);
+        if (!(hit instanceof net.minecraft.world.phys.BlockHitResult blockHit) || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            return false;
+        }
+        var fluidState = minecraft.level.getFluidState(blockHit.getBlockPos());
+        if (fluidState.isEmpty()) {
+            return false;
+        }
+        var fluid = fluidState.getType();
+        if (fluid instanceof net.minecraft.world.level.material.FlowingFluid flowing) {
+            fluid = flowing.getSource().getType();
+        }
+        int slot = held.inventory().findMatchingFluidSlot(new net.neoforged.neoforge.fluids.FluidStack(fluid, 1));
+        if (slot < 0) {
+            return false;
+        }
+        held.inventory().setSelectedSlot(slot);
+        ClientPacketDistributor.sendToServer(new DeepNullPayloads.SetSelectedSlotPayload(held.inventorySlot(), slot));
+        event.setSwingHand(false);
+        event.setCanceled(true);
+        return true;
     }
 
     @SubscribeEvent
