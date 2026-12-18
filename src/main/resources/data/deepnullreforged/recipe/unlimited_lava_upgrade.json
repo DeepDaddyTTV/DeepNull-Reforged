@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SSS",
+    "DBD",
+    "SSS"
+  ],
+  "key": {
+    "S": "minecraft:nether_star",
+    "D": "deepnullreforged:damp_null_5",
+    "B": "deepnullreforged:fluid_upgrade"
+  },
+  "result": {
+    "id": "deepnullreforged:unlimited_lava_upgrade",
+    "count": 1
+  }
+}

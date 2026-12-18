@@ -16,6 +16,8 @@
   - [Stone Generator](Stone-Generator)
   - [Obsidian Generator](Obsidian-Generator)
   - [Sponge Upgrade](Sponge-Upgrade)
+  - [Unlimited Water Upgrade](Unlimited-Water-Upgrade)
+  - [Unlimited Lava Upgrade](Unlimited-Lava-Upgrade)
   - [Chemical Upgrade](Chemical-Upgrade)
   - [Fuzzy Upgrade](Fuzzy-Upgrade)
   - [Ender Upgrade](Ender-Upgrade)
