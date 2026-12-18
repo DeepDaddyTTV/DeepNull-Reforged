@@ -91,6 +91,8 @@ final class DeepNullGameTestSupport {
             case STONEWORKS -> ModItems.STONEWORKS_UPGRADE.get();
             case ENDER -> ModItems.ENDER_UPGRADE.get();
             case FUZZY -> ModItems.FUZZY_UPGRADE.get();
+            case UNLIMITED_WATER -> ModItems.UNLIMITED_WATER_UPGRADE.get();
+            case UNLIMITED_LAVA -> ModItems.UNLIMITED_LAVA_UPGRADE.get();
         });
     }
 
