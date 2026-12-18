@@ -7,7 +7,6 @@
     "PlayerMixin"
   ],
   "client": [
-    "client.AbstractContainerScreenAccessor",
     "client.AbstractContainerScreenMixin",
     "client.ClientLevelMixin",
     "client.GuiGraphicsExtractorMixin",
