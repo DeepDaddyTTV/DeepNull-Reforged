@@ -35,8 +35,33 @@ public final class ClientGameEvents {
 
         ClientTickEvents.END_CLIENT_TICK.register(ClientGameEvents::onClientTick);
         HudElementRegistry.addLast(DeepNullReforged.id("deepnull_hud"), DeepNullHudRenderer::render);
-        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) ->
-                ScreenEvents.remove(screen).register(ClientGameEvents::onScreenClosing));
+        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            ScreenEvents.remove(screen).register(ClientGameEvents::onScreenClosing);
+            net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseScroll(screen).register(
+                    (scrolled, mouseX, mouseY, horizontal, vertical) -> !cycleNullUnderMouse(scrolled, vertical));
+        });
+    }
+
+    /**
+     * Shift+scroll over a Null in any inventory or crafting grid cycles its selected slot or tank, the same as
+     * Shift+scroll with it in hand. The Null's own screens are left alone, since they use the scroll wheel themselves.
+     * Returns true when the scroll was used.
+     */
+    private static boolean cycleNullUnderMouse(net.minecraft.client.gui.screens.Screen scrolled, double scrollDeltaY) {
+        if (!(scrolled instanceof AbstractContainerScreen<?> screen)
+                || screen.getMenu() instanceof dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu
+                || !DeepNullConfig.isShiftScrollSelectionEnabled()
+                || !Minecraft.getInstance().hasShiftDown()
+                || scrollDeltaY == 0.0D) {
+            return false;
+        }
+        net.minecraft.world.inventory.Slot slot = ((dev.deepdaddyttv.deepnullreforged.fabric.mixin.client.AbstractContainerScreenAccessor) screen).deepnullreforged$hoveredSlot();
+        if (slot == null || !(slot.getItem().getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem) || slot.getItem().getCount() != 1) {
+            return false;
+        }
+        PacketDistributor.sendToServer(new DeepNullPayloads.CycleNullInSlotPayload(screen.getMenu().containerId,
+                screen.getMenu().slots.indexOf(slot), scrollDeltaY < 0.0D));
+        return true;
     }
 
     private static void onClientTick(Minecraft minecraft) {
