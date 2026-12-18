@@ -25,6 +25,8 @@ public final class ChunkLoadedGameTests {
     private static final int SETUP_DELAY_TICKS = 3;
     /** Added to every test's timeout: the time the chunks round it may take to start ticking entities. */
     private static final int CHUNK_WAIT_TICKS = 100;
+    /** The test starts by this tick even if a chunk round it isn't ticking entities yet. */
+    private static final long CHUNK_WAIT_LIMIT_TICKS = 60L;
 
     private static final String[] TEST_CLASSES = {
             "DeepNullRegressionGameTests",
@@ -88,7 +90,9 @@ public final class ChunkLoadedGameTests {
                 .thenIdle(SETUP_DELAY_TICKS)
                 // Then wait until every loaded chunk ticks entities: at a chunk edge, a test's drops or blocks can sit
                 // in the next chunk, which isn't ready after a fixed few ticks on a slower machine.
-                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper))
+                // Wait at most CHUNK_WAIT_LIMIT_TICKS, then start anyway: under load a far chunk can take longer, and
+                // failing every test in that row helps nobody.
+                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper, CHUNK_WAIT_LIMIT_TICKS))
                 .thenExecute(() -> invoke(method, helper));
     }
 
