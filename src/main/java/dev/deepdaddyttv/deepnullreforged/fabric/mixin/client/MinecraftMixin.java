@@ -14,4 +14,12 @@ abstract class MinecraftMixin {
     private void deepnull$onSetScreen(Screen screen, CallbackInfo ci) {
         DeepNullCiSmokeClient.onScreenSet((Minecraft) (Object) this, screen);
     }
+
+    /** Holding a DampNull, middle-clicking a fluid selects its tank. */
+    @Inject(method = "pickBlock", at = @At("HEAD"), cancellable = true)
+    private void deepnull$pickFluid(CallbackInfo ci) {
+        if (dev.deepdaddyttv.deepnullreforged.client.ClientGameEvents.pickFluidForHeldDampNull((Minecraft) (Object) this)) {
+            ci.cancel();
+        }
+    }
 }
