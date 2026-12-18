@@ -67,6 +67,7 @@ public final class ClientModEvents {
         modEventBus.addListener(ClientModEvents::registerRenderers);
         modEventBus.addListener(ClientModEvents::addLegacyBlocksPack);
         modEventBus.addListener(BlockBreakParticles::register);
+        modEventBus.addListener(DampNullBucketBadge::register);
         registerItemColorListener(modEventBus);
     }
 
