@@ -311,7 +311,8 @@ public class DeepNullItem extends Item {
                 DeepNullUpgradeType.OBSIDIAN_GENERATOR,
                 DeepNullUpgradeType.ENERGY,
                 DeepNullUpgradeType.DEEP_ENERGY,
-                DeepNullUpgradeType.ENDER
+                DeepNullUpgradeType.ENDER,
+                DeepNullUpgradeType.UNLIMITED_WATER
         )) {
             return;
         }
@@ -335,6 +336,9 @@ public class DeepNullItem extends Item {
             inventory.runStoneworksCycle(carriedStoneworksWater(player));
         }
         if (inventory.isFluidOnly()) {
+            if (level.getGameTime() % 20L == Math.floorMod(slotId, 20)) {
+                inventory.tickUnlimitedFill();
+            }
             if (inventory.hasStoneGeneratorUpgrade() && level.getGameTime() % 20L == Math.floorMod(slotId, 20)) {
                 runDampNullGenerator(player, inventory, inventory.getStoneGeneratorOutput(inventory.getStoneGenerationRate()), false);
             }
