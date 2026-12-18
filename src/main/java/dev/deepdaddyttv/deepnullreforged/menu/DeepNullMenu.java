@@ -304,15 +304,27 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 DeepNullMenu.this.dankInventory.setSelectedSlot(value);
             }
         });
+        // Container data travels as 16-bit shorts and upgrade bits reach past 15, so the mask goes in two halves.
         addDataSlot(new DataSlot() {
             @Override
             public int get() {
-                return upgradeMask(DeepNullMenu.this.dankInventory);
+                return upgradeMask(DeepNullMenu.this.dankInventory) & 0xFFFF;
             }
 
             @Override
             public void set(int value) {
-                DeepNullMenu.this.syncedUpgradeMask = value;
+                DeepNullMenu.this.syncedUpgradeMask = (DeepNullMenu.this.syncedUpgradeMask & 0xFFFF0000) | (value & 0xFFFF);
+            }
+        });
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return upgradeMask(DeepNullMenu.this.dankInventory) >>> 16;
+            }
+
+            @Override
+            public void set(int value) {
+                DeepNullMenu.this.syncedUpgradeMask = (DeepNullMenu.this.syncedUpgradeMask & 0xFFFF) | ((value & 0xFFFF) << 16);
             }
         });
         // Container data is sent as 16-bit shorts, so stored energy goes in two halves; one slot would wrap past 32,767 FE.
