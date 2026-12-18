@@ -46,7 +46,7 @@ The Null Controller links Docking Stations around it and works them as one stora
 ## Controller Screen
 
 
-Shown in the Legacy Reimagined theme, the default from 4.4.0.
+Shown in the Legacy Reimagined theme, the default from 5.0.0.
 
 ![Null Controller screen with numbered parts](images/ui/ui-controller.png)
 
@@ -83,7 +83,7 @@ Every docked Null has a **Dock Access** tab under Dock Sides. It decides which c
 - **My team**: your controllers and those of your FTB Teams team
 - **Everyone**: any player's controller in range
 
-The tab also shows the dock's owner (the player who placed it) and the controller it is linked to, with **Unlink**. Only the owner can change it. Docks placed before 4.4.0 have no owner and are open to everyone until someone sets their access, which makes that player the owner.
+The tab also shows the dock's owner (the player who placed it) and the controller it is linked to, with **Unlink**. Only the owner can change it. Docks placed before 5.0.0 have no owner and are open to everyone until someone sets their access, which makes that player the owner.
 
 ## Crafting
 
