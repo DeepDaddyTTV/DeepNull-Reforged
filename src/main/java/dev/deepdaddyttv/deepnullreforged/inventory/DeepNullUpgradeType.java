@@ -15,7 +15,9 @@ public enum DeepNullUpgradeType {
     GAS(11, "gas_upgrade"),
     STONEWORKS(12, "stoneworks_upgrade"),
     ENDER(13, "ender_upgrade"),
-    FUZZY(14, "fuzzy_upgrade");
+    FUZZY(14, "fuzzy_upgrade"),
+    UNLIMITED_WATER(15, "unlimited_water_upgrade"),
+    UNLIMITED_LAVA(16, "unlimited_lava_upgrade");
 
     private final int slot;
     private final String itemId;
@@ -55,6 +57,8 @@ public enum DeepNullUpgradeType {
                 case SPONGE -> tier.supportsSpongeUpgrade();
                 case GAS -> tier.supportsGasUpgrade();
                 case ENDER -> true;
+                case UNLIMITED_WATER -> !tier.creative();
+                case UNLIMITED_LAVA -> tier == DeepNullTier.EMERALD;
                 default -> false;
             };
         }
@@ -75,6 +79,7 @@ public enum DeepNullUpgradeType {
             case OBSIDIAN_GENERATOR -> false;
             case SPONGE -> false;
             case GAS -> false;
+            case UNLIMITED_WATER, UNLIMITED_LAVA -> false;
         };
     }
 
