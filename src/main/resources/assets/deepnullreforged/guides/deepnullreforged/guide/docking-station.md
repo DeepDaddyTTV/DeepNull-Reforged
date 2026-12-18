@@ -42,7 +42,7 @@ The outline around a docked Null covers its spin but leaves the corners open, so
 
 ## Dock Screen
 
-Right-click a Docking Station that holds a Null to open the Null's own screen. Shown in the Legacy Reimagined theme, the default from 4.4.0.
+Right-click a Docking Station that holds a Null to open the Null's own screen. Shown in the Legacy Reimagined theme, the default from 5.0.0.
 
 ![Docked DeepNull screen with numbered parts](images/ui/ui-dock.png)
 
