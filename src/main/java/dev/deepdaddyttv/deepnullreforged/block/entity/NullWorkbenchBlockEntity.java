@@ -52,7 +52,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     private static final String SYNC_PROGRESS_TAG = "SyncProgress";
     private static final String SYNC_ACTION_TAG = "SyncAction";
     private static final String OUTPUT_QUEUE_TAG = "OutputQueue";
-    /** Which placement the bench's facing follows: 0 = original (pre-4.4.0, no tag), 1 = 4.4.0. */
+    /** Which placement the bench's facing follows: 0 = original (pre-5.0.0, no tag), 1 = 5.0.0. */
     private static final String LAYOUT_TAG = "Layout";
     public static final int LAYOUT_ORIGINAL = 0;
     public static final int LAYOUT_4_4 = 1;
@@ -196,7 +196,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             return;
         }
         if (workbench.layout != currentLayout()) {
-            // Placed under the other placement (pre-4.4.0 benches, or replaceBlocksWithLegacy switched): turn it to face
+            // Placed under the other placement (pre-5.0.0 benches, or replaceBlocksWithLegacy switched): turn it to face
             // the same way it did before.
             dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock.convertLayout(level, pos, state, workbench, currentLayout());
             return;
@@ -517,7 +517,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             items.deserializeNBT(registries, tag.getCompound(ITEMS_TAG));
         }
         craftProgress = tag.getInt(CRAFT_PROGRESS_TAG);
-        // A bench saved before 4.4.0 has no Layout tag: it was placed the original way and gets turned on its next tick.
+        // A bench saved before 5.0.0 has no Layout tag: it was placed the original way and gets turned on its next tick.
         layout = tag.contains(LAYOUT_TAG, Tag.TAG_ANY_NUMERIC) ? tag.getInt(LAYOUT_TAG) : LAYOUT_ORIGINAL;
         craftDuration = tag.contains(CRAFT_DURATION_TAG) ? tag.getInt(CRAFT_DURATION_TAG) : CRAFT_DURATION;
         syncProgress = tag.getInt(SYNC_PROGRESS_TAG);

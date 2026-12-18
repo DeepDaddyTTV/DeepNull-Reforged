@@ -83,7 +83,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private @Nullable BlockPos controllerPos;
     // The controller's dimension; null means the dock's own.
     private @Nullable ResourceKey<Level> controllerDimension;
-    // The player who placed the dock. Docks placed before 4.4.0 have none and stay visible to every Controller.
+    // The player who placed the dock. Docks placed before 5.0.0 have none and stay visible to every Controller.
     private @Nullable UUID owner;
     private DockAccess access = DockAccess.OWNER;
     private ItemStack cachedStack;
@@ -640,7 +640,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     /**
      * Whether a Null Controller owned by {@code controllerOwner} may list and use this dock. Docks with no owner
-     * (placed before 4.4.0) are open to every Controller.
+     * (placed before 5.0.0) are open to every Controller.
      */
     public boolean allowsController(@Nullable UUID controllerOwner) {
         if (owner == null || access == DockAccess.EVERYONE) {

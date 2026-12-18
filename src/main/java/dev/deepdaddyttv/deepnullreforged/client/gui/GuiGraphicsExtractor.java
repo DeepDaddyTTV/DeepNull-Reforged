@@ -19,7 +19,7 @@ import org.joml.Matrix4f;
 import java.util.List;
 
 /**
- * Draws with the newer screen-drawing calls the 4.4.0 screens are written against, on top of 1.21.1's
+ * Draws with the newer screen-drawing calls the 5.0.0 screens are written against, on top of 1.21.1's
  * {@link GuiGraphics}. Layers ({@link #nextStratum()}) become depth steps, and tooltips are held until
  * {@link #finish()} draws them on top.
  */
