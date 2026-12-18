@@ -35,6 +35,7 @@ public final class ChunkLoadedGameTests {
             "FuzzyUpgradeGameTests",
             "NullControllerGameTests",
             "ThemeLayoutGameTests",
+            "UnlimitedFluidGameTests",
             "Ae2RegressionGameTests",
             "MekanismRegressionGameTests",
             "RefinedStorageRegressionGameTests",
