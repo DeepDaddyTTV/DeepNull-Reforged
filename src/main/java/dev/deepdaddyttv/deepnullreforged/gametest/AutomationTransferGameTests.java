@@ -59,7 +59,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
         return water(new DeepNullInventory(DeepNullTier.IRON, dampNull, helper.getLevel().registryAccess(), null));
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
     public void held_dampnull_fluid_storage_writes_through_its_item_context(GameTestHelper helper) {
         ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON);
         new DeepNullInventory(DeepNullTier.IRON, dampNull, helper.getLevel().registryAccess(), null)
@@ -90,7 +90,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
     public void docked_linked_dampnull_rolls_back_aborted_fluid_transfers(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON));
         dock.createInventory().fillFluid(new FluidStack(Fluids.WATER, BUCKET * 2), false);
@@ -117,7 +117,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
     public void dock_item_inserts_fill_the_matching_slot_before_an_empty_one(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
         dock.createInventory().setStackInSlot(3, new ItemStack(Items.COBBLESTONE, 5));
@@ -136,7 +136,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
     public void storage_grids_see_the_dock_stored_amount_minus_keep_and_can_pull_with_auto_export_off(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
         DeepNullInventory docked = dock.createInventory();
@@ -175,7 +175,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
     public void networked_storage_compatibility_off_shows_the_full_stored_amount(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
         DeepNullInventory docked = dock.createInventory();
@@ -201,7 +201,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
     public void pipes_drain_a_docked_dampnull_with_auto_export_off(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON));
         dock.createInventory().fillFluid(new FluidStack(Fluids.WATER, BUCKET * 2), false);
@@ -215,7 +215,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 100)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 160)
     public void hopper_into_a_dock_fills_the_matching_slot(GameTestHelper helper) {
         BlockPos hopperPos = new BlockPos(1, 2, 1);
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
@@ -232,7 +232,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
     public void dock_fluid_inserts_fill_the_matching_tank_before_an_empty_one(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON));
         dock.createInventory().fillFluid(2, new FluidStack(Fluids.WATER, BUCKET), false);
@@ -251,7 +251,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 460)
     public void auto_export_pushes_stored_items_into_neighbours_within_keep_rules(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
         DeepNullInventory docked = dock.createInventory();
@@ -297,7 +297,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
         }
         return total;
     }
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 460)
     public void dock_faces_are_named_from_the_dock(GameTestHelper helper) {
         // Floor dock, placed facing north.
         helper.assertValueEqual(dev.deepdaddyttv.deepnullreforged.block.DockFace.FRONT.toDirection(net.minecraft.core.Direction.UP, net.minecraft.core.Direction.NORTH), net.minecraft.core.Direction.UP, "Floor Front is up");
@@ -322,7 +322,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
         }
         helper.succeed();
     }
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 460)
     public void dock_faces_let_neighbours_in_and_out_unless_blocked(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 20));
@@ -344,7 +344,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
         helper.assertTrue(ItemStorage.SIDED.find(level, pos, net.minecraft.core.Direction.NORTH) != null, "Unblocking a face exposes it again");
         helper.succeed();
     }
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 460)
     public void dock_pushes_and_pulls_items_through_its_faces(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
@@ -366,7 +366,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
             helper.succeed();
         });
     }
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 460)
     public void dock_takes_energy_in_only_through_neutral_and_pull_faces(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.DIAMOND));
         dock.createInventory().getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENERGY.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENERGY));
@@ -386,7 +386,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
         }
         helper.succeed();
     }
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 460)
     public void dock_transfer_limit_caps_each_face_per_tick(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
@@ -413,7 +413,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
         helper.assertValueEqual(dock.fluidTransferLimit(), 250, "The fluid Transfer Rate survives a save");
         helper.succeed();
     }
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 460)
     public void docks_saved_with_auto_export_load_as_push_and_settings_survive_a_save(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
         var registries = helper.getLevel().registryAccess();
@@ -439,7 +439,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
         helper.assertValueEqual(dock.getTopDirection(), net.minecraft.core.Direction.EAST, "The Top direction survives a save");
         helper.succeed();
     }
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 460)
     public void synchronizer_copies_and_pastes_dock_sides(GameTestHelper helper) {
         var source = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
         BlockPos otherPos = DOCK.east(2);

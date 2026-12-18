@@ -13,12 +13,21 @@ import java.lang.reflect.Method;
  * it is being walked and crash the server.
  */
 interface ChunkLoadedGameTests extends CustomTestMethodInvoker {
+    /** The test starts by this tick even if a chunk round it isn't ticking entities yet. */
+    long CHUNK_WAIT_LIMIT_TICKS = 60L;
+
     @Override
     default void invokeTestMethod(GameTestHelper helper, Method method) {
         DeepNullGameTestSupport.forceLoadAround(helper);
         // A sequence only catches assertion failures, so any other exception becomes one here instead of escaping the
         // server tick.
-        helper.startSequence().thenIdle(3).thenExecute(() -> {
+        helper.startSequence()
+                .thenIdle(3)
+                // Then wait until the chunks round the test tick entities (at most CHUNK_WAIT_LIMIT_TICKS): at a chunk
+                // edge a test's drops or blocks can sit in the next chunk, which a slower machine hasn't readied yet.
+                // Every test's maxTicks allows for this wait.
+                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper, CHUNK_WAIT_LIMIT_TICKS))
+                .thenExecute(() -> {
             try {
                 invoke(helper, method);
             } catch (net.minecraft.gametest.framework.GameTestException exception) {
