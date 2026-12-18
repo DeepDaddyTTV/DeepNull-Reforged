@@ -96,10 +96,12 @@ public final class NullControllerGameTests {
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
         var pos = helper.absolutePos(CONTROLLER);
         helper.assertTrue(player.gameMode.destroyBlock(pos), "The controller breaks");
-        var drops = helper.getLevel().getEntities(net.minecraft.world.entity.EntityType.ITEM, new net.minecraft.world.phys.AABB(pos).inflate(2.0D),
-                entity -> entity.getItem().is(ModBlocks.NULL_CONTROLLER.get().asItem()));
-        helper.assertValueEqual(drops.size(), 1, "Mining it with a diamond pickaxe drops the controller");
-        helper.succeed();
+        // The drop can land a tick later, so wait for it rather than checking once.
+        helper.succeedWhen(() -> {
+            var drops = helper.getLevel().getEntities(net.minecraft.world.entity.EntityType.ITEM, new net.minecraft.world.phys.AABB(pos).inflate(2.0D),
+                    entity -> entity.getItem().is(ModBlocks.NULL_CONTROLLER.get().asItem()));
+            helper.assertValueEqual(drops.size(), 1, "Mining it with a diamond pickaxe drops the controller");
+        });
     }
 
     public static void rescan_lists_docks_placed_after_the_controller_with_a_range_upgrade(GameTestHelper helper) {
