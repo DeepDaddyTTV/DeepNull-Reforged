@@ -109,6 +109,72 @@ public final class NullControllerGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    public static void rescan_lists_docks_placed_after_the_controller_with_a_range_upgrade(GameTestHelper helper) {
+        // Manual pass: docks placed near a controller, then a Range upgrade, and Rescan still listed nothing.
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        var stand = helper.absolutePos(new BlockPos(3, 1, 6));
+        player.setPos(stand.getX() + 0.5D, stand.getY(), stand.getZ() + 0.5D);
+        placeAsPlayer(helper, player, CONTROLLER, ModBlocks.NULL_CONTROLLER.get().asItem());
+        var controller = (NullControllerBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(CONTROLLER));
+        helper.assertTrue(controller != null && player.getUUID().equals(controller.getOwner()), "The placer owns the controller");
+        BlockPos near = new BlockPos(3, 1, 3);
+        BlockPos far = new BlockPos(1, 1, 12);
+        placeAsPlayer(helper, player, near, ModBlocks.DEEP_NULL_DOCK.get().asItem());
+        placeAsPlayer(helper, player, far, ModBlocks.DEEP_NULL_DOCK.get().asItem());
+        var menu = new dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu(1, player.getInventory(), controller.getBlockPos(), controller);
+        player.containerMenu = menu;
+        menu.setCarried(new ItemStack(ModItems.CONTROLLER_RANGE_UPGRADES.get(0).get()));
+        menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+        helper.assertValueEqual(controller.getRange(), 16, "The Range upgrade went in through the screen");
+        var none = net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, BlockPos.ZERO);
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.handleAction(
+                new dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerActionPayload(menu.containerId,
+                        dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.Action.RESCAN.ordinal(), none, 0, ""), player),
+                "Rescan is accepted");
+        var listed = dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu.views(controller).stream()
+                .map(dev.deepdaddyttv.deepnullreforged.controller.ControllerMemberView::dock).toList();
+        helper.assertTrue(listed.contains(controller.here(helper.absolutePos(near))), "Rescan lists the near dock, found " + listed);
+        helper.assertTrue(listed.contains(controller.here(helper.absolutePos(far))), "Rescan lists the dock the Range upgrade reaches, found " + listed);
+        player.containerMenu = player.inventoryMenu;
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    public static void an_ownerless_controller_is_adopted_by_its_first_user_and_lists_their_docks(GameTestHelper helper) {
+        // A controller set by command has no owner, and docks default to Only me, so its list stayed empty.
+        var controller = controller(helper);
+        helper.assertTrue(controller.getOwner() == null, "A controller placed without a player has no owner");
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        var stand = helper.absolutePos(new BlockPos(3, 1, 6));
+        player.setPos(stand.getX() + 0.5D, stand.getY(), stand.getZ() + 0.5D);
+        BlockPos dockPos = new BlockPos(3, 1, 3);
+        placeAsPlayer(helper, player, dockPos, ModBlocks.DEEP_NULL_DOCK.get().asItem());
+        helper.assertFalse(controller.scan().contains(controller.here(helper.absolutePos(dockPos))), "Ownerless, it can't see an Only me dock");
+        var at = helper.absolutePos(CONTROLLER);
+        helper.getLevel().getBlockState(at).useWithoutItem(helper.getLevel(), player,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at), net.minecraft.core.Direction.UP, at, false));
+        helper.assertValueEqual(controller.getOwner(), player.getUUID(), "The first player to open it owns it");
+        helper.assertTrue(controller.getLastScan().contains(controller.here(helper.absolutePos(dockPos))), "And it lists their dock right away");
+        player.containerMenu = player.inventoryMenu;
+        helper.succeed();
+    }
+
+    private static void placeAsPlayer(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player, BlockPos pos, net.minecraft.world.item.Item item) {
+        helper.setBlock(pos.below(), net.minecraft.world.level.block.Blocks.STONE);
+        helper.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR);
+        var floor = helper.absolutePos(pos.below());
+        ItemStack stack = new ItemStack(item);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+        player.gameMode.useItemOn(player, helper.getLevel(), stack, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(floor).add(0, 0.5D, 0),
+                        net.minecraft.core.Direction.UP, floor, false));
+        helper.assertTrue(helper.getLevel().getBlockState(helper.absolutePos(pos)).is(((net.minecraft.world.item.BlockItem) item).getBlock()),
+                "Placed " + item + " at " + pos + ", found " + helper.getLevel().getBlockState(helper.absolutePos(pos)));
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
     public static void scan_finds_docks_in_range_and_nothing_joins_until_linked(GameTestHelper helper) {
         var controller = controller(helper);
         dock(helper, new BlockPos(3, 1, 1), true);
