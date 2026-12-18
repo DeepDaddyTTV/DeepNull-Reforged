@@ -176,3 +176,24 @@
     location.href = siteRoot + to.d + (slug && to.s.includes(slug) ? slug + "/" : "") + location.hash;
   });
 })();
+
+// Sidebar groups: the toggle opens or closes a group, and the choice is remembered. The current page's group always starts open.
+(() => {
+  const KEY = "dn-nav-groups";
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+  const set = (li, open) => {
+    li.querySelector(".tog").setAttribute("aria-expanded", open);
+    li.querySelector("ul.sub").hidden = !open;
+  };
+  document.querySelectorAll(".side li.grp").forEach(li => {
+    const name = li.dataset.grp;
+    if (li.dataset.here !== "true" && name in saved) set(li, saved[name]);
+    li.querySelector(".tog").addEventListener("click", () => {
+      const open = li.querySelector(".tog").getAttribute("aria-expanded") !== "true";
+      set(li, open);
+      saved[name] = open;
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+    });
+  });
+})();

@@ -28,3 +28,4 @@
 - [Controls, JEI, and Automation](Controls-JEI-and-Automation)
 - [Config and Settings](Config-and-Settings)
 - [Versions and Loaders](Versions-and-Loaders)
+- [Upcoming in 5.0.0](Upcoming)
