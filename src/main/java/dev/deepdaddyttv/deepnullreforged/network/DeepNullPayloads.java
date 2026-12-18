@@ -74,6 +74,12 @@ public final class DeepNullPayloads {
                         handleSetSelected(payload, player);
                     }
                 }));
+        registrar.playToServer(CycleNullInSlotPayload.TYPE, CycleNullInSlotPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        handleCycleNullInSlot(payload, player);
+                    }
+                }));
         registrar.playToServer(MenuSlotActionPayload.TYPE, MenuSlotActionPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player) {
@@ -339,6 +345,25 @@ public final class DeepNullPayloads {
 
         DeepNullInventory dankInventory = new DeepNullInventory(deepNullItem.tier(), stack, player.level().registryAccess(), null);
         dankInventory.setSelectedSlot(payload.selectedSlot());
+    }
+
+    /** Shift+scroll over a Null in an open screen's slot: cycle its selected slot or tank. */
+    public static void handleCycleNullInSlot(CycleNullInSlotPayload payload, ServerPlayer player) {
+        var menu = player.containerMenu;
+        if (menu.containerId != payload.containerId() || menu instanceof DeepNullMenu
+                || payload.menuSlot() < 0 || payload.menuSlot() >= menu.slots.size()) {
+            return;
+        }
+        var slot = menu.getSlot(payload.menuSlot());
+        ItemStack stack = slot.getItem();
+        if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || stack.getCount() != 1 || !slot.mayPickup(player)) {
+            return;
+        }
+        DeepNullInventory dankInventory = new DeepNullInventory(deepNullItem.tier(), stack, player.level().registryAccess(), null);
+        dankInventory.cycleSelected(payload.forward());
+        slot.setChanged();
+        menu.slotsChanged(slot.container);
+        menu.broadcastChanges();
     }
 
     private static void handleMenuSlotAction(MenuSlotActionPayload payload, ServerPlayer player) {
@@ -801,6 +826,25 @@ public final class DeepNullPayloads {
         public static final Type<OpenMenuViewPayload> TYPE = payloadType("open_menu_view");
         public static final StreamCodec<RegistryFriendlyByteBuf, OpenMenuViewPayload> STREAM_CODEC =
                 StreamCodec.composite(ByteBufCodecs.VAR_INT, OpenMenuViewPayload::viewId, OpenMenuViewPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record CycleNullInSlotPayload(int containerId, int menuSlot, boolean forward) implements CustomPacketPayload {
+        public static final Type<CycleNullInSlotPayload> TYPE = payloadType("cycle_null_in_slot");
+        public static final StreamCodec<RegistryFriendlyByteBuf, CycleNullInSlotPayload> STREAM_CODEC =
+                StreamCodec.composite(
+                        ByteBufCodecs.VAR_INT,
+                        CycleNullInSlotPayload::containerId,
+                        ByteBufCodecs.VAR_INT,
+                        CycleNullInSlotPayload::menuSlot,
+                        ByteBufCodecs.BOOL,
+                        CycleNullInSlotPayload::forward,
+                        CycleNullInSlotPayload::new
+                );
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

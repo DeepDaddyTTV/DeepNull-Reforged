@@ -113,6 +113,11 @@ public final class ClientModEvents {
     }
 
     @SubscribeEvent
+    public static void registerItemDecorations(net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent event) {
+        DampNullBucketBadge.register(event);
+    }
+
+    @SubscribeEvent
     public static void registerClientExtensions(RegisterClientExtensionsEvent event) {
         DeepNullItemRendering.registerClientExtensions(event);
         BlockBreakParticles.register(event);
