@@ -482,6 +482,19 @@ def fetch_tree(ref, dest):
         return False
 
 
+def write_redirects(dest, alias, v):
+    """Old folder name of a renamed version: every page forwards to the same page under the new name."""
+    up = "../" * alias.count("/")
+    for slug in [""] + v["slugs"]:
+        d = dest / slug if slug else dest
+        d.mkdir(parents=True, exist_ok=True)
+        target = f"{up}{'../' if slug else ''}{v['dir']}{slug + '/' if slug else ''}"
+        (d / "index.html").write_text(
+            f'<!DOCTYPE html><meta charset="utf-8"><title>Moved</title>'
+            f'<meta http-equiv="refresh" content="0; url={target}">'
+            f'<link rel="canonical" href="{target}"><p>This page moved to <a href="{target}">{target}</a>.</p>')
+
+
 def main():
     """Builds every mod version in versions.json: the first is this checkout, at the site root."""
     versions = json.loads((SITE / "versions.json").read_text())
@@ -504,6 +517,9 @@ def main():
         for i, v in enumerate(ready):
             use_tree(v["root"], SITE_OUT / v["dir"])
             build({"versions": ready, "me": i, "public": public})
+        for v in ready:
+            for alias in v.get("aliases", []):
+                write_redirects(SITE_OUT / alias, alias, v)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
