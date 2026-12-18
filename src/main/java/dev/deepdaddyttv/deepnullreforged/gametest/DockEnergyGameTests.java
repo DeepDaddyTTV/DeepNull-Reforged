@@ -74,7 +74,7 @@ public final class DockEnergyGameTests implements ChunkLoadedGameTests {
         return dock;
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
     public void docked_energy_push_moves_energy_once_and_respects_the_rate(GameTestHelper helper) {
         var dock = energyDock(helper, new BlockPos(1, 1, 1), 0);
         int rate = dock.createInventory().getEnergyTransferRate();
@@ -98,7 +98,7 @@ public final class DockEnergyGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
     public void machines_draw_energy_from_a_dock_with_auto_export_off(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 1, 1);
         var dock = energyDock(helper, pos, 0);
@@ -117,7 +117,7 @@ public final class DockEnergyGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
     public void docked_energy_push_skips_other_docks(GameTestHelper helper) {
         var source = energyDock(helper, new BlockPos(1, 1, 1), 0);
         source.createInventory().receiveEnergy(source.createInventory().getEnergyTransferRate(), false);
@@ -134,7 +134,7 @@ public final class DockEnergyGameTests implements ChunkLoadedGameTests {
      * Cost check for the per-tick energy push on a full Emerald DeepNull whose every slot holds a named stack.
      * One tick is 50 ms; the push must stay far below that. The measured cost is logged for comparison runs.
      */
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
     public void docked_energy_push_stays_cheap_per_tick(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 1, 1);
         helper.setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -165,7 +165,7 @@ public final class DockEnergyGameTests implements ChunkLoadedGameTests {
      * Cost check for what an external storage (AE2 storage bus or Refined Storage External Storage) does when it
      * polls a docked DeepNull: read every slot's resource and amount. Logged for comparison runs.
      */
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
     public void docked_storage_scan_stays_cheap(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 1, 1);
         helper.setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get());
