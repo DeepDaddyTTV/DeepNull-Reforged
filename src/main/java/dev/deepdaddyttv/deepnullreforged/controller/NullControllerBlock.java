@@ -96,6 +96,12 @@ public class NullControllerBlock extends BaseEntityBlock {
             return net.minecraft.world.InteractionResult.SUCCESS;
         }
         if (level.getBlockEntity(pos) instanceof NullControllerBlockEntity controller) {
+            if (controller.getOwner() == null) {
+                // A controller placed without a player (a command, a structure, another mod) has no owner, so every
+                // dock set to Only me stayed hidden from it. The first player to open it becomes its owner.
+                controller.setOwner(player.getUUID());
+                controller.scan();
+            }
             if (controller.canUse(player.getUUID())) {
                 ControllerMenu.open(serverPlayer, controller);
             } else {
