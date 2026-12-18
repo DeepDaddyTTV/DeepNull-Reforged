@@ -66,6 +66,7 @@ public final class ClientModEvents {
         ClientRegistrations.register(modEventBus);
         modEventBus.addListener(ClientModEvents::registerKeyMappings);
         modEventBus.addListener(ClientModEvents::addLegacyBlocksPack);
+        modEventBus.addListener(BlockBreakParticles::register);
         registerItemColorListener(modEventBus);
     }
 
