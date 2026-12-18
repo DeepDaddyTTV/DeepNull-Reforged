@@ -7,6 +7,8 @@
     "PlayerMixin"
   ],
   "client": [
+    "client.AbstractContainerScreenMixin",
+    "client.ClientLevelMixin",
     "client.GuiMixin",
     "client.MinecraftMixin",
     "client.MouseHandlerMixin"
