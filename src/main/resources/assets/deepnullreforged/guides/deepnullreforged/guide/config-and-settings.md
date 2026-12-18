@@ -43,7 +43,7 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `defaultStoneworksAmount` | Sets the initial Stoneworks monitor value for new DeepNulls. |
 | `enableCraftingTweaksReturnIntegration` | When Crafting Tweaks clears a grid that JEI filled from a DeepNull, the ingredients go back into the DeepNull. |
 | `enableJeiCraftingTransfer` | Lets JEI's transfer button pull ingredients out of carried DeepNulls into crafting grids. Set to `false` to leave crafting grids to JEI's own transfer. Takes effect the next time you join a world. |
-| `replaceBlocksWithLegacy` | (From 4.4.0, `blocks` section.) Brings back the original Dock and Null Workbench: their old models, click shapes, placement and crafting recipes. Defaults to `false`. Set the same value on the server and every client, then restart. |
+| `replaceBlocksWithLegacy` | (From 5.0.0, `blocks` section.) Brings back the original Dock and Null Workbench: their old models, click shapes, placement and crafting recipes. Defaults to `false`. Set the same value on the server and every client, then restart. |
 
 ## Server Feature Toggles
 
@@ -66,13 +66,13 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `dockGeneratorBufferSize` | Sets the hidden dock output buffer size used by generator DampNulls. |
 | `networkedStorageCompatibility` | Networked storage compatibility. On by default: Refined Storage, hoppers and other automation see each docked slot as its stored amount minus what the slot's extraction setting keeps, so 64 Cobblestone on Keep 1 shows as 63 and kept items are never listed. Turn it off to show the full stored amount. Automation still only takes what the extraction setting allows. |
 | `allowDampNullInRecipes` | On by default: a DampNull whose selected tank holds at least 1000 mB of a fluid with a bucket counts as that filled bucket in shaped and shapeless crafting recipes, and comes back with 1000 mB drained. Turn it off if it conflicts with another mod's recipes. |
-| `lootInChests` | From 4.4.0. On by default: structure chests can hold DeepNull Panels and empty DeepNulls and DampNulls up to MK III. Early panels and plain Nulls turn up in dungeons, mineshafts and temples; better panels and MK II/III Nulls in strongholds, mansions, buried treasure, ancient cities, End cities and bastions. |
-| `lootChanceMultiplier` | From 4.4.0. Multiplies every chance of finding DeepNull loot in a chest (default 1.0, 0 to 20). |
-| `enableRareNullCrafting` | From 4.4.0. Lets the Null Workbench make, restyle and reset the rare Nulls. Off by default: they are only found in structure chests, and the Workbench can only add or remove their trim. |
-| `controller.baseRange` | (4.4.0) How far a Null Controller reaches with no Range Upgrade, in blocks out from the controller. Default 8. |
-| `controller.rangeByTier` | (4.4.0) Reach with each Range Upgrade, Redstone to Emerald. Default 16, 24, 32, 48, 64, 128. |
-| `controller.maxRange` | (4.4.0) Upper limit on any controller's reach. Default 128. |
-| `controller.memberCap` | (4.4.0) How many docks one controller can link. Default 64. |
+| `lootInChests` | From 5.0.0. On by default: structure chests can hold DeepNull Panels and empty DeepNulls and DampNulls up to MK III. Early panels and plain Nulls turn up in dungeons, mineshafts and temples; better panels and MK II/III Nulls in strongholds, mansions, buried treasure, ancient cities, End cities and bastions. |
+| `lootChanceMultiplier` | From 5.0.0. Multiplies every chance of finding DeepNull loot in a chest (default 1.0, 0 to 20). |
+| `enableRareNullCrafting` | From 5.0.0. Lets the Null Workbench make, restyle and reset the rare Nulls. Off by default: they are only found in structure chests, and the Workbench can only add or remove their trim. |
+| `controller.baseRange` | (5.0.0) How far a Null Controller reaches with no Range Upgrade, in blocks out from the controller. Default 8. |
+| `controller.rangeByTier` | (5.0.0) Reach with each Range Upgrade, Redstone to Emerald. Default 16, 24, 32, 48, 64, 128. |
+| `controller.maxRange` | (5.0.0) Upper limit on any controller's reach. Default 128. |
+| `controller.memberCap` | (5.0.0) How many docks one controller can link. Default 64. |
 
 ## Tier Value Arrays
 
