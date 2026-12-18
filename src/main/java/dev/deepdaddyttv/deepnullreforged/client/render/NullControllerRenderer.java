@@ -24,7 +24,8 @@ import java.util.List;
  * The Null Controller's range outline, in the style of Functional Storage: thin green lines round the range, a faint
  * green fill, and a white box round each linked dock in this dimension. It draws only while the player holds a Null
  * Controller or a Controller upgrade, or while the Controller's box button is on, and uses vanilla line and debug-box
- * render types so shader packs draw it too. Unlimited range (Controller Ender upgrade) draws only the dock boxes.
+ * render types so shader packs draw it too. While the highlight button is on, the lines skip the depth test and show
+ * through blocks. Unlimited range (Controller Ender upgrade) draws only the dock boxes.
  */
 public final class NullControllerRenderer implements BlockEntityRenderer<NullControllerBlockEntity> {
     private static final int LINE_COLOR = 0xFF80FF80;
@@ -47,16 +48,19 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
     @Override
     public void render(NullControllerBlockEntity controller, float partialTick, PoseStack poseStack, MultiBufferSource buffers,
                        int packedLight, int packedOverlay) {
-        if (!controller.showsOutline() && !holdingControllerItem()) {
+        boolean seeThrough = controller.showsOutline();
+        if (!seeThrough && !holdingControllerItem()) {
             return;
         }
+        // While the highlight button is on, the lines show through blocks; the faint fill stays behind them.
+        RenderType lineType = seeThrough ? RangeFill.SEE_THROUGH_LINES : RenderType.lines();
         BlockPos pos = controller.getBlockPos();
         int range = controller.isUnlimited() ? -1 : controller.getRange();
         PoseStack.Pose pose = poseStack.last();
         if (range >= 0) {
             AABB area = new AABB(0, 0, 0, 1, 1, 1).inflate(range);
             fill(pose, buffers.getBuffer(RangeFill.TYPE), area, FILL_COLOR);
-            box(pose, buffers.getBuffer(RenderType.lines()), area, LINE_COLOR);
+            box(pose, buffers.getBuffer(lineType), area, LINE_COLOR);
         }
         List<Vec3> docks = new ArrayList<>();
         for (NullControllerBlockEntity.Member member : controller.getMembers()) {
@@ -66,7 +70,7 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
             }
         }
         if (!docks.isEmpty()) {
-            VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+            VertexConsumer lines = buffers.getBuffer(lineType);
             for (Vec3 dock : docks) {
                 box(pose, lines, new AABB(dock, dock.add(1, 1, 1)).inflate(0.02D), DOCK_COLOR);
             }
@@ -87,6 +91,21 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
                         .setCullState(NO_CULL)
                         .setWriteMaskState(COLOR_WRITE)
                         .setLayeringState(VIEW_OFFSET_Z_LAYERING)
+                        .createCompositeState(false));
+
+        /** Like {@link RenderType#lines()}, but with no depth test and no depth write: drawn through blocks. */
+        static final RenderType SEE_THROUGH_LINES = RenderType.create("deepnullreforged_controller_outline_see_through",
+                com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR_NORMAL, com.mojang.blaze3d.vertex.VertexFormat.Mode.LINES,
+                1536, false, false,
+                RenderType.CompositeState.builder()
+                        .setShaderState(RENDERTYPE_LINES_SHADER)
+                        .setLineState(new LineStateShard(java.util.OptionalDouble.empty()))
+                        .setLayeringState(VIEW_OFFSET_Z_LAYERING)
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setOutputState(ITEM_ENTITY_TARGET)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .setCullState(NO_CULL)
+                        .setDepthTestState(NO_DEPTH_TEST)
                         .createCompositeState(false));
 
         private RangeFill(String name, com.mojang.blaze3d.vertex.VertexFormat format, com.mojang.blaze3d.vertex.VertexFormat.Mode mode,
