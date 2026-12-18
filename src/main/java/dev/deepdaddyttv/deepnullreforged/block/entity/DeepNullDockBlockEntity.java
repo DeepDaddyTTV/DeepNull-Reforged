@@ -83,9 +83,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private final EnergyHandler[] sidedEnergyHandlers = new EnergyHandler[6];
     // The Null Controller this dock is linked to, if any. A dock belongs to one controller at most.
     private @Nullable BlockPos controllerPos;
-    // The controller's dimension; null means the dock's own (docks linked before 4.4.0 cross-dimension links).
+    // The controller's dimension; null means the dock's own (docks linked before 5.0.0 cross-dimension links).
     private net.minecraft.resources.@Nullable ResourceKey<Level> controllerDimension;
-    // The player who placed the dock. Docks placed before 4.4.0 have none and stay visible to every Controller.
+    // The player who placed the dock. Docks placed before 5.0.0 have none and stay visible to every Controller.
     private java.util.@Nullable UUID owner;
     private dev.deepdaddyttv.deepnullreforged.block.DockAccess access = dev.deepdaddyttv.deepnullreforged.block.DockAccess.OWNER;
     private final RootCommitJournal syncContents = new RootCommitJournal(() -> syncImmediately(false));
@@ -704,7 +704,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     /**
      * Whether a Null Controller owned by {@code controllerOwner} may list and use this dock. Docks with no owner
-     * (placed before 4.4.0) are open to every Controller.
+     * (placed before 5.0.0) are open to every Controller.
      */
     public boolean allowsController(java.util.@Nullable UUID controllerOwner) {
         if (owner == null || access == dev.deepdaddyttv.deepnullreforged.block.DockAccess.EVERYONE) {
