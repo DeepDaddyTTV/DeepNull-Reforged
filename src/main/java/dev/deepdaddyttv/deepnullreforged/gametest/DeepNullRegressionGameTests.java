@@ -2314,7 +2314,7 @@ public final class DeepNullRegressionGameTests {
         // Wait for the chunks to tick entities, mine, then poll for the drops: they can land in the next chunk.
         Object[] mined = new Object[2];
         helper.startSequence()
-                .thenWaitUntil(() -> assertEntityTickingAround(helper))
+                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper))
                 .thenExecute(() -> mineFilledDock(helper, mined))
                 .thenWaitUntil(() -> assertMinedDockDrops(helper, (ItemStack) mined[0], (DeepNullDockBlockEntity) mined[1]))
                 .thenSucceed();
@@ -2412,7 +2412,7 @@ public final class DeepNullRegressionGameTests {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         DeepNullMenu[] menu = new DeepNullMenu[1];
         helper.startSequence()
-                .thenWaitUntil(() -> assertEntityTickingAround(helper))
+                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper))
                 .thenExecute(() -> {
                     player.getInventory().setItem(0, DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
                     dropAtFeet(player);
@@ -2448,22 +2448,12 @@ public final class DeepNullRegressionGameTests {
         // At a chunk edge the drop can land in the next chunk. Entities there are hidden from lookups until that chunk
         // is entity-ticking, so wait for every chunk round the test first, then poll for the drops.
         helper.startSequence()
-                .thenWaitUntil(() -> assertEntityTickingAround(helper))
+                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper))
                 .thenExecute(() -> throwFromDockedNull(helper))
                 .thenWaitUntil(() -> assertClayDrop(helper, 64, 1, "Docked Ctrl+Q must drop one normal stack"))
                 .thenExecute(() -> throwFromLinkedNull(helper))
                 .thenWaitUntil(() -> assertClayDrop(helper, 64, 1, "Ender-linked Ctrl+Q must create one bounded drop"))
                 .thenSucceed();
-    }
-
-    private static void assertEntityTickingAround(GameTestHelper helper) {
-        var bounds = helper.getBounds().inflate(8.0D);
-        for (double x = bounds.minX; x <= bounds.maxX + 15; x += 16) {
-            for (double z = bounds.minZ; z <= bounds.maxZ + 15; z += 16) {
-                BlockPos pos = BlockPos.containing(Math.min(x, bounds.maxX), bounds.minY, Math.min(z, bounds.maxZ));
-                helper.assertTrue(helper.getLevel().isPositionEntityTicking(pos), "Waiting for the chunk at " + pos + " to tick entities");
-            }
-        }
     }
 
     /** Clay thrown by this test's player (expectedEntities -1: any number). Lists every clay entity near the test, so a stray or lost drop shows in the failure message. */
