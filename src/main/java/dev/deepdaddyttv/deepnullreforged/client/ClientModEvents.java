@@ -99,7 +99,7 @@ public final class ClientModEvents {
         BlockEntityRendererRegistry.register(ModBlockEntities.NULL_WORKBENCH.get(), dev.deepdaddyttv.deepnullreforged.client.render.NullWorkbenchRenderer::new);
 
         ColorProviderRegistry.ITEM.register((stack, tintIndex) -> {
-                    if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || tintIndex < 0 || tintIndex > 5) {
+                    if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || tintIndex < 0 || tintIndex > 6) {
                         return 0xFFFFFF;
                     }
                     // AENull terminal screen layers, in AE2's default (Fluix) cable colours.
@@ -117,6 +117,10 @@ public final class ClientModEvents {
                             deepNullItem.tier(),
                             stack.getItem() instanceof DampNullItem
                     );
+                    // TerraNull grass, flowers' leaves and ferns: the plains grass colour, as on a grass block item.
+                    if (tintIndex == 6) {
+                        return 0xFF91BD59;
+                    }
                     if (tintIndex == 2) {
                         return 0xFF000000 | (style.trimColor() & 0xFFFFFF);
                     }
