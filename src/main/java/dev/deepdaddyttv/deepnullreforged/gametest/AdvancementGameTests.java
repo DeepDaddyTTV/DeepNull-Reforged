@@ -211,6 +211,49 @@ public final class AdvancementGameTests implements ChunkLoadedGameTest {
     }
 
     @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void every_advancement_belongs_to_one_branch(GameTestHelper helper) {
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (List<String> paths : NullAdvancements.BRANCHES.values()) {
+            for (String path : paths) {
+                helper.assertTrue(seen.add(path), path + " is in only one branch");
+            }
+        }
+        for (AdvancementHolder holder : helper.getLevel().getServer().getAdvancements().getAllAdvancements()) {
+            String path = holder.id().getPath();
+            if (!DeepNullReforged.MODID.equals(holder.id().getNamespace()) || path.equals("root")
+                    || holder.id().equals(NullAdvancements.TREE_COMPLETE_ID)) {
+                continue;
+            }
+            helper.assertTrue(NullAdvancements.branchOf(path) != null, path + " belongs to a branch");
+        }
+        helper.succeed();
+    }
+
+    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void finishing_a_branch_gives_experience_once(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        try {
+            List<String> ender = NullAdvancements.BRANCHES.get("ender");
+            for (int index = 0; index < ender.size(); index++) {
+                int before = player.totalExperience;
+                AdvancementHolder holder = advancement(helper, ender.get(index));
+                for (String criterion : holder.value().criteria().keySet()) {
+                    player.getAdvancements().award(holder, criterion);
+                }
+                int gained = player.totalExperience - before;
+                boolean last = index == ender.size() - 1;
+                helper.assertValueEqual(gained, last ? NullAdvancements.BRANCH_XP : 0,
+                        "XP after earning " + ender.get(index));
+            }
+            helper.assertTrue(NullAdvancements.isBranchComplete(player, "ender"), "The Ender branch is complete");
+            helper.assertFalse(NullAdvancements.isBranchComplete(player, "tiers"), "Other branches aren't");
+        } finally {
+            leave(helper, player);
+        }
+        helper.succeed();
+    }
+
+    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
     public static void earning_everything_completes_the_tree(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         try {
