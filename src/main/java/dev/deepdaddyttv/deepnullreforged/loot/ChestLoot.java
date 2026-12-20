@@ -202,12 +202,38 @@ public final class ChestLoot {
         }
     }
 
+    /** The player opening the chest finds a Null: a Null in loot, and which rare Null when it has a design. */
+    public record NullFound(String style) implements net.minecraft.world.level.storage.loot.functions.LootItemFunction {
+        public static final MapCodec<NullFound> CODEC = Codec.STRING.optionalFieldOf("style", "").xmap(NullFound::new, NullFound::style);
+        public static final net.minecraft.world.level.storage.loot.functions.LootItemFunctionType<NullFound> TYPE =
+                new net.minecraft.world.level.storage.loot.functions.LootItemFunctionType<>(CODEC);
+
+        @Override
+        public net.minecraft.world.level.storage.loot.functions.LootItemFunctionType<NullFound> getType() {
+            return TYPE;
+        }
+
+        @Override
+        public net.minecraft.world.item.ItemStack apply(net.minecraft.world.item.ItemStack stack, LootContext context) {
+            if (stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem
+                    && context.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY)
+                    instanceof net.minecraft.world.entity.player.Player player) {
+                dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.LOOTED, stack, 1);
+                if (!style.isEmpty()) {
+                    dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.LOOTED + "_" + style, stack, 1);
+                }
+            }
+            return stack;
+        }
+    }
+
     private ChestLoot() {
     }
 
     public static void register() {
         Registry.register(BuiltInRegistries.LOOT_CONDITION_TYPE, DeepNullReforged.id("configured_chance"), ConfiguredChance.TYPE);
         Registry.register(BuiltInRegistries.LOOT_FUNCTION_TYPE, DeepNullReforged.id("prefilled_null"), PrefilledNull.TYPE);
+        Registry.register(BuiltInRegistries.LOOT_FUNCTION_TYPE, DeepNullReforged.id("null_found"), NullFound.TYPE);
         Map<ResourceKey<LootTable>, List<Group>> byTable = new java.util.HashMap<>();
         for (Group group : GROUPS) {
             if (!group.style().isEmpty() && !dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.byId(group.style()).available()) {
@@ -238,6 +264,7 @@ public final class ChestLoot {
             if (!group.style().isEmpty() || !group.contents().isEmpty()) {
                 entry.apply(() -> new PrefilledNull(group.style(), group.contents()));
             }
+            entry.apply(() -> new NullFound(group.style()));
             pool.add(entry);
         }
         return pool;

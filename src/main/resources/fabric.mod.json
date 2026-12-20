@@ -26,7 +26,8 @@
       "dev.deepdaddyttv.deepnullreforged.gametest.DockSidesGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.ThemeLayoutGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.FuzzyUpgradeGameTests",
-      "dev.deepdaddyttv.deepnullreforged.gametest.UnlimitedFluidGameTests"
+      "dev.deepdaddyttv.deepnullreforged.gametest.UnlimitedFluidGameTests",
+      "dev.deepdaddyttv.deepnullreforged.gametest.AdvancementGameTests"
     ],
     "emi": [
       "dev.deepdaddyttv.deepnullreforged.integration.emi.DeepNullEmiPlugin"
