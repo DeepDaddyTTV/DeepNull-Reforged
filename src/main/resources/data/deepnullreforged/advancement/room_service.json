@@ -1,0 +1,31 @@
+{
+  "parent": "deepnullreforged:some_assembly_required",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "auto_feed"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:auto_feeding_upgrade"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.room_service.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.room_service.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

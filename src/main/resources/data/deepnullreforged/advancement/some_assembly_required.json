@@ -1,0 +1,31 @@
+{
+  "parent": "deepnullreforged:core_curriculum",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "upgrade_installed"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:filter"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.some_assembly_required.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.some_assembly_required.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

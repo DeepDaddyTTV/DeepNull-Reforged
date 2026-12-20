@@ -1,0 +1,31 @@
+{
+  "parent": "deepnullreforged:linked_up",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "ender_unlink"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:ender_upgrade"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.clean_break.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.clean_break.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}
