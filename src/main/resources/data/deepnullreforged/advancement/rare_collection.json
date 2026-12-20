@@ -1,0 +1,68 @@
+{
+  "parent": "deepnullreforged:finders_keepers",
+  "criteria": {
+    "cake": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "looted_cake"
+      }
+    },
+    "ender": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "looted_ender"
+      }
+    },
+    "nether": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "looted_nether"
+      }
+    },
+    "terra": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "looted_terra"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:deep_null_3",
+      "components": {
+        "minecraft:custom_data": {
+          "DeepNull": {
+            "StyleVariant": "nether"
+          }
+        }
+      }
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.rare_collection.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.rare_collection.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "requirements": [
+    [
+      "cake"
+    ],
+    [
+      "ender"
+    ],
+    [
+      "nether"
+    ],
+    [
+      "terra"
+    ]
+  ],
+  "rewards": {
+    "experience": 150
+  }
+}

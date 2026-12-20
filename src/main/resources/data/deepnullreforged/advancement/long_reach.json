@@ -1,0 +1,41 @@
+{
+  "parent": "deepnullreforged:mission_control",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "controller_upgrade",
+        "item": {
+          "items": [
+            "deepnullreforged:controller_range_upgrade_redstone",
+            "deepnullreforged:controller_range_upgrade_lapis",
+            "deepnullreforged:controller_range_upgrade_iron",
+            "deepnullreforged:controller_range_upgrade_gold",
+            "deepnullreforged:controller_range_upgrade_diamond",
+            "deepnullreforged:controller_range_upgrade_emerald"
+          ]
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:controller_range_upgrade_iron"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.long_reach.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.long_reach.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

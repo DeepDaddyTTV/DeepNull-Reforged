@@ -1,0 +1,35 @@
+{
+  "parent": "deepnullreforged:gilded_void",
+  "criteria": {
+    "c": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "deepnullreforged:deep_null_4"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:deep_null_4"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.diamond_in_the_deep.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.diamond_in_the_deep.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}
