@@ -1,0 +1,31 @@
+{
+  "parent": "deepnullreforged:some_assembly_required",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "compress"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:basic_compression_upgrade"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.squeeze_play.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.squeeze_play.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}
