@@ -1,0 +1,35 @@
+{
+  "parent": "deepnullreforged:ocean_in_your_pocket",
+  "criteria": {
+    "c": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "deepnullreforged:unlimited_lava_upgrade"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:unlimited_lava_upgrade"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.hot_pocket.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.hot_pocket.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

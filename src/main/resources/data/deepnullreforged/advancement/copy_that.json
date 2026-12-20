@@ -1,0 +1,31 @@
+{
+  "parent": "deepnullreforged:pick_a_side",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "sync_paste"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:synchronizer"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.copy_that.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.copy_that.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

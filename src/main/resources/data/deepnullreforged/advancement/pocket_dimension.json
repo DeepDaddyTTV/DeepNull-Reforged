@@ -1,0 +1,35 @@
+{
+  "parent": "deepnullreforged:root",
+  "criteria": {
+    "c": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "deepnullreforged:deep_null_0"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:deep_null_0"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.pocket_dimension.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.pocket_dimension.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

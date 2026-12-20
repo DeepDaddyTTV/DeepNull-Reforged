@@ -4,6 +4,8 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "ItemEntityMixin",
+    "PlayerAdvancementsMixin",
+    "ResultSlotMixin",
     "PlayerMixin"
   ],
   "client": [
