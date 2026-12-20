@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.pipeline.variant.LineRenderPipelineVariant;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.deepdaddyttv.deepnullreforged.controller.ControllerUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.integration.iris.IrisCompat;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -59,6 +60,14 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
             RenderSetup.builder(stage -> RenderPipelines.lines(new RenderPipelines.LinesParameters(SEE_THROUGH_VARIANT, stage)))
                     .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
                     .createRenderSetup());
+
+    /**
+     * Shader packs (Iris) draw only pipelines they know; without this the see-through highlight vanishes with shaders
+     * on. Iris maps vanilla's line pipelines built with no OIT stage, so ours is registered the same way.
+     */
+    public static void registerShaderPackPrograms() {
+        IrisCompat.assignPipeline(RenderPipelines.lines(new RenderPipelines.LinesParameters(SEE_THROUGH_VARIANT, null)), "LINES");
+    }
 
     public NullControllerRenderer(BlockEntityRendererProvider.Context context) {
     }
