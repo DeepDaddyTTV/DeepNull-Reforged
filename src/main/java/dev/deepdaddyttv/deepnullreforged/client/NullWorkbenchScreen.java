@@ -99,7 +99,7 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
             0x2BCC5B, 0x7DEFD8, 0xA66DCE, 0xE7DACC, 0x534B4D};
     private static final String[] TRIM_PRESET_KEYS = {
             "gold", "iron", "copper", "redstone", "lapis", "emerald", "diamond", "amethyst", "quartz", "netherite"};
-    /** The Legacy labels' pixel font, for drawing the selected colour's label in the ring colour. */
+    /** The Legacy labels' pixel font, for drawing the selected colour's label over the baked one. */
     private static final java.util.Map<Character, String[]> LEGACY_GLYPHS = java.util.Map.ofEntries(
             java.util.Map.entry('F', new String[]{"#####", "#    ", "###  ", "#    ", "#    "}),
             java.util.Map.entry('R', new String[]{"#### ", "#   #", "#   #", "#### ", "#   #"}),
@@ -111,7 +111,7 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
             java.util.Map.entry('S', new String[]{"#####", "#    ", "#####", "    #", "#####"}),
             java.util.Map.entry('T', new String[]{"#####", "  #  ", "  #  ", "  #  ", "  #  "}),
             java.util.Map.entry('I', new String[]{"###", " # ", " # ", " # ", "###"}));
-    private static final int LEGACY_RING_COLOR = 0xFFB409EF;
+    private static final int LEGACY_LABEL_COLOR = 0xFFFFFFFF;
     private static final int STYLE_BOX_WIDTH = 42;
     private static final int STYLE_BOX_HEIGHT = 12;
     private static final int STYLE_APPLY_BUTTON_X = 130;
@@ -180,22 +180,25 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         frameColorBox.setMaxLength(7);
         frameColorBox.setResponder(value -> sanitizeHexBox(frameColorBox, value));
         frameColorBox.setBordered(false);
-        frameColorBox.setTextColor(0xFFFFFFFF);
-        frameColorBox.setTextColorUneditable(0xFFFFFFFF);
+        frameColorBox.setTextColor(theme.textColor());
+        frameColorBox.setTextColorUneditable(theme.textColor());
+        frameColorBox.setTextShadow(theme.isDark());
 
         glassColorBox = addRenderableWidget(new EditBox(font, leftPos + STYLE_GLASS_BOX_X + 1, topPos + STYLE_GLASS_BOX_Y + 1, STYLE_BOX_WIDTH, STYLE_BOX_HEIGHT, Component.translatable("container.deepnullreforged.null_workbench.glass_color")));
         glassColorBox.setMaxLength(7);
         glassColorBox.setResponder(value -> sanitizeHexBox(glassColorBox, value));
         glassColorBox.setBordered(false);
-        glassColorBox.setTextColor(0xFFFFFFFF);
-        glassColorBox.setTextColorUneditable(0xFFFFFFFF);
+        glassColorBox.setTextColor(theme.textColor());
+        glassColorBox.setTextColorUneditable(theme.textColor());
+        glassColorBox.setTextShadow(theme.isDark());
 
         trimColorBox = addRenderableWidget(new EditBox(font, leftPos + STYLE_TRIM_BOX_X + 1, topPos + STYLE_TRIM_BOX_Y + 1, STYLE_BOX_WIDTH, STYLE_BOX_HEIGHT, Component.translatable("container.deepnullreforged.null_workbench.trim_color")));
         trimColorBox.setMaxLength(7);
         trimColorBox.setResponder(value -> sanitizeHexBox(trimColorBox, value));
         trimColorBox.setBordered(false);
-        trimColorBox.setTextColor(0xFFFFFFFF);
-        trimColorBox.setTextColorUneditable(0xFFFFFFFF);
+        trimColorBox.setTextColor(theme.textColor());
+        trimColorBox.setTextColorUneditable(theme.textColor());
+        trimColorBox.setTextShadow(theme.isDark());
 
         backupButton = addRenderableWidget(new ThemedButton(leftPos + SYNC_BACKUP_BUTTON_X, topPos + SYNC_BACKUP_BUTTON_Y, SYNC_BACKUP_BUTTON_WIDTH, SYNC_BACKUP_BUTTON_HEIGHT, Component.translatable("container.deepnullreforged.null_workbench.backup"), button -> {
             if (minecraft != null && minecraft.gameMode != null) {
@@ -315,9 +318,9 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
             if (activeTab == WorkbenchTab.STYLE) {
                 graphics.text(font, "Style", STYLE_PICKER_X, STYLE_PICKER_Y - 10, theme.mutedColor(), false);
                 graphics.text(font, "S/V", STYLE_HUE_X + STYLE_HUE_WIDTH - font.width("S/V"), STYLE_PICKER_Y - 10, theme.mutedColor(), false);
-                graphics.text(font, "Frame", STYLE_FRAME_BOX_X - 1, STYLE_FRAME_BOX_Y - 12, targetLabelColor(StyleTarget.FRAME), false);
-                graphics.text(font, "Glass", STYLE_GLASS_BOX_X - 1, STYLE_GLASS_BOX_Y - 12, targetLabelColor(StyleTarget.GLASS), false);
-                graphics.text(font, "Trim", STYLE_TRIM_BOX_X - 1, STYLE_TRIM_BOX_Y - 12, targetLabelColor(StyleTarget.TRIM), false);
+                targetLabel(graphics, "Frame", STYLE_FRAME_BOX_X - 1, STYLE_FRAME_BOX_Y - 12, StyleTarget.FRAME);
+                targetLabel(graphics, "Glass", STYLE_GLASS_BOX_X - 1, STYLE_GLASS_BOX_Y - 12, StyleTarget.GLASS);
+                targetLabel(graphics, "Trim", STYLE_TRIM_BOX_X - 1, STYLE_TRIM_BOX_Y - 12, StyleTarget.TRIM);
                 graphics.text(font, "Presets", STYLE_PRESET_X - 1, STYLE_GLASS_BOX_Y - 12, theme.mutedColor(), false);
                 drawCentered(graphics, "Apply", styleButtonBounds(true));
                 drawCentered(graphics, "Reset", styleButtonBounds(false));
@@ -325,16 +328,15 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         }
     }
 
-    /** The colour being edited has its label lit; the others stay muted. */
-    private int targetLabelColor(StyleTarget target) {
-        if (!hasStyledNull() || selectedStyleTarget != target) {
-            return theme.mutedColor();
+    /** A colour label in the theme's text colour; the colour being edited is underlined. */
+    private void targetLabel(GuiGraphicsExtractor graphics, String label, int x, int y, StyleTarget target) {
+        graphics.text(font, label, x, y, theme.textColor(), false);
+        if (hasStyledNull() && selectedStyleTarget == target) {
+            graphics.fill(x, y + 9, x + font.width(label) - 1, y + 10, theme.textColor());
         }
-        // On the light Vanilla panel the title grey is too close to the muted grey, so the lit label is black.
-        return theme.theme() == dev.deepdaddyttv.deepnullreforged.UiTheme.VANILLA ? 0xFF000000 : theme.titleColor();
     }
 
-    /** Legacy bakes its labels into the texture, so the selected one is drawn over in the ring colour. */
+    /** Legacy bakes its labels into the texture, so the selected one is drawn over and underlined. */
     private void renderLegacySelectedLabel(GuiGraphicsExtractor graphics) {
         if (!hasStyledNull()) {
             return;
@@ -349,17 +351,20 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         }
         x += leftPos;
         y += topPos;
+        int startX = x;
         for (char ch : text.toCharArray()) {
             String[] rows = LEGACY_GLYPHS.get(ch);
             for (int row = 0; row < rows.length; row++) {
                 for (int column = 0; column < rows[row].length(); column++) {
                     if (rows[row].charAt(column) == '#') {
-                        graphics.fill(x + column, y + row, x + column + 1, y + row + 1, LEGACY_RING_COLOR);
+                        graphics.fill(x + column, y + row, x + column + 1, y + row + 1, LEGACY_LABEL_COLOR);
                     }
                 }
             }
             x += rows[0].length() + 1;
         }
+        // Underline the selected label; the text stays white like the others.
+        graphics.fill(startX, y + 6, x - 1, y + 7, LEGACY_LABEL_COLOR);
     }
 
     private void renderTrimPresets(GuiGraphicsExtractor graphics) {
