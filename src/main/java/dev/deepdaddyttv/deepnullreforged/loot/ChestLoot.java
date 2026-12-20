@@ -128,6 +128,15 @@ public final class ChestLoot {
                 stack = prefilled(stack, rule, context);
             }
             drops.add(stack);
+            // The player opening the chest finds it: a Null in loot, and which rare Null when it has a design.
+            if (stack.getItem() instanceof DeepNullItem
+                    && context.getOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY)
+                    instanceof net.minecraft.world.entity.player.Player player) {
+                dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.LOOTED, stack, 1);
+                if (!rule.style().isEmpty()) {
+                    dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.LOOTED + "_" + rule.style(), stack, 1);
+                }
+            }
         }
     }
 

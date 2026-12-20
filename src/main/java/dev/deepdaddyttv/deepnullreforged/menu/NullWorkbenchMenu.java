@@ -232,12 +232,18 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
             setActiveTab(id - BUTTON_TAB_BASE);
             return true;
         }
-        return switch (id) {
+        boolean started = switch (id) {
             case BUTTON_BACKUP -> workbench.startBackup();
             case BUTTON_RESTORE -> workbench.startRestore();
             case BUTTON_COPY_CARD -> workbench.startCopy();
             default -> false;
         };
+        if (started && id == BUTTON_RESTORE) {
+            dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.SYNC_PASTE);
+        } else if (started && id == BUTTON_COPY_CARD) {
+            dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.ENDER_COPY);
+        }
+        return started;
     }
 
     @Override
@@ -351,6 +357,14 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
         @Override
         public boolean mayPlace(ItemStack stack) {
             return false;
+        }
+
+        @Override
+        public void onTake(Player player, ItemStack stack) {
+            super.onTake(player, stack);
+            if (stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DampNullItem) {
+                dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.WORKBENCH_DAMPNULL, stack);
+            }
         }
     }
 }
