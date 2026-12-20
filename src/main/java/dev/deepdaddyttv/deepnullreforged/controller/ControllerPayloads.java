@@ -68,6 +68,9 @@ public final class ControllerPayloads {
         switch (action) {
             case LINK -> {
                 NullControllerBlockEntity.LinkResult result = controller.link(pos);
+                if (result == NullControllerBlockEntity.LinkResult.LINKED) {
+                    dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.CONTROLLER_LINK);
+                }
                 if (result != NullControllerBlockEntity.LinkResult.LINKED) {
                     player.sendSystemMessage(Component.translatable("message.deepnullreforged.controller.link."
                             + result.name().toLowerCase(java.util.Locale.ROOT)), true);

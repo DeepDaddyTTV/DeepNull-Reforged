@@ -1,0 +1,38 @@
+{
+  "parent": "deepnullreforged:finders_keepers",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "looted_ender"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:deep_null_3",
+      "components": {
+        "minecraft:custom_data": {
+          "DeepNull": {
+            "StyleVariant": "ender"
+          }
+        }
+      }
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.end_of_the_line.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.end_of_the_line.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

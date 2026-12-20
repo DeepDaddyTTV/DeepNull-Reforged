@@ -1,0 +1,31 @@
+{
+  "parent": "deepnullreforged:workshop",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "workbench_dampnull"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:damp_null_0"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.change_of_state.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.change_of_state.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

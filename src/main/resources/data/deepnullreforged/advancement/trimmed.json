@@ -1,0 +1,31 @@
+{
+  "parent": "deepnullreforged:fashion_statement",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:deep_null_3"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.trimmed.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.trimmed.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

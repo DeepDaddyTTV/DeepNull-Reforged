@@ -83,6 +83,15 @@ public final class ChestLootModifier extends LootModifier {
             stack = prefilled(stack, context);
         }
         generatedLoot.add(stack);
+        // The player opening the chest finds it: a Null in loot, and which rare Null when it has a design.
+        if (stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem
+                && context.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY)
+                instanceof net.minecraft.world.entity.player.Player player) {
+            dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.LOOTED, stack, 1);
+            if (!style.isEmpty()) {
+                dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.LOOTED + "_" + style, stack, 1);
+            }
+        }
         return generatedLoot;
     }
 

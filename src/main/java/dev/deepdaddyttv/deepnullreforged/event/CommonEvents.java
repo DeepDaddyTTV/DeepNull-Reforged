@@ -13,6 +13,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.common.util.TriState;
+import dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -74,6 +75,9 @@ public final class CommonEvents {
         if (!player.level().isClientSide()) {
             UpgradeInstall.tryInstall(nullStack, upgrade, registries, false);
             UpgradeInstall.tell(player, UpgradeInstall.installedMessage(upgrade).withStyle(ChatFormatting.GREEN));
+            if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                NullAdvancements.auditCarried(serverPlayer, nullStack);
+            }
             if (!player.getAbilities().instabuild) {
                 upgrade.shrink(1);
             }
@@ -107,32 +111,42 @@ public final class CommonEvents {
             return;
         }
 
-        ItemStack remaining = stack.copy();
-        boolean insertedAny = false;
-        boolean voidOverflow = false;
+        ItemStack picked = stack.copy();
+        ItemStack[] remainingHolder = {stack.copy()};
+        boolean[] flags = new boolean[2]; // insertedAny, voidOverflow
+        // The player is the actor while Auto-Smelting or Compression turns the pickup into something else.
+        NullAdvancements.runAs(player, () -> {
+            ItemStack remaining = remainingHolder[0];
+            for (int slot = 0; slot < player.getInventory().getContainerSize() && !remaining.isEmpty(); slot++) {
+                ItemStack candidate = player.getInventory().getItem(slot);
+                if (!(candidate.getItem() instanceof DeepNullItem deepNullItem)) {
+                    continue;
+                }
 
-        for (int slot = 0; slot < player.getInventory().getContainerSize() && !remaining.isEmpty(); slot++) {
-            ItemStack candidate = player.getInventory().getItem(slot);
-            if (!(candidate.getItem() instanceof DeepNullItem deepNullItem)) {
-                continue;
+                DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), candidate, player.level().registryAccess(), null);
+                if (!inventory.isAutoPickupEnabled()) {
+                    continue;
+                }
+                int before = remaining.getCount();
+                remaining = inventory.supportsFiltering()
+                        ? inventory.insertPickedUpIntoFirstAvailableSlot(remaining, false)
+                        : inventory.insertPickedUpIntoMatchingSlots(remaining, false);
+                flags[0] |= remaining.getCount() != before;
+                if (DeepNullConfig.voidFullItemsOnPickup() && !remaining.isEmpty() && inventory.shouldVoidOverflowingPickup(remaining)) {
+                    flags[1] = true;
+                }
             }
-
-            DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), candidate, player.level().registryAccess(), null);
-            if (!inventory.isAutoPickupEnabled()) {
-                continue;
-            }
-            int before = remaining.getCount();
-            remaining = inventory.supportsFiltering()
-                    ? inventory.insertPickedUpIntoFirstAvailableSlot(remaining, false)
-                    : inventory.insertPickedUpIntoMatchingSlots(remaining, false);
-            insertedAny |= remaining.getCount() != before;
-            if (DeepNullConfig.voidFullItemsOnPickup() && !remaining.isEmpty() && inventory.shouldVoidOverflowingPickup(remaining)) {
-                voidOverflow = true;
-            }
-        }
+            remainingHolder[0] = remaining;
+        });
+        ItemStack remaining = remainingHolder[0];
+        boolean insertedAny = flags[0];
+        boolean voidOverflow = flags[1];
 
         if (!insertedAny && !voidOverflow) {
             return;
+        }
+        if (insertedAny) {
+            NullAdvancements.fire(player, NullAdvancements.PICKUP, picked);
         }
 
         if (remaining.isEmpty() || voidOverflow) {

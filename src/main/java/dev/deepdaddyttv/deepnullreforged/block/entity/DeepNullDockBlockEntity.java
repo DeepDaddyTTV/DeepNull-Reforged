@@ -482,7 +482,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
             DeepNullInventory inventory = dock.createInventory();
             if (inventory != null && inventory.hasStoneworksUpgrade()) {
-                inventory.runStoneworksCycle(nearbyStoneworksWater(level, pos));
+                net.minecraft.server.level.ServerPlayer owner = dock.getOwner() == null || level.getServer() == null
+                        ? null : level.getServer().getPlayerList().getPlayer(dock.getOwner());
+                dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.runAs(owner, () -> inventory.runStoneworksCycle(nearbyStoneworksWater(level, pos)));
             }
             return;
         }
@@ -1168,7 +1170,14 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 }
                 return result;
             }
-            return inventory.isFluidOnly() ? ItemStack.EMPTY : inventory.extractItemForDockAutomation(slot, amount, simulate);
+            if (inventory.isFluidOnly()) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack extracted = inventory.extractItemForDockAutomation(slot, amount, simulate);
+            if (!simulate && !extracted.isEmpty()) {
+                dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fireForOwner(dock.getLevel(), dock.getOwner(), dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.DOCK_EXTRACT);
+            }
+            return extracted;
         }
 
         @Override

@@ -65,6 +65,7 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
             if (channel == null) {
                 return InteractionResult.FAIL;
             }
+            dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(context.getPlayer(), dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.ENDER_LINK, dock.getStoredDeepNull(), 1);
             EnderChannels channels = EnderChannels.get();
             if (previous != null && !previous.equals(channel) && channels != null && channels.channel(previous) != null) {
                 context.getPlayer().sendSystemMessage(

@@ -1,0 +1,35 @@
+{
+  "parent": "deepnullreforged:making_a_splash",
+  "criteria": {
+    "c": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "deepnullreforged:unlimited_water_upgrade"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:unlimited_water_upgrade"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.ocean_in_your_pocket.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.ocean_in_your_pocket.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}
