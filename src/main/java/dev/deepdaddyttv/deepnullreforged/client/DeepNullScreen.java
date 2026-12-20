@@ -218,6 +218,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         stoneworksAmountBox.setBordered(false);
         stoneworksAmountBox.setTextColor(theme.text(0xFFFFFFFF));
         stoneworksAmountBox.setTextColorUneditable(theme.text(0xFFFFFFFF));
+        stoneworksAmountBox.setTextShadow(theme.isDark());
         stoneworksAmountBox.setFilter(value -> value.chars().allMatch(Character::isDigit));
         stoneworksAmountBox.setResponder(this::onStoneworksAmountChanged);
 
@@ -233,6 +234,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         customExtractionBox.setBordered(false);
         customExtractionBox.setTextColor(theme.text(0xFFFFFFFF));
         customExtractionBox.setTextColorUneditable(theme.text(0xFFFFFFFF));
+        customExtractionBox.setTextShadow(theme.isDark());
         customExtractionBox.setFilter(value -> value.chars().allMatch(Character::isDigit));
         customExtractionBox.setResponder(this::onCustomExtractionAmountChanged);
         customExtractionBox.visible = false;
@@ -1795,7 +1797,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         graphics.outline(applyAllBounds.getX(), applyAllBounds.getY(), applyAllBounds.getWidth(), applyAllBounds.getHeight(),
                 customExtractionApplyAll ? 0xFF9EC7FF : EXTRACT_TRACK_COLOR);
         InfoPanelScroll.fittedText(graphics, font, Component.translatable("dn.apply_all.desc"), applyAllBounds.getX() + 4,
-                applyAllBounds.getY() + 2, applyAllBounds.getWidth() - 8, customExtractionApplyAll ? 0xFF9EC7FF : 0xFF8A97A5);
+                applyAllBounds.getY() + 2, applyAllBounds.getWidth() - 8, customExtractionApplyAll ? theme.text(0xFF9EC7FF) : theme.textColor());
         Component modeLabel = customExtractionMode.tooltip(parseCustomExtractionAmount());
         InfoPanelScroll.fittedText(graphics, font, modeLabel, popup.getX() + 8, popup.getY() + 17, popup.getWidth() - 32, theme.text(0xFFBAC6D4));
 
