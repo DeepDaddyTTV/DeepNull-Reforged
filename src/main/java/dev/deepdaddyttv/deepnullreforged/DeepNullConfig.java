@@ -318,7 +318,7 @@ public final class DeepNullConfig {
                 .defineInRange("lootChanceMultiplier", 1.0D, 0.0D, 20.0D);
         SERVER_ENABLE_RARE_NULL_CRAFTING = SERVER_BUILDER.comment(
                         "Let the Null Workbench make the rare Nulls (NetherNull from flint and steel, EnderNull from a dragon egg,",
-                        "CakeNull from a cake) and restyle or reset them. Off: they are only found in structure chests, and the",
+                        "CakeNull from a cake, TerraNull from a grass block) and restyle or reset them. Off: they are only found in structure chests, and the",
                         "Workbench leaves them alone.")
                 .define("enableRareNullCrafting", false);
         SERVER_BUILDER.pop();
@@ -598,7 +598,7 @@ public final class DeepNullConfig {
         return lootChanceMultiplier;
     }
 
-    /** Whether the Workbench may make, restyle and reset NetherNull, EnderNull and CakeNull. */
+    /** Whether the Workbench may make, restyle and reset NetherNull, EnderNull, CakeNull and TerraNull. */
     public static boolean enableRareNullCrafting() {
         return enableRareNullCrafting;
     }

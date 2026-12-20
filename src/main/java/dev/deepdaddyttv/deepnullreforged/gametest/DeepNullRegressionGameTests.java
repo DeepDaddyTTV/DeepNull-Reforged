@@ -1656,8 +1656,14 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTest {
 
             // The rare Nulls (0.5%): forced in at chance x 200 and checked for their design, name and contents.
             dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(true, 200.0D);
+            // CakeNull drops at 0.25%: twice the multiplier to force it in.
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(true, 400.0D);
             assertRareNull(helper, tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.ANCIENT_CITY).getRandomItems(params),
                     dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.CAKE, DeepNullTier.GOLD, "CakeNull", Items.CAKE);
+            dev.deepdaddyttv.deepnullreforged.DeepNullConfig.setLootForTests(true, 200.0D);
+            assertRareNull(helper, tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.SIMPLE_DUNGEON).getRandomItems(params),
+                    dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.TERRA, DeepNullTier.GOLD, "TerraNull",
+                    Items.GRASS_BLOCK, Items.POPPY, Items.DANDELION, Items.OAK_SAPLING, Items.WHEAT_SEEDS);
             assertRareNull(helper, tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.END_CITY_TREASURE).getRandomItems(params),
                     dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant.ENDER, DeepNullTier.GOLD, "EnderNull", Items.ENDER_PEARL, Items.END_STONE, Items.SHULKER_SHELL);
             assertRareNull(helper, tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.BASTION_TREASURE).getRandomItems(params),

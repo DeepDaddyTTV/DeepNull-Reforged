@@ -54,7 +54,7 @@ public final class ChestLoot {
                     List.of("deep_null_1", "damp_null_1"), 0.03F, 1),
             new Group(List.of("ancient_city", "end_city_treasure", "bastion_treasure"), List.of("deep_null_2", "damp_null_2"), 0.015F, 1),
             // The rare Nulls are loot only: a Gold Null with its design, name and stored items, in its dimension's rarest chest.
-            new Group(List.of("ancient_city"), List.of("deep_null_3"), 0.005F, 1, "cake",
+            new Group(List.of("ancient_city"), List.of("deep_null_3"), 0.0025F, 1, "cake",
                     List.of(new Content("minecraft:cake", 16, 64))),
             new Group(List.of("end_city_treasure"), List.of("deep_null_3"), 0.005F, 1, "ender",
                     List.of(new Content("minecraft:ender_pearl", 16, 64), new Content("minecraft:end_stone", 256, 1024),
@@ -62,6 +62,10 @@ public final class ChestLoot {
             new Group(List.of("bastion_treasure"), List.of("deep_null_3"), 0.005F, 1, "nether",
                     List.of(new Content("minecraft:netherrack", 256, 1024), new Content("minecraft:blaze_rod", 16, 48),
                             new Content("minecraft:nether_wart", 32, 128))),
+            new Group(List.of("simple_dungeon"), List.of("deep_null_3"), 0.005F, 1, "terra",
+                    List.of(new Content("minecraft:grass_block", 64, 256), new Content("minecraft:poppy", 16, 64),
+                            new Content("minecraft:dandelion", 16, 64), new Content("minecraft:oak_sapling", 8, 32),
+                            new Content("minecraft:wheat_seeds", 32, 128))),
             // Network Nulls: only added while their mod is installed.
             new Group(List.of("ancient_city"), List.of("deep_null_3"), 0.005F, 1, "ae2",
                     List.of(new Content("ae2:white_smart_cable", 2048, 2048),
