@@ -1,0 +1,35 @@
+{
+  "parent": "deepnullreforged:core_curriculum",
+  "criteria": {
+    "c": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "deepnullreforged:ender_upgrade_core"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:ender_upgrade_core"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.starbound.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.starbound.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

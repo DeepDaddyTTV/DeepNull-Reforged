@@ -191,6 +191,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             } else {
                 dock.setStoredDeepNull(stack.copy());
                 player.setItemInHand(hand, ItemStack.EMPTY);
+                dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.DOCKED, dock.getStoredDeepNull());
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
@@ -211,6 +212,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
                     dock.setTransferLimit(dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem.getDockLimit(stack));
                     dock.setFluidTransferLimit(dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem.getDockFluidLimit(stack));
                     tellOverlay(player, Component.translatable("dn.dock_side.pasted").withStyle(ChatFormatting.AQUA));
+                    dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.SYNC_PASTE);
                 }
                 return level.isClientSide ? ItemInteractionResult.SUCCESS : ItemInteractionResult.CONSUME;
             }
@@ -227,6 +229,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
                 if (UpgradeInstall.tryInstall(dock.getStoredDeepNull(), stack, level.registryAccess(), false)) {
                     dock.markStoredDeepNullChanged();
                     UpgradeInstall.tell(player, UpgradeInstall.installedMessage(stack).withStyle(ChatFormatting.GREEN));
+                    dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.audit(player, dock.createInventory());
                     if (!player.getAbilities().instabuild) {
                         stack.shrink(1);
                     }

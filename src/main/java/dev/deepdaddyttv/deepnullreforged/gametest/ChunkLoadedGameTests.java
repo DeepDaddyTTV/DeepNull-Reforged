@@ -40,6 +40,7 @@ public final class ChunkLoadedGameTests {
             "NullControllerGameTests",
             "ThemeLayoutGameTests",
             "UnlimitedFluidGameTests",
+            "AdvancementGameTests",
             "Ae2RegressionGameTests",
             "MekanismRegressionGameTests",
             "RefinedStorageRegressionGameTests",
