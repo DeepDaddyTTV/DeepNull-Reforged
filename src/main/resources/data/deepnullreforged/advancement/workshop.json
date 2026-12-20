@@ -1,0 +1,35 @@
+{
+  "parent": "deepnullreforged:pocket_dimension",
+  "criteria": {
+    "c": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "deepnullreforged:null_workbench"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:null_workbench"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.workshop.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.workshop.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

@@ -13,6 +13,7 @@ import net.minecraft.util.TriState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
+import dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -74,6 +75,9 @@ public final class CommonEvents {
         if (!player.level().isClientSide()) {
             UpgradeInstall.tryInstall(nullStack, upgrade, registries, false);
             UpgradeInstall.tell(player, UpgradeInstall.installedMessage(upgrade).withStyle(ChatFormatting.GREEN));
+            if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                NullAdvancements.auditCarried(serverPlayer, nullStack);
+            }
             if (!player.getAbilities().instabuild) {
                 upgrade.shrink(1);
             }
@@ -111,9 +115,16 @@ public final class CommonEvents {
             return;
         }
 
-        AutoPickupResult pickupResult = applyDeepNullAutoPickup(player, stack, false);
+        ItemStack picked = stack.copy();
+        AutoPickupResult[] holder = new AutoPickupResult[1];
+        // The player is the actor while Auto-Smelting or Compression turns the pickup into something else.
+        NullAdvancements.runAs(player, () -> holder[0] = applyDeepNullAutoPickup(player, stack, false));
+        AutoPickupResult pickupResult = holder[0];
         if (!pickupResult.handled()) {
             return;
+        }
+        if (pickupResult.insertedAny()) {
+            NullAdvancements.fire(player, NullAdvancements.PICKUP, picked);
         }
 
         if (pickupResult.remaining().isEmpty() || pickupResult.voidOverflow()) {
