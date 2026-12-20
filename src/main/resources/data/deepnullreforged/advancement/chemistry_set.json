@@ -1,0 +1,40 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanism"
+    }
+  ],
+  "parent": "deepnullreforged:some_assembly_required",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "upgrade_installed",
+        "item": {
+          "items": "deepnullreforged:gas_upgrade"
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:gas_upgrade"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.chemistry_set.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.chemistry_set.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

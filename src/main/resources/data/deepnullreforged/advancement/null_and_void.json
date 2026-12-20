@@ -1,0 +1,34 @@
+{
+  "parent": "deepnullreforged:root",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "tree_complete"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:deep_null_5"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.null_and_void.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.null_and_void.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ],
+  "rewards": {
+    "experience": 500
+  }
+}
