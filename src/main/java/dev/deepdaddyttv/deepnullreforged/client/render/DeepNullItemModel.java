@@ -159,6 +159,8 @@ public final class DeepNullItemModel implements ItemModel {
                 case 3 -> 0x1B2344;
                 case 4 -> 0x895CA8;
                 case 5 -> 0xD7BBEC;
+                // TerraNull grass, flowers' leaves and ferns: the plains grass colour, as on a grass block item.
+                case 6 -> 0x91BD59;
                 default -> style.trimColor();
             };
             return 0xFF000000 | (rgb & 0xFFFFFF);
@@ -188,7 +190,7 @@ public final class DeepNullItemModel implements ItemModel {
             }
 
             List<ItemTintSource> tints = List.of(new StyleTintSource(0), new StyleTintSource(1), new StyleTintSource(2),
-                    new StyleTintSource(3), new StyleTintSource(4), new StyleTintSource(5));
+                    new StyleTintSource(3), new StyleTintSource(4), new StyleTintSource(5), new StyleTintSource(6));
             Map<StyleGlassVariant, ItemModel> deepNullStyles = new EnumMap<>(StyleGlassVariant.class);
             deepNullStyles.put(StyleGlassVariant.DEFAULT, bakeModel(context, transformation, model("deep_null_styled_display"), tints));
             for (StyleGlassVariant variant : StyleGlassVariant.values()) {
