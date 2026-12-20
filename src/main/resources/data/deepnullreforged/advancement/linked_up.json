@@ -1,0 +1,31 @@
+{
+  "parent": "deepnullreforged:starbound",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "ender_link"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:ender_upgrade"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.linked_up.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.linked_up.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

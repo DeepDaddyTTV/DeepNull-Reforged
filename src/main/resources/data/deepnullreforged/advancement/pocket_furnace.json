@@ -1,0 +1,31 @@
+{
+  "parent": "deepnullreforged:some_assembly_required",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "auto_smelt"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:auto_smelting_upgrade"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.pocket_furnace.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.pocket_furnace.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2"
+    }
+  ],
+  "parent": "deepnullreforged:finders_keepers",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "looted_ae2"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:deep_null_3",
+      "components": {
+        "minecraft:custom_data": {
+          "DeepNull": {
+            "StyleVariant": "ae2"
+          }
+        }
+      }
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.cable_ready.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.cable_ready.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

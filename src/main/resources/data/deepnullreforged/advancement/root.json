@@ -1,0 +1,65 @@
+{
+  "criteria": {
+    "panel": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#deepnullreforged:null_frames"
+          }
+        ]
+      }
+    },
+    "deepnull": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#deepnullreforged:deepnulls"
+          }
+        ]
+      }
+    },
+    "dampnull": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "deepnullreforged:damp_null_0",
+              "deepnullreforged:damp_null_1",
+              "deepnullreforged:damp_null_2",
+              "deepnullreforged:damp_null_3",
+              "deepnullreforged:damp_null_4",
+              "deepnullreforged:damp_null_5",
+              "deepnullreforged:damp_null_6"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:deep_null_panel_0"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.root.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.root.description"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false,
+    "background": "minecraft:block/obsidian"
+  },
+  "requirements": [
+    [
+      "panel",
+      "deepnull",
+      "dampnull"
+    ]
+  ]
+}

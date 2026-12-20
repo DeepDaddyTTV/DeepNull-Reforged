@@ -397,6 +397,12 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         }
         items.setStackInSlot(NULL_SLOT, styled);
         setChangedAndSync();
+        if (!rareLocked) {
+            dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.STYLED, styled);
+        }
+        if (!template.isEmpty()) {
+            dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.TRIMMED, template.copyWithCount(1));
+        }
         return true;
     }
 

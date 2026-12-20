@@ -229,6 +229,19 @@ public class ControllerMenu extends AbstractContainerMenu {
     }
 
     @Override
+    public void removed(Player player) {
+        super.removed(player);
+        if (controller != null && !player.level().isClientSide()) {
+            for (int slot = 0; slot < controller.getUpgrades().getSlots(); slot++) {
+                ItemStack upgrade = controller.getUpgrades().getStackInSlot(slot);
+                if (!upgrade.isEmpty()) {
+                    dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.CONTROLLER_UPGRADE, upgrade, 1);
+                }
+            }
+        }
+    }
+
+    @Override
     public boolean stillValid(Player player) {
         if (controller == null) {
             return true;
