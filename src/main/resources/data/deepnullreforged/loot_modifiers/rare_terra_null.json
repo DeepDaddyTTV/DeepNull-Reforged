@@ -1,0 +1,39 @@
+{
+  "type": "deepnullreforged:chest_loot",
+  "condition": {
+    "type": "neoforge:loot_table_id",
+    "loot_table_id": "minecraft:chests/simple_dungeon"
+  },
+  "items": [
+    "deepnullreforged:deep_null_3"
+  ],
+  "chance": 0.005,
+  "style": "terra",
+  "contents": [
+    {
+      "item": "minecraft:grass_block",
+      "min": 64,
+      "max": 256
+    },
+    {
+      "item": "minecraft:poppy",
+      "min": 16,
+      "max": 64
+    },
+    {
+      "item": "minecraft:dandelion",
+      "min": 16,
+      "max": 64
+    },
+    {
+      "item": "minecraft:oak_sapling",
+      "min": 8,
+      "max": 32
+    },
+    {
+      "item": "minecraft:wheat_seeds",
+      "min": 32,
+      "max": 128
+    }
+  ]
+}
