@@ -224,6 +224,9 @@ public class DeepNullItem extends Item {
         UseOnContext selectedContext = new UseOnContext(context.getLevel(), player, context.getHand(), workingCopy, hitResult);
         int before = workingCopy.getCount();
         InteractionResult result = workingCopy.useOn(selectedContext);
+        if (!context.getLevel().isClientSide() && result.consumesAction() && selectedStack.getItem() instanceof net.minecraft.world.item.BlockItem) {
+            dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.PLACE, selectedStack.copyWithCount(1));
+        }
         if (context.getLevel().isClientSide() || player.getAbilities().instabuild || !result.consumesAction()) {
             return result;
         }
@@ -303,6 +306,10 @@ public class DeepNullItem extends Item {
             return;
         }
         int slotId = resolveTickSlot(player, stack);
+        if (slotId >= 0 && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+                && level.getGameTime() % 100L == Math.floorMod(slotId, 100)) {
+            dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.auditCarried(serverPlayer, stack);
+        }
         if (slotId < 0 || level.getGameTime() % 5L != Math.floorMod(slotId, 5)) {
             return;
         }
@@ -336,7 +343,7 @@ public class DeepNullItem extends Item {
             autoFeedPlayer(player, inventory);
         }
         if (!inventory.isFluidOnly() && inventory.hasStoneworksUpgrade() && level.getGameTime() % 20L == Math.floorMod(slotId, 20)) {
-            inventory.runStoneworksCycle(carriedStoneworksWater(player));
+            dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.runAs(player, () -> inventory.runStoneworksCycle(carriedStoneworksWater(player)));
         }
         if (inventory.isFluidOnly()) {
             if (level.getGameTime() % 20L == Math.floorMod(slotId, 20)) {
@@ -694,6 +701,7 @@ public class DeepNullItem extends Item {
 
             ItemStack resultStack = candidate.copyWithCount(1).finishUsingItem(player.level(), player);
             applyStoredUseResult(player, inventory, slot, candidate, resultStack);
+            dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.AUTO_FEED, candidate.copyWithCount(1));
             return;
         }
     }
@@ -742,6 +750,12 @@ public class DeepNullItem extends Item {
         return null;
     }
 
+    private static void fireNetworkTransfer(UseOnContext context, InteractionResult result) {
+        if (!context.getLevel().isClientSide() && result.consumesAction()) {
+            dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(context.getPlayer(), dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.NETWORK_TRANSFER);
+        }
+    }
+
     private static InteractionResult tryShiftTransfer(UseOnContext context, DeepNullInventory inventory) {
         return inventory.isFluidOnly()
                 ? tryShiftFluidTransfer(context, inventory)
@@ -752,12 +766,14 @@ public class DeepNullItem extends Item {
         if (ModList.get().isLoaded("ae2")) {
             InteractionResult ae2Result = Ae2TransferCompat.tryShiftItemTransfer(context, inventory);
             if (ae2Result != null) {
+                fireNetworkTransfer(context, ae2Result);
                 return ae2Result;
             }
         }
         if (ModList.get().isLoaded("refinedstorage")) {
             InteractionResult refinedStorageResult = RefinedStorageTransferCompat.tryShiftItemTransfer(context, inventory);
             if (refinedStorageResult != null) {
+                fireNetworkTransfer(context, refinedStorageResult);
                 return refinedStorageResult;
             }
         }
@@ -801,12 +817,14 @@ public class DeepNullItem extends Item {
         if (ModList.get().isLoaded("ae2")) {
             InteractionResult ae2Result = Ae2TransferCompat.tryShiftFluidTransfer(context, inventory);
             if (ae2Result != null) {
+                fireNetworkTransfer(context, ae2Result);
                 return ae2Result;
             }
         }
         if (ModList.get().isLoaded("refinedstorage")) {
             InteractionResult refinedStorageResult = RefinedStorageTransferCompat.tryShiftFluidTransfer(context, inventory);
             if (refinedStorageResult != null) {
+                fireNetworkTransfer(context, refinedStorageResult);
                 return refinedStorageResult;
             }
         }

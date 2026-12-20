@@ -1,0 +1,31 @@
+{
+  "parent": "deepnullreforged:docking_procedure",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "dock_side"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:deepnull_dock"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.pick_a_side.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.pick_a_side.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}
