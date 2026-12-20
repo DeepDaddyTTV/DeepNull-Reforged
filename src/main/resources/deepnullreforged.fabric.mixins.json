@@ -14,7 +14,8 @@
     "client.MinecraftMixin",
     "client.MouseHandlerMixin",
     "client.ParticleEngineMixin",
-    "client.GuiGraphicsMixin"
+    "client.GuiGraphicsMixin",
+    "client.EditBoxMixin"
   ],
   "injectors": {
     "defaultRequire": 1

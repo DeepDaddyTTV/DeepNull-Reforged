@@ -61,7 +61,7 @@ final class ClearConfirmPrompt {
         List<FormattedCharSequence> lines = font.split(body, bounds.getWidth() - PADDING * 2);
         int lineY = y + PADDING + font.lineHeight + 4;
         for (FormattedCharSequence line : lines) {
-            graphics.drawString(font, line, x + PADDING, lineY, 0xFFBAC6D4, false);
+            graphics.drawString(font, line, x + PADDING, lineY, 0xFFFFFFFF, false);
             lineY += font.lineHeight;
         }
         drawButton(graphics, font, destroyBounds(), Component.translatable("dn.clear_confirm.destroy"), true, isWithin(destroyBounds(), mouseX, mouseY));
