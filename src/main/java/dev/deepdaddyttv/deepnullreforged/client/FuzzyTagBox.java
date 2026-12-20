@@ -28,7 +28,8 @@ final class FuzzyTagBox {
     static final int VISIBLE_ROWS = 4;
     static final int LIST_HEIGHT = VISIBLE_ROWS * ROW_HEIGHT + 2;
     private static final int OWN_TAG_COLOR = 0xFFF2C94C;
-    private static final int OTHER_TAG_COLOR = 0xFFE6E6E6;
+    /** Every theme draws the box dark (Vanilla and Legacy use a black box), so its text is white. */
+    private static final int BOX_TEXT_COLOR = 0xFFFFFFFF;
 
     private final Font font;
     private final EditBox box;
@@ -145,7 +146,7 @@ final class FuzzyTagBox {
         frame(graphics, theme, x, y, width, BOX_HEIGHT, box.isFocused());
         box.setX(x + 3);
         box.setY(y + 3);
-        box.setTextColor(theme.theme() == dev.deepdaddyttv.deepnullreforged.UiTheme.VANILLA ? 0xFFFFFFFF : theme.text(0xFFFFFFFF));
+        box.setTextColor(BOX_TEXT_COLOR);
         graphics.nextStratum();
         box.extractRenderState(graphics, mouseX, mouseY, partialTick);
 
@@ -153,7 +154,7 @@ final class FuzzyTagBox {
         frame(graphics, theme, x, listY, width, LIST_HEIGHT, false);
         if (suggestions.isEmpty()) {
             String empty = Component.translatable(ownTags.isEmpty() && query().isEmpty() ? "dn.fuzzy.tag.no_tags" : "dn.fuzzy.tag.no_match").getString();
-            graphics.text(font, font.plainSubstrByWidth(empty, width - 6), x + 3, listY + 2, theme.mutedColor(), false);
+            graphics.text(font, font.plainSubstrByWidth(empty, width - 6), x + 3, listY + 2, BOX_TEXT_COLOR, false);
             return;
         }
         boolean scrollbar = suggestions.size() > VISIBLE_ROWS;
@@ -171,7 +172,7 @@ final class FuzzyTagBox {
             if (font.width(label) > textWidth) {
                 label = font.plainSubstrByWidth(label, textWidth - font.width("…")) + "…";
             }
-            graphics.text(font, label, x + 3, rowY + 1, ownTags.contains(tag) ? OWN_TAG_COLOR : OTHER_TAG_COLOR, false);
+            graphics.text(font, label, x + 3, rowY + 1, ownTags.contains(tag) ? OWN_TAG_COLOR : BOX_TEXT_COLOR, false);
         }
         if (scrollbar) {
             int trackH = LIST_HEIGHT - 2;
