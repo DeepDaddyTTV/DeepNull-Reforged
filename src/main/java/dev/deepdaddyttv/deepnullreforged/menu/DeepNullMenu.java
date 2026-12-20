@@ -1006,6 +1006,9 @@ public class DeepNullMenu extends AbstractContainerMenu {
     @Override
     public void removed(Player player) {
         invalidateExtractionEdit();
+        if (!player.level().isClientSide() && dankInventory != null) {
+            dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.audit(player, dankInventory);
+        }
         super.removed(player);
     }
 
