@@ -448,7 +448,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     /**
-     * NetherNull, EnderNull and CakeNull are loot only: the Workbench neither restyles nor resets them, unless
+     * NetherNull, EnderNull, CakeNull and TerraNull are loot only: the Workbench neither restyles nor resets them, unless
      * the server turns on enableRareNullCrafting.
      */
     public static boolean isRareNull(ItemStack stack) {
@@ -457,7 +457,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
     }
 
     /**
-     * Rare glass designs come named (CakeNull, NetherNull, EnderNull). The name is only given to a Null that has no
+     * Rare glass designs come named (CakeNull, NetherNull, EnderNull, TerraNull). The name is only given to a Null that has no
      * name of its own, and is taken off again when the design goes, unless the player has renamed it since.
      */
     static void applyRareName(ItemStack styled, StyleGlassVariant before, StyleGlassVariant after) {
