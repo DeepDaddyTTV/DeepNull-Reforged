@@ -28,6 +28,7 @@ public enum StyleGlassVariant {
     NETHER("nether", "NetherNull"),
     ENDER("ender", "EnderNull"),
     CAKE("cake", "CakeNull"),
+    TERRA("terra", "TerraNull"),
     // Network Nulls: only exist with their mod installed (ME / RS controller frame, terminal / crafting grid glass).
     AE2("ae2", "AENull", "ae2"),
     RS("rs", "RSNull", "refinedstorage");
@@ -129,7 +130,7 @@ public enum StyleGlassVariant {
             if (modifier.is(Items.DAYLIGHT_DETECTOR)) {
                 return SUN;
             }
-            // NetherNull, EnderNull and CakeNull are loot only (rare_*_null) unless the server enables rare Null crafting.
+            // NetherNull, EnderNull, CakeNull and TerraNull are loot only (rare_*_null) unless the server enables rare Null crafting.
             if (dev.deepdaddyttv.deepnullreforged.DeepNullConfig.enableRareNullCrafting()) {
                 if (modifier.is(Items.FLINT_AND_STEEL)) {
                     return NETHER;
@@ -139,6 +140,9 @@ public enum StyleGlassVariant {
                 }
                 if (modifier.is(Items.CAKE)) {
                     return CAKE;
+                }
+                if (modifier.is(Items.GRASS_BLOCK)) {
+                    return TERRA;
                 }
                 var key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(modifier.getItem());
                 if (AE2.available() && key.getNamespace().equals("ae2") && key.getPath().equals("controller")) {
@@ -160,7 +164,7 @@ public enum StyleGlassVariant {
     }
 
     /**
-     * Rare designs mark the Null as legendary: its own item name (CakeNull, NetherNull, EnderNull; not italic) and Epic
+     * Rare designs mark the Null as legendary: its own item name (CakeNull, NetherNull, EnderNull, TerraNull; not italic) and Epic
      * rarity. Taking the design off removes both. A name the player gave it in an anvil is never touched. Also clears
      * the old 5.0.0-dev custom name a rare design used to write.
      */
