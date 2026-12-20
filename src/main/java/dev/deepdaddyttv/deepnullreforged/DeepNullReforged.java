@@ -38,6 +38,7 @@ public final class DeepNullReforged {
         ModRecipeSerializers.register();
         ModCreativeTabs.register();
         ModCapabilities.register();
+        dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.register();
     }
 
     public static ResourceLocation id(String path) {

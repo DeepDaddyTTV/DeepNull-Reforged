@@ -1,0 +1,31 @@
+{
+  "parent": "deepnullreforged:pocket_dimension",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "pickup"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:deep_null_0"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.vacuum_sealed.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.vacuum_sealed.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}
