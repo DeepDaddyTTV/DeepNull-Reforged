@@ -65,12 +65,15 @@ public final class ChestLoot {
             new Rule(MK2, List.of("deep_null_1", "damp_null_1"), 0.03F, 1, 1),
             new Rule(MK3, List.of("deep_null_2", "damp_null_2"), 0.015F, 1, 1),
             // The rare Nulls are loot only (no Workbench recipe): a Gold Null with its design, name and contents.
-            new Rule(Set.of(BuiltInLootTables.ANCIENT_CITY), List.of("deep_null_3"), 0.005F, 1, 1, "cake",
+            new Rule(Set.of(BuiltInLootTables.ANCIENT_CITY), List.of("deep_null_3"), 0.0025F, 1, 1, "cake",
                     List.of(new Content(Items.CAKE, 16, 64))),
             new Rule(Set.of(BuiltInLootTables.END_CITY_TREASURE), List.of("deep_null_3"), 0.005F, 1, 1, "ender",
                     List.of(new Content(Items.ENDER_PEARL, 16, 64), new Content(Items.END_STONE, 256, 1024), new Content(Items.SHULKER_SHELL, 2, 8))),
             new Rule(Set.of(BuiltInLootTables.BASTION_TREASURE), List.of("deep_null_3"), 0.005F, 1, 1, "nether",
                     List.of(new Content(Items.NETHERRACK, 256, 1024), new Content(Items.BLAZE_ROD, 16, 48), new Content(Items.NETHER_WART, 32, 128))),
+            new Rule(Set.of(BuiltInLootTables.SIMPLE_DUNGEON), List.of("deep_null_3"), 0.005F, 1, 1, "terra",
+                    List.of(new Content(Items.GRASS_BLOCK, 64, 256), new Content(Items.POPPY, 16, 64), new Content(Items.DANDELION, 16, 64),
+                            new Content(Items.OAK_SAPLING, 8, 32), new Content(Items.WHEAT_SEEDS, 32, 128))),
             // RSNull: only with Refined Storage installed (rare_rs_null on main, gated by mod_loaded).
             new Rule(Set.of(BuiltInLootTables.ANCIENT_CITY), List.of("deep_null_3"), 0.005F, 1, 1, "rs",
                     rsNullContents())
