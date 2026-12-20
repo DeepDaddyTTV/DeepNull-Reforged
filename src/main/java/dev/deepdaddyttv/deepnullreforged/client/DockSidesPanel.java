@@ -173,7 +173,7 @@ public final class DockSidesPanel {
             }
         }
         String shown = editing ? typed + ((System.currentTimeMillis() / 400) % 2 == 0 ? "_" : "") : Integer.toString(limit);
-        graphics.text(font, shown, fx + (RATE_FIELD_W - font.width(editing ? typed : shown)) / 2, rateY + 2, 0xFFFFFFFF, true);
+        graphics.text(font, shown, fx + (RATE_FIELD_W - font.width(editing ? typed : shown)) / 2, rateY + 2, theme.textColor(), theme.isDark());
         if (within(mouseX, mouseY, minusX(panelX), rateY, plusX(panelX) + RATE_BUTTON - minusX(panelX), RATE_BUTTON)) {
             graphics.setTooltipForNextFrame(font, font.split(Component.translatable(
                     fluid ? "dn.dock_side.rate.tooltip.fluid" : "dn.dock_side.rate.tooltip.items", limit), 180), mouseX, mouseY);
