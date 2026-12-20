@@ -137,7 +137,7 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void registerItemColors(RegisterColorHandlersEvent.Item event) {
         event.register((stack, tintIndex) -> {
-                    if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || tintIndex < 0 || tintIndex > 5) {
+                    if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || tintIndex < 0 || tintIndex > 6) {
                         return 0xFFFFFF;
                     }
                     DeepNullInventory.StyleRenderData style = DeepNullInventory.readStyleRenderData(
@@ -154,6 +154,10 @@ public final class ClientModEvents {
                     }
                     if (tintIndex == 5) {
                         return 0xFFD7BBEC;
+                    }
+                    // TerraNull grass, flowers' leaves and ferns: the plains grass colour, as on a grass block item.
+                    if (tintIndex == 6) {
+                        return 0xFF91BD59;
                     }
                     if (tintIndex == 2) {
                         return 0xFF000000 | (style.trimColor() & 0xFFFFFF);
