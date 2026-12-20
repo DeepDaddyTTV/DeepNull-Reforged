@@ -81,7 +81,7 @@ public final class DeepNullHudRenderer {
         NullTheme theme = NullTheme.current();
         int titleColor = 0xFFFFFFFF;
         int nameColor = 0xFFFFFFFF;
-        int detailColor = 0xFFE8EDF5;
+        int detailColor = 0xFFFFFFFF;
         if (theme.isLegacy()) {
             int bodyColor = withOpacity(0xFF121720, DeepNullConfig.getHudBackgroundOpacity());
             int outlineColor = withOpacity(0xFF697487, Math.min(1.0F, DeepNullConfig.getHudBackgroundOpacity() + 0.18F));
@@ -95,7 +95,7 @@ public final class DeepNullHudRenderer {
             }
             int alpha = Math.round(Math.max(0.0F, Math.min(1.0F, DeepNullConfig.getHudBackgroundOpacity() + 0.15F)) * 255.0F);
             theme.blit(new dev.deepdaddyttv.deepnullreforged.client.gui.GuiGraphicsExtractor(guiGraphics), "panel", x, y, PANEL_WIDTH, panelHeight, (alpha << 24) | 0xFFFFFF);
-            guiGraphics.fill(x + 4, y + HEADER_HEIGHT - 1, x + PANEL_WIDTH - 4, y + HEADER_HEIGHT, theme.faintColor());
+            guiGraphics.fill(x + 4, y + HEADER_HEIGHT - 1, x + PANEL_WIDTH - 4, y + HEADER_HEIGHT, theme.dividerColor());
             titleColor = theme.titleColor();
             nameColor = theme.bodyColor();
             detailColor = theme.labelColor();
