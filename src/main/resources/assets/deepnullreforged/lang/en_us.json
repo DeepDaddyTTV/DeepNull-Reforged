@@ -579,5 +579,14 @@
   "advancements.deepnullreforged.refined_taste.title": "Refined Taste",
   "advancements.deepnullreforged.refined_taste.description": "Find an RSNull in an ancient city",
   "advancements.deepnullreforged.null_and_void.title": "Null and Void",
-  "advancements.deepnullreforged.null_and_void.description": "Earn every other DeepNull Reforged advancement"
+  "advancements.deepnullreforged.null_and_void.description": "Earn every other DeepNull Reforged advancement",
+  "advancements.deepnullreforged.branch_complete": "Branch complete: %s (+%s XP)",
+  "advancements.deepnullreforged.branch.tiers": "Tiers",
+  "advancements.deepnullreforged.branch.use": "Using a Null",
+  "advancements.deepnullreforged.branch.upgrades": "Upgrades",
+  "advancements.deepnullreforged.branch.dampnull": "DampNull",
+  "advancements.deepnullreforged.branch.ender": "Ender Channels",
+  "advancements.deepnullreforged.branch.docks": "Docks and Controller",
+  "advancements.deepnullreforged.branch.workbench": "Null Workbench",
+  "advancements.deepnullreforged.branch.rare": "Rare Finds"
 }
