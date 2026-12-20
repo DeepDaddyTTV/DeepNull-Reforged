@@ -8,6 +8,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.advancements.AdvancementHolder;
@@ -234,9 +235,68 @@ public final class NullAdvancements {
                 || !(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
+        String branch = branchOf(earned.id().getPath());
+        if (branch != null && isBranchComplete(player, branch)) {
+            player.giveExperiencePoints(BRANCH_XP);
+            player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                    "advancements.deepnullreforged.branch_complete",
+                    net.minecraft.network.chat.Component.translatable("advancements.deepnullreforged.branch." + branch),
+                    BRANCH_XP).withStyle(net.minecraft.ChatFormatting.GREEN));
+        }
         if (isTreeComplete(player)) {
             fire(player, TREE_COMPLETE);
         }
+    }
+
+    /** Experience for finishing every advancement in one branch of the tab. */
+    public static final int BRANCH_XP = 100;
+
+    /** The tab's branches, by advancement path. Advancements that didn't load (their mod is absent) are skipped. */
+    public static final java.util.Map<String, List<String>> BRANCHES = java.util.Map.of(
+            "tiers", List.of("pocket_dimension", "lapis_lining", "ironclad", "gilded_void", "diamond_in_the_deep", "bottomless"),
+            "use", List.of("vacuum_sealed", "packed_to_the_brim", "straight_from_the_void", "keep_one_for_me"),
+            "upgrades", List.of("core_curriculum", "some_assembly_required", "bouncer", "close_enough", "pocket_furnace",
+                    "room_service", "squeeze_play", "under_pressure", "cobble_forever", "stonemason", "obsidian_on_tap",
+                    "charged_up", "overcharged", "soak_it_up", "chemistry_set", "fully_loaded"),
+            "dampnull", List.of("bucket_list", "making_a_splash", "tank_farm", "ocean_in_your_pocket", "hot_pocket",
+                    "mud_season", "liquid_asset"),
+            "ender", List.of("starbound", "linked_up", "shared_custody", "clean_break"),
+            "docks", List.of("docking_procedure", "hands_free", "pick_a_side", "copy_that", "plugged_in", "mission_control",
+                    "long_reach", "far_and_wide", "beyond_the_void"),
+            "workbench", List.of("workshop", "fashion_statement", "trimmed", "haute_couture", "change_of_state"),
+            "rare", List.of("finders_keepers", "the_cake_isnt_a_lie", "end_of_the_line", "portal_in_a_pocket", "touch_grass",
+                    "rare_collection", "cable_ready", "refined_taste"));
+
+    @Nullable
+    public static String branchOf(String path) {
+        for (var entry : BRANCHES.entrySet()) {
+            if (entry.getValue().contains(path)) {
+                return entry.getKey();
+            }
+        }
+        return null;
+    }
+
+    /** True once the player holds every loaded advancement in {@code branch}. */
+    public static boolean isBranchComplete(ServerPlayer player, String branch) {
+        MinecraftServer server = player.level().getServer();
+        List<String> paths = BRANCHES.get(branch);
+        if (server == null || paths == null) {
+            return false;
+        }
+        PlayerAdvancements progress = player.getAdvancements();
+        boolean any = false;
+        for (String path : paths) {
+            AdvancementHolder holder = server.getAdvancements().get(DeepNullReforged.id(path));
+            if (holder == null) {
+                continue;
+            }
+            any = true;
+            if (!progress.getOrStartProgress(holder).isDone()) {
+                return false;
+            }
+        }
+        return any;
     }
 
     /** True once the player holds every advancement in the tab except the one for finishing it. */
