@@ -42,6 +42,7 @@ public final class DeepNullReforged {
         ModRecipeSerializers.RECIPE_SERIALIZERS.register(modEventBus);
         ModCreativeTabs.CREATIVE_MODE_TABS.register(modEventBus);
         ModGameTests.register(modEventBus);
+        dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.register(modEventBus);
         dev.deepdaddyttv.deepnullreforged.recipe.LegacyBlocksCondition.register(modEventBus);
         dev.deepdaddyttv.deepnullreforged.loot.ChestLootModifier.register(modEventBus);
 
@@ -60,6 +61,7 @@ public final class DeepNullReforged {
         registerClientEvents(modEventBus);
 
         NeoForge.EVENT_BUS.register(new CommonEvents());
+        NeoForge.EVENT_BUS.register(new dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements());
     }
 
     private static void registerClientEvents(IEventBus modEventBus) {

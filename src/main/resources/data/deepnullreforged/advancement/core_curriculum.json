@@ -1,0 +1,35 @@
+{
+  "parent": "deepnullreforged:pocket_dimension",
+  "criteria": {
+    "c": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "deepnullreforged:upgrade_core"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:upgrade_core"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.core_curriculum.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.core_curriculum.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}
