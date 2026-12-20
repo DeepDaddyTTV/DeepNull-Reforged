@@ -10,6 +10,7 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.deepdaddyttv.deepnullreforged.controller.ControllerUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.integration.iris.IrisCompat;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -63,6 +64,22 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
                     .setOutputTarget(OutputTarget.ITEM_ENTITY_TARGET)
                     .createRenderSetup());
 
+    /** Like the debug filled box, but our own pipeline so shader packs can be told how to draw it. */
+    private static final RenderPipeline FILL_PIPELINE = RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+            .withLocation(Identifier.fromNamespaceAndPath(DeepNullReforged.MODID, "pipeline/controller_range_fill"))
+            .build();
+    private static final RenderType FILL = RenderType.create("deepnullreforged_controller_range_fill",
+            RenderSetup.builder(FILL_PIPELINE)
+                    .sortOnUpload()
+                    .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
+                    .createRenderSetup());
+
+    /** Shader packs (Iris) draw only pipelines they know; without this the highlight vanishes with shaders on. */
+    public static void registerShaderPackPrograms() {
+        IrisCompat.assignPipeline(SEE_THROUGH_LINES_PIPELINE, "LINES");
+        IrisCompat.assignPipeline(FILL_PIPELINE, "BASIC");
+    }
+
     public NullControllerRenderer(BlockEntityRendererProvider.Context context) {
     }
 
@@ -108,7 +125,7 @@ public final class NullControllerRenderer implements BlockEntityRenderer<NullCon
         RenderType lines = state.seeThrough ? SEE_THROUGH_LINES : RenderTypes.secondaryBlockOutline();
         if (state.range >= 0) {
             AABB area = new AABB(0, 0, 0, 1, 1, 1).inflate(state.range);
-            collector.submitCustomGeometry(poseStack, RenderTypes.debugFilledBox(), (pose, buffer) -> fill(pose, buffer, area, FILL_COLOR));
+            collector.submitCustomGeometry(poseStack, FILL, (pose, buffer) -> fill(pose, buffer, area, FILL_COLOR));
             collector.submitCustomGeometry(poseStack, lines, (pose, buffer) -> box(pose, buffer, area, LINE_COLOR));
         }
         if (!state.docks.isEmpty()) {
