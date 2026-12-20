@@ -1,0 +1,31 @@
+{
+  "parent": "deepnullreforged:docking_procedure",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "controller_link"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:null_controller"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.mission_control.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.mission_control.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

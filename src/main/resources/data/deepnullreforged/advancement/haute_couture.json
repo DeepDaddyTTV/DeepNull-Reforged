@@ -1,0 +1,241 @@
+{
+  "parent": "deepnullreforged:trimmed",
+  "criteria": {
+    "sentry": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:sentry_armor_trim_smithing_template"
+        }
+      }
+    },
+    "dune": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:dune_armor_trim_smithing_template"
+        }
+      }
+    },
+    "coast": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:coast_armor_trim_smithing_template"
+        }
+      }
+    },
+    "wild": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:wild_armor_trim_smithing_template"
+        }
+      }
+    },
+    "ward": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:ward_armor_trim_smithing_template"
+        }
+      }
+    },
+    "eye": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:eye_armor_trim_smithing_template"
+        }
+      }
+    },
+    "vex": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:vex_armor_trim_smithing_template"
+        }
+      }
+    },
+    "tide": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:tide_armor_trim_smithing_template"
+        }
+      }
+    },
+    "snout": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:snout_armor_trim_smithing_template"
+        }
+      }
+    },
+    "rib": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:rib_armor_trim_smithing_template"
+        }
+      }
+    },
+    "spire": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:spire_armor_trim_smithing_template"
+        }
+      }
+    },
+    "wayfinder": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:wayfinder_armor_trim_smithing_template"
+        }
+      }
+    },
+    "shaper": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:shaper_armor_trim_smithing_template"
+        }
+      }
+    },
+    "silence": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:silence_armor_trim_smithing_template"
+        }
+      }
+    },
+    "raiser": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:raiser_armor_trim_smithing_template"
+        }
+      }
+    },
+    "host": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:host_armor_trim_smithing_template"
+        }
+      }
+    },
+    "flow": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:flow_armor_trim_smithing_template"
+        }
+      }
+    },
+    "bolt": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "trimmed",
+        "item": {
+          "items": "minecraft:bolt_armor_trim_smithing_template"
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:deep_null_5"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.haute_couture.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.haute_couture.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "sentry"
+    ],
+    [
+      "dune"
+    ],
+    [
+      "coast"
+    ],
+    [
+      "wild"
+    ],
+    [
+      "ward"
+    ],
+    [
+      "eye"
+    ],
+    [
+      "vex"
+    ],
+    [
+      "tide"
+    ],
+    [
+      "snout"
+    ],
+    [
+      "rib"
+    ],
+    [
+      "spire"
+    ],
+    [
+      "wayfinder"
+    ],
+    [
+      "shaper"
+    ],
+    [
+      "silence"
+    ],
+    [
+      "raiser"
+    ],
+    [
+      "host"
+    ],
+    [
+      "flow"
+    ],
+    [
+      "bolt"
+    ]
+  ],
+  "rewards": {
+    "experience": 100
+  }
+}
