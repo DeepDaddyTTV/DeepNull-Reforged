@@ -68,6 +68,8 @@ public final class ClientModEvents {
         modEventBus.addListener(ClientModEvents::addLegacyBlocksPack);
         modEventBus.addListener(BlockBreakParticles::register);
         modEventBus.addListener(DampNullBucketBadge::register);
+        modEventBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) ->
+                event.enqueueWork(dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer::registerShaderPackPrograms));
         registerItemColorListener(modEventBus);
     }
 
