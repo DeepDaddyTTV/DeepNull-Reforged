@@ -1656,6 +1656,8 @@ public class DeepNullInventory extends ItemStackHandler {
                 if (runStoneworksFor(material, hasWaterSupport, 1) > 0) {
                     if (material == StoneworksMaterial.CLAY) {
                         water.use(STONEWORKS_CLAY_WATER);
+                        dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fireForActor(
+                                dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.CLAY);
                     }
                     nextCursor = (index + 1) % order.length;
                     changed = true;
@@ -2783,6 +2785,8 @@ public class DeepNullInventory extends ItemStackHandler {
 
         if (!simulate) {
             insertPreparedIntoFirstAvailableSlot(conversion.outputForInputs(consumedInputs), false);
+            dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fireForActor(
+                    dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.AUTO_SMELT);
         }
         return remainder(stack, consumedInputs);
     }
@@ -2804,6 +2808,8 @@ public class DeepNullInventory extends ItemStackHandler {
 
         if (!simulate) {
             insertPreparedIntoFirstAvailableSlot(conversion.outputForInputs(consumedInputs), false);
+            dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fireForActor(
+                    dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.COMPRESS);
         }
         return remainder(stack, consumedInputs);
     }

@@ -1,0 +1,34 @@
+{
+  "parent": "deepnullreforged:some_assembly_required",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "upgrade_installed",
+        "item": {
+          "items": "deepnullreforged:energy_upgrade"
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:energy_upgrade"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.charged_up.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.charged_up.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

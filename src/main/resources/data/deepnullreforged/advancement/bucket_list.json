@@ -1,0 +1,35 @@
+{
+  "parent": "deepnullreforged:core_curriculum",
+  "criteria": {
+    "c": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "deepnullreforged:fluid_upgrade"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:fluid_upgrade"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.bucket_list.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.bucket_list.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

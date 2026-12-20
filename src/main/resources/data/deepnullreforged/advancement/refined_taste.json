@@ -1,0 +1,46 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:all_mods_loaded",
+      "values": [
+        "refinedstorage"
+      ]
+    }
+  ],
+  "parent": "deepnullreforged:finders_keepers",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "looted_rs"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:deep_null_3",
+      "components": {
+        "minecraft:custom_data": {
+          "DeepNull": {
+            "StyleVariant": "rs"
+          }
+        }
+      }
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.refined_taste.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.refined_taste.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}
