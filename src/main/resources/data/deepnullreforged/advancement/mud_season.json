@@ -1,0 +1,31 @@
+{
+  "parent": "deepnullreforged:making_a_splash",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "clay"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:damp_null_0"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.mud_season.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.mud_season.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

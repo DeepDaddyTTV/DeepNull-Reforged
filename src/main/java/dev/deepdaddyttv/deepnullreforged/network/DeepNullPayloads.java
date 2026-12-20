@@ -130,6 +130,7 @@ public final class DeepNullPayloads {
                     if (context.player() instanceof ServerPlayer player
                             && player.containerMenu instanceof DeepNullMenu menu
                             && menu.unlinkEnderChannel(player)) {
+                        dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.ENDER_UNLINK);
                         menu.broadcastChanges();
                     }
                 }));
@@ -194,6 +195,7 @@ public final class DeepNullPayloads {
                             && menu.getDockPos() != null && menu.stillValid(player)
                             && menu.getDock(player) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock) {
                         dock.cycleSideMode(dev.deepdaddyttv.deepnullreforged.block.DockFace.byId(payload.face()), payload.forward());
+                        dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.DOCK_SIDE);
                     }
                 }));
         registrar.playToServer(MenuDockAccessPayload.TYPE, MenuDockAccessPayload.STREAM_CODEC, (payload, context) ->

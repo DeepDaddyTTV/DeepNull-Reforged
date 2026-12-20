@@ -1,0 +1,34 @@
+{
+  "parent": "deepnullreforged:long_reach",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "controller_upgrade",
+        "item": {
+          "items": "deepnullreforged:controller_range_upgrade_emerald"
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:controller_range_upgrade_emerald"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.far_and_wide.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.far_and_wide.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}
