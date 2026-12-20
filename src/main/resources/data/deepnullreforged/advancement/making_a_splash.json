@@ -1,0 +1,43 @@
+{
+  "parent": "deepnullreforged:bucket_list",
+  "criteria": {
+    "c": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "deepnullreforged:damp_null_0",
+              "deepnullreforged:damp_null_1",
+              "deepnullreforged:damp_null_2",
+              "deepnullreforged:damp_null_3",
+              "deepnullreforged:damp_null_4",
+              "deepnullreforged:damp_null_5",
+              "deepnullreforged:damp_null_6"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:damp_null_1"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.making_a_splash.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.making_a_splash.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

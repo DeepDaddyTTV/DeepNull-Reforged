@@ -1,0 +1,38 @@
+{
+  "parent": "deepnullreforged:diamond_in_the_deep",
+  "criteria": {
+    "c": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "deepnullreforged:deep_null_5"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:deep_null_5"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.bottomless.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.bottomless.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ],
+  "rewards": {
+    "experience": 100
+  }
+}

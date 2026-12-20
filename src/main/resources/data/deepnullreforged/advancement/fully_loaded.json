@@ -1,0 +1,37 @@
+{
+  "parent": "deepnullreforged:some_assembly_required",
+  "criteria": {
+    "c": {
+      "trigger": "deepnullreforged:null_action",
+      "conditions": {
+        "action": "upgrades_full",
+        "item": {
+          "items": "deepnullreforged:deep_null_5"
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "deepnullreforged:deep_null_5"
+    },
+    "title": {
+      "translate": "advancements.deepnullreforged.fully_loaded.title"
+    },
+    "description": {
+      "translate": "advancements.deepnullreforged.fully_loaded.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ],
+  "rewards": {
+    "experience": 100
+  }
+}
