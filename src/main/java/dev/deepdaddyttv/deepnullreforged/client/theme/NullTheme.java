@@ -164,38 +164,50 @@ public final class NullTheme {
     }
 
     /** Screen titles and the Inventory label. */
+    /**
+     * The one text colour of this theme: white on the dark panels, black on the light Vanilla panel. Every label,
+     * title and line of body text uses it, so text never fades into the panel.
+     */
+    public int textColor() {
+        return isDark() ? 0xFFFFFFFF : 0xFF000000;
+    }
+
     public int titleColor() {
-        return titleColor;
+        return textColor();
     }
 
-    /** Headings inside panels. */
     public int labelColor() {
-        return labelColor;
+        return textColor();
     }
 
-    /** Ordinary text inside panels. */
     public int bodyColor() {
-        return bodyColor;
+        return textColor();
     }
 
-    /** Secondary text inside panels, such as field names. */
     public int mutedColor() {
+        return textColor();
+    }
+
+    public int faintColor() {
+        return textColor();
+    }
+
+    /** This theme's soft grey for thin lines and scroll thumbs (not text). */
+    public int lineColor() {
         return mutedColor;
     }
 
-    /** Hints and disabled text. */
-    public int faintColor() {
+    /** This theme's faint grey for divider lines (not text). */
+    public int dividerColor() {
         return faintColor;
     }
 
     /**
-     * The colour to draw text with that the legacy screens draw in {@code legacyColor}. Legacy returns it unchanged.
-     * The vanilla themes keep strongly coloured text and map the light greys of the legacy panels to readable greys.
+     * The colour to draw text with that the legacy screens draw in {@code legacyColor}. Greys (the legacy panels' white
+     * and light-grey text) become this theme's {@link #textColor()}. Strongly coloured text (status green, warning
+     * orange, the owner's gold) keeps its colour, darkened on the light Vanilla panel so it stays readable.
      */
     public int text(int legacyColor) {
-        if (isLegacy() || isReimagined()) {
-            return legacyColor;
-        }
         int r = (legacyColor >> 16) & 0xFF;
         int g = (legacyColor >> 8) & 0xFF;
         int b = legacyColor & 0xFF;
@@ -204,13 +216,7 @@ public final class NullTheme {
         if (max - min > 48) {
             return isDark() ? legacyColor : darken(legacyColor);
         }
-        if (max >= 0xF0) {
-            return bodyColor;
-        }
-        if (max >= 0xC0) {
-            return mutedColor;
-        }
-        return faintColor;
+        return textColor();
     }
 
     /** Coloured legacy text is pale, for a dark panel; on the light vanilla panel it is darkened to stay readable. */
@@ -285,12 +291,9 @@ public final class NullTheme {
         blit(graphics, !active ? "button_disabled" : hovered ? "button_highlighted" : "button", x, y, width, height);
     }
 
-    /** Label colour on a button: white like vanilla buttons, except Modern and Reimagined, which use their own body text. */
+    /** Label colour on a button: white, since every theme's button face is dark; a disabled button's label is grey. */
     public int buttonTextColor(boolean active) {
-        if (!active) {
-            return 0xFFA0A0A0;
-        }
-        return theme == UiTheme.MODERN || theme == UiTheme.REIMAGINED ? bodyColor : 0xFFFFFFFF;
+        return active ? 0xFFFFFFFF : 0xFFA0A0A0;
     }
 
     /** Draws a glyph centred in the given box. */

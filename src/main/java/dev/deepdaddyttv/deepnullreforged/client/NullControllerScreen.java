@@ -87,7 +87,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
                 Component.translatable("screen.deepnullreforged.controller.rename")));
         renameBox.setMaxLength(dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerActionPayload.MAX_TEXT);
         renameBox.setBordered(false);
-        renameBox.setTextColor(usesVanillaTextField() ? 0xFFE0E0E0 : theme.bodyColor());
+        renameBox.setTextColor(usesVanillaTextField() ? 0xFFFFFFFF : theme.textColor());
         renameBox.setVisible(false);
     }
 
@@ -300,7 +300,7 @@ public class NullControllerScreen extends AbstractContainerScreen<ControllerMenu
         if (total > VISIBLE_ROWS) {
             int thumb = Math.max(10, height * VISIBLE_ROWS / total);
             int thumbY = y + (height - thumb) * scroll / Math.max(1, maxScroll());
-            graphics.fill(x + 1, thumbY, x + 5, thumbY + thumb, theme.mutedColor());
+            graphics.fill(x + 1, thumbY, x + 5, thumbY + thumb, theme.lineColor());
         }
     }
 
