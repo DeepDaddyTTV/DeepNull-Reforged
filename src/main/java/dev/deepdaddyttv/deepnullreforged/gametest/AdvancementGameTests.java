@@ -50,6 +50,20 @@ public final class AdvancementGameTests implements ChunkLoadedGameTest {
         helper.getLevel().getServer().getPlayerList().remove(player);
     }
 
+
+    /** 1.21.1 reads the tab background as a full texture path (26.x takes a sprite id), else it draws missing texture. */
+    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void advancement_tab_background_is_a_texture_path(GameTestHelper helper) {
+        AdvancementHolder root = helper.getLevel().getServer().getAdvancements().get(DeepNullReforged.id("root"));
+        helper.assertTrue(root != null, "The root advancement loads");
+        var background = root.value().display().flatMap(display -> display.getBackground());
+        helper.assertTrue(background.isPresent(), "The root advancement has a tab background");
+        String path = background.get().getPath();
+        helper.assertTrue(path.startsWith("textures/") && path.endsWith(".png"), "The tab background is a texture path: " + background.get());
+        helper.assertTrue(AdvancementGameTests.class.getClassLoader().getResource("assets/" + background.get().getNamespace() + "/" + path) != null,
+                "The tab background texture exists: " + background.get());
+        helper.succeed();
+    }
     @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
     public static void every_advancement_loads_into_one_tree(GameTestHelper helper) {
         List<AdvancementHolder> ours = new ArrayList<>();
