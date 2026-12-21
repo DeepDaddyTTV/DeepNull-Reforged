@@ -143,7 +143,7 @@ class MixinTargetsTest {
     }
 
     private static boolean injectSignatureFits(Method handler, Method target) {
-        Class<?>[] params = handler.getParameterTypes();
+        Class<?>[] params = withoutSugarParameters(handler);
         if (params.length == 0) {
             return false;
         }
@@ -159,6 +159,30 @@ class MixinTargetsTest {
         }
         // Handlers may also capture locals after the target's own parameters.
         return count >= targetParams.length && Arrays.equals(Arrays.copyOf(params, targetParams.length), targetParams);
+    }
+
+    /**
+     * MixinExtras sugar parameters (@Share, @Local, @Cancellable) come after the CallbackInfo and are filled in by
+     * MixinExtras, so they are left out when matching the handler to its target.
+     */
+    private static Class<?>[] withoutSugarParameters(Method handler) {
+        Class<?>[] params = handler.getParameterTypes();
+        java.lang.annotation.Annotation[][] annotations = handler.getParameterAnnotations();
+        int end = params.length;
+        while (end > 0 && isSugarParameter(params[end - 1], annotations[end - 1])) {
+            end--;
+        }
+        return Arrays.copyOf(params, end);
+    }
+
+    private static boolean isSugarParameter(Class<?> type, java.lang.annotation.Annotation[] annotations) {
+        for (java.lang.annotation.Annotation annotation : annotations) {
+            if (annotation.annotationType().getName().startsWith("com.llamalad7.mixinextras.sugar.")) {
+                return true;
+            }
+        }
+        // Sugar annotations may not be kept at runtime; their reference types are a reliable sign too.
+        return type.getName().startsWith("com.llamalad7.mixinextras.sugar.ref.");
     }
 
     private static boolean invokeTargetExists(String target, ClassLoader loader) {
