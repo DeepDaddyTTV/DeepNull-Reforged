@@ -560,10 +560,6 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             cancelAllPendingActions();
             return true;
         }
-        if (!isFluidView() && ClientModEvents.GUI_TERTIARY_ACTION.matches(keyCode, scanCode)
-                && handleStorageTertiary(scaledMouseX(), scaledMouseY())) {
-            return true;
-        }
         NullShortcutController.Action pressedAction = shortcutController.handleKeyPressed(keyCode, scanCode, SHORTCUT_ACTIONS);
         if (!isFluidView() && shortcutController.isActive(NullShortcutController.Action.SWAP)) {
             int sourceSlot = getReorderSourceSlot();
@@ -1154,14 +1150,6 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     public Rect2i getShortcutRailArea() {
         return shortcutController.railArea(leftPos, topPos, baseImageWidth, imageHeight, SHORTCUT_ACTIONS, getInfoPanelArea());
-    }
-
-    private double scaledMouseX() {
-        return minecraft.mouseHandler.xpos() * minecraft.getWindow().getGuiScaledWidth() / minecraft.getWindow().getScreenWidth();
-    }
-
-    private double scaledMouseY() {
-        return minecraft.mouseHandler.ypos() * minecraft.getWindow().getGuiScaledHeight() / minecraft.getWindow().getScreenHeight();
     }
 
     private int infoPanelX() {
