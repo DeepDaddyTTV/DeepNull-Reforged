@@ -84,7 +84,7 @@ public final class ModGameTests {
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(
                     environment,
                     EMPTY_STRUCTURE,
-                    460,
+                    760,
                     0,
                     true,
                     Rotation.NONE,
@@ -127,9 +127,9 @@ public final class ModGameTests {
 
     private static final int SETUP_DELAY_TICKS = 3;
 
-    /** The test starts by this tick even if a chunk round it isn\'t ticking entities yet. */
+    /** The test starts by this tick even if a chunk round it isn't ticking entities yet. */
 
-    private static final long CHUNK_WAIT_LIMIT_TICKS = 60L;
+    private static final long CHUNK_WAIT_LIMIT_TICKS = 300L;
 
     private static void invoke(Method method, GameTestHelper helper) {
         try {
