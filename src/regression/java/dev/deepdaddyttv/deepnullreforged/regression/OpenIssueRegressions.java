@@ -147,6 +147,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "compression/a recipe that makes several items never adds output it was not paid for", this::compressionPartialCraft);
         check(failures, "held Null/two item, fluid and energy accessors keep each other's changes", this::heldNullSharedAccessors);
         check(failures, "ender/simulated inserts, compression, Auto-Smelting and Stoneworks add nothing extra to the channel", this::enderSimulationCreatesNothing);
+        check(failures, "auto-smelting/raw items are stored when the smelted item has no room, or room for part of the batch", this::blockedSmeltingStoresRaw);
         check(failures, "client lookup/DampNull and Shift-transfer storage lookups on a client world count as no storage", this::clientSidedLookup);
         check(failures, "pickup dupe/nearly full Null without voiding gives only the rest, via the real playerTouch", this::pickupNearlyFullNoVoid);
         check(failures, "rei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
@@ -1096,7 +1097,7 @@ public final class OpenIssueRegressions implements ModInitializer {
 
             // Auto-Smelting: 3 cobblestone smelt into exactly 3 stone bricks (stand-in recipe).
             DeepNullData.addUpgrade(bag, "auto_smelting_upgrade");
-            smeltingPickup(bag, new ItemStack(Items.COBBLESTONE, 3), new ItemStack(Items.STONE_BRICKS));
+            require(smeltingPickup(bag, new ItemStack(Items.COBBLESTONE, 3), new ItemStack(Items.STONE_BRICKS)) == 0, "the smelted items were not all taken");
             require(channelCount(channel, Items.STONE_BRICKS) == 4, "3 items smelted into " + (channelCount(channel, Items.STONE_BRICKS) - 1));
 
             // Stoneworks: every block made uses one cobblestone.
@@ -1125,7 +1126,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         return total;
     }
 
-    private static void smeltingPickup(ItemStack bag, ItemStack incoming, ItemStack result) {
+    private static int smeltingPickup(ItemStack bag, ItemStack incoming, ItemStack result) {
         Player player = player();
         Level world = mock(Level.class);
         player.level = world;
@@ -1139,7 +1140,49 @@ public final class OpenIssueRegressions implements ModInitializer {
         player.inventory.setItem(0, bag);
         ItemEntity entity = mock(ItemEntity.class);
         when(entity.getItem()).thenReturn(incoming);
-        require(dev.deepdaddyttv.deepnullreforged.DeepNullEvents.onPickup(player, entity), "the smelted items were not all taken");
+        return dev.deepdaddyttv.deepnullreforged.DeepNullEvents.onPickup(player, entity) ? 0 : incoming.getCount();
+    }
+
+    private void blockedSmeltingStoresRaw() {
+        Object voiding = staticField("serverVoidFullItemsOnPickup");
+        try {
+            for (boolean voids : new boolean[]{false, true}) {
+                setConfig("serverVoidFullItemsOnPickup", voids);
+                for (int perItem : new int[]{1, 3}) {
+                    for (int room : new int[]{0, 5, 192}) {
+                        String label = "room for " + room + ", " + perItem + " glass per sand: ";
+                        ItemStack bag = smeltingNull(room);
+                        DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+                        int glass = handler.getStackInSlot(1).getCount();
+                        int smelted = Math.min(64, room / perItem);
+                        int ground = smeltingPickup(bag, new ItemStack(Items.SAND, 64), new ItemStack(Items.GLASS, perItem));
+                        require(ground == 0, label + ground + " sand left on the ground");
+                        require(handler.getStackInSlot(1).getCount() - glass == smelted * perItem, label + "made " + (handler.getStackInSlot(1).getCount() - glass) + " glass");
+                        require(handler.getStackInSlot(0).getCount() - 64 == 64 - smelted, label + "stored " + (handler.getStackInSlot(0).getCount() - 64) + " sand");
+                    }
+                }
+            }
+            // Raw items short of room too: five smelt, ten fit raw and the rest stays on the ground.
+            setConfig("serverVoidFullItemsOnPickup", false);
+            ItemStack tight = smeltingNull(5);
+            DeepNullItemHandler handler = ((DeepNullItem) tight.getItem()).createHandler(tight);
+            handler.setStackInSlot(0, new ItemStack(Items.SAND, handler.getSlotLimit(0) - 10));
+            int ground = smeltingPickup(tight, new ItemStack(Items.SAND, 64), new ItemStack(Items.GLASS));
+            require(ground == 49 && handler.getStackInSlot(0).getCount() == handler.getSlotLimit(0)
+                    && handler.getStackInSlot(1).getCount() == handler.getSlotLimit(1), "tight Null left " + ground + " sand, expected 49");
+        } finally {
+            setConfig("serverVoidFullItemsOnPickup", voiding);
+        }
+    }
+
+    /** An auto-smelting Gold Null with 64 sand in slot 0 and glass in slot 1 with {@code room} spaces left. */
+    private static ItemStack smeltingNull(int room) {
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[3].get());
+        DeepNullData.addUpgrade(bag, "auto_smelting_upgrade");
+        DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        handler.setStackInSlot(0, new ItemStack(Items.SAND, 64));
+        handler.setStackInSlot(1, new ItemStack(Items.GLASS, handler.getSlotLimit(1) - room));
+        return bag;
     }
 
     private void dockAutoExportPushesContents() {
