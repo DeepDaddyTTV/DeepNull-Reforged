@@ -12,16 +12,21 @@ import dev.deepdaddyttv.deepnullreforged.inventory.UpgradeInstall;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.critereon.MinMaxBounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.PlayerList;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.fml.ModList;
+import net.neoforged.fml.util.ObfuscationReflectionHelper;
 
 /** The advancement tab: every file loads into one tree, and the mod's actions earn the right advancements. */
 @net.neoforged.neoforge.gametest.PrefixGameTestTemplate(false)
@@ -48,8 +53,19 @@ public final class AdvancementGameTests {
         return player;
     }
 
+    /**
+     * Takes the mock player out of the world without a logout event. Other mods answer that event by
+     * sending packets to every player (Mekanism does), and a mock connection never agreed to their
+     * channels, so the send throws and the test fails.
+     */
     private static void leave(GameTestHelper helper, ServerPlayer player) {
-        helper.getLevel().getServer().getPlayerList().remove(player);
+        player.getAdvancements().stopListening();
+        player.serverLevel().removePlayerImmediately(player, Entity.RemovalReason.UNLOADED_WITH_PLAYER);
+        PlayerList list = helper.getLevel().getServer().getPlayerList();
+        List<ServerPlayer> online = ObfuscationReflectionHelper.getPrivateValue(PlayerList.class, list, "players");
+        Map<UUID, ServerPlayer> byId = ObfuscationReflectionHelper.getPrivateValue(PlayerList.class, list, "playersByUUID");
+        online.remove(player);
+        byId.remove(player.getUUID(), player);
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
