@@ -173,10 +173,17 @@ jobs:
       - name: Verify xvfb-run is available
         run: which xvfb-run
 
+      - name: Install software EGL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0
+
       - name: Run client title-screen smoke test
         env:
           DEEPNULL_CI_SMOKE_CLIENT: "1"
           LIBGL_ALWAYS_SOFTWARE: "1"
+          # Since 26.3 Minecraft asks for an sRGB window. Xvfb has no GLX visual for that, but EGL can make one.
+          SDL_VIDEO_FORCE_EGL: "1"
         shell: bash
         run: |
           set -euo pipefail
