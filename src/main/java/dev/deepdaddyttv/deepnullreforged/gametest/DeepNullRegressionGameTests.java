@@ -1549,6 +1549,43 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void compression_still_converts_when_output_fits(GameTestHelper helper) {
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.GOLD);
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ADVANCED_COMPRESSION.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ADVANCED_COMPRESSION));
+        inventory.setStackInSlot(0, new ItemStack(Items.IRON_BLOCK));
+        helper.assertTrue(inventory.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 9), true).isEmpty(),
+                "Compression simulation should accept a complete craft");
+        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 1, "Simulation must not create output");
+        helper.assertTrue(inventory.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 9), false).isEmpty(),
+                "Compression should still consume all nine ingots");
+        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 2, "Compression must produce exactly one additional block");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void full_compression_output_does_not_block_raw_item_reinsertion(GameTestHelper helper) {
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.GOLD);
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.BASIC_COMPRESSION.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.BASIC_COMPRESSION));
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ADVANCED_COMPRESSION.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ADVANCED_COMPRESSION));
+        for (int slot = 0; slot < inventory.getSlots(); slot++) {
+            inventory.setStackInSlot(slot, new ItemStack(Items.IRON_BLOCK, inventory.getSlotLimit(slot)));
+        }
+        inventory.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 64));
+        helper.assertTrue(inventory.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 64), true).isEmpty(),
+                "A full compression destination must not reject raw ingots with room to stack");
+        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 64, "Simulation must not insert anything");
+        helper.assertTrue(inventory.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 64), false).isEmpty(),
+                "Manual reinsertion must fall back to the existing raw stack");
+        helper.assertTrue(inventory.insertPickedUpIntoMatchingSlots(new ItemStack(Items.IRON_INGOT, 64), false).isEmpty(),
+                "Pickup must fall back to the existing raw stack");
+        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 192, "Both inserts must be conserved");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void items_from_a_removed_mod_stay_in_the_null(GameTestHelper helper) {
         var registries = helper.getLevel().registryAccess();
         ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
