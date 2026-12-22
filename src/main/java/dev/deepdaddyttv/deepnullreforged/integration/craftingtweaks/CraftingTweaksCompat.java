@@ -44,7 +44,6 @@ public final class CraftingTweaksCompat {
             ClassLoader classLoader = CraftingTweaksCompat.class.getClassLoader();
             Class<?> providerInterface = Class.forName(PROVIDER_INTERFACE, false, classLoader);
             Class<?> clearHandlerInterface = Class.forName(CLEAR_HANDLER_INTERFACE, false, classLoader);
-            unregisterVanillaProvider(classLoader);
 
             Object defaultClearHandler = Class.forName(DEFAULT_CLEAR_HANDLER_CLASS, false, classLoader)
                     .getConstructor()
@@ -63,12 +62,18 @@ public final class CraftingTweaksCompat {
             );
 
             Class<?> apiClass = Class.forName(API_CLASS, false, classLoader);
-            apiClass.getMethod("registerCraftingGridProvider", providerInterface).invoke(null, provider);
+            registerReplacement(classLoader, apiClass.getMethod("registerCraftingGridProvider", providerInterface), provider);
             installed = true;
             DeepNullReforged.LOGGER.info("Registered Crafting Tweaks DeepNull clear-grid compatibility");
         } catch (ReflectiveOperationException exception) {
             DeepNullReforged.LOGGER.warn("Failed to register Crafting Tweaks compatibility", exception);
         }
+    }
+
+    static void registerReplacement(ClassLoader classLoader, Method registration, Object provider) throws ReflectiveOperationException {
+        registration.invoke(null, provider);
+        // Only take over the vanilla grids once our provider is registered, so a failed setup keeps Crafting Tweaks' own buttons.
+        unregisterVanillaProvider(classLoader);
     }
 
     public static boolean handleJeiAwareClear(AbstractContainerMenu menu, Player player) {
