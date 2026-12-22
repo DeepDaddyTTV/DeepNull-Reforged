@@ -7,9 +7,12 @@ import mekanism.api.Action;
 import mekanism.api.chemical.gas.GasStack;
 import mekanism.api.chemical.gas.IGasHandler;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Supplier;
 
 public final class DeepNullChemicalHandler implements IGasHandler {
-    private final DeepNullInventory inventory;
+    private final Supplier<@Nullable DeepNullInventory> inventorySupplier;
     private final int fixedTank;
 
     public DeepNullChemicalHandler(DeepNullInventory inventory, ItemStack container) {
@@ -17,7 +20,15 @@ public final class DeepNullChemicalHandler implements IGasHandler {
     }
 
     public DeepNullChemicalHandler(DeepNullInventory inventory, ItemStack container, int fixedTank) {
-        this.inventory = inventory;
+        this(() -> inventory, fixedTank);
+    }
+
+    public DeepNullChemicalHandler(Supplier<@Nullable DeepNullInventory> inventorySupplier) {
+        this(inventorySupplier, -1);
+    }
+
+    private DeepNullChemicalHandler(Supplier<@Nullable DeepNullInventory> inventorySupplier, int fixedTank) {
+        this.inventorySupplier = inventorySupplier;
         this.fixedTank = fixedTank;
     }
 
@@ -28,12 +39,14 @@ public final class DeepNullChemicalHandler implements IGasHandler {
 
     @Override
     public int getTanks() {
-        return fixedTank >= 0 ? 1 : inventory.getFluidSlotCount();
+        DeepNullInventory inventory = currentInventory();
+        return inventory == null ? 0 : fixedTank >= 0 ? 1 : inventory.getFluidSlotCount();
     }
 
     @Override
     public GasStack getChemicalInTank(int tank) {
-        int actualTank = actualTank(tank);
+        DeepNullInventory inventory = currentInventory();
+        int actualTank = actualTank(inventory, tank);
         if (actualTank < 0) {
             return GasStack.EMPTY;
         }
@@ -42,7 +55,8 @@ public final class DeepNullChemicalHandler implements IGasHandler {
 
     @Override
     public void setChemicalInTank(int tank, GasStack stack) {
-        int actualTank = actualTank(tank);
+        DeepNullInventory inventory = currentInventory();
+        int actualTank = actualTank(inventory, tank);
         if (actualTank < 0) {
             return;
         }
@@ -55,13 +69,15 @@ public final class DeepNullChemicalHandler implements IGasHandler {
 
     @Override
     public long getTankCapacity(int tank) {
-        int actualTank = actualTank(tank);
+        DeepNullInventory inventory = currentInventory();
+        int actualTank = actualTank(inventory, tank);
         return actualTank < 0 ? 0L : inventory.getFluidCapacity();
     }
 
     @Override
     public boolean isValid(int tank, GasStack stack) {
-        int actualTank = actualTank(tank);
+        DeepNullInventory inventory = currentInventory();
+        int actualTank = actualTank(inventory, tank);
         if (actualTank < 0 || stack.isEmpty()) {
             return false;
         }
@@ -70,7 +86,8 @@ public final class DeepNullChemicalHandler implements IGasHandler {
 
     @Override
     public GasStack insertChemical(int tank, GasStack stack, Action action) {
-        int actualTank = actualTank(tank);
+        DeepNullInventory inventory = currentInventory();
+        int actualTank = actualTank(inventory, tank);
         if (actualTank < 0 || stack.isEmpty()) {
             return stack;
         }
@@ -84,7 +101,8 @@ public final class DeepNullChemicalHandler implements IGasHandler {
 
     @Override
     public GasStack insertChemical(GasStack stack, Action action) {
-        if (stack.isEmpty()) {
+        DeepNullInventory inventory = currentInventory();
+        if (inventory == null || stack.isEmpty()) {
             return stack;
         }
 
@@ -100,7 +118,8 @@ public final class DeepNullChemicalHandler implements IGasHandler {
 
     @Override
     public GasStack extractChemical(int tank, long amount, Action action) {
-        int actualTank = actualTank(tank);
+        DeepNullInventory inventory = currentInventory();
+        int actualTank = actualTank(inventory, tank);
         if (actualTank < 0 || amount <= 0L) {
             return GasStack.EMPTY;
         }
@@ -108,9 +127,17 @@ public final class DeepNullChemicalHandler implements IGasHandler {
         return MekanismCompat.toChemicalStack(inventory, drained);
     }
 
-    private int actualTank(int tank) {
+    private @Nullable DeepNullInventory currentInventory() {
+        DeepNullInventory inventory = inventorySupplier.get();
+        return inventory != null && inventory.supportsChemicalStorage() ? inventory : null;
+    }
+
+    private int actualTank(@Nullable DeepNullInventory inventory, int tank) {
+        if (inventory == null) {
+            return -1;
+        }
         if (fixedTank >= 0) {
-            return tank == 0 ? fixedTank : -1;
+            return tank == 0 && fixedTank < inventory.getFluidSlotCount() ? fixedTank : -1;
         }
         return tank >= 0 && tank < inventory.getFluidSlotCount() ? tank : -1;
     }
