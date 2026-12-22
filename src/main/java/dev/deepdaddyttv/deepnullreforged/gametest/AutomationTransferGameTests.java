@@ -29,6 +29,7 @@ import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
+import team.reborn.energy.api.EnergyStorage;
 
 /** Fluid and item transfers into and out of held and docked Nulls through the Fabric Transfer API. */
 public final class AutomationTransferGameTests implements ChunkLoadedGameTest {
@@ -86,6 +87,86 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTest {
             tx.commit();
         }
         helper.assertValueEqual(water(helper, container.getItem(0)), BUCKET * 5, "A committed fill reaches the DampNull in its slot");
+        helper.succeed();
+    }
+
+    private static ContainerItemContext heldContext(SimpleContainer container) {
+        return ContainerItemContext.ofSingleSlot(InventoryStorage.of(container, null).getSlot(0));
+    }
+
+    private static DeepNullInventory emerald(GameTestHelper helper, SimpleContainer container) {
+        return new DeepNullInventory(DeepNullTier.EMERALD, container.getItem(0), helper.getLevel().registryAccess(), null);
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void two_accessors_on_a_held_dampnull_keep_each_others_fluid(GameTestHelper helper) {
+        SimpleContainer container = new SimpleContainer(DeepNullGameTestSupport.dampNullStack(DeepNullTier.EMERALD));
+        emerald(helper, container).setSelectedSlot(0);
+        Storage<FluidVariant> first = heldContext(container).find(FluidStorage.ITEM);
+        Storage<FluidVariant> second = heldContext(container).find(FluidStorage.ITEM);
+        try (var tx = Transaction.openOuter()) {
+            helper.assertValueEqual(first.insert(WATER, DROPLETS, tx), DROPLETS, "First fill");
+            tx.commit();
+        }
+        try (var tx = Transaction.openOuter()) {
+            helper.assertValueEqual(second.insert(WATER, DROPLETS * 2, tx), DROPLETS * 2, "Second fill");
+            tx.commit();
+        }
+        helper.assertValueEqual(emerald(helper, container).getFluidInSlot(0).getAmount(), BUCKET * 3, "Both fills are kept");
+        try (var tx = Transaction.openOuter()) {
+            helper.assertValueEqual(first.extract(WATER, DROPLETS * 3, tx), DROPLETS * 3, "First accessor drains both fills");
+            helper.assertValueEqual(second.extract(WATER, DROPLETS * 3, tx), 0L, "Drained fluid cannot be drained again");
+            tx.commit();
+        }
+        emerald(helper, container).setSelectedSlot(2);
+        try (var tx = Transaction.openOuter()) {
+            first.insert(WATER, DROPLETS, tx);
+            tx.commit();
+        }
+        helper.assertValueEqual(emerald(helper, container).getFluidInSlot(2).getAmount(), BUCKET, "A kept accessor follows the selected tank");
+        helper.assertTrue(emerald(helper, container).getFluidInSlot(0).isEmpty(), "The old tank stays empty");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void accessors_on_a_held_null_keep_newer_items_and_energy(GameTestHelper helper) {
+        SimpleContainer container = new SimpleContainer(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        emerald(helper, container).getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENERGY.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENERGY));
+        EnergyStorage energy = heldContext(container).find(EnergyStorage.ITEM);
+        EnergyStorage otherEnergy = heldContext(container).find(EnergyStorage.ITEM);
+        Storage<ItemVariant> items = heldContext(container).find(ItemStorage.ITEM);
+        Storage<ItemVariant> otherItems = heldContext(container).find(ItemStorage.ITEM);
+        // Contents that arrive after the accessors were made, as from a menu or a pickup.
+        emerald(helper, container).setStackInSlot(1, new ItemStack(Items.DIAMOND, 500_000));
+        long charged = 0;
+        try (var tx = Transaction.openOuter()) {
+            charged += energy.insert(500, tx);
+            tx.commit();
+        }
+        try (var tx = Transaction.openOuter()) {
+            charged += otherEnergy.insert(500, tx);
+            tx.commit();
+        }
+        helper.assertValueEqual(charged, 1_000L, "Both charges are accepted");
+        try (var tx = Transaction.openOuter()) {
+            helper.assertValueEqual(items.insert(ItemVariant.of(Items.DIRT), 8, tx), 8L, "First item insert");
+            tx.commit();
+        }
+        try (var tx = Transaction.openOuter()) {
+            helper.assertValueEqual(otherItems.insert(ItemVariant.of(Items.DIRT), 8, tx), 8L, "Second item insert");
+            tx.commit();
+        }
+        DeepNullInventory result = emerald(helper, container);
+        int dirt = 0;
+        for (int slot = 0; slot < result.getSlots(); slot++) {
+            if (result.getStackInSlot(slot).is(Items.DIRT)) {
+                dirt += result.getStackInSlot(slot).getCount();
+            }
+        }
+        helper.assertValueEqual(dirt, 16, "Both item inserts are kept");
+        helper.assertValueEqual(result.getStackInSlot(1).getCount(), 500_000, "Newer items are kept");
+        helper.assertValueEqual(result.getEnergyStored(), 1_000, "Both charges are kept");
         helper.succeed();
     }
 
