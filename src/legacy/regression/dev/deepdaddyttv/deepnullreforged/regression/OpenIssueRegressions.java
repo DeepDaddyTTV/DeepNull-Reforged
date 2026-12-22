@@ -151,6 +151,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
         check(failures, "ender/crouch-click a dock with an Ender Upgrade links it instead of installing", this::enderDockCrouchLinks);
         check(failures, "compression/no room for the compressed item stores the raw items, a partly fitting batch converts only what fits", this::compressionWithoutRoom);
+        check(failures, "auto-smelting/no room for the smelted item stores the raw items, a partly fitting batch smelts only what fits", this::autoSmeltingWithoutRoom);
         check(failures, "compression/a recipe that makes several items never adds output it was not paid for", this::compressionPartialCraft);
         check(failures, "held Null/two item, fluid and energy accessors keep each other's changes", this::heldNullSharedAccessors);
         check(failures, "ender/simulated inserts, compression, Auto-Smelting and Stoneworks add nothing extra to the channel", this::enderSimulationCreatesNothing);
@@ -2280,6 +2281,31 @@ public final class OpenIssueRegressions implements IDataProvider {
                     int made = handler.getStackInSlot(1).getCount() - blocks;
                     require(ground == 0 && made == room && ingots == 128 - room * 9, "room for " + room + " blocks: made " + made
                             + ", " + ingots + " ingots stored, " + ground + " left on the ground");
+                }
+            }
+        } finally {
+            setConfig("serverVoidFullItemsOnPickup", voiding);
+        }
+    }
+
+    private void autoSmeltingWithoutRoom() {
+        Object voiding = staticField("serverVoidFullItemsOnPickup");
+        try {
+            for (boolean voids : new boolean[]{false, true}) {
+                setConfig("serverVoidFullItemsOnPickup", voids);
+                // Room for no smelted stone, 10 and all 64.
+                for (int room : new int[]{0, 10, 64}) {
+                    ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[3].get());
+                    DeepNullData.addUpgrade(bag, "auto_smelting_upgrade");
+                    DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+                    int stone = handler.getSlotLimit(1) - room;
+                    handler.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+                    handler.setStackInSlot(1, new ItemStack(Items.STONE, stone));
+                    int ground = smeltingPickup(bag, new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.STONE));
+                    int raw = handler.getStackInSlot(0).getCount();
+                    int made = handler.getStackInSlot(1).getCount() - stone;
+                    require(ground == 0 && made == room && raw == 128 - room, "room for " + room + " stone: smelted " + made
+                            + ", " + raw + " cobblestone stored, " + ground + " left on the ground");
                 }
             }
         } finally {
