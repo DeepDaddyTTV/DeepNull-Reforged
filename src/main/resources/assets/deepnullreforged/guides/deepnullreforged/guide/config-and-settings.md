@@ -24,7 +24,7 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `hudBackgroundOpacity` | Changes HUD background transparency. |
 | `hudDisplayMs` | Controls how long the HUD remains visible after changes. |
 | `enableShiftScrollSelection` | Allows `Shift + Scroll` to cycle selected DeepNull slots or DampNull tanks. |
-| `invertDampNullInteraction` | Makes DampNulls behave like Mekanism tanks: right click opens the GUI, while `Shift + Right Click` handles fluid interaction. |
+| `invertDampNullInteraction` | Swaps DampNull controls: right click opens the GUI, while `Shift + Right Click` handles fluid interaction. |
 | `enableUpdateChecker` | Enables the release-check message that links to the mod download page. |
 | `showGuideMeHint` | Shows the GuideME tooltip hint when GuideME is installed. |
 | `animateDockedNulls` | Enables the dock hover and spin render animation. |
@@ -42,7 +42,7 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `defaultAutoSmeltingEnabled` | Sets the starting Auto-Smelting state when that upgrade is installed. |
 | `defaultStoneworksAmount` | Sets the initial Stoneworks monitor value for new DeepNulls. |
 | `enableCraftingTweaksReturnIntegration` | When Crafting Tweaks clears a grid that JEI filled from a DeepNull, the ingredients go back into the DeepNull. |
-| `enableJeiCraftingTransfer` | Lets JEI's transfer button pull ingredients out of carried DeepNulls into crafting grids. Set to `false` to leave crafting grids to JEI's own transfer. Takes effect the next time you join a world. |
+| `enableJeiCraftingTransfer` | Lets the JEI, EMI and REI transfer buttons pull ingredients out of carried DeepNulls into crafting grids. Set to `false` to leave crafting grids to their own transfer. Takes effect the next time you join a world. |
 | `replaceBlocksWithLegacy` | (From 5.0.0, `blocks` section.) Brings back the original Dock and Null Workbench: their old models, click shapes, placement and crafting recipes. Defaults to `false`. Set the same value on the server and every client, then restart. |
 
 ## Server Feature Toggles
@@ -62,9 +62,9 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 | `enableSpongeUpgrade` | Enables or disables the DampNull Sponge Upgrade. |
 | `voidFullItemsOnPickup` | If enabled, DeepNull auto-pickup will still absorb and void matching items when the matching stored slot capacity is already full. |
 | `voidFullFluidsOnSponge` | If enabled, the Sponge Upgrade will still absorb and void matching fluids when the matching tank is already full. |
-| `enableChemicalStorage` | Enables or disables Mekanism chemical storage and transfer support. |
+| `enableChemicalStorage` | Has no effect in this version. |
 | `dockGeneratorBufferSize` | Sets the hidden dock output buffer size used by generator DampNulls. |
-| `networkedStorageCompatibility` | Networked storage compatibility. On by default: AE2, Refined Storage, hoppers and other automation see each docked slot as its stored amount minus what the slot's extraction setting keeps, so 64 Cobblestone on Keep 1 shows as 63 and kept items are never listed. Turn it off to show the full stored amount. Automation still only takes what the extraction setting allows. |
+| `networkedStorageCompatibility` | Networked storage compatibility. On by default: Refined Storage, hoppers and other automation see each docked slot as its stored amount minus what the slot's extraction setting keeps, so 64 Cobblestone on Keep 1 shows as 63 and kept items are never listed. Turn it off to show the full stored amount. Automation still only takes what the extraction setting allows. |
 | `allowDampNullInRecipes` | On by default: a DampNull whose selected tank holds at least 1000 mB of a fluid with a bucket counts as that filled bucket in shaped and shapeless crafting recipes, and comes back with 1000 mB drained. Turn it off if it conflicts with another mod's recipes. |
 | `lootInChests` | From 5.0.0. On by default: structure chests can hold DeepNull Panels and empty DeepNulls and DampNulls up to MK III. Early panels and plain Nulls turn up in dungeons, mineshafts and temples; better panels and MK II/III Nulls in strongholds, mansions, buried treasure, ancient cities, End cities and bastions. |
 | `lootChanceMultiplier` | From 5.0.0. Multiplies every chance of finding DeepNull loot in a chest (default 1.0, 0 to 20). |
