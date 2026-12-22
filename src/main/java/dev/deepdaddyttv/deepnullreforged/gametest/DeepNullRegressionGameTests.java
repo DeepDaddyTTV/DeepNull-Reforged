@@ -2785,4 +2785,228 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
             return result;
         }
     }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void compression_still_converts_when_output_fits(GameTestHelper helper) {
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.GOLD);
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ADVANCED_COMPRESSION.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ADVANCED_COMPRESSION));
+        inventory.setStackInSlot(0, new ItemStack(net.minecraft.world.item.Items.IRON_BLOCK));
+        helper.assertTrue(inventory.insertIntoFirstAvailableSlot(new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 9), true).isEmpty(),
+                "Compression simulation should accept a complete craft");
+        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 1, "Simulation must not create output");
+        helper.assertTrue(inventory.insertIntoFirstAvailableSlot(new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 9), false).isEmpty(),
+                "Compression should still consume all nine ingots");
+        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 2, "Compression must produce exactly one additional block");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void full_compression_output_does_not_block_raw_item_reinsertion(GameTestHelper helper) {
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.GOLD);
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.BASIC_COMPRESSION.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.BASIC_COMPRESSION));
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ADVANCED_COMPRESSION.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ADVANCED_COMPRESSION));
+        for (int slot = 0; slot < inventory.getSlots(); slot++) {
+            inventory.setStackInSlot(slot, new ItemStack(net.minecraft.world.item.Items.IRON_BLOCK, inventory.getSlotLimit(slot)));
+        }
+        inventory.setStackInSlot(0, new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 64));
+        helper.assertTrue(inventory.insertIntoFirstAvailableSlot(new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 64), true).isEmpty(),
+                "A full compression destination must not reject raw ingots with room to stack");
+        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 64, "Simulation must not insert anything");
+        helper.assertTrue(inventory.insertIntoFirstAvailableSlot(new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 64), false).isEmpty(),
+                "Manual reinsertion must fall back to the existing raw stack");
+        helper.assertTrue(inventory.insertPickedUpIntoMatchingSlots(new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 64), false).isEmpty(),
+                "Pickup must fall back to the existing raw stack");
+        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 192, "Both inserts must be conserved");
+        helper.succeed();
+    }
+
+    private static DeepNullInventory heldInventory(GameTestHelper helper, net.minecraft.world.entity.player.Player player) {
+        return new DeepNullInventory(DeepNullTier.EMERALD, player.getMainHandItem(), helper.getLevel().registryAccess(), null);
+    }
+
+    private static net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext mainHand(net.minecraft.world.entity.player.Player player) {
+        return net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext.ofPlayerHand(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void two_fluid_storages_on_one_held_null_share_its_contents(GameTestHelper helper) {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, DeepNullGameTestSupport.dampNullStack(DeepNullTier.EMERALD));
+        heldInventory(helper, player).setSelectedSlot(0);
+        var first = mainHand(player).find(net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.ITEM);
+        var second = mainHand(player).find(net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.ITEM);
+        var water = net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(net.minecraft.world.level.material.Fluids.WATER);
+        long bucket = net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET;
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertValueEqual(first.insert(water, bucket, transaction), bucket, "First fill");
+            transaction.commit();
+        }
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertValueEqual(second.insert(water, bucket * 2, transaction), bucket * 2, "Second fill");
+            transaction.commit();
+        }
+        helper.assertValueEqual(heldInventory(helper, player).getFluidInSlot(0).getAmount(), 3_000, "Both fills are kept");
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertValueEqual(first.extract(water, bucket * 3, transaction), bucket * 3, "The first storage sees both fills");
+            transaction.commit();
+        }
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertValueEqual(second.extract(water, bucket * 3, transaction), 0L, "Drained fluid can't be drained again");
+        }
+        heldInventory(helper, player).setSelectedSlot(2);
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            first.insert(water, bucket * 2, transaction);
+            transaction.commit();
+        }
+        helper.assertValueEqual(heldInventory(helper, player).getFluidInSlot(2).getAmount(), 2_000, "A kept storage follows the newly selected tank");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void energy_and_item_storages_on_one_held_null_keep_newer_contents(GameTestHelper helper) {
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        heldInventory(helper, player).getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENERGY.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENERGY));
+        var energy = mainHand(player).find(team.reborn.energy.api.EnergyStorage.ITEM);
+        var items = mainHand(player).find(dev.deepdaddyttv.deepnullreforged.compat.transfer.ItemStorageCompat.ITEM);
+        heldInventory(helper, player).setStackInSlot(1, new ItemStack(net.minecraft.world.item.Items.DIAMOND, 500_000));
+        long charged;
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            charged = energy.insert(1_000, transaction);
+            transaction.commit();
+        }
+        helper.assertTrue(charged > 0, "The held Null takes energy");
+        helper.assertValueEqual(heldInventory(helper, player).getStackInSlot(1).getCount(), 500_000, "Charging keeps newer items");
+        try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            helper.assertValueEqual(items.insert(net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(net.minecraft.world.item.Items.DIRT), 8, transaction),
+                    8L, "Items go in");
+            transaction.commit();
+        }
+        helper.assertValueEqual(heldInventory(helper, player).getStackInSlot(1).getCount(), 500_000, "Inserting keeps newer items");
+        helper.assertValueEqual((long) heldInventory(helper, player).getEnergyStored(), charged, "Inserting keeps newer energy");
+        helper.succeed();
+    }
+
+    /** A Gold DeepNull with Advanced Compression: 64 raw ingots, then full block slots with room for one more block. */
+    private static DeepNullInventory nearlyFullCompressionNull(GameTestHelper helper) {
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.GOLD);
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ADVANCED_COMPRESSION.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ADVANCED_COMPRESSION));
+        for (int slot = 1; slot < inventory.getSlots(); slot++) {
+            inventory.setStackInSlot(slot, new ItemStack(Items.IRON_BLOCK, inventory.getSlotLimit(slot) - (slot == 1 ? 1 : 0)));
+        }
+        inventory.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 64));
+        return inventory;
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void partly_blocked_compression_stores_the_leftover_raw_items(GameTestHelper helper) {
+        java.util.Map<String, java.util.function.BiFunction<DeepNullInventory, Boolean, ItemStack>> inserts = java.util.Map.of(
+                "manual", (inventory, simulate) -> inventory.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 64), simulate),
+                "matching", (inventory, simulate) -> inventory.insertIntoMatchingSlots(new ItemStack(Items.IRON_INGOT, 64), simulate),
+                "pickup", (inventory, simulate) -> inventory.insertPickedUpIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 64), simulate),
+                "matching pickup", (inventory, simulate) -> inventory.insertPickedUpIntoMatchingSlots(new ItemStack(Items.IRON_INGOT, 64), simulate));
+        inserts.forEach((name, insert) -> {
+            DeepNullInventory inventory = nearlyFullCompressionNull(helper);
+            helper.assertTrue(insert.apply(inventory, true).isEmpty(), name + ": the simulation accepts the whole stack");
+            helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 64, name + ": the simulation changes nothing");
+            helper.assertTrue(insert.apply(inventory, false).isEmpty(), name + ": the whole stack is accepted");
+            helper.assertValueEqual(inventory.getStackInSlot(1).getCount(), inventory.getSlotLimit(1), name + ": nine ingots fill the last block space");
+            helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 64 + 55, name + ": the other 55 ingots are stored raw");
+        });
+
+        // Raw items short of room too: only what fits is taken, and the simulation agrees with the insert.
+        DeepNullInventory tight = nearlyFullCompressionNull(helper);
+        tight.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, tight.getSlotLimit(0) - 10));
+        ItemStack simulated = tight.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 64), true);
+        ItemStack inserted = tight.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 64), false);
+        helper.assertValueEqual(simulated.getCount(), 45, "Nine ingots compress, ten fit raw, 45 are left over (simulated)");
+        helper.assertValueEqual(inserted.getCount(), 45, "Nine ingots compress, ten fit raw, 45 are left over");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void simulated_compression_into_an_ender_linked_null_creates_nothing(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 1, 1);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.IRON_BLOCK));
+        ItemStack card = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
+        EnderUpgradeItem.setLink(card, helper.getLevel().dimension(), helper.absolutePos(dockPos), false, DeepNullTier.EMERALD);
+        ItemStack held = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        DeepNullInventory linked = new DeepNullInventory(DeepNullTier.EMERALD, held, helper.getLevel().registryAccess(), null);
+        linked.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), card);
+        linked.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ADVANCED_COMPRESSION.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ADVANCED_COMPRESSION));
+
+        linked = new DeepNullInventory(DeepNullTier.EMERALD, held, helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(linked.getStackInSlot(0).getCount(), 1, "The held Null shows the linked storage");
+        helper.assertTrue(linked.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 9), true).isEmpty(), "The simulation accepts nine ingots");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 1, "Simulating must not add a block to the linked storage");
+        linked = new DeepNullInventory(DeepNullTier.EMERALD, held, helper.getLevel().registryAccess(), null);
+        helper.assertTrue(linked.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 9), false).isEmpty(), "Nine ingots are taken");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 2, "Nine ingots add exactly one block");
+        helper.succeed();
+    }
+
+    /** A held Emerald Null linked to a docked one that holds {@code stored}, with one more upgrade installed. */
+    private static ItemStack linkedNull(GameTestHelper helper, BlockPos dockPos, ItemStack stored, DeepNullUpgradeType upgrade) {
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        dock.createInventory().setStackInSlot(0, stored);
+        ItemStack card = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
+        EnderUpgradeItem.setLink(card, helper.getLevel().dimension(), helper.absolutePos(dockPos), false, DeepNullTier.EMERALD);
+        ItemStack held = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        DeepNullInventory linked = new DeepNullInventory(DeepNullTier.EMERALD, held, helper.getLevel().registryAccess(), null);
+        linked.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), card);
+        linked.getUpgradeHandler().setStackInSlot(upgrade.slot(), DeepNullGameTestSupport.upgradeStack(upgrade));
+        return held;
+    }
+
+    private static int dockedCount(GameTestHelper helper, BlockPos dockPos) {
+        return ((DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos))).createInventory().getStackInSlot(0).getCount();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void tossing_and_picking_up_ingots_with_a_linked_null_makes_one_block(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 1, 1);
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        player.getInventory().setItem(0, linkedNull(helper, dockPos, new ItemStack(Items.IRON_BLOCK), DeepNullUpgradeType.ADVANCED_COMPRESSION));
+        ItemEntity tossed = DeepNullGameTestSupport.itemInTestArea(helper, 1.5D, 1.5D, 1.5D, new ItemStack(Items.IRON_INGOT, 9));
+        // Tossing an item asks the carried Nulls whether they would take it back.
+        CommonEvents.markPlayerTossedItem(player, tossed);
+        helper.assertTrue(tossed.hasPickUpDelay(), "The Null would take the ingots back");
+        helper.assertValueEqual(dockedCount(helper, dockPos), 1, "Tossing ingots adds nothing to the linked storage");
+        tossed.setNoPickUpDelay();
+        helper.getLevel().addFreshEntity(tossed);
+        tossed.playerTouch(player);
+        helper.assertValueEqual(dockedCount(helper, dockPos), 2, "Picking up nine ingots adds one block");
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void simulated_smelting_into_an_ender_linked_null_creates_nothing(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 1, 1);
+        ItemStack held = linkedNull(helper, dockPos, new ItemStack(Items.IRON_INGOT), DeepNullUpgradeType.AUTO_SMELTING);
+        var registries = helper.getLevel().registryAccess();
+        DeepNullInventory linked = new DeepNullInventory(DeepNullTier.EMERALD, held, registries, null);
+        linked.setAutoSmeltingEnabled(true);
+        linked.setAutoSmeltFilterMode(DeepNullFilterMode.WHITELIST);
+        linked.setAutoSmeltFilterStack(0, new ItemStack(Items.RAW_IRON));
+        linked = new DeepNullInventory(DeepNullTier.EMERALD, held, registries, null);
+        helper.assertTrue(linked.insertPickedUpIntoFirstAvailableSlot(new ItemStack(Items.RAW_IRON, 5), true).isEmpty(), "The simulation accepts five raw iron");
+        helper.assertValueEqual(dockedCount(helper, dockPos), 1, "Simulating must not add ingots to the linked storage");
+        linked = new DeepNullInventory(DeepNullTier.EMERALD, held, registries, null);
+        helper.assertTrue(linked.insertPickedUpIntoFirstAvailableSlot(new ItemStack(Items.RAW_IRON, 5), false).isEmpty(), "Five raw iron are taken");
+        helper.assertValueEqual(dockedCount(helper, dockPos), 6, "Five raw iron add exactly five ingots");
+        helper.succeed();
+    }
 }
