@@ -609,11 +609,6 @@ public class DeepNullScreen extends dev.deepdaddyttv.deepnullreforged.client.gui
             cancelAllPendingActions();
             return true;
         }
-        if (ClientModEvents.GUI_TERTIARY_ACTION.matches(event.key(), event.scancode())
-                && handleStorageTertiary(minecraft.mouseHandler.xpos() * minecraft.getWindow().getGuiScaledWidth() / minecraft.getWindow().getScreenWidth(),
-                        minecraft.mouseHandler.ypos() * minecraft.getWindow().getGuiScaledHeight() / minecraft.getWindow().getScreenHeight())) {
-            return true;
-        }
         NullShortcutController.Action pressedAction = shortcutController.handleKeyPressed(event, SHORTCUT_ACTIONS);
         if (shortcutController.isActive(NullShortcutController.Action.SWAP)) {
             int sourceSlot = getReorderSourceSlot();

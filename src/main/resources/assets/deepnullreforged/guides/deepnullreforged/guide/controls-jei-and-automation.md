@@ -20,7 +20,6 @@ Every key below can be changed in **Options > Controls > Key Binds**, under **De
 | Clear a slot or tank | "DeepNull Clear" | `Delete` |
 | Select a slot or tank | "DeepNull Select" | `Left Alt` |
 | Cycle the extraction limit | "DeepNull Cycle Extract Limit" | `Left Ctrl` |
-| Sorting and the extraction editor | "DeepNull UI tertiary button" | `Middle Click` |
 | Open or close the DeepNull in your hotbar | "Open/close DeepNull in hotbar" | Not set |
 | Next or previous stored item | "Cycle to next item in DeepNull", "Cycle to previous item in DeepNull" | Not set |
 | Transfer mode and Transfer Lock | "Cycle DeepNull output mode" | Not set |
@@ -28,6 +27,8 @@ Every key below can be changed in **Options > Controls > Key Binds**, under **De
 | HUD, auto-pickup, auto-feeding, auto-smelting, sponge, stone type | "Toggle DeepNull HUD" and similar | Not set |
 
 Select and Cycle also work with either Alt or Ctrl key, not only the left ones.
+
+Mouse clicks on the Null screens, such as `Middle Click` for sorting and the extraction editor, are fixed and aren't listed in Key Binds.
 
 ## In Your Hand
 
