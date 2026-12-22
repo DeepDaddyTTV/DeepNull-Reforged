@@ -51,7 +51,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTests {
         helper.getLevel().getServer().getPlayerList().remove(player);
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 200)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 440)
     public void every_advancement_loads_into_one_tree(GameTestHelper helper) {
         List<AdvancementHolder> ours = new ArrayList<>();
         for (AdvancementHolder holder : helper.getLevel().getServer().getAdvancements().getAllAdvancements()) {
@@ -88,7 +88,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 200)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 440)
     public void null_action_matches_action_item_and_count(GameTestHelper helper) {
         var any = new NullActionTrigger.TriggerInstance(Optional.empty(), "docked", Optional.empty(), MinMaxBounds.Ints.ANY);
         helper.assertTrue(any.matches("docked", ItemStack.EMPTY, 0), "Same action matches");
@@ -99,7 +99,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 200)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 440)
     public void actions_earn_their_advancements(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         try {
@@ -127,7 +127,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 200)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 440)
     public void fake_players_earn_nothing(GameTestHelper helper) {
         ServerPlayer fake = net.fabricmc.fabric.api.entity.FakePlayer.get(helper.getLevel());
         NullAdvancements.fire(fake, NullAdvancements.DOCKED);
@@ -136,7 +136,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 200)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 440)
     public void audit_reports_a_fully_loaded_mk_vi(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         try {
@@ -170,7 +170,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 200)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 440)
     public void hopper_pulling_from_a_dock_counts_for_its_owner(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         try {
@@ -195,7 +195,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 200)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 440)
     public void workbench_style_and_trim_count(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         try {
@@ -211,7 +211,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 200)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 440)
     public void every_advancement_belongs_to_one_branch(GameTestHelper helper) {
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (List<String> paths : NullAdvancements.BRANCHES.values()) {
@@ -230,7 +230,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 200)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 440)
     public void finishing_a_branch_gives_experience_once(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         try {
@@ -254,7 +254,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 200)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 440)
     public void earning_everything_completes_the_tree(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         try {

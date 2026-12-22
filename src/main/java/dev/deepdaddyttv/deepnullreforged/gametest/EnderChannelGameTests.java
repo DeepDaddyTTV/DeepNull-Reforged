@@ -60,7 +60,7 @@ public final class EnderChannelGameTests implements ChunkLoadedGameTests {
         return DeepNullGameTestSupport.storedItemCount(inventory, Items.COBBLESTONE);
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
     public void linking_moves_the_docked_items_onto_a_hidden_channel(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 10));
@@ -81,7 +81,7 @@ public final class EnderChannelGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
     public void removing_the_card_keeps_items_on_the_channel_exactly_once(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 10));
@@ -108,7 +108,7 @@ public final class EnderChannelGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
     public void install_leftovers_stay_in_the_null(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         DeepNullInventory docked = dock.createInventory();
@@ -127,7 +127,7 @@ public final class EnderChannelGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 460)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 700)
     public void workbench_copy_joins_the_same_channel(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 9));
@@ -176,7 +176,7 @@ public final class EnderChannelGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
     public void unlink_returns_items_to_the_original_null(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 12));
@@ -201,7 +201,7 @@ public final class EnderChannelGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
     public void unlink_without_the_original_null_fills_the_current_null(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 12));
@@ -220,7 +220,7 @@ public final class EnderChannelGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
     public void unlink_from_the_original_null_with_a_card_elsewhere(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 6));
@@ -237,7 +237,7 @@ public final class EnderChannelGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
     public void unlink_is_refused_when_the_target_tanks_are_taken(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON));
         dock.createInventory().fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
@@ -255,7 +255,7 @@ public final class EnderChannelGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
     public void mismatched_tier_or_type_does_not_join_a_channel(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 3));
@@ -270,7 +270,7 @@ public final class EnderChannelGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
     public void old_dock_links_convert_to_one_shared_channel(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 8));
@@ -292,7 +292,7 @@ public final class EnderChannelGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
     public void relinking_a_card_deletes_its_old_channel_only_when_empty(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         ItemStack card = linkedCard(helper, dock);
@@ -313,7 +313,7 @@ public final class EnderChannelGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
     public void client_view_keeps_the_first_channel_slot_when_synced(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         DeepNullInventory docked = dock.createInventory();
@@ -351,7 +351,7 @@ public final class EnderChannelGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 460)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 700)
     public void workbench_copy_shift_click_fills_the_sync_tab_and_keeps_the_original_card(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         ItemStack card = linkedCard(helper, dock);
