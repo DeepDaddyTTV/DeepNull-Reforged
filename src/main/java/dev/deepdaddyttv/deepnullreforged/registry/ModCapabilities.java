@@ -30,6 +30,8 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.Supplier;
+
 public final class ModCapabilities {
     private ModCapabilities() {
     }
@@ -149,7 +151,7 @@ public final class ModCapabilities {
         if (inventory == null || !inventory.supportsFluidStorage()) {
             return null;
         }
-        return new DeepNullFluidHandler(inventory, stack, true);
+        return new DeepNullFluidHandler(liveInventory(inventory), () -> stack, true);
     }
 
     private static @Nullable IEnergyStorage createEnergyStorage(ItemStack stack) {
@@ -160,7 +162,15 @@ public final class ModCapabilities {
         if (inventory == null || !inventory.hasEnergyUpgrade()) {
             return null;
         }
-        return new DeepNullEnergyStorage(inventory);
+        return new DeepNullEnergyStorage(liveInventory(inventory));
+    }
+
+    private static Supplier<DeepNullInventory> liveInventory(DeepNullInventory inventory) {
+        return () -> {
+            // Other capabilities, menus, and item ticks can update the same stack between calls.
+            inventory.reloadFromBacking();
+            return inventory;
+        };
     }
 
     private static @Nullable DeepNullInventory createInventory(ItemStack stack) {
@@ -262,20 +272,20 @@ public final class ModCapabilities {
     }
 
     private static final class VisibleItemHandler implements IItemHandlerModifiable {
-        private final DeepNullInventory inventory;
+        private final Supplier<DeepNullInventory> inventory;
 
         private VisibleItemHandler(DeepNullInventory inventory) {
-            this.inventory = inventory;
+            this.inventory = liveInventory(inventory);
         }
 
         @Override
         public int getSlots() {
-            return inventory.getSlots();
+            return inventory.get().getSlots();
         }
 
         @Override
         public ItemStack getStackInSlot(int slot) {
-            ItemStack stack = inventory.getStackInSlot(slot);
+            ItemStack stack = inventory.get().getStackInSlot(slot);
             if (stack.isEmpty()) {
                 return ItemStack.EMPTY;
             }
@@ -284,27 +294,27 @@ public final class ModCapabilities {
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            return inventory.insertItem(slot, stack, simulate);
+            return inventory.get().insertItem(slot, stack, simulate);
         }
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return inventory.extractItem(slot, amount, simulate);
+            return inventory.get().extractItem(slot, amount, simulate);
         }
 
         @Override
         public int getSlotLimit(int slot) {
-            return inventory.getSlotLimit(slot);
+            return inventory.get().getSlotLimit(slot);
         }
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return inventory.isItemValid(slot, stack);
+            return inventory.get().isItemValid(slot, stack);
         }
 
         @Override
         public void setStackInSlot(int slot, ItemStack stack) {
-            inventory.setStackInSlot(slot, stack);
+            inventory.get().setStackInSlot(slot, stack);
         }
     }
 }

@@ -43,6 +43,7 @@ public final class ChunkLoadedGameTests {
             "AdvancementGameTests",
             "Ae2RegressionGameTests",
             "MekanismRegressionGameTests",
+            "IssueRegressionGameTests",
             "RefinedStorageRegressionGameTests",
     };
 
