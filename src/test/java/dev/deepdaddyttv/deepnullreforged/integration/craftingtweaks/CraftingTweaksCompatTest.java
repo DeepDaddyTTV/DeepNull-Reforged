@@ -3,11 +3,42 @@ package dev.deepdaddyttv.deepnullreforged.integration.craftingtweaks;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.InvocationTargetException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class CraftingTweaksCompatTest {
+    @Test
+    void failedReplacementRegistrationNeverTouchesVanillaProviders() throws Exception {
+        TrackingClassLoader loader = new TrackingClassLoader();
+        Method registration = RejectingApi.class.getMethod("register", Object.class);
+        assertThrows(InvocationTargetException.class,
+                () -> CraftingTweaksCompat.registerReplacement(loader, registration, new Object()));
+        assertFalse(loader.providerManagerRequested,
+                "Failed compatibility must leave Crafting Tweaks' vanilla provider list untouched");
+    }
+
+    public static final class RejectingApi {
+        public static void register(Object provider) {
+            throw new IllegalStateException("Unsupported Crafting Tweaks API");
+        }
+    }
+
+    private static final class TrackingClassLoader extends ClassLoader {
+        private boolean providerManagerRequested;
+
+        @Override
+        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            if (name.equals("net.blay09.mods.craftingtweaks.CraftingTweaksProviderManager")) {
+                providerManagerRequested = true;
+            }
+            return super.loadClass(name, resolve);
+        }
+    }
+
     @Test
     void addGridFallbackSupportsTwoArgumentOverloads() throws Exception {
         Method findAddGridMethod = CraftingTweaksCompat.class.getDeclaredMethod("findAddGridMethod", Class.class, Class.class);
