@@ -2762,7 +2762,8 @@ public class DeepNullInventory extends ItemStackHandler {
         int insertedOutput = convertedStack.getCount() - convertedRemainder.getCount();
         int consumedInputs = conversion.inputCountForProduced(insertedOutput);
         if (consumedInputs <= 0) {
-            return stack;
+            // Compression is optional: with no room for the output, the raw item is stored as usual.
+            return null;
         }
 
         if (!simulate) {
