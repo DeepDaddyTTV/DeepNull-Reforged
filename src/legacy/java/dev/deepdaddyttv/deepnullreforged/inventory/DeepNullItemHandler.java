@@ -393,6 +393,11 @@ public class DeepNullItemHandler extends ItemStackHandler {
     }
 
     public boolean canAcceptMatching(ItemStack incoming) {
+        return simulateMatching(incoming).isEmpty();
+    }
+
+    /** What {@link #insertMatching} would leave over in the matching slots, without storing anything. */
+    public ItemStack simulateMatching(ItemStack incoming) {
         ItemStack remainder = incoming;
         for (int i = 0; i < getSlots() && !remainder.isEmpty(); i++) {
             ItemStack existing = getStackInSlot(i);
@@ -400,7 +405,7 @@ public class DeepNullItemHandler extends ItemStackHandler {
                 remainder = insertItem(i, remainder, true);
             }
         }
-        return remainder.isEmpty();
+        return remainder;
     }
 
     /** Next occupied slot after {@code current} in the given direction, wrapping; main-line selection order. */

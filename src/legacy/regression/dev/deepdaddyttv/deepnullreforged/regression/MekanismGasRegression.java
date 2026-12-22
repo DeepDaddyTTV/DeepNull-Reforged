@@ -50,6 +50,23 @@ final class MekanismGasRegression {
         check(moved == 1 && "mekanism:oxygen".equals(after.gasIn(1)) && after.gasAmount(1) == 800, "a second gas did not go into the next empty tank: moved=" + moved + " tank1=" + after.gasIn(1));
         check("mekanism:hydrogen".equals(after.gasIn(0)) && after.gasAmount(0) == 250, "the first gas tank changed");
         check(tank.getChemicalInTank(0).isEmpty(), "the oxygen was not drained from the source");
+        twoUsersShareOneDampNull(hydrogen, oxygen);
+    }
+
+    /** Two pipes or machines holding their own handler on one DampNull never undo each other's changes. */
+    private static void twoUsersShareOneDampNull(Gas hydrogen, Gas oxygen) {
+        ItemStack bag = new ItemStack(ModContent.DAMP_NULLS[4].get());
+        check(DeepNullUpgrades.install(bag, DeepNullUpgradeType.GAS), "shared Chemical Upgrade installs");
+        IGasHandler first = (IGasHandler) MekanismSupport.createGasHandler(() -> bag, () -> { });
+        IGasHandler second = (IGasHandler) MekanismSupport.createGasHandler(() -> bag, () -> { });
+        check(first.getTanks() == second.getTanks() && first.getChemicalInTank(0).isEmpty() && second.getChemicalInTank(0).isEmpty(), "both start empty");
+        check(first.insertChemical(new GasStack(hydrogen, 400), Action.EXECUTE).isEmpty(), "first user inserts");
+        check(second.insertChemical(new GasStack(hydrogen, 300), Action.EXECUTE).isEmpty(), "second user inserts");
+        check(second.insertChemical(new GasStack(oxygen, 200), Action.EXECUTE).isEmpty(), "second user starts another gas");
+        check(first.getChemicalInTank(0).getAmount() == 700 && first.getChemicalInTank(1).getAmount() == 200, "one user's gas was overwritten");
+        check(first.extractChemical(0, 700, Action.EXECUTE).getAmount() == 700, "first user drains");
+        check(second.extractChemical(0, 700, Action.EXECUTE).isEmpty(), "drained gas could be drained twice");
+        check(second.getChemicalInTank(1).getAmount() == 200, "the other gas was lost");
     }
 
     private static void check(boolean condition, String message) {
