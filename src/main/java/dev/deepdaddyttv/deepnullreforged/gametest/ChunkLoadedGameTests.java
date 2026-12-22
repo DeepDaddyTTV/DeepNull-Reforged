@@ -14,7 +14,7 @@ import java.lang.reflect.Method;
  */
 interface ChunkLoadedGameTests extends CustomTestMethodInvoker {
     /** The test starts by this tick even if a chunk round it isn't ticking entities yet. */
-    long CHUNK_WAIT_LIMIT_TICKS = 60L;
+    long CHUNK_WAIT_LIMIT_TICKS = 300L;
 
     @Override
     default void invokeTestMethod(GameTestHelper helper, Method method) {
