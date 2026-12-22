@@ -60,6 +60,76 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
     }
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    public void two_storages_on_one_held_null_never_overwrite_each_other(GameTestHelper helper) {
+        // Two mods can hold storages for the same held Null at once. Each change must build on the Null as it is now,
+        // not on the copy a storage saw when it was looked up.
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.DIAMOND);
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENERGY.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENERGY));
+        SimpleContainer container = new SimpleContainer(1);
+        container.setItem(0, inventory.backingStack());
+        ContainerItemContext context = ContainerItemContext.ofSingleSlot(ContainerStorage.of(container, null).getSlot(0));
+        Storage<ItemVariant> first = context.find(ItemStorage.ITEM);
+        Storage<ItemVariant> second = context.find(ItemStorage.ITEM);
+        team.reborn.energy.api.EnergyStorage energy = context.find(team.reborn.energy.api.EnergyStorage.ITEM);
+        helper.assertTrue(first != null && second != null && energy != null, "A held Null exposes item and energy storage");
+
+        insertItems(first, 10);
+        insertItems(second, 10);
+        helper.assertValueEqual(storedCobble(helper, container.getItem(0)), 20, "Both item storages' inserts are kept");
+
+        try (Transaction tx = Transaction.openOuter()) {
+            helper.assertValueEqual(energy.insert(500, tx), 500L, "The Null takes energy");
+            tx.commit();
+        }
+        insertItems(first, 5);
+        helper.assertValueEqual(storedCobble(helper, container.getItem(0)), 25, "Items inserted after charging are kept");
+        helper.assertValueEqual(energy.getAmount(), 500L, "Inserting items keeps the charge");
+        try (Transaction tx = Transaction.openOuter()) {
+            energy.insert(500, tx);
+            tx.commit();
+        }
+        helper.assertValueEqual(storedCobble(helper, container.getItem(0)), 25, "Charging again keeps the stored items");
+        helper.assertValueEqual(energy.getAmount(), 1_000L, "Both charges are kept");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    public void two_fluid_storages_on_one_held_dampnull_never_overwrite_each_other(GameTestHelper helper) {
+        ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON);
+        SimpleContainer container = new SimpleContainer(1);
+        container.setItem(0, dampNull);
+        ContainerItemContext context = ContainerItemContext.ofSingleSlot(ContainerStorage.of(container, null).getSlot(0));
+        Storage<FluidVariant> first = context.find(FluidStorage.ITEM);
+        Storage<FluidVariant> second = context.find(FluidStorage.ITEM);
+        for (Storage<FluidVariant> storage : java.util.List.of(first, second, first)) {
+            try (Transaction tx = Transaction.openOuter()) {
+                helper.assertValueEqual(storage.insert(FluidVariant.of(Fluids.WATER), BUCKET_DROPLETS, tx), BUCKET_DROPLETS, "The DampNull takes a bucket");
+                tx.commit();
+            }
+        }
+        helper.assertValueEqual(water(helper, container.getItem(0)), BUCKET * 3, "Every fluid storage's fill is kept");
+        helper.succeed();
+    }
+
+    private static void insertItems(Storage<ItemVariant> storage, int count) {
+        try (Transaction tx = Transaction.openOuter()) {
+            storage.insert(ItemVariant.of(Items.COBBLESTONE), count, tx);
+            tx.commit();
+        }
+    }
+
+    private static int storedCobble(GameTestHelper helper, ItemStack stack) {
+        DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.DIAMOND, stack, helper.getLevel().registryAccess(), null);
+        int total = 0;
+        for (int slot = 0; slot < inventory.getSlots(); slot++) {
+            if (inventory.getStackInSlot(slot).is(Items.COBBLESTONE)) {
+                total += inventory.getStackInSlot(slot).getCount();
+            }
+        }
+        return total;
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
     public void held_dampnull_fluid_storage_writes_through_its_item_context(GameTestHelper helper) {
         ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON);
         new DeepNullInventory(DeepNullTier.IRON, dampNull, helper.getLevel().registryAccess(), null)
