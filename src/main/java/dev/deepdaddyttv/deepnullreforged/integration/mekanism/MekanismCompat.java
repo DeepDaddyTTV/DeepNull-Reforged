@@ -124,7 +124,7 @@ public final class MekanismCompat {
 
     private static @Nullable IChemicalHandler createItemChemicalHandler(ItemStack stack) {
         DeepNullInventory inventory = createInventory(stack);
-        return inventory == null || !inventory.supportsChemicalStorage() ? null : new DeepNullChemicalHandler(inventory, stack);
+        return inventory == null || !inventory.supportsChemicalStorage() ? null : new DeepNullChemicalHandler(() -> createInventory(stack));
     }
 
     private static @Nullable IChemicalHandler createDockEntityChemicalHandler(DeepNullDockBlockEntity dock, @Nullable Direction side) {
@@ -132,7 +132,7 @@ public final class MekanismCompat {
         if (inventory == null || !inventory.supportsChemicalStorage()) {
             return null;
         }
-        return new DeepNullChemicalHandler(inventory, dock.getStoredDeepNull());
+        return new DeepNullChemicalHandler(dock::createInventory);
     }
 
     private static @Nullable IChemicalHandler createDockChemicalHandler(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity, @Nullable Direction side) {

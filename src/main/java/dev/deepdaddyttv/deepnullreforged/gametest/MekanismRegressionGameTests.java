@@ -28,6 +28,14 @@ public final class MekanismRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void retained_chemical_capabilities_share_live_item_and_dock_state(GameTestHelper helper) {
+        if (ModList.get().isLoaded("mekanism")) {
+            MekanismCapabilityTestSupport.checkRetainedHandlers(helper);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void mekanism_chemical_transfer_pushes_and_refills_only_matching_types(GameTestHelper helper) throws ReflectiveOperationException {
         if (!ModList.get().isLoaded("mekanism")) {
             helper.succeed();
