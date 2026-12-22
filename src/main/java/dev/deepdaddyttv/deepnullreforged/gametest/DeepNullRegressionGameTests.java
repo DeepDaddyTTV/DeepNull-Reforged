@@ -2409,6 +2409,69 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.assertTrue(preservedChannel != null && preservedChannel.equals(linkedDock.createInventory().getEnderChannelId()), "The dropped Null must preserve its Ender channel");
     }
 
+    /** A Gold DeepNull with Advanced Compression: 64 raw ingots, then full block slots with room for one more block. */
+    private static DeepNullInventory nearlyFullCompressionNull(GameTestHelper helper) {
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.GOLD);
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ADVANCED_COMPRESSION.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ADVANCED_COMPRESSION));
+        for (int slot = 1; slot < inventory.getSlots(); slot++) {
+            inventory.setStackInSlot(slot, new ItemStack(Items.IRON_BLOCK, inventory.getSlotLimit(slot) - (slot == 1 ? 1 : 0)));
+        }
+        inventory.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 64));
+        return inventory;
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    public void partly_blocked_compression_stores_the_leftover_raw_items(GameTestHelper helper) {
+        java.util.Map<String, java.util.function.BiFunction<DeepNullInventory, Boolean, ItemStack>> inserts = java.util.Map.of(
+                "manual", (inventory, simulate) -> inventory.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 64), simulate),
+                "matching", (inventory, simulate) -> inventory.insertIntoMatchingSlots(new ItemStack(Items.IRON_INGOT, 64), simulate),
+                "pickup", (inventory, simulate) -> inventory.insertPickedUpIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 64), simulate),
+                "matching pickup", (inventory, simulate) -> inventory.insertPickedUpIntoMatchingSlots(new ItemStack(Items.IRON_INGOT, 64), simulate));
+        inserts.forEach((name, insert) -> {
+            DeepNullInventory inventory = nearlyFullCompressionNull(helper);
+            helper.assertTrue(insert.apply(inventory, true).isEmpty(), name + ": the simulation accepts the whole stack");
+            helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 64, name + ": the simulation changes nothing");
+            helper.assertTrue(insert.apply(inventory, false).isEmpty(), name + ": the whole stack is accepted");
+            helper.assertValueEqual(inventory.getStackInSlot(1).getCount(), inventory.getSlotLimit(1), name + ": nine ingots fill the last block space");
+            helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 64 + 55, name + ": the other 55 ingots are stored raw");
+        });
+
+        // Raw items short of room too: only what fits is taken, and the simulation agrees with the insert.
+        DeepNullInventory tight = nearlyFullCompressionNull(helper);
+        tight.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, tight.getSlotLimit(0) - 10));
+        ItemStack simulated = tight.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 64), true);
+        ItemStack inserted = tight.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 64), false);
+        helper.assertValueEqual(simulated.getCount(), 45, "Nine ingots compress, ten fit raw, 45 are left over (simulated)");
+        helper.assertValueEqual(inserted.getCount(), 45, "Nine ingots compress, ten fit raw, 45 are left over");
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    public void simulated_compression_into_an_ender_linked_null_creates_nothing(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(1, 1, 1);
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.IRON_BLOCK));
+        ItemStack card = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
+        EnderUpgradeItem.setLink(card, helper.getLevel().dimension(), helper.absolutePos(dockPos), false, DeepNullTier.EMERALD);
+        ItemStack held = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        DeepNullInventory linked = new DeepNullInventory(DeepNullTier.EMERALD, held, helper.getLevel().registryAccess(), null);
+        linked.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), card);
+        linked.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ADVANCED_COMPRESSION.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ADVANCED_COMPRESSION));
+
+        linked = new DeepNullInventory(DeepNullTier.EMERALD, held, helper.getLevel().registryAccess(), null);
+        helper.assertValueEqual(linked.getStackInSlot(0).getCount(), 1, "The held Null shows the linked storage");
+        helper.assertTrue(linked.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 9), true).isEmpty(), "The simulation accepts nine ingots");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 1, "Simulating must not add a block to the linked storage");
+        linked = new DeepNullInventory(DeepNullTier.EMERALD, held, helper.getLevel().registryAccess(), null);
+        helper.assertTrue(linked.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 9), false).isEmpty(), "Nine ingots are taken");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 2, "Nine ingots add exactly one block");
+        helper.succeed();
+    }
+
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
     public void upgrade_slot_mapping_matches_visible_placeholder_order(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
