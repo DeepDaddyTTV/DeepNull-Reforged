@@ -22,6 +22,8 @@ Every key below can be changed in **Options > Controls > Key Binds**, under **De
 
 Select and Cycle also work with either Alt or Ctrl key, not only the left ones.
 
+From 5.0.0 on NeoForge, the three "DeepNull UI" mouse buttons are no longer in Key Binds, so they don't show as conflicts with attack, use and pick block. Left, right and middle click still work the same in the DeepNull and DampNull screens, but can't be changed.
+
 ## In Your Hand
 
 - `Shift + Scroll Wheel`: change the selected slot
