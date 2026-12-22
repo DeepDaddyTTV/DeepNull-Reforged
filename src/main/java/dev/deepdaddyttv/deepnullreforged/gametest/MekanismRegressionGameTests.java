@@ -18,6 +18,7 @@ import mekanism.api.MekanismAPI;
 import mekanism.api.chemical.gas.Gas;
 import mekanism.api.chemical.gas.GasStack;
 import mekanism.api.chemical.gas.IGasHandler;
+import mekanism.common.capabilities.Capabilities;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -50,8 +51,74 @@ public final class MekanismRegressionGameTests {
         MekanismChecks.chemicalTankCrouchClick(helper);
     }
 
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void retained_gas_capabilities_share_held_item_state(GameTestHelper helper) {
+        if (!ModList.get().isLoaded("mekanism")) {
+            helper.succeed();
+            return;
+        }
+        MekanismChecks.retainedHeldGasHandlers(helper);
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void retained_gas_capabilities_share_dock_state(GameTestHelper helper) {
+        if (!ModList.get().isLoaded("mekanism")) {
+            helper.succeed();
+            return;
+        }
+        MekanismChecks.retainedDockGasHandlers(helper);
+    }
+
     /** Kept in its own class so Mekanism types only load when Mekanism is installed. */
     private static final class MekanismChecks {
+        private static void retainedHeldGasHandlers(GameTestHelper helper) {
+            var stack = gasDampNull(helper);
+            GasStack gas = hydrogen(1_000L);
+            IGasHandler first = stack.getCapability(Capabilities.GAS_HANDLER_CAPABILITY).orElse(null);
+            IGasHandler second = stack.getCapability(Capabilities.GAS_HANDLER_CAPABILITY).orElse(null);
+            GameTestAsserts.assertTrue(helper, first != null && second != null, "Gas-upgraded DampNull must expose gas capabilities");
+            first.insertChemical(0, gas, Action.EXECUTE);
+            second.insertChemical(0, gas, Action.EXECUTE);
+            GameTestAsserts.assertValueEqual(helper,
+                    new DeepNullInventory(DeepNullTier.REDSTONE, stack, helper.getLevel().registryAccess(), null).getChemicalInSlot(0).amount(),
+                    2_000L, "Gas after two retained handlers each filled 1,000");
+            first.extractChemical(0, 2_000L, Action.EXECUTE);
+            GameTestAsserts.assertTrue(helper, second.extractChemical(0, 2_000L, Action.EXECUTE).isEmpty(),
+                    "Retained gas handlers must not duplicate drained contents");
+            helper.succeed();
+        }
+
+        private static void retainedDockGasHandlers(GameTestHelper helper) {
+            var pos = new net.minecraft.core.BlockPos(1, 1, 1);
+            helper.setBlock(pos, dev.deepdaddyttv.deepnullreforged.registry.ModBlocks.DEEP_NULL_DOCK.get());
+            var dock = (dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity)
+                    helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+            dock.setStoredDeepNull(gasDampNull(helper));
+            GasStack gas = hydrogen(1_000L);
+            IGasHandler north = dock.getCapability(Capabilities.GAS_HANDLER_CAPABILITY, net.minecraft.core.Direction.NORTH).orElse(null);
+            IGasHandler south = dock.getCapability(Capabilities.GAS_HANDLER_CAPABILITY, net.minecraft.core.Direction.SOUTH).orElse(null);
+            GameTestAsserts.assertTrue(helper, north != null && south != null, "A docked gas DampNull must expose gas on its sides");
+            north.insertChemical(0, gas, Action.EXECUTE);
+            south.insertChemical(0, gas, Action.EXECUTE);
+            GameTestAsserts.assertValueEqual(helper, dock.createInventory().getChemicalInSlot(0).amount(), 2_000L,
+                    "Gas after two dock sides each filled 1,000");
+            dock.removeStoredDeepNull();
+            GameTestAsserts.assertTrue(helper, north.extractChemical(0, 2_000L, Action.EXECUTE).isEmpty(),
+                    "A retained dock handler must stop exposing a removed Null");
+            helper.succeed();
+        }
+
+        private static net.minecraft.world.item.ItemStack gasDampNull(GameTestHelper helper) {
+            var stack = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
+            new DeepNullInventory(DeepNullTier.REDSTONE, stack, helper.getLevel().registryAccess(), null).getUpgradeHandler()
+                    .setStackInSlot(DeepNullUpgradeType.GAS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.GAS));
+            return stack;
+        }
+
+        private static GasStack hydrogen(long amount) {
+            return new GasStack(MekanismAPI.gasRegistry().getValue(new net.minecraft.resources.ResourceLocation("mekanism", "hydrogen")), amount);
+        }
+
         private static void chemicalTankCrouchClick(GameTestHelper helper) {
             var level = helper.getLevel();
             var player = DeepNullGameTestSupport.fakePlayer(helper);
