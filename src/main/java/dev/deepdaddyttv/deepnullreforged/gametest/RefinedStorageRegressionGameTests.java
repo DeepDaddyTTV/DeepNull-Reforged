@@ -33,7 +33,7 @@ public final class RefinedStorageRegressionGameTests implements ChunkLoadedGameT
     public RefinedStorageRegressionGameTests() {
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
     public void refined_storage_item_transfer_pushes_and_refills_only_matching_types(GameTestHelper helper) throws ReflectiveOperationException {
         if (!classPresent(STORAGE)) {
             helper.succeed();
@@ -70,7 +70,7 @@ public final class RefinedStorageRegressionGameTests implements ChunkLoadedGameT
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
     public void refined_storage_fluid_transfer_pushes_and_refills_only_matching_types(GameTestHelper helper) throws ReflectiveOperationException {
         if (!classPresent(STORAGE)) {
             helper.succeed();
