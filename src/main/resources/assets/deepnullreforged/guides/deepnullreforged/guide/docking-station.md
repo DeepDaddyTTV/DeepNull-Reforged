@@ -19,10 +19,9 @@ The Docking Station holds one DeepNull or DampNull and exposes it to automation.
 ## Capabilities
 
 - Item automation for docked DeepNulls
-- Hoppers, pipes and storage buses can put things in and take things out through every face that isn't Blocked. They only take what each slot's extraction setting allows: Keep 1 leaves one item, so a docked Stoneworks Null never runs dry. AE2, Refined Storage and other automation see the stored amount minus what is kept, so 64 Cobblestone on Keep 1 shows as 63 (server config `networkedStorageCompatibility`, on by default)
+- Hoppers, pipes and storage buses can put things in and take things out through every face that isn't Blocked. They only take what each slot's extraction setting allows: Keep 1 leaves one item, so a docked Stoneworks Null never runs dry. Refined Storage and other automation see the stored amount minus what is kept, so 64 Cobblestone on Keep 1 shows as 63 (server config `networkedStorageCompatibility`, on by default)
 - Fluid automation for docked DampNulls
 - Energy automation for docked DeepNulls with an Energy or Deep Energy Upgrade (Team Reborn Energy on Fabric). Push faces also push energy into touching blocks that accept it, up to the Null's transfer rate per block each tick, and Pull faces draw it in. Other Docking Stations are skipped.
-- Chemical automation for docked DampNulls with the Chemical Upgrade, where Mekanism is available (see [Chemical Upgrade](chemical-upgrade.md))
 
 ## Placement
 

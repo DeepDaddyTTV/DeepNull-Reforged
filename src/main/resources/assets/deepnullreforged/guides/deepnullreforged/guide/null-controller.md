@@ -21,7 +21,7 @@ item_ids:
   <BlockImage id="deepnullreforged:null_controller" />
 </Column>
 
-The Null Controller links Docking Stations around it and works them as one storage. Hoppers, pipes, AE2 and Refined Storage can use the controller instead of each dock, and you can open any linked Null from the controller screen.
+The Null Controller links Docking Stations around it and works them as one storage. Hoppers, pipes and Refined Storage can use the controller instead of each dock, and you can open any linked Null from the controller screen.
 
 ![Diagram of a Null Controller linking Docking Stations within its range](images/ui/controller-network.png)
 
