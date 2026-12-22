@@ -25,6 +25,7 @@ Automatically smelts supported world pickups when the raw or cooked result is al
 
 - Has its own whitelist / blacklist filter screen
 - Ore blocks are intentionally excluded
+- When the smelted item has no room, the raw item is stored instead, if it fits
 
 ## Crafting
 
