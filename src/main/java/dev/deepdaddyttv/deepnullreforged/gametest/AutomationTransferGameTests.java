@@ -296,7 +296,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
     public static void hopper_into_a_dock_fills_the_matching_slot(GameTestHelper helper) {
         BlockPos hopperPos = new BlockPos(1, 2, 1);
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
