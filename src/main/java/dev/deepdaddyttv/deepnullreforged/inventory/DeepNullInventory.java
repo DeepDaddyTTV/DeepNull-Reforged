@@ -126,6 +126,8 @@ public class DeepNullInventory extends ItemStackHandler {
     private final ItemStack backingStack;
     private final Supplier<HolderLookup.Provider> registriesSupplier;
     private final @Nullable Runnable changeListener;
+    /** A scratch copy for trying inserts out: it reads a linked Ender channel but never writes to it. */
+    private boolean simulationOnly;
     private final boolean fluidOnly;
     private final ItemExtractionMode[] extractionModes;
     private final int[] customExtractionAmounts;
@@ -2354,7 +2356,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     public ItemStack insertIntoMatchingSlots(ItemStack stack, boolean simulate) {
-        ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, false);
+        ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, false, DeepNullInventory::insertIntoExistingSlotsOnly);
         if (transformedRemainder != null) {
             return transformedRemainder;
         }
@@ -2362,7 +2364,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     public ItemStack insertIntoFirstAvailableSlot(ItemStack stack, boolean simulate) {
-        ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, false);
+        ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, false, DeepNullInventory::insertPreparedIntoFirstAvailableSlot);
         if (transformedRemainder != null) {
             return transformedRemainder;
         }
@@ -2385,7 +2387,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     public ItemStack insertPickedUpIntoMatchingSlots(ItemStack stack, boolean simulate) {
-        ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, true);
+        ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, true, DeepNullInventory::insertIntoExistingSlotsOnly);
         if (transformedRemainder != null) {
             return transformedRemainder;
         }
@@ -2418,10 +2420,14 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     public ItemStack insertPickedUpIntoFirstAvailableSlot(ItemStack stack, boolean simulate) {
-        ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, true);
+        ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, true, DeepNullInventory::insertRawPickup);
         if (transformedRemainder != null) {
             return transformedRemainder;
         }
+        return insertRawPickup(stack, simulate);
+    }
+
+    private ItemStack insertRawPickup(ItemStack stack, boolean simulate) {
         // An item that already has a slot stays in it: when that slot is full the overflow is voided
         // (voidFullItemsOnPickup) or left for the player's inventory, and never starts a second slot.
         if (hasStoredMatch(stack)) {
@@ -2733,7 +2739,7 @@ public class DeepNullInventory extends ItemStackHandler {
             return null;
         }
 
-        DeepNullInventory simulationInventory = new DeepNullInventory(tier, backingStack.copy(), registriesSupplier, null);
+        DeepNullInventory simulationInventory = simulationCopy();
         ItemStack convertedStack = conversion.outputForInputs(stack.getCount());
         ItemStack convertedRemainder = simulationInventory.insertPreparedIntoFirstAvailableSlot(convertedStack, false);
         int insertedOutput = convertedStack.getCount() - convertedRemainder.getCount();
@@ -2750,13 +2756,26 @@ public class DeepNullInventory extends ItemStackHandler {
         return remainder(stack, consumedInputs);
     }
 
-    private @Nullable ItemStack tryInsertAutoCompressed(ItemStack stack, boolean simulate) {
+    /** Stores items as they are, by the rules of the insert that asked for the conversion. */
+    @FunctionalInterface
+    private interface RawInsert {
+        ItemStack insert(DeepNullInventory inventory, ItemStack stack, boolean simulate);
+    }
+
+    private DeepNullInventory simulationCopy() {
+        DeepNullInventory copy = new DeepNullInventory(tier, backingStack.copy(), registriesSupplier, null);
+        copy.simulationOnly = true;
+        return copy;
+    }
+
+    /** @param rawInsert where raw items go when the output only partly fits, or null to hand them back */
+    private @Nullable ItemStack tryInsertAutoCompressed(ItemStack stack, boolean simulate, @Nullable RawInsert rawInsert) {
         CompressionConversion conversion = resolveCompression(stack);
         if (conversion == null || !passesFilter(conversion.outputSample())) {
             return null;
         }
 
-        DeepNullInventory simulationInventory = new DeepNullInventory(tier, backingStack.copy(), registriesSupplier, null);
+        DeepNullInventory simulationInventory = simulationCopy();
         ItemStack convertedStack = conversion.outputForInputs(stack.getCount());
         ItemStack convertedRemainder = simulationInventory.insertPreparedIntoFirstAvailableSlot(convertedStack, false);
         int insertedOutput = convertedStack.getCount() - convertedRemainder.getCount();
@@ -2771,10 +2790,20 @@ public class DeepNullInventory extends ItemStackHandler {
             dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fireForActor(
                     dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.COMPRESS);
         }
-        return remainder(stack, consumedInputs);
+        ItemStack leftover = remainder(stack, consumedInputs);
+        if (convertedRemainder.isEmpty() || rawInsert == null) {
+            return leftover;
+        }
+        // The output ran out of room part way: the rest is stored raw, after the output has taken its space.
+        if (!simulate) {
+            return rawInsert.insert(this, leftover, false);
+        }
+        DeepNullInventory afterOutput = simulationCopy();
+        afterOutput.insertPreparedIntoFirstAvailableSlot(conversion.outputForInputs(consumedInputs), false);
+        return rawInsert.insert(afterOutput, leftover, true);
     }
 
-    private @Nullable ItemStack tryInsertAutoTransformed(ItemStack stack, boolean simulate, boolean allowAutoSmelt) {
+    private @Nullable ItemStack tryInsertAutoTransformed(ItemStack stack, boolean simulate, boolean allowAutoSmelt, RawInsert rawInsert) {
         ItemStack current = stack;
         boolean transformed = false;
 
@@ -2789,7 +2818,8 @@ public class DeepNullInventory extends ItemStackHandler {
             }
         }
 
-        ItemStack compressedRemainder = tryInsertAutoCompressed(current, simulate);
+        // Items the auto-smelter handed back stay out of the Null, so they are not stored raw here either.
+        ItemStack compressedRemainder = tryInsertAutoCompressed(current, simulate, transformed ? null : rawInsert);
         if (compressedRemainder != null) {
             return compressedRemainder;
         }
@@ -3134,7 +3164,9 @@ public class DeepNullInventory extends ItemStackHandler {
         if (channel != null) {
             writeMirrorStorageToRoot(root, registries);
             CustomData.update(DataComponents.CUSTOM_DATA, backingStack, customTag -> customTag.put(ROOT_TAG, root));
-            writeChannelStorage(registries, channel);
+            if (!simulationOnly) {
+                writeChannelStorage(registries, channel);
+            }
         } else if (showingLinkedStorage && EnderChannels.get() == null && isOnEnderChannel()) {
             // Client side: channels live only on the server, so the lists are the channel's mirror. The server
             // syncs slots into this view one at a time; keep them in the mirror instead of swapping the view for
@@ -4308,7 +4340,7 @@ public class DeepNullInventory extends ItemStackHandler {
             if (!canRunStoneworksFor(material, hasWaterSupport)) {
                 break;
             }
-            DeepNullInventory simulationInventory = new DeepNullInventory(tier, backingStack.copy(), registriesSupplier, null);
+            DeepNullInventory simulationInventory = simulationCopy();
             if (!simulationInventory.tryRunStoneworksChain(material, hasWaterSupport, true)) {
                 break;
             }
