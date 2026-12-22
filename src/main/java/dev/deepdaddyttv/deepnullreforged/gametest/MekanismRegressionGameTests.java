@@ -31,6 +31,56 @@ public final class MekanismRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, templateNamespace = DeepNullReforged.MODID)
+    public static void retained_gas_capabilities_share_held_item_state(GameTestHelper helper) {
+        var stack = gasDampNull(helper);
+        GasStack gas = hydrogen(1_000L);
+        IGasHandler first = stack.getCapability(MekanismCompat.GAS_HANDLER).orElse(null);
+        IGasHandler second = stack.getCapability(MekanismCompat.GAS_HANDLER).orElse(null);
+        helper.assertTrue(first != null && second != null, "Gas-upgraded DampNull must expose gas capabilities");
+        first.insertChemical(0, gas, Action.EXECUTE);
+        second.insertChemical(0, gas, Action.EXECUTE);
+        DeepNullGameTestSupport.assertValueEqual(helper,
+                new DeepNullInventory(DeepNullTier.REDSTONE, stack, helper.getLevel().registryAccess(), null).getChemicalInSlot(0).amount(),
+                2_000L, "Gas after two retained handlers each filled 1,000");
+        first.extractChemical(0, 2_000L, Action.EXECUTE);
+        helper.assertTrue(second.extractChemical(0, 2_000L, Action.EXECUTE).isEmpty(),
+                "Retained gas handlers must not duplicate drained contents");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, templateNamespace = DeepNullReforged.MODID)
+    public static void retained_gas_capabilities_share_dock_state(GameTestHelper helper) {
+        var pos = new net.minecraft.core.BlockPos(1, 1, 1);
+        helper.setBlock(pos, dev.deepdaddyttv.deepnullreforged.registry.ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity)
+                helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+        dock.setStoredDeepNull(gasDampNull(helper));
+        GasStack gas = hydrogen(1_000L);
+        IGasHandler north = dock.getCapability(MekanismCompat.GAS_HANDLER, net.minecraft.core.Direction.NORTH).orElse(null);
+        IGasHandler south = dock.getCapability(MekanismCompat.GAS_HANDLER, net.minecraft.core.Direction.SOUTH).orElse(null);
+        helper.assertTrue(north != null && south != null, "A docked gas DampNull must expose gas on its sides");
+        north.insertChemical(0, gas, Action.EXECUTE);
+        south.insertChemical(0, gas, Action.EXECUTE);
+        DeepNullGameTestSupport.assertValueEqual(helper, dock.createInventory().getChemicalInSlot(0).amount(), 2_000L,
+                "Gas after two dock sides each filled 1,000");
+        dock.removeStoredDeepNull();
+        helper.assertTrue(north.extractChemical(0, 2_000L, Action.EXECUTE).isEmpty(),
+                "A retained dock handler must stop exposing a removed Null");
+        helper.succeed();
+    }
+
+    private static net.minecraft.world.item.ItemStack gasDampNull(GameTestHelper helper) {
+        var stack = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
+        new DeepNullInventory(DeepNullTier.REDSTONE, stack, helper.getLevel().registryAccess(), null).getUpgradeHandler()
+                .setStackInSlot(DeepNullUpgradeType.GAS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.GAS));
+        return stack;
+    }
+
+    private static GasStack hydrogen(long amount) {
+        return new GasStack(MekanismAPI.gasRegistry().getValue(new net.minecraft.resources.ResourceLocation("mekanism", "hydrogen")), amount);
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, templateNamespace = DeepNullReforged.MODID)
     public static void mekanism_chemical_transfer_pushes_and_refills_only_matching_types(GameTestHelper helper) {
         if (!ModList.get().isLoaded("mekanism")) {
             helper.succeed();
