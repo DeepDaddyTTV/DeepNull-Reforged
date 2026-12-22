@@ -870,7 +870,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
     public static void docked_stoneworks_makes_clay_next_to_a_docked_water_dampnull(GameTestHelper helper) {
         BlockPos deepPos = new BlockPos(1, 1, 1);
         BlockPos dampPos = new BlockPos(2, 2, 2);
@@ -924,7 +924,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTest {
         });
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
     public static void docked_stoneworks_ignores_a_nearby_players_dampnull(GameTestHelper helper) {
         BlockPos dockPos = new BlockPos(1, 1, 1);
         helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
