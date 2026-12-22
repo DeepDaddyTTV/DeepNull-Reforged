@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RER",
+    "DMD",
+    "RUR"
+  ],
+  "key": {
+    "R": { "item": "minecraft:redstone" },
+    "E": { "item": "minecraft:experience_bottle" },
+    "D": { "item": "minecraft:diamond" },
+    "M": { "item": "deepnullreforged:drip_mend_upgrade" },
+    "U": { "item": "deepnullreforged:energy_upgrade" }
+  },
+  "result": {
+    "id": "deepnullreforged:advanced_mending_upgrade",
+    "count": 1
+  }
+}
