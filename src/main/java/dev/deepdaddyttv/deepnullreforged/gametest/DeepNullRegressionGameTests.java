@@ -2446,6 +2446,84 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
     }
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
+    public void a_recipe_making_several_items_only_stores_whole_crafts(GameTestHelper helper) {
+        // 4 stone make 4 stone bricks. Sixteen stone want 16 bricks; only whole crafts that fit may be made.
+        for (int room : new int[]{0, 3, 6, 11, 16}) {
+            DeepNullInventory inventory = nullWithRoomFor(helper, DeepNullUpgradeType.BASIC_COMPRESSION, Items.STONE, Items.STONE_BRICKS, room);
+            int bricks = inventory.getStackInSlot(1).getCount();
+            int crafted = room / 4 * 4;
+            helper.assertTrue(inventory.insertPickedUpIntoMatchingSlots(new ItemStack(Items.STONE, 16), true).isEmpty(), "Room for " + room + ": the simulation takes all the stone");
+            helper.assertTrue(inventory.insertPickedUpIntoMatchingSlots(new ItemStack(Items.STONE, 16), false).isEmpty(), "Room for " + room + ": all the stone is taken");
+            helper.assertValueEqual(inventory.getStackInSlot(1).getCount() - bricks, crafted, "Bricks made with room for " + room);
+            helper.assertValueEqual(inventory.getStackInSlot(0).getCount() - 64, 16 - crafted, "Stone stored raw with room for " + room);
+        }
+
+        // No vanilla smelting recipe makes several items, so a stick makes three glass for this check.
+        withSmeltingRecipe(helper, Items.STICK, Items.GLASS, 3, () -> {
+            for (int room : new int[]{0, 2, 7, 12}) {
+                DeepNullInventory inventory = nullWithRoomFor(helper, DeepNullUpgradeType.AUTO_SMELTING, Items.STICK, Items.GLASS, room);
+                int glass = inventory.getStackInSlot(1).getCount();
+                int smelted = room / 3;
+                helper.assertValueEqual(inventory.insertPickedUpIntoMatchingSlots(new ItemStack(Items.STICK, 4), true).getCount(), 4 - smelted, "Sticks handed back with room for " + room + " (simulated)");
+                helper.assertValueEqual(inventory.insertPickedUpIntoMatchingSlots(new ItemStack(Items.STICK, 4), false).getCount(), 4 - smelted, "Sticks handed back with room for " + room);
+                helper.assertValueEqual(inventory.getStackInSlot(1).getCount() - glass, smelted * 3, "Glass made with room for " + room);
+                helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 64, "Stored sticks are untouched with room for " + room);
+            }
+        });
+        helper.succeed();
+    }
+
+    /** A Gold DeepNull with 64 raw items in slot 0 and every other slot full of the output, except {@code room} spaces in slot 1. */
+    private static DeepNullInventory nullWithRoomFor(GameTestHelper helper, DeepNullUpgradeType upgrade, net.minecraft.world.item.Item raw, net.minecraft.world.item.Item output, int room) {
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.GOLD);
+        inventory.getUpgradeHandler().setStackInSlot(upgrade.slot(), DeepNullGameTestSupport.upgradeStack(upgrade));
+        inventory.setStackInSlot(0, new ItemStack(raw, 64));
+        for (int slot = 1; slot < inventory.getSlots(); slot++) {
+            inventory.setStackInSlot(slot, new ItemStack(output, inventory.getSlotLimit(slot) - (slot == 1 ? room : 0)));
+        }
+        return inventory;
+    }
+
+    /** Vanilla only builds a recipe map from a registry lookup, so this uses its private constructor. */
+    private static net.minecraft.world.item.crafting.RecipeMap recipeMap(List<net.minecraft.world.item.crafting.RecipeHolder<?>> recipes) throws ReflectiveOperationException {
+        var byType = com.google.common.collect.ImmutableMultimap.<net.minecraft.world.item.crafting.RecipeType<?>, net.minecraft.world.item.crafting.RecipeHolder<?>>builder();
+        var byKey = com.google.common.collect.ImmutableMap.<net.minecraft.resources.ResourceKey<net.minecraft.world.item.crafting.Recipe<?>>, net.minecraft.world.item.crafting.RecipeHolder<?>>builder();
+        for (var recipe : recipes) {
+            byType.put(recipe.value().getType(), recipe);
+            byKey.put(recipe.id(), recipe);
+        }
+        var constructor = net.minecraft.world.item.crafting.RecipeMap.class.getDeclaredConstructor(com.google.common.collect.Multimap.class, java.util.Map.class);
+        constructor.setAccessible(true);
+        return constructor.newInstance(byType.build(), byKey.build());
+    }
+
+    /** Runs {@code body} with one more smelting recipe loaded, then puts the server's recipes back. */
+    private static void withSmeltingRecipe(GameTestHelper helper, net.minecraft.world.item.Item input, net.minecraft.world.item.Item output, int count, Runnable body) {
+        var manager = helper.getLevel().getServer().getRecipeManager();
+        var recipe = new net.minecraft.world.item.crafting.SmeltingRecipe(
+                new net.minecraft.world.item.crafting.Recipe.CommonInfo(false),
+                new net.minecraft.world.item.crafting.AbstractCookingRecipe.CookingBookInfo(net.minecraft.world.item.crafting.CookingBookCategory.MISC, ""),
+                net.minecraft.world.item.crafting.Ingredient.of(input),
+                new net.minecraft.world.item.ItemStackTemplate(output, count), 0.0F, 200);
+        List<net.minecraft.world.item.crafting.RecipeHolder<?>> recipes = new java.util.ArrayList<>(manager.getRecipes());
+        recipes.add(new net.minecraft.world.item.crafting.RecipeHolder<>(net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.RECIPE, dev.deepdaddyttv.deepnullreforged.DeepNullReforged.id("gametest_smelting")), recipe));
+        try {
+            java.lang.reflect.Field field = net.minecraft.world.item.crafting.RecipeManager.class.getDeclaredField("recipes");
+            field.setAccessible(true);
+            Object before = field.get(manager);
+            field.set(manager, recipeMap(recipes));
+            try {
+                body.run();
+            } finally {
+                field.set(manager, before);
+            }
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Could not add a test recipe", exception);
+        }
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 80)
     public void simulated_compression_into_an_ender_linked_null_creates_nothing(GameTestHelper helper) {
         BlockPos dockPos = new BlockPos(1, 1, 1);
         helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
