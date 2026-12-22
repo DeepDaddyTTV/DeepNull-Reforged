@@ -150,6 +150,10 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "ender/channels share storage, cards copy in the Workbench, Unlink returns the contents", this::enderChannels);
         check(failures, "ender/DampNull channels share tanks and Unlink needs free tanks", this::enderDampChannels);
         check(failures, "ender/crouch-click a dock with an Ender Upgrade links it instead of installing", this::enderDockCrouchLinks);
+        check(failures, "compression/no room for the compressed item stores the raw items, a partly fitting batch converts only what fits", this::compressionWithoutRoom);
+        check(failures, "compression/a recipe that makes several items never adds output it was not paid for", this::compressionPartialCraft);
+        check(failures, "held Null/two item, fluid and energy accessors keep each other's changes", this::heldNullSharedAccessors);
+        check(failures, "ender/simulated inserts, compression, Auto-Smelting and Stoneworks add nothing extra to the channel", this::enderSimulationCreatesNothing);
         if (!failures.isEmpty()) throw new IllegalStateException(String.join("; ", failures));
         java.nio.file.Path report = java.nio.file.Paths.get(System.getProperty("deepnull.regressionReport"));
         java.nio.file.Files.createDirectories(report.getParent());
@@ -2229,6 +2233,200 @@ public final class OpenIssueRegressions implements IDataProvider {
                 .getValue(dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock.FACING) == net.minecraft.util.Direction.EAST, "rotating a wall dock did not turn it");
         require(!state.getCollisionShape(level, BlockPos.ZERO).isEmpty(), "the dock lost its collision");
     }
+    private static boolean pickUp(PlayerEntity player, ItemEntity entity) {
+        net.minecraftforge.event.entity.player.EntityItemPickupEvent event =
+                new net.minecraftforge.event.entity.player.EntityItemPickupEvent(player, entity);
+        new dev.deepdaddyttv.deepnullreforged.DeepNullEvents().onPickup(event);
+        return event.isCanceled();
+    }
+
+    /** Picks up {@code incoming} with a compressing Null at slot 0; returns what stays on the ground. */
+    private static int compressingPickup(ItemStack bag, ItemStack incoming, int size, ItemStack result) {
+        PlayerEntity player = player();
+        World world = mock(World.class);
+        player.level = world;
+        net.minecraft.item.crafting.RecipeManager recipes = mock(net.minecraft.item.crafting.RecipeManager.class);
+        when(world.getRecipeManager()).thenReturn(recipes);
+        net.minecraft.item.crafting.ICraftingRecipe recipe = mock(net.minecraft.item.crafting.ICraftingRecipe.class);
+        when(recipe.assemble(any())).thenAnswer(call -> result.copy());
+        final Item input = incoming.getItem();
+        when(recipes.getRecipeFor(any(), any(), eq(world))).thenAnswer(call -> {
+            net.minecraft.inventory.IInventory grid = call.getArgument(1);
+            return grid.getContainerSize() == size * size && grid.getItem(0).getItem() == input
+                    ? java.util.Optional.of(recipe) : java.util.Optional.empty();
+        });
+        player.inventory.setItem(0, bag);
+        ItemEntity entity = mock(ItemEntity.class);
+        when(entity.getItem()).thenReturn(incoming);
+        return pickUp(player, entity) ? 0 : incoming.getCount();
+    }
+
+    private void compressionWithoutRoom() {
+        Object voiding = staticField("serverVoidFullItemsOnPickup");
+        try {
+            for (boolean voids : new boolean[]{false, true}) {
+                setConfig("serverVoidFullItemsOnPickup", voids);
+                // Room for no blocks, 3 blocks and every block the 64 ingots make.
+                for (int room : new int[]{0, 3, 7}) {
+                    ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[3].get());
+                    DeepNullData.addUpgrade(bag, "basic_compression_upgrade");
+                    DeepNullData.addUpgrade(bag, "advanced_compression_upgrade");
+                    DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+                    int blocks = handler.getSlotLimit(1) - room;
+                    handler.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 64));
+                    handler.setStackInSlot(1, new ItemStack(Items.IRON_BLOCK, blocks));
+                    int ground = compressingPickup(bag, new ItemStack(Items.IRON_INGOT, 64), 3, new ItemStack(Items.IRON_BLOCK));
+                    int ingots = handler.getStackInSlot(0).getCount();
+                    int made = handler.getStackInSlot(1).getCount() - blocks;
+                    require(ground == 0 && made == room && ingots == 128 - room * 9, "room for " + room + " blocks: made " + made
+                            + ", " + ingots + " ingots stored, " + ground + " left on the ground");
+                }
+            }
+        } finally {
+            setConfig("serverVoidFullItemsOnPickup", voiding);
+        }
+    }
+
+    private void compressionPartialCraft() {
+        // 4 stone make 4 stone bricks. With room for 6 bricks only one craft fits; the other 12 stone stay stone.
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[3].get());
+        DeepNullData.addUpgrade(bag, "basic_compression_upgrade");
+        DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        int bricks = handler.getSlotLimit(1) - 6;
+        handler.setStackInSlot(0, new ItemStack(Items.STONE, 64));
+        handler.setStackInSlot(1, new ItemStack(Items.STONE_BRICKS, bricks));
+        int ground = compressingPickup(bag, new ItemStack(Items.STONE, 16), 2, new ItemStack(Items.STONE_BRICKS, 4));
+        int stone = handler.getStackInSlot(0).getCount();
+        int made = handler.getStackInSlot(1).getCount() - bricks;
+        require(ground == 0 && made == 4 && stone == 64 + 12, "16 stone became " + made + " bricks and " + (stone - 64) + " stone, "
+                + ground + " left on the ground");
+
+        // Auto-Smelting: one item smelts into 2 bricks (stand-in recipe). Room for 3 bricks fits one of 3 smelts.
+        ItemStack smelter = new ItemStack(ModContent.DEEP_NULLS[3].get());
+        DeepNullData.addUpgrade(smelter, "auto_smelting_upgrade");
+        DeepNullItemHandler smelted = ((DeepNullItem) smelter.getItem()).createHandler(smelter);
+        int before = smelted.getSlotLimit(0) - 3;
+        smelted.setStackInSlot(0, new ItemStack(Items.STONE_BRICKS, before));
+        int left = smeltingPickup(smelter, new ItemStack(Items.COBBLESTONE, 3), new ItemStack(Items.STONE_BRICKS, 2));
+        int added = smelted.getStackInSlot(0).getCount() - before;
+        require(left == 2 && added == 2, "3 items smelted into " + added + " bricks with " + left + " left on the ground");
+    }
+
+    private void heldNullSharedAccessors() {
+        PlayerEntity player = player();
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[5].get());
+        DeepNullData.addUpgrade(bag, "energy_upgrade");
+        player.inventory.setItem(0, bag);
+        DeepNullItem item = (DeepNullItem) bag.getItem();
+        // Every accessor is opened before anything changes, so a stale copy would overwrite the others' changes.
+        DeepNullItemHandler first = item.createHandler(player.inventory.getItem(0));
+        DeepNullItemHandler second = item.createHandler(player.inventory.getItem(0));
+        dev.deepdaddyttv.deepnullreforged.capability.DeepNullEnergyStorage energyA =
+                new dev.deepdaddyttv.deepnullreforged.capability.DeepNullEnergyStorage(bag, item.getTier());
+        dev.deepdaddyttv.deepnullreforged.capability.DeepNullEnergyStorage energyB =
+                new dev.deepdaddyttv.deepnullreforged.capability.DeepNullEnergyStorage(bag, item.getTier());
+        first.insertItem(1, new ItemStack(Items.DIAMOND, 500000), false);
+        int charged = energyA.receiveEnergy(1000, false);
+        second.insertItem(2, new ItemStack(Items.DIRT, 8), false);
+        second.setExtractionMode(2, dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode.KEEP_NONE);
+        charged += energyB.receiveEnergy(500, false);
+        require(first.extractItem(2, 8, false).getCount() == 8, "the first accessor missed the second's items or settings");
+        require(second.extractItem(2, 8, false).isEmpty(), "extracted items could be taken twice");
+        DeepNullItemHandler reloaded = item.createHandler(ItemStack.of(bag.save(new CompoundNBT())));
+        require(reloaded.getStackInSlot(1).getCount() == 500000 && reloaded.getStackInSlot(2).isEmpty(), "held items were overwritten");
+        require(charged == 1500 && energyA.getEnergyStored() == 1500 && energyA.extractEnergy(1500, false) == 1500
+                && energyB.extractEnergy(1500, false) == 0, "held energy was overwritten");
+
+        ItemStack damp = new ItemStack(ModContent.DAMP_NULLS[5].get());
+        DampNullItem dampItem = (DampNullItem) damp.getItem();
+        dev.deepdaddyttv.deepnullreforged.capability.DampNullFluidHandler tanksA = dampItem.createHandler(damp);
+        dev.deepdaddyttv.deepnullreforged.capability.DampNullFluidHandler tanksB = dampItem.createHandler(damp);
+        require(tanksA.fill(new FluidStack(Fluids.WATER, 1000), EXECUTE) == 1000, "first fill");
+        require(tanksB.fill(new FluidStack(Fluids.WATER, 2000), EXECUTE) == 2000, "second fill");
+        require(tanksB.fill(new FluidStack(Fluids.LAVA, 1000), EXECUTE) == 1000, "lava fill");
+        require(tanksA.drain(new FluidStack(Fluids.WATER, 5000), EXECUTE).getAmount() == 3000, "held fluid was overwritten");
+        require(tanksB.drain(new FluidStack(Fluids.WATER, 5000), EXECUTE).isEmpty(), "drained fluid could be drained twice");
+        require(dampItem.createHandler(ItemStack.of(damp.save(new CompoundNBT()))).drain(5000, SIMULATE).getAmount() == 1000, "the other tank was lost");
+    }
+
+    private void enderSimulationCreatesNothing() {
+        EnderChannels.useForTests(new EnderChannels());
+        try {
+            CompoundNBT storage = new CompoundNBT();
+            net.minecraft.util.NonNullList<ItemStack> items = net.minecraft.util.NonNullList.withSize(36, ItemStack.EMPTY);
+            items.set(0, new ItemStack(Items.IRON_BLOCK));
+            items.set(1, new ItemStack(Items.STONE_BRICKS));
+            storage.put("Items", EnderLink.writeItems(items));
+            EnderChannels.Channel channel = EnderChannels.get().create(false, DeepNullTier.GOLD, null, BlockPos.ZERO);
+            channel.setStorage(storage);
+            ItemStack card = enderCard();
+            EnderUpgradeItem.setChannel(card, channel.id(), false, DeepNullTier.GOLD);
+            ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[3].get());
+            require(DeepNullUpgrades.installStack(bag, card), "the linked card did not install");
+            DeepNullData.addUpgrade(bag, "advanced_compression_upgrade");
+            DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+            DeepNullItemHandler other = ((DeepNullItem) bag.getItem()).createHandler(bag);
+            require(handler.getStackInSlot(0).getCount() == 1, "the Null does not show the channel");
+
+            // A trial leaves the shared storage exactly as it was.
+            CompoundNBT before = channel.storage().copy();
+            require(handler.canAcceptMatching(new ItemStack(Items.IRON_BLOCK, 5)), "trial refused");
+            require(handler.insertItem(5, new ItemStack(Items.IRON_BLOCK, 5), true).isEmpty(), "trial into an empty slot refused");
+            require(handler.extractItemIgnoreExtractionMode(0, 1, true).getCount() == 1, "trial extraction refused");
+            require(channel.storage().equals(before), "a simulated insert was saved to the channel");
+
+            require(compressingPickup(bag, new ItemStack(Items.IRON_INGOT, 9), 3, new ItemStack(Items.IRON_BLOCK)) == 0, "nine ingots were not taken");
+            require(channelCount(channel, Items.IRON_BLOCK) == 2, "nine ingots made " + (channelCount(channel, Items.IRON_BLOCK) - 1) + " blocks");
+            require(other.getStackInSlot(0).getCount() == 2, "a second accessor missed the change");
+
+            // Auto-Smelting: 3 cobblestone smelt into exactly 3 stone bricks (stand-in recipe).
+            DeepNullData.addUpgrade(bag, "auto_smelting_upgrade");
+            require(smeltingPickup(bag, new ItemStack(Items.COBBLESTONE, 3), new ItemStack(Items.STONE_BRICKS)) == 0, "the smelted items were not all taken");
+            require(channelCount(channel, Items.STONE_BRICKS) == 4, "3 items smelted into " + (channelCount(channel, Items.STONE_BRICKS) - 1));
+
+            // Stoneworks: every block made uses one cobblestone.
+            ItemStack works = new ItemStack(ModContent.DEEP_NULLS[3].get());
+            ItemStack copy = enderCard();
+            EnderUpgradeItem.setChannel(copy, channel.id(), false, DeepNullTier.GOLD);
+            require(DeepNullUpgrades.installStack(works, copy), "the second card did not install");
+            DeepNullData.addUpgrade(works, "stoneworks_upgrade");
+            DeepNullItemHandler worksHandler = ((DeepNullItem) works.getItem()).createHandler(works);
+            worksHandler.insertItem(4, new ItemStack(Items.COBBLESTONE, 40), false);
+            dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.setTargetAmount(works, 4);
+            require(dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.runCycle(worksHandler, null,
+                    dev.deepdaddyttv.deepnullreforged.inventory.Stoneworks.Water.NONE), "Stoneworks made nothing");
+            require(channelCount(channel, Items.DIRT) == 4 && channelCount(channel, Items.GRAVEL) == 4 && channelCount(channel, Items.SAND) == 4
+                    && channelCount(channel, Items.COBBLESTONE) == 28, "Stoneworks on a channel did not use one cobblestone per block");
+        } finally {
+            EnderChannels.useForTests(null);
+        }
+    }
+
+    private static int channelCount(EnderChannels.Channel channel, Item item) {
+        int total = 0;
+        for (ItemStack stack : EnderLink.readItems(channel.storage().getList("Items", 10), 36)) {
+            if (stack.getItem() == item) total += stack.getCount();
+        }
+        return total;
+    }
+
+    private static int smeltingPickup(ItemStack bag, ItemStack incoming, ItemStack result) {
+        PlayerEntity player = player();
+        World world = mock(World.class);
+        player.level = world;
+        net.minecraft.item.crafting.RecipeManager recipes = mock(net.minecraft.item.crafting.RecipeManager.class);
+        when(world.getRecipeManager()).thenReturn(recipes);
+        net.minecraft.item.crafting.FurnaceRecipe recipe = mock(net.minecraft.item.crafting.FurnaceRecipe.class);
+        when(recipe.getResultItem()).thenReturn(result);
+        when(recipes.getRecipeFor(any(), any(), eq(world))).thenAnswer(call ->
+                call.getArgument(0) == net.minecraft.item.crafting.IRecipeType.SMELTING
+                        ? java.util.Optional.of(recipe) : java.util.Optional.empty());
+        player.inventory.setItem(0, bag);
+        ItemEntity entity = mock(ItemEntity.class);
+        when(entity.getItem()).thenReturn(incoming);
+        return pickUp(player, entity) ? 0 : incoming.getCount();
+    }
+
     private static boolean containsPixel(net.minecraft.util.math.shapes.VoxelShape shape, int x, int y, int z) {
         double px = (x + 0.5D) / 16.0D, py = (y + 0.5D) / 16.0D, pz = (z + 0.5D) / 16.0D;
         for (net.minecraft.util.math.AxisAlignedBB box : shape.toAabbs()) if (box.contains(px, py, pz)) return true;

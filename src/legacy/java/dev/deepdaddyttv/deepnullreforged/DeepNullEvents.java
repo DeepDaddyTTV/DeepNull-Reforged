@@ -79,9 +79,7 @@ public class DeepNullEvents {
         if (output.isEmpty() || !handler.containsMatching(output)) return incoming;
         long total = (long) output.getCount() * incoming.getCount();
         output.setCount((int) Math.min(Integer.MAX_VALUE, total));
-        ItemStack remainder = handler.insertMatching(output, false);
-        int inserted = output.getCount() - remainder.getCount();
-        int consumed = inserted / Math.max(1, recipe.get().getResultItem().getCount());
+        int consumed = insertWholeCrafts(handler, output, recipe.get().getResultItem().getCount());
         ItemStack inputRemainder = incoming.copy();
         inputRemainder.shrink(Math.min(consumed, incoming.getCount()));
         return inputRemainder;
@@ -109,12 +107,24 @@ public class DeepNullEvents {
         long wanted = (long) groups * singleResult.getCount();
         ItemStack output = singleResult.copy();
         output.setCount((int) Math.min(Integer.MAX_VALUE, wanted));
-        ItemStack outputRemainder = handler.insertMatching(output, false);
-        int inserted = output.getCount() - outputRemainder.getCount();
-        int completedGroups = inserted / Math.max(1, singleResult.getCount());
+        int completedGroups = insertWholeCrafts(handler, output, singleResult.getCount());
         ItemStack result = incoming.copy();
         result.shrink(completedGroups * ingredients);
         return result;
+    }
+
+    /**
+     * Stores as much of {@code output} as fits in whole crafts of {@code perCraft} items and returns how many crafts
+     * that was. A part of a craft is never stored: its ingredients would stay behind, creating items from nothing.
+     */
+    private static int insertWholeCrafts(DeepNullItemHandler handler, ItemStack output, int perCraft) {
+        int size = Math.max(1, perCraft);
+        int crafts = (output.getCount() - handler.simulateMatching(output).getCount()) / size;
+        if (crafts <= 0) return 0;
+        ItemStack stored = output.copy();
+        stored.setCount(crafts * size);
+        handler.insertMatching(stored, false);
+        return crafts;
     }
 
     /**
