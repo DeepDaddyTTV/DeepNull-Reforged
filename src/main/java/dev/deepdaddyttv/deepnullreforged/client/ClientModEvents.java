@@ -49,9 +49,6 @@ public final class ClientModEvents {
     public static final KeyMapping TOGGLE_AUTO_FEEDING = new KeyMapping("key.toggle_auto_feeding.desc", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), KEY_CATEGORY);
     public static final KeyMapping TOGGLE_AUTO_SMELTING = new KeyMapping("key.toggle_auto_smelting.desc", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), KEY_CATEGORY);
     public static final KeyMapping CYCLE_STONE_GENERATOR = new KeyMapping("key.cycle_stone_generator.desc", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), KEY_CATEGORY);
-    public static final KeyMapping GUI_PRIMARY_ACTION = new KeyMapping("key.gui_primary_action.desc", InputConstants.Type.MOUSE, InputConstants.MOUSE_BUTTON_LEFT, KEY_CATEGORY);
-    public static final KeyMapping GUI_SECONDARY_ACTION = new KeyMapping("key.gui_secondary_action.desc", InputConstants.Type.MOUSE, InputConstants.MOUSE_BUTTON_RIGHT, KEY_CATEGORY);
-    public static final KeyMapping GUI_TERTIARY_ACTION = new KeyMapping("key.gui_tertiary_action.desc", InputConstants.Type.MOUSE, InputConstants.MOUSE_BUTTON_MIDDLE, KEY_CATEGORY);
     public static final KeyMapping NULL_SHORTCUT_SWAP = new KeyMapping("key.null_shortcut_swap.desc", InputConstants.Type.KEYBOARD, InputConstants.KEY_TAB, KEY_CATEGORY);
     public static final KeyMapping NULL_SHORTCUT_MERGE = new KeyMapping("key.null_shortcut_merge.desc", InputConstants.Type.KEYBOARD, InputConstants.KEY_GRAVE, KEY_CATEGORY);
     public static final KeyMapping NULL_SHORTCUT_CLEAR = new KeyMapping("key.null_shortcut_clear.desc", InputConstants.Type.KEYBOARD, InputConstants.KEY_DELETE, KEY_CATEGORY);
@@ -102,9 +99,6 @@ public final class ClientModEvents {
         event.register(TOGGLE_AUTO_FEEDING);
         event.register(TOGGLE_AUTO_SMELTING);
         event.register(CYCLE_STONE_GENERATOR);
-        event.register(GUI_PRIMARY_ACTION);
-        event.register(GUI_SECONDARY_ACTION);
-        event.register(GUI_TERTIARY_ACTION);
         event.register(NULL_SHORTCUT_SWAP);
         event.register(NULL_SHORTCUT_MERGE);
         event.register(NULL_SHORTCUT_CLEAR);
@@ -121,19 +115,18 @@ public final class ClientModEvents {
         };
     }
 
+    // The Null screens read the mouse buttons directly. As key mappings on mouse 1-3 they showed up in Key Binds as
+    // conflicts with vanilla attack, use and pick block.
     public static boolean isPrimaryGuiButton(int button) {
-        return GUI_PRIMARY_ACTION.getKey().getType() == InputConstants.Type.MOUSE
-                && GUI_PRIMARY_ACTION.getKey().getValue() == button;
+        return button == InputConstants.MOUSE_BUTTON_LEFT;
     }
 
     public static boolean isSecondaryGuiButton(int button) {
-        return GUI_SECONDARY_ACTION.getKey().getType() == InputConstants.Type.MOUSE
-                && GUI_SECONDARY_ACTION.getKey().getValue() == button;
+        return button == InputConstants.MOUSE_BUTTON_RIGHT;
     }
 
     public static boolean isTertiaryGuiButton(int button) {
-        return GUI_TERTIARY_ACTION.getKey().getType() == InputConstants.Type.MOUSE
-                && GUI_TERTIARY_ACTION.getKey().getValue() == button;
+        return button == InputConstants.MOUSE_BUTTON_MIDDLE;
     }
 
     /** Kept apart so the registries are only touched when the client registers, not when key helpers load. */
