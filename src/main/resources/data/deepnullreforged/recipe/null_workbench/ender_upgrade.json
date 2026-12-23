@@ -1,0 +1,33 @@
+{
+  "type": "deepnullreforged:null_workbench",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "minecraft:blaze_rod"
+      },
+      "count": 3
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:obsidian"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "deepnullreforged:ender_upgrade_core"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "deepnullreforged:upgrade_core"
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "deepnullreforged:ender_upgrade",
+    "count": 1
+  }
+}

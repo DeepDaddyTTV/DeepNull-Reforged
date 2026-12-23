@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
+import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -70,13 +71,14 @@ public final class ChestLootModifier extends LootModifier {
 
     @Override
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> generatedLoot, LootContext context) {
-        if (!DeepNullConfig.lootInChests() || items.isEmpty()) {
+        List<Item> allowed = items.stream().filter(item -> !DisabledItems.isDisabled(item)).toList();
+        if (!DeepNullConfig.lootInChests() || allowed.isEmpty()) {
             return generatedLoot;
         }
         if (context.getRandom().nextFloat() >= chance * DeepNullConfig.lootChanceMultiplier()) {
             return generatedLoot;
         }
-        Item item = items.get(context.getRandom().nextInt(items.size()));
+        Item item = allowed.get(context.getRandom().nextInt(allowed.size()));
         int count = min + context.getRandom().nextInt(max - min + 1);
         ItemStack stack = new ItemStack(item, count);
         if (!style.isEmpty() || !contents.isEmpty()) {

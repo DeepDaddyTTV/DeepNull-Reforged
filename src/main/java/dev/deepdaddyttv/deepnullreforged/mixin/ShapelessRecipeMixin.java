@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.mixin;
 
+import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
+import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.recipe.DampNullBucketStandIn;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.ItemStack;
@@ -22,6 +24,17 @@ public abstract class ShapelessRecipeMixin {
     @Shadow
     @Final
     private NonNullList<Ingredient> ingredients;
+
+    @Shadow
+    @Final
+    private ItemStack result;
+
+    @Inject(method = "matches(Lnet/minecraft/world/item/crafting/CraftingInput;Lnet/minecraft/world/level/Level;)Z", at = @At("HEAD"), cancellable = true)
+    private void deepnullreforged$refuseDisabledItemOrLinkedCard(CraftingInput input, Level level, CallbackInfoReturnable<Boolean> cir) {
+        if (DisabledItems.isDisabled(result) || input.items().stream().anyMatch(EnderUpgradeItem::isLinkedCard)) {
+            cir.setReturnValue(false);
+        }
+    }
 
     @Inject(method = "matches(Lnet/minecraft/world/item/crafting/CraftingInput;Lnet/minecraft/world/level/Level;)Z", at = @At("RETURN"), cancellable = true)
     private void deepnullreforged$matchDampNullAsBucket(CraftingInput input, Level level, CallbackInfoReturnable<Boolean> cir) {

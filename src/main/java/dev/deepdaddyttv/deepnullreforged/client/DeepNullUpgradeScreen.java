@@ -2,6 +2,7 @@ package dev.deepdaddyttv.deepnullreforged.client;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 import net.minecraft.ChatFormatting;
@@ -130,7 +131,7 @@ public class DeepNullUpgradeScreen extends dev.deepdaddyttv.deepnullreforged.cli
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.render(graphics.raw(), mouseX, mouseY, partialTick);
         renderUnlinkOption(graphics, mouseX, mouseY);
         renderUpgradeTooltip(graphics, mouseX, mouseY);
         renderEnergyTooltip(graphics, mouseX, mouseY);
@@ -324,6 +325,8 @@ public class DeepNullUpgradeScreen extends dev.deepdaddyttv.deepnullreforged.cli
         tooltip.add(Component.translatable("upgrade." + type.itemId() + ".tiers", ClientUiText.supportedTierText(type)).withStyle(ChatFormatting.DARK_GRAY));
         if (!menu.supportsUpgrade(type)) {
             tooltip.add(Component.translatable("dn.upgrade_unavailable.desc").withStyle(ChatFormatting.RED));
+        } else if (DisabledItems.isDisabled(type)) {
+            tooltip.add(Component.translatable("dn.item_disabled.upgrade.desc").withStyle(ChatFormatting.RED));
         }
         // Wrapped to a fixed width: unwrapped, the description ran off the window at GUI scales 2 and 3.
         List<net.minecraft.util.FormattedCharSequence> lines = new ArrayList<>();

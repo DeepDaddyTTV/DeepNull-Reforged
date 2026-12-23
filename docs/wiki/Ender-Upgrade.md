@@ -22,6 +22,7 @@ A linked card glows like an enchanted item. A card only works in a Null of the s
 - Items already in that Null are added to the channel. Anything that does not fit stays in the Null and comes back when the card is removed.
 - While the card is installed, the Null shows only the channel.
 - Removing the card leaves the channel's items on the channel, not in the Null. Put the card in any matching Null to reach them again.
+- Recipes never use up a linked card, so you can't craft one away by accident. Unlink it first.
 
 ## Copying A Card
 

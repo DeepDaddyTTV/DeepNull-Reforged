@@ -1,0 +1,39 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanism"
+    }
+  ],
+  "type": "deepnullreforged:null_workbench",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "mekanism:ultimate_chemical_tank"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "mekanism:ultimate_chemical_tank"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "mekanism:ingot_refined_obsidian"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "tag": "mekanism:alloys/atomic"
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "deepnullreforged:gas_upgrade",
+    "count": 1
+  }
+}

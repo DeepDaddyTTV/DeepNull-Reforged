@@ -1,0 +1,21 @@
+{
+  "type": "deepnullreforged:null_upgrade",
+  "category": "misc",
+  "pattern": [
+    " a ",
+    "aca",
+    " a "
+  ],
+  "key": {
+    "a": {
+      "item": "deepnullreforged:deep_null_panel_1"
+    },
+    "c": {
+      "item": "deepnullreforged:deep_null_0"
+    }
+  },
+  "result": {
+    "id": "deepnullreforged:deep_null_1",
+    "count": 1
+  }
+}

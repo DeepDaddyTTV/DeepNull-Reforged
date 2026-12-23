@@ -28,3 +28,4 @@
   - [Ender Upgrade Core](Ender-Upgrade-Core)
 - [Controls, JEI, and Automation](Controls-JEI-and-Automation)
 - [Config and Settings](Config-and-Settings)
+- [Modpacks](Modpacks)
