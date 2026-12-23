@@ -13,7 +13,7 @@ The Null Controller links Docking Stations around it and works them as one stora
 - A controller only lists docks whose **Dock Access** allows it (see below)
 - The base range is 8 blocks in every direction. Range Upgrades raise it to 16, 24, 32, 48, 64 or 128 blocks (Redstone, Lapis, Iron, Gold, Diamond, Emerald). Each distance can be changed in the server config
 - The **Ender Range Upgrade** goes in the same Range slot and removes the limit: the controller links docks anywhere, in any dimension
-- Holding a controller or a Range Upgrade shows the range as a green outline, with white boxes round the linked docks. The box button on the controller screen keeps the outline on. The outline is drawn like a block outline, so it works with shaders but doesn't show through walls
+- Holding a controller or a Range Upgrade shows the range as a green outline, with white boxes round the linked docks. The box button on the controller screen keeps the outline on and shows it through walls. Without the button, walls hide it. It works with shaders
 - The server config also caps how many docks one controller can link (64 by default)
 - Carried Nulls never join a controller. The controller doesn't keep chunks loaded, so a dock in an unloaded chunk shows as Unloaded until its chunk loads again
 
