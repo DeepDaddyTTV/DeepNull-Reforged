@@ -2,6 +2,9 @@ package dev.deepdaddyttv.deepnullreforged.menu;
 
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode;
+import dev.deepdaddyttv.deepnullreforged.inventory.FilterEntry;
+import dev.deepdaddyttv.deepnullreforged.inventory.FilterList;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullFilter;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
@@ -406,16 +409,36 @@ public class DeepNullMenu extends AbstractContainerMenu {
         return dankInventory.supportsUpgrade(type);
     }
 
-    public DeepNullFilterMode getFilterMode() {
-        return dankInventory.getFilterMode();
+    public NullFilter getFilter() {
+        return dankInventory.getFilter();
     }
 
-    public boolean setFilterMode(DeepNullFilterMode mode) {
+    public boolean setFilterEntry(FilterList list, int slot, FilterEntry entry) {
+        return dankInventory.setFilterEntry(list, slot, entry);
+    }
+
+    public boolean setFilterOthersAllowed(boolean allowed) {
         if (!dankInventory.supportsFiltering()) {
             return false;
         }
-        dankInventory.setFilterMode(mode);
+        dankInventory.setFilterOthersAllowed(allowed);
         return true;
+    }
+
+    /** What an item stands for in this Null's filter: itself on a DeepNull, the fluid it holds on a DampNull. */
+    public FilterEntry filterEntryFor(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return FilterEntry.EMPTY;
+        }
+        if (!dankInventory.isFluidOnly()) {
+            FilterEntry entry = FilterEntry.of(stack);
+            return getFilter().accepts(entry) ? entry : FilterEntry.EMPTY;
+        }
+        FluidStack contained = FluidUtil.getFluidContained(stack.copyWithCount(1)).orElse(FluidStack.EMPTY);
+        if (contained.isEmpty() && stack.getItem() instanceof BucketItem bucketItem && bucketItem.getContent() != Fluids.EMPTY) {
+            contained = new FluidStack(bucketItem.getContent(), FluidInstance.BUCKET_VOLUME);
+        }
+        return FilterEntry.of(contained);
     }
 
     public DeepNullFilterMode getAutoSmeltFilterMode() {
@@ -427,18 +450,6 @@ public class DeepNullMenu extends AbstractContainerMenu {
             return false;
         }
         dankInventory.setAutoSmeltFilterMode(mode);
-        return true;
-    }
-
-    public ItemStack getFilterStack(int slot) {
-        return dankInventory.getFilterStack(slot);
-    }
-
-    public boolean setFilterStack(int slot, ItemStack stack) {
-        if (!dankInventory.supportsFiltering()) {
-            return false;
-        }
-        dankInventory.setFilterStack(slot, stack);
         return true;
     }
 
@@ -875,18 +886,6 @@ public class DeepNullMenu extends AbstractContainerMenu {
         return true;
     }
 
-    public int addGhostFilterStack(ItemStack stack) {
-        if (!dankInventory.supportsFiltering() || stack.isEmpty()) {
-            return -1;
-        }
-        int filterSlot = firstEmptyFilterSlot();
-        if (filterSlot < 0) {
-            return -1;
-        }
-        dankInventory.setFilterStack(filterSlot, stack.copyWithCount(1));
-        return filterSlot;
-    }
-
     public int addGhostAutoSmeltFilterStack(ItemStack stack) {
         if (!dankInventory.supportsAutoSmeltFiltering() || stack.isEmpty()) {
             return -1;
@@ -989,11 +988,14 @@ public class DeepNullMenu extends AbstractContainerMenu {
             return ItemStack.EMPTY;
         }
 
-        if (viewMode == ViewMode.FILTER || viewMode == ViewMode.AUTO_SMELT_FILTER) {
+        if (viewMode == ViewMode.FILTER) {
+            // The screen adds the item to its open list itself; the server doesn't know which one that is.
+            return ItemStack.EMPTY;
+        }
+
+        if (viewMode == ViewMode.AUTO_SMELT_FILTER) {
             if (index >= playerStart && index < playerEnd) {
-                int filterSlot = viewMode == ViewMode.AUTO_SMELT_FILTER
-                        ? addGhostAutoSmeltFilterStack(stackInSlot)
-                        : addGhostFilterStack(stackInSlot);
+                int filterSlot = addGhostAutoSmeltFilterStack(stackInSlot);
                 if (filterSlot < 0) {
                     return ItemStack.EMPTY;
                 }
@@ -1292,15 +1294,6 @@ public class DeepNullMenu extends AbstractContainerMenu {
     /** Where this menu's slots sit; the screen draws its background to match. */
     public NullLayout getLayout() {
         return layout;
-    }
-
-    private int firstEmptyFilterSlot() {
-        for (int slot = 0; slot < dankInventory.getFilterSlotCount(); slot++) {
-            if (dankInventory.getFilterStack(slot).isEmpty()) {
-                return slot;
-            }
-        }
-        return -1;
     }
 
     private int firstEmptyAutoSmeltFilterSlot() {

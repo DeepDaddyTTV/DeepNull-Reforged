@@ -60,8 +60,7 @@ public final class ThemedParts {
             return;
         }
         int c = theme.accentColor();
-        int y = top + 16;
-        graphics.fill(left + 3, y, left + width - 4, y + 1, c);
+        headerLine(graphics, theme, left, top, width);
         int tx = Math.max(titleRight, left + width / 2 - 25);
         int a = tx + 5;
         int b = tx + 11;
@@ -75,6 +74,13 @@ public final class ThemedParts {
         vertical(graphics, branch, top + 5, top + 10, c);
         horizontal(graphics, branch, tx + 43, top + 5, c);
         node(graphics, tx + 44, top + 5, c);
+    }
+
+    /** Only the line of Legacy Reimagined's header, for a screen with a button where the circuit goes. */
+    public static void headerLine(GuiGraphicsExtractor graphics, NullTheme theme, int left, int top, int width) {
+        if (theme.isReimagined()) {
+            graphics.fill(left + 3, top + 16, left + width - 4, top + 17, theme.accentColor());
+        }
     }
 
     private static void horizontal(GuiGraphicsExtractor graphics, int x1, int x2, int y, int color) {

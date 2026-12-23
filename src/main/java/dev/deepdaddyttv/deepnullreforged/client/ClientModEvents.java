@@ -11,9 +11,12 @@ import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
+import dev.deepdaddyttv.deepnullreforged.registry.ModEntityTypes;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import dev.deepdaddyttv.deepnullreforged.registry.ModMenus;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -138,6 +141,8 @@ public final class ClientModEvents {
                 DeferredRegister.create(ClientRegistries.ITEM_MODEL_TYPE, DeepNullReforged.MODID);
         private static final DeferredRegister<BlockEntityRendererProvider<?, ?>> BLOCK_ENTITY_RENDERERS =
                 DeferredRegister.create(ClientRegistries.BLOCK_ENTITY_RENDERER, DeepNullReforged.MODID);
+        private static final DeferredRegister<EntityRendererProvider<?>> ENTITY_RENDERERS =
+                DeferredRegister.create(ClientRegistries.ENTITY_RENDERER, DeepNullReforged.MODID);
 
         static {
             MENU_SCREENS.register(ModMenus.DEEP_NULL_MENU.getId().getPath(),
@@ -163,12 +168,15 @@ public final class ClientModEvents {
                         BlockEntityRendererProvider<?, ?> provider = (BlockEntityRendererProvider<dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity, dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer.RenderState>) dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer::new;
                         return provider;
                     });
+            ENTITY_RENDERERS.register(ModEntityTypes.DAMP_NULL_BALLOON.getId().getPath(),
+                    () -> (EntityRendererProvider<dev.deepdaddyttv.deepnullreforged.entity.DampNullBalloon>) ThrownItemRenderer::new);
         }
 
         static void register(IEventBus modEventBus) {
             MENU_SCREENS.register(modEventBus);
             ITEM_MODEL_TYPES.register(modEventBus);
             BLOCK_ENTITY_RENDERERS.register(modEventBus);
+            ENTITY_RENDERERS.register(modEventBus);
         }
     }
 

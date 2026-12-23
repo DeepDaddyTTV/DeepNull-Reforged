@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NTN",
+    "SUS",
+    "NBN"
+  ],
+  "key": {
+    "N": "minecraft:snowball",
+    "T": "minecraft:string",
+    "S": "minecraft:slime_ball",
+    "U": "deepnullreforged:upgrade_core",
+    "B": "minecraft:water_bucket"
+  },
+  "result": {
+    "id": "deepnullreforged:balloon_upgrade",
+    "count": 1
+  }
+}

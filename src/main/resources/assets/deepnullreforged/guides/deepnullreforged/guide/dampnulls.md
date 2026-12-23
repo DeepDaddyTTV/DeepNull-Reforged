@@ -84,7 +84,10 @@ All DampNull tiers support:
 - Obsidian Generator
 - Sponge Upgrade
 - Chemical Upgrade
+- Balloon Upgrade
 - Ender Upgrade
+
+Iron and above also take the Filter Upgrade. Every tier but Creative takes the Unlimited Water Upgrade, and Emerald takes the Unlimited Lava Upgrade.
 
 ## Crafting
 
