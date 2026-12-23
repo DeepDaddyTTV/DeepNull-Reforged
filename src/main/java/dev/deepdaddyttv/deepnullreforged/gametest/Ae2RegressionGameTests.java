@@ -11,8 +11,10 @@ import appeng.parts.automation.FabricExternalStorageStrategy;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.compat.Components;
 import dev.deepdaddyttv.deepnullreforged.integration.ae2.Ae2TransferCompat;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -111,6 +113,28 @@ public final class Ae2RegressionGameTests {
             return;
         }
         Checks.unpoweredChest(helper);
+    }
+
+    /** An item the Null's filter blocks stays in the network instead of being taken out and lost. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void refill_leaves_items_the_null_refuses_in_the_network(GameTestHelper helper) {
+        if (!ModList.get().isLoaded("ae2")) {
+            helper.succeed();
+            return;
+        }
+        Checks.refusedItemRefill(helper);
+        helper.succeed();
+    }
+
+    /** A fluid the DampNull refuses stays in the network instead of being taken out and lost. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void refill_leaves_fluid_the_null_refuses_in_the_network(GameTestHelper helper) {
+        if (!ModList.get().isLoaded("ae2")) {
+            helper.succeed();
+            return;
+        }
+        Checks.refusedFluidRefill(helper);
+        helper.succeed();
     }
 
     /** Kept apart so AE2 classes load only when AE2 is installed. */
@@ -283,6 +307,36 @@ public final class Ae2RegressionGameTests {
             int refilled = inventory.getStackInSlot(0).getCount();
             helper.assertTrue(refilled > left, "The Null slot refilled");
             helper.assertValueEqual(storage.stacks.get(cobble) + refilled, inMe + 100 + left, "Refill keeps the total");
+        }
+
+        static void refusedItemRefill(GameTestHelper helper) {
+            AEItemKey cobblestone = AEItemKey.of(Items.COBBLESTONE);
+            MemoryStorage storage = new MemoryStorage();
+            storage.stacks.add(cobblestone, 6L);
+            DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.IRON);
+            inventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 1));
+            inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER));
+            inventory.setFilterMode(DeepNullFilterMode.BLACKLIST);
+            inventory.setFilterStack(0, new ItemStack(Items.COBBLESTONE));
+            boolean moved = Ae2TransferCompat.moveItemsFromStorage(inventory, storage, IActionSource.empty());
+            helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), 1, "Blocked cobblestone is not refilled");
+            helper.assertValueEqual(storage.stacks.get(cobblestone), 6L, "Blocked cobblestone stays in the network");
+            helper.assertFalse(moved, "A blocked item doesn't count as moved");
+        }
+
+        static void refusedFluidRefill(GameTestHelper helper) {
+            AEFluidKey water = AEFluidKey.of(Fluids.WATER);
+            MemoryStorage storage = new MemoryStorage();
+            storage.stacks.add(water, 6000L * 81L);
+            // A Null set to hold gas takes no more water into the tank that still has some.
+            DeepNullInventory inventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.IRON);
+            inventory.fillFluid(0, new FluidStack(Fluids.WATER, 1000), false);
+            inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.GAS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.GAS));
+            helper.assertFalse(inventory.acceptsNormalFluids(), "The Gas Upgrade turns fluids off");
+            boolean moved = Ae2TransferCompat.moveFluidsFromStorage(inventory, storage, IActionSource.empty());
+            helper.assertValueEqual(inventory.getFluidInSlot(0).getAmount(), 1000, "Refused water is not refilled");
+            helper.assertValueEqual(storage.stacks.get(water), 6000L * 81L, "Refused water stays in the network");
+            helper.assertFalse(moved, "A refused fluid doesn't count as moved");
         }
 
         static void fluids(GameTestHelper helper) {
