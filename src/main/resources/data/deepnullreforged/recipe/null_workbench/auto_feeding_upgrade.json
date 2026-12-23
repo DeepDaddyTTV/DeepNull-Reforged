@@ -1,0 +1,25 @@
+{
+  "type": "deepnullreforged:null_workbench",
+  "ingredients": [
+    {
+      "ingredient": "minecraft:baked_potato",
+      "count": 3
+    },
+    {
+      "ingredient": "minecraft:golden_carrot",
+      "count": 2
+    },
+    {
+      "ingredient": "minecraft:hay_block",
+      "count": 1
+    },
+    {
+      "ingredient": "deepnullreforged:upgrade_core",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "deepnullreforged:auto_feeding_upgrade",
+    "count": 1
+  }
+}

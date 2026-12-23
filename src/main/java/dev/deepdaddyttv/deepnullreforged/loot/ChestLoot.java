@@ -15,6 +15,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
+import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 
@@ -115,16 +116,23 @@ public final class ChestLoot {
             return;
         }
         for (Rule rule : RULES) {
-            if (!rule.tables().contains(table) || rule.items().isEmpty()) {
+            if (!rule.tables().contains(table)) {
                 continue;
             }
             if (!rule.style().isEmpty() && !StyleGlassVariant.byId(rule.style()).available()) {
                 continue; // a network Null without its mod
             }
+            List<Item> allowed = rule.items().stream()
+                    .map(id -> BuiltInRegistries.ITEM.getValue(DeepNullReforged.id(id)))
+                    .filter(item -> !DisabledItems.isDisabled(item))
+                    .toList();
+            if (allowed.isEmpty()) {
+                continue;
+            }
             if (random.nextFloat() >= rule.chance() * DeepNullConfig.lootChanceMultiplier()) {
                 continue;
             }
-            Item item = BuiltInRegistries.ITEM.getValue(DeepNullReforged.id(rule.items().get(random.nextInt(rule.items().size()))));
+            Item item = allowed.get(random.nextInt(allowed.size()));
             int count = rule.min() + random.nextInt(rule.max() - rule.min() + 1);
             ItemStack stack = new ItemStack(item, count);
             if (!rule.style().isEmpty() || !rule.contents().isEmpty()) {
