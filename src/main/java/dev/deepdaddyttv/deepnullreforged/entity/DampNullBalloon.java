@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.entity;
 
+import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.capability.DeepNullFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
@@ -8,6 +9,7 @@ import dev.deepdaddyttv.deepnullreforged.registry.ModEntityTypes;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -52,10 +54,17 @@ public class DampNullBalloon extends ThrowableItemProjectile {
     }
 
     public DampNullBalloon(Level level, LivingEntity owner, int inventorySlot, int tank, FluidStack fluid) {
-        super(ModEntityTypes.DAMP_NULL_BALLOON.get(), owner, level, new ItemStack(ModItems.BALLOON_UPGRADE.get()));
+        super(ModEntityTypes.DAMP_NULL_BALLOON.get(), owner, level, balloonStack());
         this.inventorySlot = inventorySlot;
         this.tank = tank;
         this.fluid = fluid.copyWithAmount(FluidType.BUCKET_VOLUME);
+    }
+
+    /** What flies through the air: only the balloon from the upgrade's icon, without the card round it. */
+    private static ItemStack balloonStack() {
+        ItemStack stack = new ItemStack(ModItems.BALLOON_UPGRADE.get());
+        stack.set(DataComponents.ITEM_MODEL, DeepNullReforged.id("water_balloon"));
+        return stack;
     }
 
     @Override
