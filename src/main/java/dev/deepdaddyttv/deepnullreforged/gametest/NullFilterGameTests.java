@@ -1,7 +1,9 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
+import dev.deepdaddyttv.deepnullreforged.block.DockSideMode;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
@@ -13,6 +15,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.StoredChemical;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -27,6 +30,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LayeredCauldronBlock;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -395,6 +399,45 @@ public final class NullFilterGameTests {
             tx.commit();
         }
         helper.assertTrue(dock.createInventory().getFluidInSlot(0).isEmpty(), "and is gone");
+        helper.succeed();
+    }
+
+    public static void docks_never_pull_in_a_fluid_only_to_destroy_it(GameTestHelper helper) {
+        var dock = dock(helper, filtered(helper, true, filter -> add(filter, FilterList.DISCARDED, water())));
+        BlockPos cauldron = DOCK.west();
+        BlockPos lavaCauldron = DOCK.east();
+        helper.setBlock(cauldron, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
+        helper.setBlock(lavaCauldron, Blocks.LAVA_CAULDRON);
+        dock.setSideMode(Direction.WEST, DockSideMode.PULL);
+        dock.setSideMode(Direction.EAST, DockSideMode.PULL);
+        helper.runAfterDelay(DeepNullDockBlockEntity.ITEM_PUSH_INTERVAL * 3, () -> {
+            helper.assertBlockPresent(Blocks.WATER_CAULDRON, cauldron);
+            helper.assertBlockPresent(Blocks.CAULDRON, lavaCauldron);
+            helper.assertValueEqual(dock.createInventory().getFluidInSlot(0).getAmount(), BUCKET, "The lava it does want is pulled in");
+            helper.succeed();
+        });
+    }
+
+    public static void a_controller_gives_fluid_to_the_dampnull_that_stores_it(GameTestHelper helper) {
+        helper.setBlock(DOCK.west(), ModBlocks.NULL_CONTROLLER.get());
+        BlockPos controllerPos = helper.absolutePos(DOCK.west());
+        var controller = (NullControllerBlockEntity) helper.getLevel().getBlockEntity(controllerPos);
+        var discarding = dock(helper, filtered(helper, true, filter -> add(filter, FilterList.DISCARDED, water())));
+        BlockPos storingPos = DOCK.south(2);
+        helper.setBlock(storingPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var storing = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(storingPos));
+        storing.setStoredDeepNull(DeepNullGameTestSupport.dampNullStack(TIER));
+        controller.link(discarding.getBlockPos());
+        controller.link(storing.getBlockPos());
+        controller.setPriority(discarding.getBlockPos(), 5);
+
+        ResourceHandler<FluidResource> fluids = helper.getLevel().getCapability(Capabilities.Fluid.BLOCK, controllerPos, null);
+        try (var tx = Transaction.openRoot()) {
+            helper.assertValueEqual(fluids.insert(FluidResource.of(Fluids.WATER), BUCKET, tx), BUCKET, "Water flows in");
+            helper.assertValueEqual(fluids.insert(0, FluidResource.of(Fluids.WATER), BUCKET, tx), 0, "The discarding DampNull's own tank refuses it");
+            tx.commit();
+        }
+        helper.assertValueEqual(storing.createInventory().getFluidInSlot(0).getAmount(), BUCKET, "The water is stored, not destroyed");
         helper.succeed();
     }
 

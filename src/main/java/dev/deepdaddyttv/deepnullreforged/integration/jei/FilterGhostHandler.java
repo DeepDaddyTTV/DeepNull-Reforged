@@ -6,12 +6,15 @@ import dev.deepdaddyttv.deepnullreforged.inventory.NullFilter;
 import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import net.minecraft.client.renderer.Rect2i;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** Dragging an item (or, for a DampNull, a fluid) from JEI into the open filter list; Shift-click adds it directly. */
 final class FilterGhostHandler implements IGhostIngredientHandler<DeepNullFilterScreen> {
+    private @Nullable DeepNullFilterScreen dragScreen;
+
     @Override
     public <I> List<Target<I>> getTargetsTyped(DeepNullFilterScreen screen, ITypedIngredient<I> ingredient, boolean doStart) {
         if (!screen.isFilterListView() || screen.entryFor(ingredient.getIngredient()).isEmpty()) {
@@ -25,6 +28,10 @@ final class FilterGhostHandler implements IGhostIngredientHandler<DeepNullFilter
                 targets.add(new SlotTarget<>(screen, slot, area));
             }
         }
+        if (doStart) {
+            dragScreen = screen;
+            screen.setDraggingFromViewer(true);
+        }
         return targets;
     }
 
@@ -35,6 +42,10 @@ final class FilterGhostHandler implements IGhostIngredientHandler<DeepNullFilter
 
     @Override
     public void onComplete() {
+        if (dragScreen != null) {
+            dragScreen.setDraggingFromViewer(false);
+            dragScreen = null;
+        }
     }
 
     private record SlotTarget<I>(DeepNullFilterScreen screen, int slot, Rect2i area) implements Target<I> {
