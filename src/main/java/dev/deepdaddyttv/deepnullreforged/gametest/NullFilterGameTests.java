@@ -441,6 +441,21 @@ public final class NullFilterGameTests implements ChunkLoadedGameTest {
         });
     }
 
+    /** Cauldrons change their block when drained. This is a block with a real tank behind it, as most mods have. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void docks_pull_from_a_tank_block(GameTestHelper helper) {
+        var dock = dock(helper, DeepNullGameTestSupport.dampNullStack(TIER));
+        var tank = TestTank.place(helper, DOCK.west(), Fluids.WATER, 5 * DROPLETS);
+        var neutral = TestTank.place(helper, DOCK.east(), Fluids.WATER, 5 * DROPLETS);
+        dock.setSideMode(Direction.WEST, DockSideMode.PULL);
+        helper.runAfterDelay(20, () -> {
+            helper.assertValueEqual(tank.getAmount(), 0L, "The Pull face drains the tank");
+            helper.assertValueEqual(neutral.getAmount(), 5 * DROPLETS, "A Neutral face leaves its tank alone");
+            helper.assertValueEqual(dock.createInventory().getFluidInSlot(0).getAmount(), 5 * BUCKET, "The DampNull holds all of it");
+            helper.succeed();
+        });
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void a_controller_gives_fluid_to_the_dampnull_that_stores_it(GameTestHelper helper) {
         helper.setBlock(DOCK.west(), ModBlocks.NULL_CONTROLLER.get());
