@@ -1,0 +1,25 @@
+{
+  "type": "deepnullreforged:null_workbench",
+  "ingredients": [
+    {
+      "ingredient": "minecraft:redstone",
+      "count": 16
+    },
+    {
+      "ingredient": "minecraft:coal_block",
+      "count": 10
+    },
+    {
+      "ingredient": "minecraft:glass",
+      "count": 1
+    },
+    {
+      "ingredient": "minecraft:red_dye",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "deepnullreforged:deep_null_0",
+    "count": 1
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "type": "deepnullreforged:null_workbench",
+  "ingredients": [
+    {
+      "ingredient": "minecraft:diamond",
+      "count": 15
+    },
+    {
+      "ingredient": "minecraft:netherite_ingot",
+      "count": 1
+    },
+    {
+      "ingredient": "minecraft:nether_star",
+      "count": 1
+    },
+    {
+      "ingredient": "deepnullreforged:upgrade_core",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "deepnullreforged:stoneworks_upgrade",
+    "count": 1
+  }
+}

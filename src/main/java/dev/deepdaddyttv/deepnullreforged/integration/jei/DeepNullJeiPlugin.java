@@ -5,7 +5,7 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.client.DeepNullFluidScreen;
 import dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen;
 import dev.deepdaddyttv.deepnullreforged.client.NullWorkbenchScreen;
-import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoneGeneratorVariant;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
@@ -13,11 +13,14 @@ import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
+import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
@@ -57,10 +60,10 @@ public final class DeepNullJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
-        registration.addRecipes(RecipeTypes.CRAFTING, createDeepNullUpgradeDisplayRecipes(registration));
-        registration.addRecipes(RecipeTypes.CRAFTING, createDampNullUpgradeDisplayRecipes(registration));
         registration.addRecipes(RecipeTypes.CRAFTING, createAutomationDisplayRecipes(registration));
-        registration.addRecipes(NullWorkbenchRecipeCategory.RECIPE_TYPE, NullWorkbenchRecipes.all());
+        registration.addRecipes(NullWorkbenchRecipeCategory.RECIPE_TYPE, NullWorkbenchRecipes.clientRecipes().stream()
+                .filter(holder -> !DisabledItems.isDisabled(holder.value().resultItem()))
+                .toList());
 
         List<ItemStack> deepNulls = List.of(
                 new ItemStack(ModItems.REDSTONE_DEEP_NULL.get()),
@@ -160,53 +163,6 @@ public final class DeepNullJeiPlugin implements IModPlugin {
         );
     }
 
-    private static List<RecipeHolder<CraftingRecipe>> createDeepNullUpgradeDisplayRecipes(IRecipeRegistration registration) {
-        List<RecipeHolder<CraftingRecipe>> recipes = new ArrayList<>();
-        for (DeepNullTier tier : List.of(DeepNullTier.REDSTONE, DeepNullTier.LAPIS, DeepNullTier.IRON, DeepNullTier.GOLD, DeepNullTier.DIAMOND)) {
-            DeepNullTier nextTier = tier.next();
-            CraftingRecipe recipe = registration.getVanillaRecipeFactory()
-                    .createShapedRecipeBuilder(CraftingBookCategory.MISC, stackDisplay(deepNullStack(nextTier)))
-                    .pattern(" a ")
-                    .pattern("aca")
-                    .pattern(" a ")
-                    .define('a', ingredient(panelStack(nextTier)))
-                    .define('c', ingredient(deepNullStack(tier)))
-                    .build();
-            recipes.add(recipeHolder("jei/deepnull_upgrade/" + tier.deepNullId(), recipe));
-        }
-        return recipes;
-    }
-
-    private static List<RecipeHolder<CraftingRecipe>> createDampNullUpgradeDisplayRecipes(IRecipeRegistration registration) {
-        List<RecipeHolder<CraftingRecipe>> recipes = new ArrayList<>();
-
-        CraftingRecipe tierOneRecipe = registration.getVanillaRecipeFactory()
-                .createShapedRecipeBuilder(CraftingBookCategory.MISC, stackDisplay(dampNullStack(DeepNullTier.REDSTONE)))
-                .pattern("bab")
-                .pattern("aca")
-                .pattern("bab")
-                .define('a', ingredient(panelStack(DeepNullTier.REDSTONE)))
-                .define('b', ingredient(new ItemStack(Items.BUCKET)))
-                .define('c', ingredient(new ItemStack(ModItems.FLUID_UPGRADE.get())))
-                .build();
-        recipes.add(recipeHolder("jei/dampnull_upgrade/" + DeepNullTier.REDSTONE.dampNullId(), tierOneRecipe));
-
-        for (DeepNullTier tier : List.of(DeepNullTier.REDSTONE, DeepNullTier.LAPIS, DeepNullTier.IRON, DeepNullTier.GOLD, DeepNullTier.DIAMOND)) {
-            DeepNullTier nextTier = tier.next();
-            CraftingRecipe recipe = registration.getVanillaRecipeFactory()
-                    .createShapedRecipeBuilder(CraftingBookCategory.MISC, stackDisplay(dampNullStack(nextTier)))
-                    .pattern("bab")
-                    .pattern("aca")
-                    .pattern("bab")
-                    .define('a', ingredient(panelStack(nextTier)))
-                    .define('b', ingredient(new ItemStack(Items.BUCKET)))
-                    .define('c', ingredient(dampNullStack(tier)))
-                    .build();
-            recipes.add(recipeHolder("jei/dampnull_upgrade/" + tier.dampNullId(), recipe));
-        }
-        return recipes;
-    }
-
     private static List<RecipeHolder<CraftingRecipe>> createAutomationDisplayRecipes(IRecipeRegistration registration) {
         List<RecipeHolder<CraftingRecipe>> recipes = new ArrayList<>();
 
@@ -260,7 +216,34 @@ public final class DeepNullJeiPlugin implements IModPlugin {
                     ingredient(new ItemStack(Items.SAND))));
         }
 
+        recipes.removeIf(holder -> usesDisabledItem(holder.value()));
         return recipes;
+    }
+
+    private static boolean usesDisabledItem(CraftingRecipe recipe) {
+        return recipe.placementInfo().ingredients().stream()
+                .anyMatch(ingredient -> ingredient.items().allMatch(item -> DisabledItems.isDisabled(item.value())));
+    }
+
+    /** Leaves the items this server has turned off out of JEI, along with the crafting recipes that would make them. */
+    @Override
+    public void onRuntimeAvailable(IJeiRuntime runtime) {
+        List<ItemStack> disabled = ModItems.ITEMS.getEntries().stream()
+                .filter(item -> DisabledItems.isDisabled(item.get()))
+                .map(item -> new ItemStack(item.get()))
+                .toList();
+        if (disabled.isEmpty()) {
+            return;
+        }
+        runtime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, disabled);
+        List<RecipeHolder<CraftingRecipe>> recipes = runtime.getRecipeManager()
+                .createRecipeLookup(RecipeTypes.CRAFTING)
+                .limitFocus(disabled.stream()
+                        .map(stack -> runtime.getJeiHelpers().getFocusFactory().createFocus(RecipeIngredientRole.OUTPUT, VanillaTypes.ITEM_STACK, stack))
+                        .toList())
+                .get()
+                .toList();
+        runtime.getRecipeManager().hideRecipes(RecipeTypes.CRAFTING, recipes);
     }
 
     private static RecipeHolder<CraftingRecipe> stoneworksRecipe(
@@ -324,40 +307,5 @@ public final class DeepNullJeiPlugin implements IModPlugin {
 
     private static RecipeHolder<CraftingRecipe> recipeHolder(String id, CraftingRecipe recipe) {
         return new RecipeHolder<>(ResourceKey.create(Registries.RECIPE, DeepNullReforged.id(id)), recipe);
-    }
-
-    private static ItemStack deepNullStack(DeepNullTier tier) {
-        return switch (tier) {
-            case REDSTONE -> new ItemStack(ModItems.REDSTONE_DEEP_NULL.get());
-            case LAPIS -> new ItemStack(ModItems.LAPIS_DEEP_NULL.get());
-            case IRON -> new ItemStack(ModItems.IRON_DEEP_NULL.get());
-            case GOLD -> new ItemStack(ModItems.GOLD_DEEP_NULL.get());
-            case DIAMOND -> new ItemStack(ModItems.DIAMOND_DEEP_NULL.get());
-            case EMERALD -> new ItemStack(ModItems.EMERALD_DEEP_NULL.get());
-            case CREATIVE -> new ItemStack(ModItems.CREATIVE_DEEP_NULL.get());
-        };
-    }
-
-    private static ItemStack dampNullStack(DeepNullTier tier) {
-        return switch (tier) {
-            case REDSTONE -> new ItemStack(ModItems.REDSTONE_DAMP_NULL.get());
-            case LAPIS -> new ItemStack(ModItems.LAPIS_DAMP_NULL.get());
-            case IRON -> new ItemStack(ModItems.IRON_DAMP_NULL.get());
-            case GOLD -> new ItemStack(ModItems.GOLD_DAMP_NULL.get());
-            case DIAMOND -> new ItemStack(ModItems.DIAMOND_DAMP_NULL.get());
-            case EMERALD -> new ItemStack(ModItems.EMERALD_DAMP_NULL.get());
-            case CREATIVE -> new ItemStack(ModItems.CREATIVE_DAMP_NULL.get());
-        };
-    }
-
-    private static ItemStack panelStack(DeepNullTier tier) {
-        return switch (tier) {
-            case REDSTONE -> new ItemStack(ModItems.REDSTONE_PANEL.get());
-            case LAPIS -> new ItemStack(ModItems.LAPIS_PANEL.get());
-            case IRON -> new ItemStack(ModItems.IRON_PANEL.get());
-            case GOLD -> new ItemStack(ModItems.GOLD_PANEL.get());
-            case DIAMOND -> new ItemStack(ModItems.DIAMOND_PANEL.get());
-            case EMERALD, CREATIVE -> new ItemStack(ModItems.EMERALD_PANEL.get());
-        };
     }
 }
