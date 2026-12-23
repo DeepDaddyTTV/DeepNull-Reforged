@@ -1,13 +1,13 @@
 package dev.deepdaddyttv.deepnullreforged.block;
 
 import net.minecraft.ChatFormatting;
+import dev.deepdaddyttv.deepnullreforged.api.DockableNull;
 import dev.deepdaddyttv.deepnullreforged.inventory.UpgradeInstall;
 import com.mojang.serialization.MapCodec;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.capability.DeepNullFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
-import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenuOpener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -153,7 +153,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
         BlockEntity blockEntity = level.getBlockEntity(pos);
         Direction facing = state.getValue(FACING);
         boolean legacy = dev.deepdaddyttv.deepnullreforged.DeepNullConfig.replaceBlocksWithLegacy();
-        if (blockEntity instanceof DeepNullDockBlockEntity dock && dock.hasStoredDeepNull()) {
+        if (blockEntity instanceof DeepNullDockBlockEntity dock && dock.hasDockedNull()) {
             return (legacy ? LEGACY_FILLED_SHAPES : FILLED_SHAPES).get(facing);
         }
         return (legacy ? LEGACY_EMPTY_SHAPES : EMPTY_SHAPES).get(facing);
@@ -193,13 +193,22 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             return InteractionResult.PASS;
         }
 
-        if (!dock.hasStoredDeepNull() && stack.getItem() instanceof DeepNullItem) {
+        if (dock.getStoredDeepNull().getItem() instanceof DockableNull addOn) {
+            InteractionResult result = addOn.useItemOnDocked(player, hand, stack, dock);
+            if (result != InteractionResult.PASS) {
+                return result;
+            }
+        }
+
+        if (dock.canAcceptDeepNull(stack)) {
             if (level.isClientSide()) {
                 dock.setStoredDeepNullClient(stack);
             } else {
                 dock.setStoredDeepNull(stack.copy());
-                player.setItemInHand(hand, ItemStack.EMPTY);
-                dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.DOCKED, dock.getStoredDeepNull());
+                player.setItemInHand(hand, stack.copyWithCount(stack.getCount() - 1)); // an add-on's Null may stack
+                if (dock.hasStoredDeepNull()) {
+                    dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.DOCKED, dock.getStoredDeepNull());
+                }
             }
             return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
         }
@@ -246,7 +255,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
         }
 
-        if (dock.hasStoredDeepNull() && player.isShiftKeyDown()) {
+        if (dock.hasDockedNull() && player.isShiftKeyDown()) {
             if (level.isClientSide()) {
                 dock.setStoredDeepNullClient(ItemStack.EMPTY);
             } else {
@@ -271,7 +280,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             }
         }
 
-        if (dock.hasStoredDeepNull() && player instanceof ServerPlayer serverPlayer) {
+        if (dock.hasDockedNull() && player instanceof ServerPlayer serverPlayer) {
             DeepNullMenuOpener.openDock(serverPlayer, dock);
             return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
         }
@@ -314,7 +323,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
         if (player.isShiftKeyDown()) {
             // Crouch with an empty hand takes the docked Null back, as it does with an item in hand. What each side
             // pushes or lets through is set in the Dock Sides panel.
-            if (!dock.hasStoredDeepNull()) {
+            if (!dock.hasDockedNull()) {
                 return InteractionResult.PASS;
             }
             if (level.isClientSide()) {
@@ -328,7 +337,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
         }
 
-        if (dock.hasStoredDeepNull() && player instanceof ServerPlayer serverPlayer) {
+        if (dock.hasDockedNull() && player instanceof ServerPlayer serverPlayer) {
             DeepNullMenuOpener.openDock(serverPlayer, dock);
             return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
         }
