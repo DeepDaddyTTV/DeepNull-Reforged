@@ -1,5 +1,13 @@
 package dev.deepdaddyttv.deepnullreforged.integration.rei;
 
+import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
+import dev.architectury.event.EventResult;
+import me.shedaniel.rei.api.client.registry.display.DisplayRegistry;
+import me.shedaniel.rei.api.client.registry.entry.EntryRegistry;
+import me.shedaniel.rei.api.common.display.Display;
+import me.shedaniel.rei.api.common.entry.EntryIngredient;
+import me.shedaniel.rei.api.common.util.EntryStacks;
+import net.minecraft.world.item.ItemStack;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.client.ClientDeepNullJeiSession;
 import dev.deepdaddyttv.deepnullreforged.integration.jei.DeepNullCraftingTransferSupport;
@@ -15,12 +23,34 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /**
  * REI support: the recipe "+" button fills the player and crafting-table grids from the inventory and carried
  * DeepNulls, like the JEI transfer. When the ingredients are not there it steps aside so REI's own handler shows
- * what is missing. Off when enableJeiCraftingTransfer is false.
+ * what is missing. Off when enableJeiCraftingTransfer is false. Items in the disabledItems option are hidden.
  */
 public final class DeepNullReiPlugin implements REIClientPlugin {
+    /** Leaves out the items this server has turned off. */
+    @Override
+    public void registerEntries(EntryRegistry registry) {
+        for (ItemStack stack : DisabledItems.stacks()) {
+            registry.removeEntry(EntryStacks.of(stack));
+        }
+    }
+
+    /** Leaves out the recipes that would make an item this server has turned off. */
+    @Override
+    public void registerDisplays(DisplayRegistry registry) {
+        registry.registerVisibilityPredicate((category, display) -> makesDisabledItem(display) ? EventResult.interruptFalse() : EventResult.pass());
+    }
+
+    private static boolean makesDisabledItem(Display display) {
+        List<EntryIngredient> outputs = display.getOutputEntries();
+        return !outputs.isEmpty() && outputs.stream().flatMap(List::stream)
+                .allMatch(entry -> entry.getValue() instanceof ItemStack stack && DisabledItems.isDisabled(stack));
+    }
+
     @Override
     public void registerTransferHandlers(TransferHandlerRegistry registry) {
         if (DeepNullConfig.enableJeiCraftingTransfer()) {

@@ -86,6 +86,8 @@
   "dn.upgrades_screen.desc": "DeepNull Upgrades",
   "dn.dampnull_upgrades_screen.desc": "DampNull Upgrades",
   "dn.upgrade_unavailable.desc": "This slot is unavailable for this tier",
+  "dn.item_disabled.desc": "Turned off by this modpack or server. It can't be made here, but this one still works.",
+  "dn.item_disabled.upgrade.desc": "Turned off by this modpack or server. It can't be made, installed or used here.",
   "dn.filter_screen.desc": "DeepNull Filter",
   "dn.filter_screen.fluid": "DampNull Filter",
   "dn.filter_others.allow": "Others: Allow",

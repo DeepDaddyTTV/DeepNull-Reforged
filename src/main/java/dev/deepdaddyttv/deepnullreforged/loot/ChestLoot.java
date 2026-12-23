@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
+import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import java.util.List;
 import java.util.Map;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
@@ -158,6 +159,22 @@ public final class ChestLoot {
         }
     }
 
+    /** Passes unless the server has turned this item off, so a chest never holds it. */
+    public record ItemEnabled(ResourceLocation item) implements LootItemCondition {
+        public static final MapCodec<ItemEnabled> CODEC = ResourceLocation.CODEC.fieldOf("item").xmap(ItemEnabled::new, ItemEnabled::item);
+        public static final LootItemConditionType TYPE = new LootItemConditionType(CODEC);
+
+        @Override
+        public LootItemConditionType getType() {
+            return TYPE;
+        }
+
+        @Override
+        public boolean test(LootContext context) {
+            return !DisabledItems.isDisabled(BuiltInRegistries.ITEM.get(item));
+        }
+    }
+
     /** Gives a looted Null its glass design (which names it, as the rare designs do) and fills its slots in order. */
     public record PrefilledNull(String style, List<Content> contents) implements net.minecraft.world.level.storage.loot.functions.LootItemFunction {
         public static final MapCodec<PrefilledNull> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.mapCodec(i -> i.group(
@@ -236,6 +253,7 @@ public final class ChestLoot {
 
     public static void register() {
         Registry.register(BuiltInRegistries.LOOT_CONDITION_TYPE, DeepNullReforged.id("configured_chance"), ConfiguredChance.TYPE);
+        Registry.register(BuiltInRegistries.LOOT_CONDITION_TYPE, DeepNullReforged.id("item_enabled"), ItemEnabled.TYPE);
         Registry.register(BuiltInRegistries.LOOT_FUNCTION_TYPE, DeepNullReforged.id("prefilled_null"), PrefilledNull.TYPE);
         Registry.register(BuiltInRegistries.LOOT_FUNCTION_TYPE, DeepNullReforged.id("null_found"), NullFound.TYPE);
         Map<ResourceKey<LootTable>, List<Group>> byTable = new java.util.HashMap<>();
@@ -262,6 +280,7 @@ public final class ChestLoot {
         LootPool.Builder pool = LootPool.lootPool().setRolls(ConstantValue.exactly(1)).when(() -> new ConfiguredChance(group.chance()));
         for (String item : group.items()) {
             LootItem.Builder<?> entry = LootItem.lootTableItem(BuiltInRegistries.ITEM.get(DeepNullReforged.id(item)));
+            entry.when(() -> new ItemEnabled(DeepNullReforged.id(item)));
             if (group.max() > 1) {
                 entry.apply(SetItemCountFunction.setCount(UniformGenerator.between(1, group.max())));
             }

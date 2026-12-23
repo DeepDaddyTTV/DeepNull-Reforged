@@ -1,7 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.integration.jei;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
-import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
+import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipe;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -14,10 +14,14 @@ import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
 
-public final class NullWorkbenchRecipeCategory implements IRecipeCategory<NullWorkbenchRecipes.CraftRecipe> {
-    public static final RecipeType<NullWorkbenchRecipes.CraftRecipe> RECIPE_TYPE =
-            RecipeType.create(DeepNullReforged.MODID, "null_workbench", NullWorkbenchRecipes.CraftRecipe.class);
+import java.util.List;
+import java.util.stream.Stream;
+
+public final class NullWorkbenchRecipeCategory implements IRecipeCategory<RecipeHolder<NullWorkbenchRecipe>> {
+    public static final RecipeType<RecipeHolder<NullWorkbenchRecipe>> RECIPE_TYPE = recipeType();
 
     private static final ResourceLocation BACKGROUND_TEXTURE = DeepNullReforged.id("textures/gui/null_workbench_crafting_gui.png");
     private static final ResourceLocation PROGRESS_TEXTURE = DeepNullReforged.id("textures/gui/null_workbench_crafting_gui_bar_progress.png");
@@ -44,14 +48,14 @@ public final class NullWorkbenchRecipeCategory implements IRecipeCategory<NullWo
 
     public NullWorkbenchRecipeCategory(IGuiHelper guiHelper) {
         this.background = guiHelper.createDrawable(BACKGROUND_TEXTURE, BACKGROUND_U, BACKGROUND_V, BACKGROUND_WIDTH, BACKGROUND_HEIGHT);
-        this.icon = guiHelper.createDrawableIngredient(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, new net.minecraft.world.item.ItemStack(ModBlocks.NULL_WORKBENCH.get()));
+        this.icon = guiHelper.createDrawableIngredient(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, new ItemStack(ModBlocks.NULL_WORKBENCH.get()));
         this.slot = guiHelper.getSlotDrawable();
         IDrawableStatic progressStatic = guiHelper.createDrawable(PROGRESS_TEXTURE, 61, 93, PROGRESS_WIDTH, PROGRESS_HEIGHT);
         this.progress = guiHelper.createAnimatedDrawable(progressStatic, 72, IDrawableAnimated.StartDirection.LEFT, false);
     }
 
     @Override
-    public RecipeType<NullWorkbenchRecipes.CraftRecipe> getRecipeType() {
+    public RecipeType<RecipeHolder<NullWorkbenchRecipe>> getRecipeType() {
         return RECIPE_TYPE;
     }
 
@@ -71,10 +75,11 @@ public final class NullWorkbenchRecipeCategory implements IRecipeCategory<NullWo
     }
 
     @Override
-    public void setRecipe(IRecipeLayoutBuilder builder, NullWorkbenchRecipes.CraftRecipe recipe, IFocusGroup focuses) {
+    public void setRecipe(IRecipeLayoutBuilder builder, RecipeHolder<NullWorkbenchRecipe> holder, IFocusGroup focuses) {
+        NullWorkbenchRecipe recipe = holder.value();
         for (int i = 0; i < recipe.ingredients().size(); i++) {
             builder.addSlot(mezz.jei.api.recipe.RecipeIngredientRole.INPUT, INPUT_X + (i * INPUT_SPACING), INPUT_Y)
-                    .addItemStack(recipe.ingredients().get(i).stack())
+                    .addItemStacks(stacks(recipe.ingredients().get(i)))
                     .setBackground(slot, -1, -1);
         }
         builder.addSlot(mezz.jei.api.recipe.RecipeIngredientRole.OUTPUT, OUTPUT_X, OUTPUT_Y)
@@ -82,8 +87,23 @@ public final class NullWorkbenchRecipeCategory implements IRecipeCategory<NullWo
                 .setBackground(slot, -1, -1);
     }
 
+    /** The type JEI's createFromVanilla would make, without needing the recipe type to be registered first. */
+    @SuppressWarnings("unchecked")
+    private static RecipeType<RecipeHolder<NullWorkbenchRecipe>> recipeType() {
+        return new RecipeType<>(DeepNullReforged.id("null_workbench"), (Class<RecipeHolder<NullWorkbenchRecipe>>) (Class<?>) RecipeHolder.class);
+    }
+
+    private static List<ItemStack> stacks(NullWorkbenchRecipe.CountedIngredient ingredient) {
+        return Stream.of(ingredient.ingredient().getItems()).map(stack -> stack.copyWithCount(ingredient.count())).toList();
+    }
+
     @Override
-    public void draw(NullWorkbenchRecipes.CraftRecipe recipe, mezz.jei.api.gui.ingredient.IRecipeSlotsView recipeSlotsView, GuiGraphics guiGraphics, double mouseX, double mouseY) {
+    public ResourceLocation getRegistryName(RecipeHolder<NullWorkbenchRecipe> holder) {
+        return holder.id();
+    }
+
+    @Override
+    public void draw(RecipeHolder<NullWorkbenchRecipe> holder, mezz.jei.api.gui.ingredient.IRecipeSlotsView recipeSlotsView, GuiGraphics guiGraphics, double mouseX, double mouseY) {
         progress.draw(guiGraphics, PROGRESS_X, PROGRESS_Y);
     }
 }

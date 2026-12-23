@@ -2,37 +2,24 @@ package dev.deepdaddyttv.deepnullreforged.integration.jei;
 
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
-import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import dev.deepdaddyttv.deepnullreforged.recipe.NullUpgradeRecipe;
+import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipe;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
-import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 public final class NullWorkbenchTransferSupport {
     private NullWorkbenchTransferSupport() {
     }
 
-    public static NullWorkbenchRecipes.CraftRecipe findRecipe(ResourceLocation resultItemId) {
-        for (NullWorkbenchRecipes.CraftRecipe recipe : NullWorkbenchRecipes.all()) {
-            ResourceLocation id = BuiltInRegistries.ITEM.getKey(recipe.result().getItem());
-            if (Objects.equals(id, resultItemId)) {
-                return recipe;
-            }
-        }
-        return null;
-    }
-
-    public static boolean canTransfer(NullWorkbenchMenu menu, Player player, NullWorkbenchRecipes.CraftRecipe recipe) {
+    public static boolean canTransfer(NullWorkbenchMenu menu, Player player, NullWorkbenchRecipe recipe) {
         return menu.hasWorkbench() && plan(menu, player, recipe) != null;
     }
 
@@ -40,7 +27,7 @@ public final class NullWorkbenchTransferSupport {
      * Moves the player's real stacks into the grid, components and all, so a Null keeps its contents, upgrades
      * and name. Nothing is taken unless every ingredient can be filled.
      */
-    public static boolean executeTransfer(NullWorkbenchMenu menu, Player player, NullWorkbenchRecipes.CraftRecipe recipe) {
+    public static boolean executeTransfer(NullWorkbenchMenu menu, Player player, NullWorkbenchRecipe recipe) {
         NullWorkbenchBlockEntity workbench = menu.getWorkbench();
         if (!menu.hasWorkbench() || workbench == null) {
             return false;
@@ -74,38 +61,18 @@ public final class NullWorkbenchTransferSupport {
     }
 
     /** Which inventory stacks fill each ingredient slot, or null if the recipe can't be filled. */
-    private static @Nullable List<List<Take>> plan(NullWorkbenchMenu menu, Player player, NullWorkbenchRecipes.CraftRecipe recipe) {
+    private static @Nullable List<List<Take>> plan(NullWorkbenchMenu menu, Player player, NullWorkbenchRecipe recipe) {
         Inventory inventory = player.getInventory();
         int[] reserved = new int[inventory.getContainerSize()];
         List<List<Take>> plan = new ArrayList<>();
         for (int i = 0; i < recipe.ingredients().size(); i++) {
             ItemStack slotStack = menu.slots.get(NullWorkbenchBlockEntity.INPUT_SLOT_START + i).getItem();
-            NullWorkbenchRecipes.IngredientCount ingredient = recipe.ingredients().get(i);
-            if (!slotStack.isEmpty() && (!slotStack.is(ingredient.stack().getItem()) || slotStack.getCount() > ingredient.stack().getCount())) {
+            NullWorkbenchRecipe.CountedIngredient ingredient = recipe.ingredients().get(i);
+            if (!slotStack.isEmpty() && (!ingredient.accepts(slotStack) || slotStack.getCount() > ingredient.count())) {
                 return null;
             }
-            int missing = ingredient.stack().getCount() - slotStack.getCount();
-            ItemStack match = slotStack;
-            List<Take> takes = new ArrayList<>();
-            for (int slot = 0; slot < inventory.getContainerSize() && missing > 0; slot++) {
-                ItemStack stack = inventory.getItem(slot);
-                int available = stack.getCount() - reserved[slot];
-                if (available <= 0 || !stack.is(ingredient.stack().getItem()) || !usable(stack, recipe, player)) {
-                    continue;
-                }
-                // One grid slot holds one kind of stack: later stacks must match the first one exactly.
-                if (!match.isEmpty() && !ItemStack.isSameItemSameComponents(match, stack)) {
-                    continue;
-                }
-                int take = Math.min(missing, available);
-                takes.add(new Take(slot, take));
-                reserved[slot] += take;
-                missing -= take;
-                if (match.isEmpty()) {
-                    match = stack;
-                }
-            }
-            if (missing > 0) {
+            List<Take> takes = findStacks(inventory, reserved, slotStack, ingredient, recipe, player);
+            if (takes == null) {
                 return null;
             }
             plan.add(takes);
@@ -118,10 +85,46 @@ public final class NullWorkbenchTransferSupport {
         return plan;
     }
 
-    /** A Null that holds anything can't become a DampNull, so JEI never picks one for that recipe. */
-    private static boolean usable(ItemStack stack, NullWorkbenchRecipes.CraftRecipe recipe, Player player) {
-        if (!(recipe.result().getItem() instanceof DampNullItem) || !(stack.getItem() instanceof DeepNullItem item)
-                || stack.getItem() instanceof DampNullItem) {
+    /**
+     * The inventory stacks that top one grid slot up. A slot holds one kind of stack, so when an ingredient accepts
+     * several (a tag), this uses the first kind the player has enough of.
+     */
+    private static @Nullable List<Take> findStacks(Inventory inventory, int[] reserved, ItemStack inSlot,
+                                                   NullWorkbenchRecipe.CountedIngredient ingredient, NullWorkbenchRecipe recipe, Player player) {
+        if (inSlot.getCount() >= ingredient.count()) {
+            return List.of();
+        }
+        for (int first = 0; first < inventory.getContainerSize(); first++) {
+            ItemStack kind = inSlot.isEmpty() ? inventory.getItem(first) : inSlot;
+            if (!ingredient.accepts(kind) || ingredient.count() > kind.getMaxStackSize()) {
+                continue;
+            }
+            int missing = ingredient.count() - inSlot.getCount();
+            List<Take> takes = new ArrayList<>();
+            for (int slot = first; slot < inventory.getContainerSize() && missing > 0; slot++) {
+                ItemStack stack = inventory.getItem(slot);
+                int available = stack.getCount() - reserved[slot];
+                if (available <= 0 || !ItemStack.isSameItemSameComponents(kind, stack) || !usable(stack, recipe, player)) {
+                    continue;
+                }
+                int take = Math.min(missing, available);
+                takes.add(new Take(slot, take));
+                missing -= take;
+            }
+            if (missing == 0) {
+                for (Take take : takes) {
+                    reserved[take.slot()] += take.count();
+                }
+                return takes;
+            }
+        }
+        return null;
+    }
+
+    /** A Null that the recipe would have to empty can't be used while it holds anything, so JEI never picks it. */
+    private static boolean usable(ItemStack stack, NullWorkbenchRecipe recipe, Player player) {
+        if (!(stack.getItem() instanceof DeepNullItem item)
+                || (recipe.resultTemplate().getCount() == 1 && NullUpgradeRecipe.canUpgrade(stack, recipe.resultItem()))) {
             return true;
         }
         DeepNullInventory inventory = new DeepNullInventory(item.tier(), stack.copyWithCount(1), player.level().registryAccess(), null);
