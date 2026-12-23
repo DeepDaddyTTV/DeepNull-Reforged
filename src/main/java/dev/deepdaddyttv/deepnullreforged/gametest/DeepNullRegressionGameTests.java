@@ -891,6 +891,47 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         helper.succeed();
     }
 
+    /** The real drop methods: Q, Ctrl+Q and throwing from an open inventory all wait; other drops keep vanilla's delay. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void every_way_of_throwing_an_item_waits_five_seconds(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        player.getInventory().setItem(0, deepNullStack);
+        new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null)
+                .setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 8));
+        player.getInventory().selected = 1;
+
+        player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 5));
+        helper.assertTrue(player.drop(false), "Q drops one item");
+        helper.assertValueEqual(takeDroppedDelay(helper, player, 1), 100, "Q pickup delay");
+        helper.assertTrue(player.drop(true), "Ctrl+Q drops the rest");
+        helper.assertValueEqual(takeDroppedDelay(helper, player, 4), 100, "Ctrl+Q pickup delay");
+        player.drop(new ItemStack(Items.COBBLESTONE, 3), true);
+        helper.assertValueEqual(takeDroppedDelay(helper, player, 3), 100, "Inventory drop pickup delay");
+
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 1));
+        player.drop(false);
+        helper.assertValueEqual(takeDroppedDelay(helper, player, 1), 40, "Q on an item no Null takes keeps the normal delay");
+        player.drop(new ItemStack(Items.COBBLESTONE, 2), false);
+        helper.assertValueEqual(takeDroppedDelay(helper, player, 2), 40, "Overflow the player didn't throw keeps the normal delay");
+        player.drop(new ItemStack(Items.COBBLESTONE, 2), true, false);
+        helper.assertValueEqual(takeDroppedDelay(helper, player, 2), 40, "Items dropped on death keep the normal delay");
+        player.getInventory().selected = 0;
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    /** Removes the one item entity just dropped at the player and returns its pickup delay in ticks. */
+    private static int takeDroppedDelay(GameTestHelper helper, ServerPlayer player, int count) {
+        List<ItemEntity> dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(0.5D));
+        helper.assertValueEqual(dropped.size(), 1, "Item entities at the player");
+        ItemEntity entity = dropped.get(0);
+        helper.assertValueEqual(entity.getItem().getCount(), count, "Dropped count");
+        int delay = entity.saveWithoutId(new CompoundTag()).getShort("PickupDelay");
+        entity.discard();
+        return delay;
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void player_tossed_unmatched_items_do_not_get_a_pickup_delay(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);

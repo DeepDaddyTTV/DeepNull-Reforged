@@ -41,9 +41,10 @@ abstract class PlayerMixin implements DeepNullPlayerState.Holder {
         }
     }
 
-    @Inject(method = "drop(Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/entity/item/ItemEntity;", at = @At("RETURN"))
-    private void deepnullreforged$markTossedItems(ItemStack itemStack, boolean thrownFromHand, CallbackInfoReturnable<@Nullable ItemEntity> cir) {
-        if (!thrownFromHand) {
+    // Q drops call the three-argument method directly; dropping from an open inventory reaches it too.
+    @Inject(method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;", at = @At("RETURN"))
+    private void deepnullreforged$markTossedItems(ItemStack itemStack, boolean dropAround, boolean thrownByPlayer, CallbackInfoReturnable<@Nullable ItemEntity> cir) {
+        if (!thrownByPlayer) {
             return;
         }
 
