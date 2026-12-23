@@ -31,6 +31,7 @@ public final class ModGameTests {
         registerSuite("deepnull", DeepNullRegressionGameTests.class);
         registerSuite("ender_channel", EnderChannelGameTests.class);
         registerSuite("dock_energy", DockEnergyGameTests.class);
+        registerSuite("dockable_add_on", DockableNullGameTests.class);
         registerSuite("automation_transfer", AutomationTransferGameTests.class);
         registerSuite("workbench", NullWorkbenchRegressionGameTests.class);
         registerSuite("crafting_transfer", CraftingTransferRegressionGameTests.class);
@@ -50,6 +51,7 @@ public final class ModGameTests {
 
     public static void register(IEventBus modEventBus) {
         TEST_FUNCTIONS.register(modEventBus);
+        DockableNullGameTests.registerItem(modEventBus);
         modEventBus.addListener(ModGameTests::registerGameTests);
     }
 
