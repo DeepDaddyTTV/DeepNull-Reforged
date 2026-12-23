@@ -497,7 +497,7 @@ public class NullControllerBlockEntity extends BlockEntity {
             }
             boolean mayExtract = member(GlobalPos.of(dock.getLevel().dimension(), dock.getBlockPos())).map(Member::mayExtract).orElse(false);
             items.add(new ControllerResourceHandler.Part<>(dock.getTransferItemHandler(null), mayExtract));
-            ResourceHandler<FluidResource> fluid = dock.getTransferFluidHandler(null);
+            ResourceHandler<FluidResource> fluid = dock.getStoringFluidHandler();
             if (fluid != null) {
                 fluids.add(new ControllerResourceHandler.Part<>(fluid, mayExtract));
             }

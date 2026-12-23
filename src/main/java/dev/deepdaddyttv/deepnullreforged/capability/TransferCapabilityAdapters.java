@@ -295,6 +295,11 @@ public final class TransferCapabilityAdapters {
             return resolveSlot(inventory, slot) >= 0 ? inventory.getFluidCapacity() : 0L;
         }
 
+        /** A docked DampNull swallows what its filter discards. Held DampNulls only refuse it. */
+        private boolean discards(DeepNullInventory inventory, FluidResource resource) {
+            return !singleSelectedTankView && inventory.discardsFluid(resource.toStack(1));
+        }
+
         @Override
         public boolean isValid(int slot, FluidResource resource) {
             DeepNullInventory inventory = currentInventory();
@@ -304,7 +309,7 @@ public final class TransferCapabilityAdapters {
             int resolvedSlot = resolveSlot(inventory, slot);
             return resolvedSlot >= 0
                     && !resource.isEmpty()
-                    && inventory.fillFluid(resolvedSlot, resource.toStack(1), true) > 0;
+                    && (discards(inventory, resource) || inventory.fillFluid(resolvedSlot, resource.toStack(1), true) > 0);
         }
 
         @Override
@@ -314,6 +319,9 @@ public final class TransferCapabilityAdapters {
                 return 0;
             }
             int resolvedSlot = resolveSlot(inventory, slot);
+            if (resolvedSlot >= 0 && discards(inventory, resource)) {
+                return maxAmount;
+            }
             if (resolvedSlot < 0 || inventory.fillFluid(resolvedSlot, resource.toStack(1), true) <= 0) {
                 return 0;
             }
@@ -333,6 +341,9 @@ public final class TransferCapabilityAdapters {
             DeepNullInventory inventory = currentInventory();
             if (singleSelectedTankView || inventory == null || maxAmount <= 0 || resource.isEmpty()) {
                 return singleSelectedTankView ? ResourceHandler.super.insert(resource, maxAmount, transaction) : 0;
+            }
+            if (discards(inventory, resource)) {
+                return maxAmount;
             }
             if (inventory.fillFluid(resource.toStack(maxAmount), true) <= 0) {
                 return 0;
