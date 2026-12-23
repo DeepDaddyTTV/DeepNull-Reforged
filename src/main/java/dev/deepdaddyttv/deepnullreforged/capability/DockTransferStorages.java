@@ -28,7 +28,8 @@ import team.reborn.energy.api.EnergyStorage;
 public final class DockTransferStorages {
     private final DeepNullDockBlockEntity dock;
     private final Journal journal = new Journal();
-    private final ItemStorage items = new ItemStorage();
+    private final ItemStorage items = new ItemStorage(true);
+    private final ItemStorage storingItems = new ItemStorage(false);
     private final FluidStorage fluids = new FluidStorage(true);
     private final FluidStorage storingFluids = new FluidStorage(false);
     private final EnergyView energy = new EnergyView();
@@ -39,6 +40,15 @@ public final class DockTransferStorages {
 
     public SlottedStorage<ItemVariant> items() {
         return items;
+    }
+
+    /** The same slots, refusing what the filter discards instead of destroying it. */
+    public SlottedStorage<ItemVariant> storingItems() {
+        return storingItems;
+    }
+
+    private IItemHandler itemHandler(boolean discards) {
+        return discards ? dock.getAutomationHandler(null) : dock.getStoringAutomationHandler();
     }
 
     public @Nullable SlottedStorage<FluidVariant> fluids() {
@@ -211,8 +221,14 @@ public final class DockTransferStorages {
     }
 
     private final class ItemStorage implements SlottedStorage<ItemVariant> {
+        private final boolean discards;
+
+        private ItemStorage(boolean discards) {
+            this.discards = discards;
+        }
+
         private IItemHandler handler() {
-            return dock.getAutomationHandler(null);
+            return itemHandler(discards);
         }
 
         @Override
@@ -222,7 +238,7 @@ public final class DockTransferStorages {
 
         @Override
         public SingleSlotStorage<ItemVariant> getSlot(int slot) {
-            return new ItemSlot(slot);
+            return new ItemSlot(slot, discards);
         }
 
         @Override
@@ -232,19 +248,19 @@ public final class DockTransferStorages {
                 return 0;
             }
             ItemStack offered = resource.toStack(clampInt(maxAmount));
-            int accepted = offered.getCount() - dock.insertForAutomation(offered.copy(), true).getCount();
+            int accepted = offered.getCount() - dock.insertForAutomation(offered.copy(), true, discards).getCount();
             if (accepted <= 0) {
                 return 0;
             }
             snapshot(transaction);
-            return accepted - dock.insertForAutomation(offered.copyWithCount(accepted), false).getCount();
+            return accepted - dock.insertForAutomation(offered.copyWithCount(accepted), false, discards).getCount();
         }
 
         @Override
         public long extract(ItemVariant resource, long maxAmount, TransactionContext transaction) {
             long extracted = 0;
             for (int slot = 0; slot < getSlotCount() && extracted < maxAmount; slot++) {
-                extracted += new ItemSlot(slot).extract(resource, maxAmount - extracted, transaction);
+                extracted += new ItemSlot(slot, discards).extract(resource, maxAmount - extracted, transaction);
             }
             return extracted;
         }
@@ -253,7 +269,7 @@ public final class DockTransferStorages {
         public Iterator<StorageView<ItemVariant>> iterator() {
             List<StorageView<ItemVariant>> views = new ArrayList<>();
             for (int slot = 0; slot < getSlotCount(); slot++) {
-                views.add(new ItemSlot(slot));
+                views.add(new ItemSlot(slot, discards));
             }
             return views.iterator();
         }
@@ -261,13 +277,15 @@ public final class DockTransferStorages {
 
     private final class ItemSlot implements SingleSlotStorage<ItemVariant> {
         private final int slot;
+        private final boolean discards;
 
-        private ItemSlot(int slot) {
+        private ItemSlot(int slot, boolean discards) {
             this.slot = slot;
+            this.discards = discards;
         }
 
         private IItemHandler handler() {
-            return dock.getAutomationHandler(null);
+            return itemHandler(discards);
         }
 
         private boolean valid() {
