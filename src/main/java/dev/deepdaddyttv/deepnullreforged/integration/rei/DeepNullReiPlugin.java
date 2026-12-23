@@ -1,16 +1,26 @@
 package dev.deepdaddyttv.deepnullreforged.integration.rei;
 
 import dev.architectury.event.EventResult;
+import dev.deepdaddyttv.deepnullreforged.compat.network.PacketDistributor;
+import dev.deepdaddyttv.deepnullreforged.integration.jei.NullWorkbenchTransferSupport;
 import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
+import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
+import dev.deepdaddyttv.deepnullreforged.network.NullWorkbenchPayloads;
+import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
+import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import me.shedaniel.rei.api.client.entry.filtering.base.BasicFilteringRule;
 import me.shedaniel.rei.api.client.plugins.REIClientPlugin;
+import me.shedaniel.rei.api.client.registry.category.CategoryRegistry;
 import me.shedaniel.rei.api.client.registry.display.DisplayRegistry;
+import me.shedaniel.rei.api.client.registry.transfer.TransferHandler;
 import me.shedaniel.rei.api.client.registry.transfer.TransferHandlerRegistry;
 import me.shedaniel.rei.api.common.display.Display;
 import me.shedaniel.rei.api.common.entry.EntryStack;
 import me.shedaniel.rei.api.common.entry.type.VanillaEntryTypes;
 import me.shedaniel.rei.api.common.util.EntryStacks;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -25,6 +35,13 @@ public final class DeepNullReiPlugin implements REIClientPlugin {
     @Override
     public void registerTransferHandlers(TransferHandlerRegistry registry) {
         registry.register(new DeepNullReiCraftingTransferHandler());
+        registry.register(new WorkbenchHandler());
+    }
+
+    @Override
+    public void registerCategories(CategoryRegistry registry) {
+        registry.add(new NullWorkbenchCategory());
+        registry.addWorkstations(NullWorkbenchDisplay.CATEGORY, EntryStacks.of(ModBlocks.NULL_WORKBENCH.get()));
     }
 
     /** Leaves the items this server has turned off out of REI's list. */
@@ -33,11 +50,32 @@ public final class DeepNullReiPlugin implements REIClientPlugin {
         rule.hide(DeepNullReiPlugin::disabledEntries);
     }
 
-    /** Leaves out the recipes that would make them, too. */
+    /** Adds the Null Workbench's recipes, and leaves out every recipe that would make an item that is turned off. */
     @Override
     public void registerDisplays(DisplayRegistry registry) {
+        NullWorkbenchRecipes.clientRecipes().forEach(holder -> registry.add(new NullWorkbenchDisplay(holder), holder));
         registry.registerVisibilityPredicate((category, display) ->
                 makesDisabledItem(display) ? EventResult.interruptFalse() : EventResult.pass());
+    }
+
+    /** Fills the Null Workbench's Craft tab from the player's inventory, like the JEI transfer. */
+    private static final class WorkbenchHandler implements TransferHandler {
+        @Override
+        public Result handle(Context context) {
+            Player player = context.getMinecraft().player;
+            if (!(context.getDisplay() instanceof NullWorkbenchDisplay display)
+                    || !(context.getMenu() instanceof NullWorkbenchMenu menu) || player == null) {
+                return Result.createNotApplicable();
+            }
+            if (!NullWorkbenchTransferSupport.canTransfer(menu, player, display.holder().value())) {
+                return Result.createFailed(Component.translatable("jei.deepnullreforged.transfer.missing"));
+            }
+            if (context.isActuallyCrafting()) {
+                PacketDistributor.sendToServer(new NullWorkbenchPayloads.TransferRecipePayload(
+                        menu.getBlockPos(), display.holder().id().identifier(), context.isStackedCrafting()));
+            }
+            return Result.createSuccessful().blocksFurtherHandling();
+        }
     }
 
     private static Collection<EntryStack<?>> disabledEntries() {
