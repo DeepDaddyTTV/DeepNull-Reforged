@@ -4,6 +4,7 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.UpgradeInstall;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
+import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 import dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -17,6 +18,9 @@ public final class CommonEvents {
     }
 
     public static void register() {
+        // Before the recipes, which Fabric API sends in a later phase, so recipe viewers know what to leave out.
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) ->
+                DeepNullPayloads.sendDisabledItems(player));
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register(CommonEvents::onUseBlock);
         net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) ->
                 hand == net.minecraft.world.InteractionHand.MAIN_HAND && !player.isSpectator() && installOffhandUpgrade(player)

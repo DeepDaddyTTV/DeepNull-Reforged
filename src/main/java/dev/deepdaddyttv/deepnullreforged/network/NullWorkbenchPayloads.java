@@ -4,6 +4,7 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.integration.jei.NullWorkbenchTransferSupport;
 import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
+import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -53,7 +54,7 @@ public final class NullWorkbenchPayloads {
         if (!(player.containerMenu instanceof NullWorkbenchMenu menu) || !menu.getBlockPos().equals(payload.blockPos())) {
             return;
         }
-        var recipe = NullWorkbenchTransferSupport.findRecipe(payload.resultItemId());
+        var recipe = NullWorkbenchRecipes.byId(player.level(), payload.recipeId());
         if (recipe == null) {
             return;
         }
@@ -85,14 +86,14 @@ public final class NullWorkbenchPayloads {
         }
     }
 
-    public record TransferRecipePayload(BlockPos blockPos, Identifier resultItemId, boolean maxTransfer) implements CustomPacketPayload {
+    public record TransferRecipePayload(BlockPos blockPos, Identifier recipeId, boolean maxTransfer) implements CustomPacketPayload {
         public static final Type<TransferRecipePayload> TYPE = payloadType("null_workbench_transfer_recipe");
         public static final StreamCodec<RegistryFriendlyByteBuf, TransferRecipePayload> STREAM_CODEC =
                 StreamCodec.composite(
                         BlockPos.STREAM_CODEC,
                         TransferRecipePayload::blockPos,
                         Identifier.STREAM_CODEC,
-                        TransferRecipePayload::resultItemId,
+                        TransferRecipePayload::recipeId,
                         ByteBufCodecs.BOOL,
                         TransferRecipePayload::maxTransfer,
                         TransferRecipePayload::new

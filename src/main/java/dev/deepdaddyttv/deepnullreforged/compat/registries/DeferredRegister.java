@@ -43,6 +43,10 @@ public class DeferredRegister<T> {
         return add(new DeferredHolder<>(id(name), supplier));
     }
 
+    public List<DeferredHolder<T, ? extends T>> getEntries() {
+        return List.copyOf(entries);
+    }
+
     public void register() {
         if (registered) {
             return;
@@ -84,6 +88,9 @@ public class DeferredRegister<T> {
         }
         if (Registries.RECIPE_SERIALIZER.equals(registryKey)) {
             return (Registry<T>) BuiltInRegistries.RECIPE_SERIALIZER;
+        }
+        if (Registries.RECIPE_TYPE.equals(registryKey)) {
+            return (Registry<T>) BuiltInRegistries.RECIPE_TYPE;
         }
         if (Registries.CREATIVE_MODE_TAB.equals(registryKey)) {
             return (Registry<T>) BuiltInRegistries.CREATIVE_MODE_TAB;
