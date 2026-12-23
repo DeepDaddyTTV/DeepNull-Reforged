@@ -194,8 +194,9 @@ public final class Ae2TransferCompat {
             if (stored.isEmpty()) {
                 continue;
             }
+            // The Null may refuse what this slot holds (a filter, a lock). Taking it out of the network first would lose it.
             int space = inventory.getSlotLimit(slot) - stored.getCount();
-            if (space <= 0) {
+            if (space <= 0 || !inventory.isItemValid(slot, stored)) {
                 continue;
             }
             AEItemKey key = AEItemKey.of(stored);
@@ -256,7 +257,7 @@ public final class Ae2TransferCompat {
                 continue;
             }
             int space = inventory.getFluidCapacity() - stored.getAmount();
-            if (space <= 0) {
+            if (space <= 0 || inventory.fillFluid(slot, stored.copyWithAmount(1), true) <= 0) {
                 continue;
             }
             AEFluidKey key = AEFluidKey.of(stored.getFluid());
