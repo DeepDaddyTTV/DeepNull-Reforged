@@ -3,7 +3,9 @@ package dev.deepdaddyttv.deepnullreforged.gametest;
 import dev.deepdaddyttv.deepnullreforged.compat.GameTestAsserts;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -419,6 +421,43 @@ public final class Ae2RegressionGameTests {
         GameTestAsserts.assertTrue(helper, (Boolean) moveFluidsFrom.invoke(null, refillInventory, refillStorage.proxy(), actionSource), "AE2 refill should pull matching stored fluids");
         GameTestAsserts.assertValueEqual(helper, refillInventory.getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME * 4, "Matching stored fluids should be refilled from AE2");
         GameTestAsserts.assertValueEqual(helper, refillStorage.amount(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.LAVA, FluidType.BUCKET_VOLUME))), FluidType.BUCKET_VOLUME * 4L, "Non-matching AE2 fluids should remain in storage");
+        helper.succeed();
+    }
+
+    /** What the Null refuses has to stay in the network: taking it out with nowhere to put it would destroy it. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void refill_leaves_what_the_null_refuses_in_the_ae2_network(GameTestHelper helper) throws ReflectiveOperationException {
+        if (!classPresent("appeng.api.storage.MEStorage")) {
+            helper.succeed();
+            return;
+        }
+        Class<?> compat = Class.forName("dev.deepdaddyttv.deepnullreforged.integration.ae2.Ae2TransferCompat");
+        Class<?> storageClass = Class.forName("appeng.api.storage.MEStorage");
+        Class<?> sourceClass = Class.forName("appeng.api.networking.security.IActionSource");
+        Object source = sourceClass.getMethod("empty").invoke(null);
+        ReflectiveMeStorage storage = new ReflectiveMeStorage(storageClass, Class.forName("appeng.api.config.Actionable"), sourceClass);
+        Object cobblestone = Class.forName("appeng.api.stacks.AEItemKey").getMethod("of", ItemStack.class).invoke(null, new ItemStack(COBBLESTONE));
+        Object water = Class.forName("appeng.api.stacks.AEFluidKey").getMethod("of", FluidStack.class).invoke(null, new FluidStack(Fluids.WATER, 1));
+        Method refillItems = compat.getMethod("moveItemsFromStorage", DeepNullInventory.class, storageClass, sourceClass);
+        Method refillFluids = compat.getMethod("moveFluidsFromStorage", DeepNullInventory.class, storageClass, sourceClass);
+
+        DeepNullInventory filtered = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.IRON);
+        filtered.setStackInSlot(0, new ItemStack(COBBLESTONE, 1));
+        filtered.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER));
+        filtered.setFilterMode(DeepNullFilterMode.BLACKLIST);
+        filtered.setFilterStack(0, new ItemStack(COBBLESTONE));
+        storage.put(cobblestone, 6L);
+        GameTestAsserts.assertFalse(helper, (Boolean) refillItems.invoke(null, filtered, storage.proxy(), source), "A blocked item is not refilled");
+        GameTestAsserts.assertValueEqual(helper, filtered.getStackInSlot(0).getCount(), 1, "The Null still holds one cobblestone");
+        GameTestAsserts.assertValueEqual(helper, storage.amount(cobblestone), 6L, "The blocked cobblestone stays in the network");
+
+        DeepNullInventory chemical = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.IRON);
+        chemical.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+        chemical.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.GAS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.GAS));
+        storage.put(water, 6000L);
+        GameTestAsserts.assertFalse(helper, (Boolean) refillFluids.invoke(null, chemical, storage.proxy(), source), "A Null with a Chemical Upgrade takes no fluids");
+        GameTestAsserts.assertValueEqual(helper, chemical.getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME, "The tank still holds one bucket");
+        GameTestAsserts.assertValueEqual(helper, storage.amount(water), 6000L, "The refused water stays in the network");
         helper.succeed();
     }
 

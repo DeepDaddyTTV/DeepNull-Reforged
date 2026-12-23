@@ -12,6 +12,7 @@ import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.storage.MEStorage;
+import dev.deepdaddyttv.deepnullreforged.compat.Stacks;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
@@ -210,8 +211,9 @@ public final class Ae2TransferCompat {
                 continue;
             }
 
+            // The Null may refuse what this slot holds. Taking it out of the network first would destroy it.
             int space = inventory.getSlotLimit(slot) - stored.getCount();
-            if (space <= 0) {
+            if (space <= 0 || !inventory.isItemValid(slot, stored)) {
                 continue;
             }
 
@@ -280,7 +282,7 @@ public final class Ae2TransferCompat {
             }
 
             int space = inventory.getFluidCapacity() - stored.getAmount();
-            if (space <= 0) {
+            if (space <= 0 || inventory.fillFluid(slot, Stacks.copyWithAmount(stored, 1), true) <= 0) {
                 continue;
             }
 
