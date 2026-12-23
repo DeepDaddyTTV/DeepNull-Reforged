@@ -876,6 +876,42 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         helper.succeed();
     }
 
+    /** Pressing Q uses a different drop method than throwing from a screen; both have to wait five seconds. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void items_thrown_with_the_drop_key_get_a_five_second_pickup_delay(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        player.getInventory().setItem(1, deepNullStack);
+        new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null)
+                .setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 8));
+        player.getInventory().selected = 0;
+
+        player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE, 5));
+        player.drop(false);
+        helper.assertValueEqual(takeThrownPickupDelay(helper, player, Items.COBBLESTONE, 1), 100, "One item thrown with Q waits five seconds");
+        player.drop(true);
+        helper.assertValueEqual(takeThrownPickupDelay(helper, player, Items.COBBLESTONE, 4), 100, "A stack thrown with Ctrl+Q waits five seconds");
+        player.drop(new ItemStack(Items.COBBLESTONE, 3), true);
+        helper.assertValueEqual(takeThrownPickupDelay(helper, player, Items.COBBLESTONE, 3), 100, "Items thrown from a screen still wait five seconds");
+
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 2));
+        player.drop(true);
+        helper.assertValueEqual(takeThrownPickupDelay(helper, player, Items.DIRT, 2), 40, "Items the Null wouldn't take keep the normal delay");
+        player.drop(new ItemStack(Items.COBBLESTONE, 6), true, false);
+        helper.assertValueEqual(takeThrownPickupDelay(helper, player, Items.COBBLESTONE, 6), 40, "Items dropped on death keep the normal delay");
+        helper.succeed();
+    }
+
+    private static int takeThrownPickupDelay(GameTestHelper helper, ServerPlayer player, net.minecraft.world.item.Item item, int count) {
+        var thrown = helper.getLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(1.0D), entity -> entity.getItem().is(item));
+        helper.assertValueEqual(thrown.size(), 1, "One item entity is thrown");
+        ItemEntity entity = thrown.get(0);
+        helper.assertValueEqual(entity.getItem().getCount(), count, "The thrown count");
+        int delay = entity.saveWithoutId(new CompoundTag()).getShort("PickupDelay");
+        entity.discard();
+        return delay;
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void player_tossed_unmatched_items_do_not_get_a_pickup_delay(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
