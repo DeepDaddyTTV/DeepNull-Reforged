@@ -3,6 +3,8 @@ package dev.deepdaddyttv.deepnullreforged.network;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode;
+import dev.deepdaddyttv.deepnullreforged.inventory.FilterEntry;
+import dev.deepdaddyttv.deepnullreforged.inventory.FilterList;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.NullSlotDomain;
 import dev.deepdaddyttv.deepnullreforged.inventory.NullStorageAction;
@@ -159,6 +161,18 @@ public final class DeepNullPayloads {
                 context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player) {
                         handleMenuFilterSlot(payload, player);
+                    }
+                }));
+        registrar.playToServer(MenuFilterEntryPayload.TYPE, MenuFilterEntryPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        handleMenuFilterEntry(payload, player);
+                    }
+                }));
+        registrar.playToServer(MenuFilterOthersPayload.TYPE, MenuFilterOthersPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        handleMenuFilterOthers(payload, player);
                     }
                 }));
         registrar.playToServer(MenuStoneVariantPayload.TYPE, MenuStoneVariantPayload.STREAM_CODEC, (payload, context) ->
@@ -550,7 +564,6 @@ public final class DeepNullPayloads {
         DeepNullFilterMode mode = DeepNullFilterMode.byId(payload.modeId());
         boolean changed = switch (menu.getViewMode()) {
             case AUTO_SMELT_FILTER -> menu.setAutoSmeltFilterMode(mode);
-            case FILTER -> menu.setFilterMode(mode);
             default -> false;
         };
         if (changed) {
@@ -565,10 +578,23 @@ public final class DeepNullPayloads {
 
         boolean changed = switch (menu.getViewMode()) {
             case AUTO_SMELT_FILTER -> menu.setAutoSmeltFilterStack(payload.slot(), payload.stack());
-            case FILTER -> menu.setFilterStack(payload.slot(), payload.stack());
             default -> false;
         };
         if (changed) {
+            menu.broadcastChanges();
+        }
+    }
+
+    private static void handleMenuFilterEntry(MenuFilterEntryPayload payload, ServerPlayer player) {
+        if (player.containerMenu instanceof DeepNullMenu menu && menu.getViewMode() == DeepNullMenu.ViewMode.FILTER
+                && menu.setFilterEntry(FilterList.byId(payload.listId()), payload.slot(), payload.entry())) {
+            menu.broadcastChanges();
+        }
+    }
+
+    private static void handleMenuFilterOthers(MenuFilterOthersPayload payload, ServerPlayer player) {
+        if (player.containerMenu instanceof DeepNullMenu menu && menu.getViewMode() == DeepNullMenu.ViewMode.FILTER
+                && menu.setFilterOthersAllowed(payload.allowed())) {
             menu.broadcastChanges();
         }
     }
@@ -1135,6 +1161,36 @@ public final class DeepNullPayloads {
                         MenuFilterSlotPayload::stack,
                         MenuFilterSlotPayload::new
                 );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record MenuFilterEntryPayload(int listId, int slot, FilterEntry entry) implements CustomPacketPayload {
+        public static final Type<MenuFilterEntryPayload> TYPE = payloadType("menu_filter_entry");
+        public static final StreamCodec<RegistryFriendlyByteBuf, MenuFilterEntryPayload> STREAM_CODEC =
+                StreamCodec.composite(
+                        ByteBufCodecs.VAR_INT,
+                        MenuFilterEntryPayload::listId,
+                        ByteBufCodecs.VAR_INT,
+                        MenuFilterEntryPayload::slot,
+                        FilterEntry.STREAM_CODEC,
+                        MenuFilterEntryPayload::entry,
+                        MenuFilterEntryPayload::new
+                );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record MenuFilterOthersPayload(boolean allowed) implements CustomPacketPayload {
+        public static final Type<MenuFilterOthersPayload> TYPE = payloadType("menu_filter_others");
+        public static final StreamCodec<RegistryFriendlyByteBuf, MenuFilterOthersPayload> STREAM_CODEC =
+                StreamCodec.composite(ByteBufCodecs.BOOL, MenuFilterOthersPayload::allowed, MenuFilterOthersPayload::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

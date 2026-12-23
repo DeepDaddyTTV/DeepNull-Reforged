@@ -232,6 +232,7 @@ public class DeepNullUpgradeScreen extends dev.deepdaddyttv.deepnullreforged.cli
             case ENDER -> "ender_upgrade_placeholder";
             case FUZZY -> "fuzzy_upgrade_placeholder";
             case UNLIMITED_WATER, UNLIMITED_LAVA -> "unlimited_upgrade_placeholder";
+            case BALLOON -> "balloon_upgrade_placeholder";
         };
         ResourceLocation widgetTexture = DeepNullReforged.id("textures/gui/widgets/" + placeholderName + ".png");
         if (Minecraft.getInstance().getResourceManager().getResource(widgetTexture).isPresent()) {
@@ -255,6 +256,7 @@ public class DeepNullUpgradeScreen extends dev.deepdaddyttv.deepnullreforged.cli
             case FUZZY -> "fuzzy_upgrade";
             case UNLIMITED_WATER -> "unlimited_water_upgrade";
             case UNLIMITED_LAVA -> "unlimited_lava_upgrade";
+            case BALLOON -> "balloon_upgrade";
         };
         return DeepNullReforged.id("textures/item/" + itemIconName + ".png");
     }

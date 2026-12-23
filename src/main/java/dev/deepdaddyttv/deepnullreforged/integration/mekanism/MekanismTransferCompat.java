@@ -84,12 +84,12 @@ public final class MekanismTransferCompat {
                 ChemicalStack acceptedRemainder = target.insertChemical(MekanismCompat.toChemicalStack(inventory, drained), Action.EXECUTE);
                 long accepted = drained.amount() - acceptedRemainder.getAmount();
                 if (accepted <= 0L) {
-                    inventory.fillChemical(slot, drained, false);
+                    inventory.restoreChemical(slot, drained, false);
                     continue;
                 }
 
                 if (accepted < drained.amount()) {
-                    inventory.fillChemical(slot, drained.copyWithAmount(drained.amount() - accepted), false);
+                    inventory.restoreChemical(slot, drained.copyWithAmount(drained.amount() - accepted), false);
                 }
                 movedAny = true;
                 progressed = true;

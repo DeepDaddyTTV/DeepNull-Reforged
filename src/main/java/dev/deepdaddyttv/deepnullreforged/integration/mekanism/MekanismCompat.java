@@ -107,6 +107,23 @@ public final class MekanismCompat {
         );
     }
 
+    /** The chemical a JEI ingredient stands for, or empty when it isn't one. */
+    public static StoredChemical chemicalFromIngredient(Object ingredient) {
+        return ingredient instanceof ChemicalStack stack ? fromChemicalStack(stack) : StoredChemical.EMPTY;
+    }
+
+    /** The first chemical a tank or other container item holds, or empty. */
+    public static StoredChemical chemicalInItem(ItemStack stack) {
+        IChemicalHandler handler = stack.copyWithCount(1).getCapability(Capabilities.CHEMICAL.item());
+        for (int tank = 0; handler != null && tank < handler.getChemicalTanks(); tank++) {
+            ChemicalStack contained = handler.getChemicalInTank(tank);
+            if (!contained.isEmpty()) {
+                return fromChemicalStack(contained);
+            }
+        }
+        return StoredChemical.EMPTY;
+    }
+
     public static ChemicalStack toChemicalStack(DeepNullInventory inventory, StoredChemical stored) {
         if (stored.isEmpty()) {
             return ChemicalStack.EMPTY;
@@ -132,7 +149,7 @@ public final class MekanismCompat {
         if (inventory == null || !inventory.supportsChemicalStorage()) {
             return null;
         }
-        return new DeepNullChemicalHandler(dock::createInventory);
+        return DeepNullChemicalHandler.docked(dock::createInventory);
     }
 
     private static @Nullable IChemicalHandler createDockChemicalHandler(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity, @Nullable Direction side) {

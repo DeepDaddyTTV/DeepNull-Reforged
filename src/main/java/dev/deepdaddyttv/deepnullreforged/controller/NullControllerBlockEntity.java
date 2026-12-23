@@ -495,7 +495,7 @@ public class NullControllerBlockEntity extends BlockEntity {
             if (item != null) {
                 items.add(new ControllerItemHandler.Part(item, mayExtract));
             }
-            net.neoforged.neoforge.fluids.capability.IFluidHandler fluid = dock.getFluidHandler(null);
+            net.neoforged.neoforge.fluids.capability.IFluidHandler fluid = dock.getStoringFluidHandler();
             if (fluid != null) {
                 fluids.add(new ControllerFluidHandler.Part(fluid, mayExtract));
             }
