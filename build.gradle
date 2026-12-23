@@ -108,6 +108,8 @@ dependencies {
     modCompileOnly "maven.modrinth:emi:${emi_version}"
     modCompileOnly("me.shedaniel:RoughlyEnoughItems-api-fabric:${rei_version}") { transitive = false }
     modCompileOnly("me.shedaniel:RoughlyEnoughItems-default-plugin-fabric:${rei_version}") { transitive = false }
+    // REI's display and entry API uses Architectury types.
+    modCompileOnly("dev.architectury:architectury-fabric:${architectury_version}") { transitive = false }
     modCompileOnly "maven.modrinth:trinkets:${trinkets_version}"
     // Trinkets bundles Cardinal Components; its API types are needed to compile against TrinketComponent.
     modCompileOnly("org.ladysnake.cardinal-components-api:cardinal-components-base:${cardinal_components_version}") { transitive = false }

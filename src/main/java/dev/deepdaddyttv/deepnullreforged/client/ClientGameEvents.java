@@ -1,5 +1,12 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.controller.ControllerUpgradeItem;
+import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
+import dev.deepdaddyttv.deepnullreforged.item.DeepNullUpgradeItem;
+import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
+import net.minecraft.ChatFormatting;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import java.util.List;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullHudState;
@@ -38,6 +45,17 @@ public final class ClientGameEvents {
         ClientPickBlockApplyCallback.EVENT.register(ClientGameEvents::onPickBlockApply);
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) ->
                 ScreenEvents.remove(screen).register(ClientGameEvents::onScreenClosing));
+        ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> addDisabledLine(stack, lines));
+    }
+
+    private static void addDisabledLine(ItemStack stack, List<Component> lines) {
+        if (!DisabledItems.isDisabled(stack)) {
+            return;
+        }
+        boolean stopsWorking = stack.getItem() instanceof DeepNullUpgradeItem && !EnderUpgradeItem.isLinked(stack)
+                || stack.getItem() instanceof ControllerUpgradeItem;
+        lines.add(Component.translatable(stopsWorking ? "dn.item_disabled.upgrade.desc" : "dn.item_disabled.desc")
+                .withStyle(ChatFormatting.RED));
     }
 
     private static void onClientTick(Minecraft minecraft) {

@@ -1,0 +1,33 @@
+{
+  "type": "deepnullreforged:null_workbench",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "minecraft:diamond_block"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:nether_star"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "deepnullreforged:energy_upgrade"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "deepnullreforged:energy_upgrade"
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "deepnullreforged:deep_energy_upgrade",
+    "count": 1
+  }
+}

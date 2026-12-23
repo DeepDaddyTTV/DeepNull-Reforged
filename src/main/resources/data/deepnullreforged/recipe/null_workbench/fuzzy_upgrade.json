@@ -1,0 +1,27 @@
+{
+  "type": "deepnullreforged:null_workbench",
+  "ingredients": [
+    {
+      "ingredient": {
+        "tag": "minecraft:wool"
+      },
+      "count": 5
+    },
+    {
+      "ingredient": {
+        "item": "deepnullreforged:filter"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "deepnullreforged:upgrade_core"
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "deepnullreforged:fuzzy_upgrade",
+    "count": 1
+  }
+}

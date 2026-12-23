@@ -2,11 +2,15 @@ package dev.deepdaddyttv.deepnullreforged.registry;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
+import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.function.Consumer;
 
 public final class ModCreativeTabs {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, DeepNullReforged.MODID);
@@ -14,7 +18,12 @@ public final class ModCreativeTabs {
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> DEEP_NULL_TAB = CREATIVE_MODE_TABS.register(DeepNullReforged.MODID, () -> CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
             .title(Component.translatable("itemGroup." + DeepNullReforged.MODID))
             .icon(() -> ModItems.REDSTONE_DEEP_NULL.get().getDefaultInstance())
-            .displayItems((parameters, output) -> {
+            .displayItems((parameters, tab) -> {
+                Consumer<Item> output = item -> {
+                    if (!DisabledItems.isDisabled(item)) {
+                        tab.accept(item);
+                    }
+                };
                 output.accept(ModItems.REDSTONE_DEEP_NULL.get());
                 output.accept(ModItems.LAPIS_DEEP_NULL.get());
                 output.accept(ModItems.IRON_DEEP_NULL.get());

@@ -1,0 +1,21 @@
+{
+  "type": "deepnullreforged:null_workbench",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "minecraft:ender_pearl"
+      },
+      "count": 6
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:nether_star"
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "deepnullreforged:ender_upgrade_core",
+    "count": 1
+  }
+}

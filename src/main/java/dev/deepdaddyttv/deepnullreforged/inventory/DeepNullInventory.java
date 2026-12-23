@@ -362,6 +362,9 @@ public class DeepNullInventory extends ItemStackHandler {
             if (type == DeepNullUpgradeType.ENDER && root.contains(ENDER_CHANNEL_TAG, Tag.TAG_STRING)) {
                 return true;
             }
+            if (DisabledItems.switchesOff(type)) {
+                continue;
+            }
             for (int index = 0; index < listTag.size(); index++) {
                 CompoundTag entry = listTag.getCompound(index);
                 if (entry.getInt(SLOT_TAG) == type.slot() && serializedItemId(entry).equals("deepnullreforged:" + type.itemId())) {
@@ -587,8 +590,21 @@ public class DeepNullInventory extends ItemStackHandler {
         return type.isSupportedBy(tier, fluidOnly);
     }
 
+    /** Whether the upgrade is installed and allowed to work. */
     public boolean hasUpgrade(DeepNullUpgradeType type) {
+        return hasInstalledUpgrade(type) && !DisabledItems.switchesOff(type);
+    }
+
+    /**
+     * Whether the upgrade is in its slot, also when the server has disabled it. What is saved goes by this, so a
+     * disabled upgrade gets its settings and energy back once it is allowed again.
+     */
+    public boolean hasInstalledUpgrade(DeepNullUpgradeType type) {
         return stackHasUpgrade(type, upgradeHandler.getStackInSlot(type.slot()));
+    }
+
+    private boolean hasInstalledEnergyUpgrade() {
+        return hasInstalledUpgrade(DeepNullUpgradeType.ENERGY) || hasInstalledUpgrade(DeepNullUpgradeType.DEEP_ENERGY);
     }
 
     public boolean supportsFiltering() {
@@ -718,7 +734,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     public boolean supportsChemicalStorage() {
-        return fluidOnly && hasGasUpgrade() && DeepNullConfig.isChemicalStorageAvailable();
+        return fluidOnly && hasGasUpgrade() && !DisabledItems.isDisabled(DeepNullUpgradeType.GAS) && DeepNullConfig.isChemicalStorageAvailable();
     }
 
     public int getFluidCapacity() {
@@ -1514,8 +1530,9 @@ public class DeepNullInventory extends ItemStackHandler {
         return hasUpgrade(DeepNullUpgradeType.SPONGE);
     }
 
+    /** Also true while the upgrade is disabled: its tanks may hold chemicals, so they must not take fluids. */
     public boolean hasGasUpgrade() {
-        return hasUpgrade(DeepNullUpgradeType.GAS);
+        return hasInstalledUpgrade(DeepNullUpgradeType.GAS);
     }
 
     public boolean hasDeepEnergyUpgrade() {
@@ -1899,7 +1916,11 @@ public class DeepNullInventory extends ItemStackHandler {
         if (!hasEnergyUpgrade()) {
             return 0;
         }
-        return hasDeepEnergyUpgrade() ? tier.deepEnergyCapacity() : tier.energyCapacity();
+        return installedEnergyCapacity();
+    }
+
+    private int installedEnergyCapacity() {
+        return hasInstalledUpgrade(DeepNullUpgradeType.DEEP_ENERGY) ? tier.deepEnergyCapacity() : tier.energyCapacity();
     }
 
     public int getEnergyTransferRate() {
@@ -3425,13 +3446,13 @@ public class DeepNullInventory extends ItemStackHandler {
             root.remove(LOCKED_TAG);
         }
 
-        if (supportsFiltering()) {
+        if (hasInstalledUpgrade(DeepNullUpgradeType.FILTER)) {
             filter.save(registries, root);
         } else {
             NullFilter.remove(root);
         }
 
-        if (supportsAutoSmeltFiltering()) {
+        if (hasInstalledUpgrade(DeepNullUpgradeType.AUTO_SMELTING)) {
             root.putInt(AUTO_SMELT_FILTER_MODE_TAG, normalizeAutoSmeltFilterMode(autoSmeltFilterMode).ordinal());
         } else {
             root.remove(AUTO_SMELT_FILTER_MODE_TAG);
@@ -3443,13 +3464,13 @@ public class DeepNullInventory extends ItemStackHandler {
             root.remove(CONTENT_MODE_TAG);
         }
 
-        if (hasEnergyUpgrade() && storedEnergy > 0) {
+        if (hasInstalledEnergyUpgrade() && storedEnergy > 0) {
             root.putInt(ENERGY_TAG, storedEnergy);
         } else {
             root.remove(ENERGY_TAG);
         }
 
-        if (isChargingEnabled()) {
+        if (hasInstalledEnergyUpgrade() && chargingEnabled) {
             root.putBoolean(CHARGING_TAG, true);
         } else {
             root.remove(CHARGING_TAG);
@@ -4019,10 +4040,10 @@ public class DeepNullInventory extends ItemStackHandler {
                 upgradeHandler.clearSlotSilently(slot);
             }
         }
-        if (!supportsFiltering()) {
+        if (!hasInstalledUpgrade(DeepNullUpgradeType.FILTER)) {
             filter.clear();
         }
-        if (!supportsAutoSmeltFiltering()) {
+        if (!hasInstalledUpgrade(DeepNullUpgradeType.AUTO_SMELTING)) {
             clearAutoSmeltFilterStacks();
             autoSmeltFilterMode = DeepNullFilterMode.BLACKLIST;
         } else {
@@ -4055,14 +4076,14 @@ public class DeepNullInventory extends ItemStackHandler {
             styleVariant = StyleGlassVariant.DEFAULT;
         }
         autoPickupEnabled = autoPickupEnabled && DeepNullConfig.isAutoPickupEnabled();
-        autoFeedingEnabled = autoFeedingEnabled && hasAutoFeedingUpgrade() && DeepNullConfig.isAutoFeedingEnabled();
-        autoSmeltingEnabled = autoSmeltingEnabled && hasAutoSmeltingUpgrade() && DeepNullConfig.isAutoSmeltingEnabled();
+        autoFeedingEnabled = autoFeedingEnabled && hasInstalledUpgrade(DeepNullUpgradeType.AUTO_FEEDING) && DeepNullConfig.isAutoFeedingEnabled();
+        autoSmeltingEnabled = autoSmeltingEnabled && hasInstalledUpgrade(DeepNullUpgradeType.AUTO_SMELTING) && DeepNullConfig.isAutoSmeltingEnabled();
         contentMode = fluidOnly ? DeepNullContentMode.FLUIDS : DeepNullContentMode.ITEMS;
-        if (!hasEnergyUpgrade()) {
+        if (!hasInstalledEnergyUpgrade()) {
             storedEnergy = 0;
             chargingEnabled = false;
         } else {
-            storedEnergy = Math.max(0, Math.min(storedEnergy, getEnergyCapacity()));
+            storedEnergy = Math.max(0, Math.min(storedEnergy, installedEnergyCapacity()));
         }
         if (fluidOnly) {
             if (selectedSlot < 0 && getFluidSlotCount() > 0) {
@@ -5042,9 +5063,10 @@ public class DeepNullInventory extends ItemStackHandler {
                 return false;
             }
             if (type == DeepNullUpgradeType.ENDER) {
+                // A linked card goes back in even when Ender Upgrades are disabled, so its items can be reached.
                 return EnderUpgradeItem.matchesNull(stack, tier, fluidOnly);
             }
-            return true;
+            return !DisabledItems.isDisabled(type);
         }
 
         private void clearSlotSilently(int slot) {

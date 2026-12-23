@@ -2,13 +2,13 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "NTN",
+    "LTL",
     "SUS",
-    "NBN"
+    "LBL"
   ],
   "key": {
-    "N": {
-      "item": "minecraft:snowball"
+    "L": {
+      "item": "minecraft:leather"
     },
     "T": {
       "item": "minecraft:string"
