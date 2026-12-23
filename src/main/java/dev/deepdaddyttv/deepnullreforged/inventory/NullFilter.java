@@ -7,15 +7,15 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import dev.deepdaddyttv.deepnullreforged.compat.fluids.FluidStack;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.function.Predicate;
 
 /**
- * What a Filter Upgrade lets into its Null: three lists of 27 spaces, and one answer for everything that is on none
- * of them. A named item, fluid or chemical beats a preset, so "Discard Plain Stones" with "Allow Cobblestone" keeps
- * the cobblestone. Between two presets the stricter list wins.
+ * What a Filter Upgrade lets into its Null: three lists of 27 spaces, and the Unlisted switch for everything that is
+ * on neither Allowed nor Blocked. Those decide what may go in. Discarded then destroys part of that instead of storing
+ * it. A named item, fluid or chemical beats a preset, so "Discard Plain Stones" with "Allow Cobblestone" keeps the
+ * cobblestone. Between two presets Blocked beats Allowed.
  */
 public final class NullFilter {
     public static final int LIST_SIZE = 27;
@@ -33,7 +33,7 @@ public final class NullFilter {
     private static final int LEGACY_FIRST_PRESET = 2;
     private static final int LEGACY_PRESET_COUNT = 6;
 
-    private static final FilterList[] STRICTEST_FIRST = {FilterList.DISCARDED, FilterList.BLOCKED, FilterList.ALLOWED};
+    private static final Predicate<FilterEntry> NO_PRESETS = entry -> false;
 
     private final boolean forTanks;
     private final FilterEntry[][] lists = new FilterEntry[FilterList.values().length][LIST_SIZE];
@@ -51,6 +51,7 @@ public final class NullFilter {
         othersAllowed = true;
     }
 
+    /** The Unlisted switch. */
     public boolean othersAllowed() {
         return othersAllowed;
     }
@@ -68,16 +69,23 @@ public final class NullFilter {
         return !entry.isEmpty() && entry.isForTanks() == forTanks && !(entry.item().getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem);
     }
 
-    /** Puts an entry in a space, and takes the same item or preset out of everywhere else: it is on one list only. */
+    /**
+     * Puts an entry in a space, and takes the same item or preset out of the list's other spaces. Allowed and Blocked
+     * contradict each other, so it leaves the other one too. Discarded works on top of either.
+     */
     boolean set(FilterList list, int slot, FilterEntry entry) {
         if (slot < 0 || slot >= LIST_SIZE || (!entry.isEmpty() && !accepts(entry))) {
             return false;
         }
         if (!entry.isEmpty()) {
-            for (FilterEntry[] other : lists) {
+            for (FilterList other : FilterList.values()) {
+                if ((other == FilterList.DISCARDED) != (list == FilterList.DISCARDED)) {
+                    continue;
+                }
+                FilterEntry[] entries = lists[other.ordinal()];
                 for (int i = 0; i < LIST_SIZE; i++) {
-                    if (other[i].sameTarget(entry)) {
-                        other[i] = FilterEntry.EMPTY;
+                    if (entries[i].sameTarget(entry)) {
+                        entries[i] = FilterEntry.EMPTY;
                     }
                 }
             }
@@ -126,33 +134,86 @@ public final class NullFilter {
                 Component.translatable(othersAllowed ? "dn.filter_others.allowed" : "dn.filter_others.blocked"));
     }
 
-    /** The list that decides about an item, or null when it is on none and "Others" decides. */
-    public @Nullable FilterList listFor(ItemStack stack) {
-        FilterList named = firstList(entry -> entry.names(stack));
-        return named != null ? named : firstList(entry -> entry.preset() != null && entry.preset().matches(stack));
+    /**
+     * Whether Allowed, Blocked and the Unlisted switch let something in. Discarded has no say in this: it only decides
+     * what happens to a thing that may go in.
+     */
+    public boolean letsIn(ItemStack stack) {
+        return letsIn(named(stack), presets(stack));
     }
 
-    public @Nullable FilterList listFor(FluidStack stack) {
-        return firstList(entry -> entry.names(stack));
+    public boolean letsIn(FluidStack stack) {
+        return letsIn(named(stack), NO_PRESETS);
     }
 
-    public @Nullable FilterList listFor(StoredChemical stack) {
-        return firstList(entry -> entry.names(stack));
+    public boolean letsIn(StoredChemical stack) {
+        return letsIn(named(stack), NO_PRESETS);
     }
 
-    private @Nullable FilterList firstList(Predicate<FilterEntry> matcher) {
-        for (FilterList list : STRICTEST_FIRST) {
-            for (FilterEntry entry : lists[list.ordinal()]) {
-                if (!entry.isEmpty() && matcher.test(entry)) {
-                    return list;
-                }
+    /** Whether something may go in, but is destroyed instead of stored. */
+    public boolean discards(ItemStack stack) {
+        return discards(named(stack), presets(stack));
+    }
+
+    public boolean discards(FluidStack stack) {
+        return discards(named(stack), NO_PRESETS);
+    }
+
+    public boolean discards(StoredChemical stack) {
+        return discards(named(stack), NO_PRESETS);
+    }
+
+    /** Whether something may go in and stay in. */
+    public boolean stores(ItemStack stack) {
+        return letsIn(stack) && !discards(stack);
+    }
+
+    public boolean stores(FluidStack stack) {
+        return letsIn(stack) && !discards(stack);
+    }
+
+    public boolean stores(StoredChemical stack) {
+        return letsIn(stack) && !discards(stack);
+    }
+
+    private static Predicate<FilterEntry> named(ItemStack stack) {
+        return entry -> entry.names(stack);
+    }
+
+    private static Predicate<FilterEntry> named(FluidStack stack) {
+        return entry -> entry.names(stack);
+    }
+
+    private static Predicate<FilterEntry> named(StoredChemical stack) {
+        return entry -> entry.names(stack);
+    }
+
+    private static Predicate<FilterEntry> presets(ItemStack stack) {
+        return entry -> entry.preset() != null && entry.preset().matches(stack);
+    }
+
+    private boolean letsIn(Predicate<FilterEntry> named, Predicate<FilterEntry> presets) {
+        if (has(FilterList.BLOCKED, named)) {
+            return false;
+        }
+        if (has(FilterList.ALLOWED, named)) {
+            return true;
+        }
+        return !has(FilterList.BLOCKED, presets) && (has(FilterList.ALLOWED, presets) || othersAllowed);
+    }
+
+    private boolean discards(Predicate<FilterEntry> named, Predicate<FilterEntry> presets) {
+        return letsIn(named, presets)
+                && (has(FilterList.DISCARDED, named) || has(FilterList.DISCARDED, presets) && !has(FilterList.ALLOWED, named));
+    }
+
+    private boolean has(FilterList list, Predicate<FilterEntry> matcher) {
+        for (FilterEntry entry : lists[list.ordinal()]) {
+            if (!entry.isEmpty() && matcher.test(entry)) {
+                return true;
             }
         }
-        return null;
-    }
-
-    boolean allows(@Nullable FilterList decidedBy) {
-        return decidedBy == null ? othersAllowed : decidedBy == FilterList.ALLOWED;
+        return false;
     }
 
     /**
@@ -160,8 +221,7 @@ public final class NullFilter {
      * start a new slot for items that pass this; a filter with nothing on its lists never does.
      */
     boolean explicitlyAllows(ItemStack stack) {
-        FilterList list = listFor(stack);
-        return list == null ? othersAllowed && hasEntries() : list == FilterList.ALLOWED;
+        return hasEntries() && stores(stack);
     }
 
     void save(HolderLookup.Provider registries, CompoundTag root) {
@@ -195,7 +255,7 @@ public final class NullFilter {
 
     /**
      * Whether the data holds a filter of this kind. A DeepNull's item filter means nothing on a DampNull: read there,
-     * its "Others: Block" would quietly refuse every fluid.
+     * its "Unlisted: Block" would quietly refuse every fluid.
      */
     boolean canRead(CompoundTag root) {
         if (root.contains(TAG)) {

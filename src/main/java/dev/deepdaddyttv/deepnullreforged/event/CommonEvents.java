@@ -159,7 +159,7 @@ public final class CommonEvents {
             ItemStack candidate = player.getInventory().getItem(slot);
             if (candidate.getItem() instanceof DeepNullItem deepNullItem) {
                 DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), candidate, player.level().registryAccess(), null);
-                voidOverflow = inventory.isAutoPickupEnabled() && inventory.discardsPickup(remaining);
+                voidOverflow = inventory.isAutoPickupEnabled() && inventory.discardsItem(remaining);
             }
         }
 
