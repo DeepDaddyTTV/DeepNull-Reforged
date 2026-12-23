@@ -259,18 +259,19 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
 
         for (FilterPreset preset : FilterPreset.values()) {
             Rect2i row = presetRow(panel, preset);
-            FilterList list = listHolding(preset);
+            List<FilterList> holding = listsHolding(preset);
             boolean hovered = contains(row, mouseX, mouseY);
             ThemedParts.button(graphics, theme, font, row.getX(), row.getY(), row.getWidth(), row.getHeight(), "", hovered, true);
-            InfoPanelScroll.fittedText(graphics, font, preset.displayName(), row.getX() + 8, row.getY() + 3, row.getWidth() - 12, theme.buttonTextColor(true));
-            if (list != null) {
-                graphics.fill(row.getX() + 3, row.getY() + 3, row.getX() + 5, row.getY() + row.getHeight() - 3, list.lineColor());
+            InfoPanelScroll.fittedText(graphics, font, preset.displayName(), row.getX() + 10, row.getY() + 3, row.getWidth() - 14, theme.buttonTextColor(true));
+            // A preset can be on Discarded as well as on Allowed or Blocked, so there is room for two marks.
+            for (int i = 0; i < holding.size(); i++) {
+                graphics.fill(row.getX() + 3 + 2 * i, row.getY() + 3, row.getX() + 5 + 2 * i, row.getY() + row.getHeight() - 3, holding.get(i).lineColor());
             }
             if (hovered) {
                 List<Component> lines = new ArrayList<>();
                 lines.add(preset.displayName());
                 lines.add(preset.description().copy().withStyle(ChatFormatting.GRAY));
-                if (list != null) {
+                for (FilterList list : holding) {
                     lines.add(Component.translatable("dn.filter_presets.on_list", list.displayName()).withStyle(list.textColor()));
                 }
                 graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
@@ -288,16 +289,17 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
                 panel.getWidth() - 2 * PRESET_MARGIN, PRESET_ROW_HEIGHT - 1);
     }
 
-    private @Nullable FilterList listHolding(FilterPreset preset) {
+    private List<FilterList> listsHolding(FilterPreset preset) {
         FilterEntry entry = FilterEntry.of(preset);
+        List<FilterList> holding = new ArrayList<>();
         for (FilterList list : FilterList.values()) {
             for (int slot = 0; slot < NullFilter.LIST_SIZE; slot++) {
                 if (menu.getFilter().get(list, slot).sameTarget(entry)) {
-                    return list;
+                    holding.add(list);
                 }
             }
         }
-        return null;
+        return holding;
     }
 
     /** Clicks on the presets tab and its panel; the panel lies over the screen, so it takes every click on it. */
@@ -506,9 +508,24 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
                 lines.add(entry.preset().description().copy().withStyle(ChatFormatting.GRAY));
             }
             lines.add(openList.effect(isFluidFilter()).copy().withStyle(openList.textColor()));
+            if (openList == FilterList.DISCARDED && isKeptOut(entry)) {
+                lines.add(Component.translatable("dn.filter_slot.kept_out").withStyle(ChatFormatting.GRAY));
+            }
             lines.add(Component.translatable("dn.filter_slot.remove").withStyle(ChatFormatting.GRAY));
         }
         graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+    }
+
+    /** Whether the rest of the filter already keeps the entry out, so discarding it does nothing. */
+    private boolean isKeptOut(FilterEntry entry) {
+        NullFilter filter = menu.getFilter();
+        if (entry.preset() != null) {
+            return false;
+        }
+        if (!entry.item().isEmpty()) {
+            return !filter.letsIn(entry.item());
+        }
+        return entry.fluid().isEmpty() ? !filter.letsIn(entry.chemical()) : !filter.letsIn(entry.fluid());
     }
 
     @Override

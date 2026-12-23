@@ -5,11 +5,11 @@ import net.minecraft.network.chat.Component;
 
 /** The three lists of a Filter Upgrade. The order is the one the screen shows, and the one used on the network. */
 public enum FilterList {
-    /** Goes into the Null. */
+    /** May go into the Null. */
     ALLOWED("allowed", "Allowed", ChatFormatting.GREEN, 0xFF3FBF5F),
     /** Never goes into the Null, and is left alone. */
     BLOCKED("blocked", "Blocked", ChatFormatting.GOLD, 0xFFE08A2B),
-    /** Never goes into the Null, and is destroyed when the Null would have picked it up. */
+    /** Destroyed instead of stored, but only if the rest of the filter lets it into the Null. */
     DISCARDED("discarded", "Discarded", ChatFormatting.RED, 0xFFD93636);
 
     private final String id;
