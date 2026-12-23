@@ -150,6 +150,15 @@ public final class CommonEvents {
             }
         }
 
+        // Only what no carried Null stored is discarded: a Null that wants the item goes before one that destroys it.
+        for (int slot = 0; slot < player.getInventory().getContainerSize() && !remaining.isEmpty() && !voidOverflow; slot++) {
+            ItemStack candidate = player.getInventory().getItem(slot);
+            if (candidate.getItem() instanceof DeepNullItem deepNullItem) {
+                DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), candidate, player.level().registryAccess(), null);
+                voidOverflow = inventory.isAutoPickupEnabled() && inventory.discardsPickup(remaining);
+            }
+        }
+
         return new AutoPickupResult(remaining, insertedAny, voidOverflow);
     }
 

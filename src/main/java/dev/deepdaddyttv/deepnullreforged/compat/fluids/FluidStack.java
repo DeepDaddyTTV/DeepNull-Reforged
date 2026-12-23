@@ -56,6 +56,10 @@ public final class FluidStack {
         return fluid == Fluids.EMPTY || amount <= 0;
     }
 
+    public boolean is(Fluid other) {
+        return !isEmpty() && fluid == other;
+    }
+
     public FluidStack copy() {
         return isEmpty() ? EMPTY : new FluidStack(fluid, amount);
     }

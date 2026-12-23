@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.registry.ModEntityTypes;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullDockRenderer;
@@ -103,6 +104,8 @@ public final class ClientModEvents {
         BlockEntityRendererProvider<dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity, dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer.RenderState> controllerRenderer = dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer::new;
         Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(ModBlockEntities.NULL_CONTROLLER.get()), controllerRenderer);
         dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer.registerShaderPackPrograms();
+        net.minecraft.client.renderer.entity.EntityRendererProvider<dev.deepdaddyttv.deepnullreforged.entity.DampNullBalloon> balloonRenderer = net.minecraft.client.renderer.entity.ThrownItemRenderer::new;
+        Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, DeepNullReforged.id("damp_null_balloon"), balloonRenderer);
     }
 
     private static AbstractContainerScreen<DeepNullMenu> createDeepNullScreen(DeepNullMenu menu, Inventory inventory, Component title) {
