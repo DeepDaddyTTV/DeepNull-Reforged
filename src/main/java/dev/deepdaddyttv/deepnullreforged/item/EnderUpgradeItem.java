@@ -134,6 +134,11 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
         return getChannel(stack) != null || getLink(stack) != null;
     }
 
+    /** Whether the stack is a linked card, which no recipe may use up: it can be the only way to its channel's items. */
+    public static boolean isLinkedCard(ItemStack stack) {
+        return stack.getItem() instanceof EnderUpgradeItem && isLinked(stack);
+    }
+
     public static boolean matchesNull(ItemStack stack, DeepNullTier tier, boolean fluidOnly) {
         return isLinked(stack) && linkedTier(stack) == tier && linkedFluidOnly(stack) == fluidOnly;
     }
