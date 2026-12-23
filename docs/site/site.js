@@ -197,3 +197,35 @@
     });
   });
 })();
+
+// Changelog tabs: one release per loader and Minecraft version. Opens the linked one, else the reader's own edition.
+(() => {
+  const tabs = [...document.querySelectorAll(".cl-tabs [data-rel]")];
+  if (!tabs.length) return;
+  const pick = (name, focus) => tabs.forEach(t => {
+    const on = t.dataset.rel === name;
+    t.setAttribute("aria-selected", on);
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById("rel-" + t.dataset.rel).hidden = !on;
+    if (on && focus) t.focus();
+  });
+  const fromHash = () => {
+    const el = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    const rel = el && el.closest(".cl-rel");
+    if (!rel) return false;
+    pick(rel.id.slice(4));
+    el.scrollIntoView();
+    return true;
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => { pick(t.dataset.rel); history.replaceState(null, "", "#rel-" + t.dataset.rel); });
+    t.addEventListener("keydown", e => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (step) { e.preventDefault(); pick(tabs[(i + step + tabs.length) % tabs.length].dataset.rel, true); }
+    });
+  });
+  addEventListener("hashchange", fromHash);
+  let mine = "";
+  try { const s = JSON.parse(localStorage.getItem("dn-edition")); mine = `${s.loader}-${s.mc}`; } catch (e) {}
+  if (!fromHash()) pick((tabs.find(t => t.dataset.rel === mine) || tabs[0]).dataset.rel);
+})();
