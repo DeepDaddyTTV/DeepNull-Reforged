@@ -7,8 +7,10 @@ import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.storage.MEStorage;
 import dev.deepdaddyttv.deepnullreforged.integration.ae2.Ae2TransferCompat;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.gametest.framework.GameTest;
@@ -47,6 +49,17 @@ public final class Ae2TransferGameTests {
             return;
         }
         Checks.fluids(helper);
+        helper.succeed();
+    }
+
+    /** What the Null won't take has to stay in the network, which may not take it back once it is out. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void refill_leaves_what_the_null_refuses_in_the_network(GameTestHelper helper) {
+        if (!ModList.get().isLoaded("ae2")) {
+            helper.succeed();
+            return;
+        }
+        Checks.refusedRefills(helper);
         helper.succeed();
     }
 
@@ -352,6 +365,38 @@ public final class Ae2TransferGameTests {
             long storedBefore = storage.amount(AEItemKey.of(Items.COBBLESTONE));
             helper.assertTrue(Ae2TransferCompat.refillStoredItemTypes(inventory, storage, IActionSource.empty()), "Stored item types should refill from ME storage");
             helper.assertValueEqual(inventory.getStackInSlot(0).getCount() - before + 0L, storedBefore - storage.amount(AEItemKey.of(Items.COBBLESTONE)), "Refill must take exactly what it adds");
+        }
+
+        static void refusedRefills(GameTestHelper helper) {
+            AEItemKey cobblestone = AEItemKey.of(Items.COBBLESTONE);
+            AEFluidKey water = AEFluidKey.of(Fluids.WATER);
+            // One network only gives, like an extract-only storage bus; the other takes everything back.
+            for (long capacity : new long[]{0L, Long.MAX_VALUE}) {
+                String network = capacity == 0L ? "extract-only network: " : "normal network: ";
+                MapStorage storage = new MapStorage(capacity);
+                storage.amounts.put(cobblestone, 6L);
+                storage.amounts.put(water, 6000L * DROPLETS_PER_MB);
+
+                DeepNullInventory items = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.IRON);
+                items.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 1));
+                items.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER));
+                items.setFilterMode(DeepNullFilterMode.BLACKLIST);
+                items.setFilterStack(0, new ItemStack(Items.COBBLESTONE));
+                boolean moved = Ae2TransferCompat.refillStoredItemTypes(items, storage, IActionSource.empty());
+                helper.assertValueEqual(items.getStackInSlot(0).getCount(), 1, network + "blocked cobblestone is not refilled");
+                helper.assertValueEqual(storage.amount(cobblestone), 6L, network + "blocked cobblestone stays in the network");
+                helper.assertFalse(moved, network + "a blocked item doesn't count as moved");
+
+                // A Null set to hold gas takes no more water into the tank that still has some.
+                DeepNullInventory fluids = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.IRON);
+                fluids.fillFluid(0, new FluidStack(Fluids.WATER, 1000), false);
+                fluids.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.GAS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.GAS));
+                helper.assertFalse(fluids.acceptsNormalFluids(), "The Gas Upgrade turns fluids off");
+                moved = Ae2TransferCompat.refillStoredFluidTypes(fluids, storage, IActionSource.empty());
+                helper.assertValueEqual(fluids.getFluidInSlot(0).getAmount(), 1000, network + "refused water is not refilled");
+                helper.assertValueEqual(storage.amount(water), 6000L * DROPLETS_PER_MB, network + "refused water stays in the network");
+                helper.assertFalse(moved, network + "a refused fluid doesn't count as moved");
+            }
         }
 
         static void fluids(GameTestHelper helper) {
