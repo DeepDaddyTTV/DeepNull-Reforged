@@ -149,6 +149,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "ender/simulated inserts, compression, Auto-Smelting and Stoneworks add nothing extra to the channel", this::enderSimulationCreatesNothing);
         check(failures, "auto-smelting/raw items are stored when the smelted item has no room, or room for part of the batch", this::blockedSmeltingStoresRaw);
         check(failures, "screen/right-click takes half of what the slot holds, up to one stack, within its keep amount", this::rightClickTakesHalf);
+        check(failures, "filter/items the Filter blocks stay where they are: chest pull, hotbar swap and shift-click", this::filteredPullKeepsItems);
         check(failures, "client lookup/DampNull and Shift-transfer storage lookups on a client world count as no storage", this::clientSidedLookup);
         check(failures, "pickup dupe/nearly full Null without voiding gives only the rest, via the real playerTouch", this::pickupNearlyFullNoVoid);
         check(failures, "rei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
@@ -1208,6 +1209,33 @@ public final class OpenIssueRegressions implements ModInitializer {
         handler.setStackInSlot(0, new ItemStack(Items.DIRT));
         new DeepNullMenu(1, player.inventory, handler, InteractionHand.MAIN_HAND, DeepNullTier.CREATIVE).clicked(0, 1, ClickType.PICKUP, player);
         require(player.inventory.getCarried().getCount() == 32, "creative right-click took " + player.inventory.getCarried().getCount());
+    }
+
+    private void filteredPullKeepsItems() {
+        Player player = player();
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        DeepNullItemHandler storage = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        storage.insertItem(0, new ItemStack(Items.COBBLESTONE, 10), false);
+        storage.insertItem(1, new ItemStack(Items.DIRT, 10), false);
+        DeepNullData.addUpgrade(bag, "filter_upgrade");
+        dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.setStack(bag, false, 0, new ItemStack(Items.COBBLESTONE));
+
+        // The Null holds cobblestone but its blacklist now blocks more of it; the dirt still comes in.
+        dev.deepdaddyttv.deepnullreforged.platform.items.ItemStackHandler chest = new dev.deepdaddyttv.deepnullreforged.platform.items.ItemStackHandler(2);
+        chest.insertItem(0, new ItemStack(Items.COBBLESTONE, 32), false);
+        chest.insertItem(1, new ItemStack(Items.DIRT, 5), false);
+        require(NullTransfers.itemsFromTargetMatching(storage, chest), "the allowed item was not pulled");
+        require(chest.getStackInSlot(0).getCount() == 32 && chest.getStackInSlot(1).isEmpty()
+                && storage.getStackInSlot(0).getCount() == 10 && storage.getStackInSlot(1).getCount() == 15,
+                "a blocked item left the chest: " + chest.getStackInSlot(0) + ", Null " + storage.getStackInSlot(0));
+
+        DeepNullMenu menu = new DeepNullMenu(1, player.inventory, storage, InteractionHand.MAIN_HAND, DeepNullTier.IRON);
+        player.inventory.setItem(3, new ItemStack(Items.COBBLESTONE, 20));
+        menu.clicked(1, 3, ClickType.SWAP, player);
+        require(player.inventory.getItem(3).getItem() == Items.COBBLESTONE && player.inventory.getItem(3).getCount() == 20
+                && storage.getStackInSlot(1).getCount() == 15, "swapping in a blocked item moved something");
+        menu.quickMoveStack(player, DeepNullTier.IRON.slots() + 27 + 3);
+        require(player.inventory.getItem(3).getCount() == 20 && storage.getStackInSlot(0).getCount() == 10, "shift-clicking a blocked item lost it");
     }
 
     private void dockAutoExportPushesContents() {
