@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.block.entity;
 
+import dev.deepdaddyttv.deepnullreforged.api.StyleableNull;
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
@@ -83,6 +84,12 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         }
 
         @Override
+        protected int getStackLimit(int slot, ItemStack stack) {
+            // One template trims one Null, also when an add-on's Null stacks.
+            return slot == NULL_SLOT && stack.getItem() instanceof StyleableNull ? 1 : super.getStackLimit(slot, stack);
+        }
+
+        @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             if (slot >= INPUT_SLOT_START && slot < INPUT_SLOT_START + INPUT_SLOT_COUNT) {
                 return true;
@@ -91,7 +98,7 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
                 return false;
             }
             if (slot == NULL_SLOT) {
-                return stack.getItem() instanceof DeepNullItem || isCardToCopy(stack);
+                return DeepNullInventory.styleTier(stack) != null || isCardToCopy(stack);
             }
             if (slot == SYNCHRONIZER_SLOT) {
                 return stack.is(ModItems.SYNCHRONIZER.get()) || isBlankCard(stack);
@@ -377,7 +384,8 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
      */
     public boolean applyStyleColors(int frameColor, int glassColor, int trimColor, @Nullable Player player) {
         ItemStack input = items.getStackInSlot(NULL_SLOT);
-        if (!(input.getItem() instanceof DeepNullItem deepNullItem) || level == null) {
+        boolean addOn = input.getItem() instanceof StyleableNull && input.getCount() == 1;
+        if (!addOn && !(input.getItem() instanceof DeepNullItem) || level == null) {
             return false;
         }
         ItemStack modifier = items.getStackInSlot(STYLE_MODIFIER_SLOT);
@@ -387,9 +395,9 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             return false;
         }
         if (rareLocked) {
-            DeepNullInventory current = new DeepNullInventory(deepNullItem.tier(), input.copy(), level.registryAccess(), null);
-            frameColor = current.getFrameColor();
-            glassColor = current.getGlassColor();
+            DeepNullInventory.StyleRenderData current = DeepNullInventory.readStyleRenderData(input);
+            frameColor = current.frameColor();
+            glassColor = current.glassColor();
         }
         StyleGlassVariant variant = modifier.isEmpty()
                 ? DeepNullInventory.getStyleVariant(input)
@@ -406,10 +414,14 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         }
         ItemStack styled = input.copy();
         StyleGlassVariant before = DeepNullInventory.getStyleVariant(input);
-        DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), styled, level.registryAccess(), null);
-        inventory.setStyle(frameColor, glassColor, variant);
-        applyRareName(styled, before, DeepNullInventory.getStyleVariant(styled));
-        inventory.setTrim(trim, trimColor);
+        if (styled.getItem() instanceof DeepNullItem deepNullItem) {
+            DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), styled, level.registryAccess(), null);
+            inventory.setStyle(frameColor, glassColor, variant);
+            applyRareName(styled, before, DeepNullInventory.getStyleVariant(styled));
+            inventory.setTrim(trim, trimColor);
+        } else {
+            DeepNullInventory.writeAddOnStyle(styled, frameColor, glassColor, trim, trimColor);
+        }
         if (!template.isEmpty()) {
             ItemStack remaining = template.copy();
             remaining.shrink(1);
@@ -445,6 +457,14 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
      */
     public boolean resetStyleColors(@Nullable Player player) {
         ItemStack input = items.getStackInSlot(NULL_SLOT);
+        if (input.getItem() instanceof StyleableNull && level != null) {
+            ItemStack plain = input.copy();
+            DeepNullInventory.resetAddOnStyle(plain);
+            refund(DeepNullInventory.takeTrimTemplate(plain), player);
+            items.setStackInSlot(NULL_SLOT, plain);
+            setChangedAndSync();
+            return true;
+        }
         if (!(input.getItem() instanceof DeepNullItem deepNullItem) || level == null) {
             return false;
         }
