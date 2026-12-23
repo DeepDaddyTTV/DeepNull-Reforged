@@ -25,14 +25,13 @@ import java.util.Objects;
 public class ControllerMenu extends AbstractContainerMenu {
     public static final int WIDTH = 252;
     public static final int HEIGHT = 240;
-    public static final int UPGRADE_X = 226;
+    public static final int UPGRADE_X = 223;
     public static final int RANGE_Y = 30;
     public static final int ENDER_Y = 66;
     public static final int INVENTORY_X = 45;
     public static final int INVENTORY_Y = 158;
     /** The Legacy look: legacy 21 px slot spacing, so the panel is taller and the slots move. */
     public static final int LEGACY_HEIGHT = 252;
-    public static final int LEGACY_UPGRADE_X = 223;
     public static final int LEGACY_INVENTORY_X = 31;
     public static final int LEGACY_INVENTORY_Y = 157;
     public static final int LEGACY_PITCH = 21;
@@ -66,7 +65,6 @@ public class ControllerMenu extends AbstractContainerMenu {
                            boolean legacyLook) {
         super(ModMenus.NULL_CONTROLLER_MENU.get(), containerId);
         this.legacyLook = legacyLook;
-        int upgradeX = legacyLook ? LEGACY_UPGRADE_X : UPGRADE_X;
         int inventoryX = legacyLook ? LEGACY_INVENTORY_X : INVENTORY_X;
         int inventoryY = legacyLook ? LEGACY_INVENTORY_Y : INVENTORY_Y;
         int pitch = legacyLook ? LEGACY_PITCH : 18;
@@ -75,8 +73,8 @@ public class ControllerMenu extends AbstractContainerMenu {
         this.controller = controller;
         this.serverPlayer = playerInventory.player instanceof ServerPlayer player ? player : null;
         IItemHandler upgrades = controller != null ? controller.getUpgrades() : new ItemStackHandler(2);
-        addSlot(new UpgradeSlot(upgrades, NullControllerBlockEntity.RANGE_SLOT, upgradeX, RANGE_Y));
-        addSlot(new UpgradeSlot(upgrades, NullControllerBlockEntity.CARD_SLOT, upgradeX, ENDER_Y));
+        addSlot(new UpgradeSlot(upgrades, NullControllerBlockEntity.RANGE_SLOT, UPGRADE_X, RANGE_Y));
+        addSlot(new UpgradeSlot(upgrades, NullControllerBlockEntity.CARD_SLOT, UPGRADE_X, ENDER_Y));
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
                 addSlot(new Slot(playerInventory, column + row * 9 + 9, inventoryX + column * pitch, inventoryY + row * pitch, Slot.Section.INVENTORY));
@@ -89,10 +87,6 @@ public class ControllerMenu extends AbstractContainerMenu {
 
     public boolean isLegacyLook() {
         return legacyLook;
-    }
-
-    public int upgradeX() {
-        return legacyLook ? LEGACY_UPGRADE_X : UPGRADE_X;
     }
 
     public int inventoryX() {
