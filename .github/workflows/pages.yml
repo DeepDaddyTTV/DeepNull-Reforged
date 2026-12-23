@@ -6,6 +6,7 @@ on:
     paths:
       - "docs/wiki/**"
       - "docs/site/**"
+      - "docs/changelogs/**"
       - "deepnull_media_logo_just_text.png"
       - "gradle.properties"
       - "src/main/resources/data/deepnullreforged/recipe/**"
@@ -13,7 +14,7 @@ on:
       - "src/main/resources/assets/deepnullreforged/lang/en_us.json"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
-  # Picks up wiki changes on the unreleased mod versions listed in docs/site/versions.json.
+  # Picks up newly published releases, and wiki changes on the unreleased mod versions listed in docs/site/versions.json.
   schedule:
     - cron: "17 6 * * *"
 
@@ -36,6 +37,8 @@ jobs:
           python-version: "3.12"
       - run: pip install markdown pillow
       - run: python docs/site/build.py _site
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

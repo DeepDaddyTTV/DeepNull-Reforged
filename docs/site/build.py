@@ -20,6 +20,7 @@ import markdown
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from changelogs import Changelogs  # noqa: E402
 from recipes import Grids  # noqa: E402
 
 SITE = Path(__file__).resolve().parent
@@ -130,6 +131,8 @@ ICONS = {
     "Null-Workbench": "block:null_workbench",
     "Null-Controller": "block:null_controller",
     "Versions-and-Loaders": "null:deepnull:diamond",
+    "Changelogs": "synchronizer",
+    "Upcoming": "null:deepnull:creative",
 }
 
 # Old slugs that only say "this page has moved".
@@ -161,6 +164,10 @@ def icon_file(spec, modver=""):
         frame = Image.open(TEX / f"item/{kind}/frame.png").convert("RGBA")
         glass = Image.open(TEX / f"item/{kind}/glass_{tier}.png").convert("RGBA")
         Image.alpha_composite(frame, glass).save(dest / name)
+    elif spec.startswith("item:"):
+        # In-game render of a Null as it looks in a slot: item:deepnull:gold.
+        name = spec[5:].replace(":", "-") + "-3d.png"
+        shutil.copy(SITE / "media" / "nulls" / name.replace("-3d", ""), dest / name)
     elif spec.startswith("block:"):
         # In-game slot render of a 3D block model (docs/site/tools/render_blocks.mjs).
         name = spec[6:] + ".png"
@@ -259,7 +266,8 @@ def nav_tree(items, current):
             j += 1
         if kids:
             here = current == slug or any(k[1] == current for k in kids)
-            open_ = True  # groups start open; site.js applies what the reader closed before
+            # Groups start open, apart from the long list of versions; site.js applies what the reader chose before.
+            open_ = here or slug != "Changelogs"
             sub = "".join(f'<li class="d1">{k[2]}</li>' for k in kids)
             gid = "grp-" + slug
             out.append(f'<li class="d0 grp" data-grp="{slug}" data-here="{str(here).lower()}"><div class="grow">{link}'
@@ -380,10 +388,19 @@ def build(ctx):
 
     template = (SITE / "template.html").read_text()
     nav = read_sidebar()
+    # Changelog pages are made from docs/changelogs, and only on the main site.
+    logs = None
+    if any(s == "Changelogs" for _, s, _ in nav) and (ROOT / "docs" / "changelogs").is_dir():
+        logs = Changelogs(ROOT / "docs" / "changelogs", lambda spec: icon_file(spec, version))
+        at = [s for _, s, _ in nav].index("Changelogs") + 1
+        nav[at:at] = [(v, s, 1) for v, s in logs.nav()]
     order = [slug for _, slug, _ in nav]
     titles = {slug: title for title, slug, _ in nav}
     pages = sorted(x.stem for x in WIKI.glob("*.md") if not x.stem.startswith("_"))
     icons = {slug: icon_file(spec, version) for slug, spec in ICONS.items()}
+    if logs:
+        pages += ["Changelogs"] + [s for _, s in logs.nav()]
+        icons.update({s: icon_file(spec, version) for s, spec in logs.icons().items()})
     icons = {k: v for k, v in icons.items() if v}
     grids = Grids(ROOT, OUT, mc, block_dirs(version))
     stage_models(grids.vanilla)
@@ -401,36 +418,41 @@ def build(ctx):
             continue
         is_home = slug == "Home"
         rel = "" if is_home else "../"
-        src = (WIKI / f"{slug}.md").read_text()
-        m = re.match(r"#\s+(.+)\n", src)
-        title = m.group(1).strip() if m else titles.get(slug, slug)
-        src = src[m.end():] if m else src
-        if is_home:
-            src = re.sub(r"^\s*!\[[^\]]*\]\(images/home\.gif\)\s*", "", src)
-        # Keep neighbouring version notes apart; Markdown would join them into one quote.
-        src = re.sub(r"\n\s*\n(?=> \[!edition )", "\n\n<!-- -->\n\n", src)
-        body, toc = render_md(src)
-        body = rewrite_links(body, rel)
-        body = edition_notes(body)
-        # Pages may point into the site root ({{root}}) or the newest unreleased version ({{unreleased}}).
-        upcoming = next((v for v in ctx["versions"] if v.get("unreleased")), None)
-        body = body.replace("{{root}}", rel).replace("{{unreleased}}", rel + (upcoming["dir"] if upcoming else ""))
-        crafts = grids.html_for(slug, rel)
-        if crafts:
-            body, n = re.subn(r'(<h2 id="crafting">.*?</h2>)', lambda m: m.group(1) + crafts, body, count=1, flags=re.S)
-            if not n:
-                body += '<h2 id="crafting">Crafting</h2>' + crafts
-        body = body.replace("<table>", '<div class="tbl"><table>').replace("</table>", "</table></div>")
-        for name, _, colour in TIER_INFO:
-            body = body.replace(f"<td>{name}</td>", f'<td data-tier style="--tc:{colour}">{name}</td>')
-        body = re.sub(r'<p><img alt="([^"]*)" src="([^"]+)" ?/?></p>',
-                      r'<figure class="shot"><img src="\2" alt="\1" loading="lazy"></figure>', body)
+        log = logs is not None and slug.startswith("Changelog")
+        if log:
+            title, body, heads = logs.page(slug, rel)
+            toc = [{"level": 2, "id": i, "name": html.escape(n)} for i, n in heads]
+        else:
+            src = (WIKI / f"{slug}.md").read_text()
+            m = re.match(r"#\s+(.+)\n", src)
+            title = m.group(1).strip() if m else titles.get(slug, slug)
+            src = src[m.end():] if m else src
+            if is_home:
+                src = re.sub(r"^\s*!\[[^\]]*\]\(images/home\.gif\)\s*", "", src)
+            # Keep neighbouring version notes apart; Markdown would join them into one quote.
+            src = re.sub(r"\n\s*\n(?=> \[!edition )", "\n\n<!-- -->\n\n", src)
+            body, toc = render_md(src)
+            body = rewrite_links(body, rel)
+            body = edition_notes(body)
+            # Pages may point into the site root ({{root}}) or the newest unreleased version ({{unreleased}}).
+            upcoming = next((v for v in ctx["versions"] if v.get("unreleased")), None)
+            body = body.replace("{{root}}", rel).replace("{{unreleased}}", rel + (upcoming["dir"] if upcoming else ""))
+            crafts = grids.html_for(slug, rel)
+            if crafts:
+                body, n = re.subn(r'(<h2 id="crafting">.*?</h2>)', lambda m: m.group(1) + crafts, body, count=1, flags=re.S)
+                if not n:
+                    body += '<h2 id="crafting">Crafting</h2>' + crafts
+            body = body.replace("<table>", '<div class="tbl"><table>').replace("</table>", "</table></div>")
+            for name, _, colour in TIER_INFO:
+                body = body.replace(f"<td>{name}</td>", f'<td data-tier style="--tc:{colour}">{name}</td>')
+            body = re.sub(r'<p><img alt="([^"]*)" src="([^"]+)" ?/?></p>',
+                          r'<figure class="shot"><img src="\2" alt="\1" loading="lazy"></figure>', body)
 
-        # The 3D view floats beside the first paragraph, after any lead screenshot.
-        fig = model_figure(slug, rel)
-        if fig:
-            i = body.find("<p>")
-            body = body[:i] + fig + body[i:] if i >= 0 else fig + body
+            # The 3D view floats beside the first paragraph, after any lead screenshot.
+            fig = model_figure(slug, rel)
+            if fig:
+                i = body.find("<p>")
+                body = body[:i] + fig + body[i:] if i >= 0 else fig + body
         body = version_banner(ctx, rel) + body
 
         navhtml = []
@@ -467,10 +489,10 @@ def build(ctx):
                      .replace("{{toc}}", f'<nav class="toc" aria-label="On this page"><b>On this page</b><ul>{tochtml}</ul></nav>' if tochtml and not is_home else "")
                      .replace("{{hero}}", hero(rel, version, mc) if is_home else "")
                      .replace("{{hicon}}", head_icon)
-                     .replace("{{edswitch}}", edition_switch(ctx))
+                     .replace("{{edswitch}}", "" if log else edition_switch(ctx))
                      .replace("{{content}}", body)
                      .replace("{{pager}}", pager)
-                     .replace("{{edit}}", f"{REPO}/blob/{(me.get('ref') or BRANCH).split('refs/tags/')[-1].split('refs/heads/')[-1]}/docs/wiki/{slug}.md")
+                     .replace("{{edit}}", f"{REPO}/blob/{(me.get('ref') or BRANCH).split('refs/tags/')[-1].split('refs/heads/')[-1]}/docs/{'changelogs' if log else 'wiki/' + slug + '.md'}")
                      .replace("{{modvers}}", html.escape(json.dumps(ctx["public"], separators=(",", ":"))))
                      .replace("{{slug}}", "" if is_home else slug)
                      .replace("{{version}}", html.escape(version))

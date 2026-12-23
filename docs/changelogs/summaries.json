@@ -1,0 +1,19 @@
+{
+  "4.3.1": "Fixes hoppers losing items from docked Nulls on Fabric, keys typed in number boxes acting on the screen, and refused DampNull crafts.",
+  "4.3.0": "The shortcut rail, the extraction editor, Ender channels and docks on walls and ceilings. The first release for every loader from Minecraft 1.16.5 to 26.1.",
+  "4.2.1": "Fixes thrown-item pickup, docked fluid duplication and large stacks collapsing in automation. Forge 1.16.5 joins later.",
+  "4.2.0": "A global auto-pickup toggle, the Connections filter preset, rebindable screen clicks and doubled DampNull tanks.",
+  "4.1.3": "Transfer modes and directions, a Sponge Upgrade toggle, and JEI crafting from carried Nulls working again. First Fabric build for 26.1.",
+  "4.1.1": "The first version with Transfer All, Transfer Matching and Transfer Locked, plus a fix for sorting mods corrupting storage.",
+  "4.0.16": "Full slots void matching pickups again, with a config option to turn that off.",
+  "4.0.15": "An urgent fix for Inventory Sorter corrupting DeepNull storage. First NeoForge build for 26.1.",
+  "4.0.10": "Lighter rendering and JEI's + button finding carried Nulls again. First Fabric build.",
+  "4.0.9": "The Sponge Upgrade clears a whole box around the block you click, and docks always drop when broken.",
+  "4.0.1": "Works with Mekanism 10.7.17 and newer.",
+  "4.0.0": "The Null Workbench, the Synchronizer, Null styling, and the Stoneworks, Sponge, Chemical, Ender and generator upgrades.",
+  "3.1.4": "In-game GuideME pages, and transfers that only refill what a Null already holds.",
+  "3.0.0": "Auto-Feeding, Auto-Smelting and Compression upgrades, JEI crafting from carried Nulls, and Shift + Right-click transfers.",
+  "2.0.0": "DampNulls arrive, along with Deep Energy, new filter presets and live energy displays.",
+  "1.2.0": "The first upgrades: Filter, Energy and Bucket.",
+  "1.0.0": "The first public release, for NeoForge 1.21.1."
+}

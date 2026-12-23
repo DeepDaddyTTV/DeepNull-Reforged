@@ -7,21 +7,21 @@ DeepNull Reforged is made for twelve combinations of Minecraft version and mod l
 | Minecraft | Loader | Java | 4.3.0 | Future updates |
 | --- | --- | --- | --- | --- |
 | 26.1 and 26.1.2 | NeoForge | 25 | Released | 5.0.0 and later |
-| 26.1.x | Fabric | 25 | In testing | 5.0.0 and later |
-| 1.21.1 | NeoForge | 21 | In testing | 5.0.0 |
-| 1.21.1 | Fabric | 21 | In testing | 5.0.0 |
-| 1.20.1 | Forge | 17 | In testing | Bug fixes only |
-| 1.20.1 | Fabric | 17 | In testing | Bug fixes only |
-| 1.19.2 | Forge | 17 | In testing | Bug fixes only |
-| 1.19.2 | Fabric | 17 | In testing | Bug fixes only |
-| 1.18.2 | Forge | 17 | In testing | Bug fixes only |
-| 1.18.2 | Fabric | 17 | In testing | Bug fixes only |
-| 1.16.5 | Forge | 8 | In testing | Bug fixes only |
-| 1.16.5 | Fabric | 8 | In testing | Bug fixes only |
+| 26.1.x | Fabric | 25 | Released | 5.0.0 and later |
+| 1.21.1 | NeoForge | 21 | Released | 5.0.0 |
+| 1.21.1 | Fabric | 21 | Released | 5.0.0 |
+| 1.20.1 | Forge | 17 | Released | Bug fixes only |
+| 1.20.1 | Fabric | 17 | Released | Bug fixes only |
+| 1.19.2 | Forge | 17 | Released | Bug fixes only |
+| 1.19.2 | Fabric | 17 | Released | Bug fixes only |
+| 1.18.2 | Forge | 17 | Released | Bug fixes only |
+| 1.18.2 | Fabric | 17 | Released | Bug fixes only |
+| 1.16.5 | Forge | 8 | Released | Bug fixes only |
+| 1.16.5 | Fabric | 8 | Released | Bug fixes only |
 
 4.3.0 is the last major release for Minecraft 1.16.5, 1.18.2, 1.19.2 and 1.20.1. Bug fixes and optimizations may still follow, starting with a 4.3.1 hotfix. New features go to 1.21.1 and the 26.x versions. Support for Minecraft 26.2 is planned for 5.0.0.
 
-Download pages show which versions are out now.
+The [Changelogs](Changelogs) list every release and when it came out.
 
 ## What Every Version Has
 
