@@ -599,6 +599,40 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void every_way_to_throw_an_item_gets_the_pickup_delay(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        player.getInventory().setItem(1, deepNullStack);
+        new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null)
+                .setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 8));
+        player.getInventory().selected = 0;
+
+        player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE, 5));
+        helper.assertValueEqual(thrownPickupDelay(helper, player, () -> player.drop(false)), 100, "Delay after throwing one with Q");
+        helper.assertValueEqual(thrownPickupDelay(helper, player, () -> player.drop(true)), 100, "Delay after throwing the stack with Ctrl+Q");
+        helper.assertValueEqual(thrownPickupDelay(helper, player, () -> player.drop(new ItemStack(Items.COBBLESTONE), true)), 100, "Delay after throwing from the inventory");
+
+        // Items the Null wouldn't take, and items the player didn't throw, keep the vanilla two seconds.
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT));
+        helper.assertValueEqual(thrownPickupDelay(helper, player, () -> player.drop(false)), 40, "Delay after throwing an item no Null wants");
+        helper.assertValueEqual(thrownPickupDelay(helper, player, () -> player.drop(new ItemStack(Items.COBBLESTONE), true, false)), 40, "Delay on items scattered on death");
+        helper.succeed();
+    }
+
+    /** Runs {@code toss}, which must spawn one item, and returns that item's pickup delay. */
+    private static int thrownPickupDelay(GameTestHelper helper, ServerPlayer player, Runnable toss) {
+        var area = player.getBoundingBox().inflate(3.0D);
+        List<ItemEntity> before = helper.getLevel().getEntitiesOfClass(ItemEntity.class, area);
+        toss.run();
+        List<ItemEntity> thrown = new java.util.ArrayList<>(helper.getLevel().getEntitiesOfClass(ItemEntity.class, area));
+        thrown.removeAll(before);
+        helper.assertValueEqual(thrown.size(), 1, "Items thrown");
+        int delay = thrown.getFirst().saveWithoutId(new CompoundTag()).getShort("PickupDelay");
+        thrown.getFirst().discard();
+        return delay;
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void player_tossed_unmatched_items_do_not_get_a_pickup_delay(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);

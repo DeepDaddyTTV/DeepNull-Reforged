@@ -12,8 +12,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Player.class)
 abstract class PlayerMixin {
-    @Inject(method = "drop(Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/entity/item/ItemEntity;", at = @At("RETURN"))
-    private void deepnullreforged$markTossedItems(ItemStack itemStack, boolean thrownFromHand, CallbackInfoReturnable<@Nullable ItemEntity> cir) {
+    // Every throw ends up here. The two-argument drop calls this one, and Q skips that and comes straight here.
+    @Inject(method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;", at = @At("RETURN"))
+    private void deepnullreforged$markTossedItems(ItemStack itemStack, boolean scatter, boolean thrownFromHand, CallbackInfoReturnable<@Nullable ItemEntity> cir) {
         if (!thrownFromHand) {
             return;
         }
