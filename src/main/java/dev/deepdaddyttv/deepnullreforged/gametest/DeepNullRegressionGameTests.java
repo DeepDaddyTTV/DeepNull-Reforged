@@ -1150,17 +1150,75 @@ public final class DeepNullRegressionGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void ingots_short_of_a_block_stay_in_the_null(GameTestHelper helper) {
+        java.util.Map<String, java.util.function.BiFunction<DeepNullInventory, Boolean, ItemStack>> inserts = java.util.Map.of(
+                "manual", (inventory, simulate) -> inventory.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 64), simulate),
+                "matching", (inventory, simulate) -> inventory.insertIntoMatchingSlots(new ItemStack(Items.IRON_INGOT, 64), simulate),
+                "pickup", (inventory, simulate) -> inventory.insertPickedUpIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 64), simulate),
+                "matching pickup", (inventory, simulate) -> inventory.insertPickedUpIntoMatchingSlots(new ItemStack(Items.IRON_INGOT, 64), simulate));
+        inserts.forEach((name, insert) -> {
+            // 64 ingots make seven blocks and leave one ingot, which joins the ingots already stored.
+            DeepNullInventory stored = compressionNull(helper, 64);
+            GameTestAsserts.assertTrue(helper, insert.apply(stored, true).isEmpty(), name + ": the simulation accepts the whole stack");
+            GameTestAsserts.assertValueEqual(helper, stored.getStackInSlot(0).getCount(), 64, name + ": the simulation stores no ingots");
+            GameTestAsserts.assertValueEqual(helper, stored.getStackInSlot(1).getCount(), 1, name + ": the simulation makes no blocks");
+            GameTestAsserts.assertTrue(helper, insert.apply(stored, false).isEmpty(), name + ": the whole stack is accepted");
+            GameTestAsserts.assertValueEqual(helper, stored.getStackInSlot(1).getCount(), 8, name + ": seven blocks are made");
+            GameTestAsserts.assertValueEqual(helper, stored.getStackInSlot(0).getCount(), 65, name + ": the odd ingot is stored");
+
+            // No room for the odd ingot: it is handed back, and the simulation says so too.
+            DeepNullInventory full = compressionNull(helper, 0);
+            for (int slot = 0; slot < full.getSlots(); slot++) {
+                if (slot != 1) {
+                    full.setStackInSlot(slot, new ItemStack(slot == 0 ? Items.IRON_INGOT : Items.DIRT, full.getSlotLimit(slot)));
+                }
+            }
+            GameTestAsserts.assertValueEqual(helper, insert.apply(full, true).getCount(), 1, name + ": a full Null hands the odd ingot back (simulated)");
+            ItemStack back = insert.apply(full, false);
+            GameTestAsserts.assertTrue(helper, back.is(Items.IRON_INGOT) && back.getCount() == 1, name + ": a full Null hands the odd ingot back");
+            GameTestAsserts.assertValueEqual(helper, full.getStackInSlot(1).getCount(), 8, name + ": the blocks are still made");
+        });
+
+        // With no ingots stored, an insert that may start a new slot does so; one that only fills matching slots doesn't.
+        DeepNullInventory fresh = compressionNull(helper, 0);
+        GameTestAsserts.assertTrue(helper, fresh.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 10), false).isEmpty(), "The odd ingot takes an empty slot");
+        GameTestAsserts.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(fresh, Items.IRON_INGOT), 1, "One ingot is stored");
+        DeepNullInventory matching = compressionNull(helper, 0);
+        GameTestAsserts.assertValueEqual(helper, matching.insertPickedUpIntoMatchingSlots(new ItemStack(Items.IRON_INGOT, 10), false).getCount(), 1, "A matching-only insert starts no new slot");
+        GameTestAsserts.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(matching, Items.IRON_INGOT), 0, "No ingot is stored");
+        helper.succeed();
+    }
+
+    /** A Gold DeepNull with Advanced Compression, {@code ingots} iron ingots in slot 0 and one iron block in slot 1. */
+    private static DeepNullInventory compressionNull(GameTestHelper helper, int ingots) {
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.GOLD);
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ADVANCED_COMPRESSION.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ADVANCED_COMPRESSION));
+        if (ingots > 0) {
+            inventory.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, ingots));
+        }
+        inventory.setStackInSlot(1, new ItemStack(Items.IRON_BLOCK));
+        return inventory;
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void simulated_compression_into_an_ender_linked_null_creates_nothing(GameTestHelper helper) {
-        checkLinkedTrialInsert(helper, DeepNullUpgradeType.ADVANCED_COMPRESSION, new ItemStack(Items.IRON_BLOCK), new ItemStack(Items.IRON_INGOT, 9));
+        checkLinkedTrialInsert(helper, DeepNullUpgradeType.ADVANCED_COMPRESSION, new ItemStack(Items.IRON_BLOCK), new ItemStack(Items.IRON_INGOT, 9), 0);
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void simulated_compression_with_leftovers_into_an_ender_linked_null_creates_nothing(GameTestHelper helper) {
+        // Eleven ingots: nine make a block and the other two are stored raw.
+        checkLinkedTrialInsert(helper, DeepNullUpgradeType.ADVANCED_COMPRESSION, new ItemStack(Items.IRON_BLOCK), new ItemStack(Items.IRON_INGOT, 11), 2);
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void simulated_smelting_into_an_ender_linked_null_creates_nothing(GameTestHelper helper) {
-        checkLinkedTrialInsert(helper, DeepNullUpgradeType.AUTO_SMELTING, new ItemStack(Items.IRON_INGOT), new ItemStack(Items.RAW_IRON));
+        checkLinkedTrialInsert(helper, DeepNullUpgradeType.AUTO_SMELTING, new ItemStack(Items.IRON_INGOT), new ItemStack(Items.RAW_IRON), 0);
     }
 
-    /** A trial pickup into a linked Null must leave the shared storage alone; the real one adds one output item. */
-    private static void checkLinkedTrialInsert(GameTestHelper helper, DeepNullUpgradeType upgrade, ItemStack output, ItemStack input) {
+    /** A trial pickup into a linked Null must leave the shared storage alone; the real one adds one output item and {@code storedRaw} raw ones. */
+    private static void checkLinkedTrialInsert(GameTestHelper helper, DeepNullUpgradeType upgrade, ItemStack output, ItemStack input, int storedRaw) {
         BlockPos dockPos = new BlockPos(1, 1, 1);
         helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
         DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
@@ -1178,9 +1236,11 @@ public final class DeepNullRegressionGameTests {
         GameTestAsserts.assertValueEqual(helper, linked.getStackInSlot(0).getCount(), 1, "The held Null's view of the linked storage");
         GameTestAsserts.assertTrue(helper, linked.insertPickedUpIntoFirstAvailableSlot(input.copy(), true).isEmpty(), "The simulation accepts the items");
         GameTestAsserts.assertValueEqual(helper, dock.createInventory().getStackInSlot(0).getCount(), 1, "Linked storage after a simulated insert");
+        GameTestAsserts.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(dock.createInventory(), input.getItem()), 0, "Raw items in the linked storage after a simulated insert");
         linked = new DeepNullInventory(DeepNullTier.EMERALD, held, helper.getLevel().registryAccess(), null);
         GameTestAsserts.assertTrue(helper, linked.insertPickedUpIntoFirstAvailableSlot(input.copy(), false).isEmpty(), "The items are taken");
         GameTestAsserts.assertValueEqual(helper, dock.createInventory().getStackInSlot(0).getCount(), 2, "Linked storage after one real insert");
+        GameTestAsserts.assertValueEqual(helper, DeepNullGameTestSupport.storedItemCount(dock.createInventory(), input.getItem()), storedRaw, "Raw items in the linked storage after one real insert");
         helper.succeed();
     }
 
