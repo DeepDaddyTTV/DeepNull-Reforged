@@ -148,6 +148,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "held Null/two item, fluid and energy accessors keep each other's changes", this::heldNullSharedAccessors);
         check(failures, "ender/simulated inserts, compression, Auto-Smelting and Stoneworks add nothing extra to the channel", this::enderSimulationCreatesNothing);
         check(failures, "auto-smelting/raw items are stored when the smelted item has no room, or room for part of the batch", this::blockedSmeltingStoresRaw);
+        check(failures, "screen/right-click takes half of what the slot holds, up to one stack, within its keep amount", this::rightClickTakesHalf);
         check(failures, "client lookup/DampNull and Shift-transfer storage lookups on a client world count as no storage", this::clientSidedLookup);
         check(failures, "pickup dupe/nearly full Null without voiding gives only the rest, via the real playerTouch", this::pickupNearlyFullNoVoid);
         check(failures, "rei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
@@ -1183,6 +1184,30 @@ public final class OpenIssueRegressions implements ModInitializer {
         handler.setStackInSlot(0, new ItemStack(Items.SAND, 64));
         handler.setStackInSlot(1, new ItemStack(Items.GLASS, handler.getSlotLimit(1) - room));
         return bag;
+    }
+
+    private void rightClickTakesHalf() {
+        // stored, kept, expected in the cursor
+        int[][] cases = {{40, 0, 20}, {41, 0, 21}, {1, 0, 1}, {64, 0, 32}, {100, 0, 50}, {500, 0, 64}, {40, 16, 20}, {40, 30, 10}, {40, 1, 20}, {1, 1, 0}, {Integer.MAX_VALUE, 0, 64}};
+        for (int[] each : cases) {
+            Player player = player();
+            ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[5].get());
+            DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+            handler.setStackInSlot(0, new ItemStack(Items.DIRT, each[0]));
+            handler.setCustomExtractionMinimum(0, each[1]);
+            DeepNullMenu menu = new DeepNullMenu(1, player.inventory, handler, InteractionHand.MAIN_HAND, DeepNullTier.EMERALD);
+            menu.clicked(0, 1, ClickType.PICKUP, player);
+            int taken = player.inventory.getCarried().getCount();
+            require(taken == each[2] && handler.getStackInSlot(0).getCount() == each[0] - taken,
+                    "right-click on " + each[0] + " keeping " + each[1] + " took " + taken + ", expected " + each[2]);
+        }
+        // Creative storage is endless, so its stored count doesn't matter: half a stack.
+        Player player = player();
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[6].get());
+        DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        handler.setStackInSlot(0, new ItemStack(Items.DIRT));
+        new DeepNullMenu(1, player.inventory, handler, InteractionHand.MAIN_HAND, DeepNullTier.CREATIVE).clicked(0, 1, ClickType.PICKUP, player);
+        require(player.inventory.getCarried().getCount() == 32, "creative right-click took " + player.inventory.getCarried().getCount());
     }
 
     private void dockAutoExportPushesContents() {
