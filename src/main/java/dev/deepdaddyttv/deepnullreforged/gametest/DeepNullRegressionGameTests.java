@@ -1119,6 +1119,52 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void every_way_of_throwing_an_item_gives_the_five_second_delay(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null)
+                .setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 8));
+        player.getInventory().setItem(9, deepNullStack);
+        player.getInventory().selected = 0;
+
+        // The drop key throws one item, or the whole stack with Control held.
+        for (boolean wholeStack : new boolean[]{false, true}) {
+            player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE, 5));
+            helper.assertTrue(player.drop(wholeStack), "The held cobblestone is thrown");
+            ItemEntity thrown = takeThrownItem(helper, player);
+            helper.assertValueEqual(thrown.getItem().getCount(), wholeStack ? 5 : 1, "Thrown cobblestone");
+            helper.assertValueEqual(pickupDelay(thrown), 100, "Pickup delay with the drop key" + (wholeStack ? " and Control" : ""));
+        }
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 5));
+        helper.assertTrue(player.drop(false), "The held dirt is thrown");
+        helper.assertValueEqual(pickupDelay(takeThrownItem(helper, player)), 40, "An item no Null would take keeps the normal delay");
+        player.getInventory().setItem(0, ItemStack.EMPTY);
+
+        // Thrown out of an inventory screen.
+        ItemEntity fromScreen = player.drop(new ItemStack(Items.COBBLESTONE, 2), true);
+        helper.assertValueEqual(pickupDelay(fromScreen), 100, "Pickup delay from an inventory screen");
+        fromScreen.discard();
+        // Items that spill out, such as on death, aren't thrown.
+        ItemEntity spilled = player.drop(new ItemStack(Items.COBBLESTONE, 2), true, false);
+        helper.assertValueEqual(pickupDelay(spilled), 40, "Spilled items keep the normal delay");
+        spilled.discard();
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    private static ItemEntity takeThrownItem(GameTestHelper helper, ServerPlayer player) {
+        var thrown = helper.getLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(3.0D),
+                entity -> player.getUUID().equals(entity.getThrower()));
+        helper.assertValueEqual(thrown.size(), 1, "Item entities this player threw");
+        thrown.get(0).discard();
+        return thrown.get(0);
+    }
+
+    private static int pickupDelay(ItemEntity entity) {
+        return entity.saveWithoutId(new CompoundTag()).getShort("PickupDelay");
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void player_tossed_unmatched_items_do_not_get_a_pickup_delay(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
