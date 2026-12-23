@@ -1,0 +1,25 @@
+{
+  "type": "deepnullreforged:null_workbench",
+  "ingredients": [
+    {
+      "ingredient": "minecraft:obsidian",
+      "count": 3
+    },
+    {
+      "ingredient": "minecraft:comparator",
+      "count": 2
+    },
+    {
+      "ingredient": "minecraft:hopper",
+      "count": 1
+    },
+    {
+      "ingredient": "minecraft:diamond",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "deepnullreforged:null_controller",
+    "count": 1
+  }
+}
