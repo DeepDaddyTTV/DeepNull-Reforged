@@ -1,0 +1,17 @@
+{
+  "type": "deepnullreforged:null_workbench",
+  "ingredients": [
+    {
+      "ingredient": "deepnullreforged:deep_null_2",
+      "count": 1
+    },
+    {
+      "ingredient": "deepnullreforged:fluid_upgrade",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "deepnullreforged:damp_null_2",
+    "count": 1
+  }
+}

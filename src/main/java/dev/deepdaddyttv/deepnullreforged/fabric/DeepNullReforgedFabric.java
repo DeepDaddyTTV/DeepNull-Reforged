@@ -23,6 +23,7 @@ public final class DeepNullReforgedFabric implements ModInitializer {
         DeepNullPlayerState.initialize();
         DeepNullConfig.registerFabricConfigs(DeepNullReforged.MODID);
         DeepNullReforged.initialize(version);
+        DeepNullConfig.useOwnDisabledItems();
         CommonEvents.register();
         if (System.getProperty("fabric-api.gametest") != null) {
             dev.deepdaddyttv.deepnullreforged.gametest.DockableNullGameTests.registerItems();
