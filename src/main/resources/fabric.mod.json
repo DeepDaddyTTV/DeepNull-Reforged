@@ -25,7 +25,8 @@
       "dev.deepdaddyttv.deepnullreforged.gametest.NullControllerGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.FuzzyUpgradeGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.UnlimitedFluidGameTests",
-      "dev.deepdaddyttv.deepnullreforged.gametest.AdvancementGameTests"
+      "dev.deepdaddyttv.deepnullreforged.gametest.AdvancementGameTests",
+      "dev.deepdaddyttv.deepnullreforged.gametest.DockableNullGameTests"
     ],
     "jei_mod_plugin": [
       "dev.deepdaddyttv.deepnullreforged.integration.jei.DeepNullJeiPlugin"

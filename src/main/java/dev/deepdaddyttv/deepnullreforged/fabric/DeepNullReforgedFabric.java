@@ -24,6 +24,9 @@ public final class DeepNullReforgedFabric implements ModInitializer {
         DeepNullConfig.registerFabricConfigs(DeepNullReforged.MODID);
         DeepNullReforged.initialize(version);
         CommonEvents.register();
+        if (System.getProperty("fabric-api.gametest") != null) {
+            dev.deepdaddyttv.deepnullreforged.gametest.DockableNullGameTests.registerItem();
+        }
         DeepNullCiSmoke.initializeServer();
         RegisterPayloadHandlersEvent payloadHandlersEvent = new RegisterPayloadHandlersEvent();
         DeepNullPayloads.register(payloadHandlersEvent);
