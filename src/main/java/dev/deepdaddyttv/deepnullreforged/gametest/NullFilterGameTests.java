@@ -524,7 +524,10 @@ public final class NullFilterGameTests {
         helper.setBlock(lavaCauldron, Blocks.LAVA_CAULDRON);
         dock.setSideMode(Direction.WEST, DockSideMode.PULL);
         dock.setSideMode(Direction.EAST, DockSideMode.PULL);
+        var tank = TestTank.place(helper, DOCK.north(), Fluids.WATER, 5 * BUCKET);
+        dock.setSideMode(Direction.NORTH, DockSideMode.PULL);
         helper.runAfterDelay(DeepNullDockBlockEntity.ITEM_PUSH_INTERVAL * 3, () -> {
+            helper.assertValueEqual(tank.getAmountAsInt(0), 5 * BUCKET, "A tank of discarded water stays full");
             helper.assertBlockPresent(Blocks.WATER_CAULDRON, cauldron);
             helper.assertBlockPresent(Blocks.CAULDRON, lavaCauldron);
             helper.assertValueEqual(dock.createInventory().getFluidInSlot(0).getAmount(), BUCKET, "The lava it does want is pulled in");
