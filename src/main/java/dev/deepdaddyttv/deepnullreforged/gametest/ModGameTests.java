@@ -54,6 +54,7 @@ public final class ModGameTests {
     public static void register(IEventBus modEventBus) {
         TEST_FUNCTIONS.register(modEventBus);
         DockableNullGameTests.registerItem(modEventBus);
+        TestTank.register(modEventBus);
         modEventBus.addListener(ModGameTests::registerGameTests);
     }
 
