@@ -56,7 +56,7 @@ public final class DampNullRecipeGameTests implements ChunkLoadedGameTest {
         return inventory.getFluidInSlot(inventory.getSelectedSlot()).getAmount();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void a_dampnull_with_a_bucket_of_water_matches_a_shapeless_water_bucket_recipe(GameTestHelper helper) {
         ItemStack damp = dampNull(helper, Fluids.WATER, 2500);
         CraftingInput input = CraftingInput.of(3, 1, List.of(new ItemStack(Items.DIRT), damp, new ItemStack(Items.DIRT)));
@@ -72,7 +72,7 @@ public final class DampNullRecipeGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void a_dampnull_with_less_than_a_bucket_or_the_wrong_fluid_does_not_match(GameTestHelper helper) {
         ShapelessRecipe recipe = mudRecipe();
         for (ItemStack damp : List.of(dampNull(helper, Fluids.WATER, 999), dampNull(helper, Fluids.LAVA, 5000), dampNull(helper, Fluids.WATER, 0))) {
@@ -82,7 +82,7 @@ public final class DampNullRecipeGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void two_dampnulls_stand_in_for_two_different_buckets_in_a_shaped_recipe(GameTestHelper helper) {
         ItemStack lava = dampNull(helper, Fluids.LAVA, 1000);
         ItemStack water = dampNull(helper, Fluids.WATER, 3000);
@@ -103,7 +103,7 @@ public final class DampNullRecipeGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void a_recipe_that_asks_for_the_dampnull_itself_does_not_drain_it(GameTestHelper helper) {
         ItemStack damp = dampNull(helper, Fluids.WATER, 4000);
         ShapelessRecipe recipe = new ShapelessRecipe("", CraftingBookCategory.MISC, new ItemStack(Items.DIAMOND),
@@ -114,7 +114,7 @@ public final class DampNullRecipeGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void the_config_switch_turns_stand_ins_off(GameTestHelper helper) {
         ItemStack damp = dampNull(helper, Fluids.WATER, 2000);
         CraftingInput input = CraftingInput.of(3, 1, List.of(new ItemStack(Items.DIRT), damp, new ItemStack(Items.DIRT)));

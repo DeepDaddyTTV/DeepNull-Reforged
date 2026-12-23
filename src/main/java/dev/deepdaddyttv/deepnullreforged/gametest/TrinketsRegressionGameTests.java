@@ -24,7 +24,7 @@ public final class TrinketsRegressionGameTests implements ChunkLoadedGameTest {
     public TrinketsRegressionGameTests() {
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void worn_null_auto_picks_up_items(GameTestHelper helper) {
         if (!ModList.get().isLoaded("trinkets")) {
             helper.succeed();
@@ -48,7 +48,7 @@ public final class TrinketsRegressionGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void worn_null_opens_from_its_virtual_slot(GameTestHelper helper) {
         if (!ModList.get().isLoaded("trinkets")) {
             helper.succeed();

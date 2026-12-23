@@ -38,7 +38,7 @@ public final class FuzzyUpgradeGameTests implements ChunkLoadedGameTest {
         return total;
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void ignoring_components_voids_worn_copies_of_the_slot_item(GameTestHelper helper) {
         ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
         DeepNullInventory inventory = inventory(helper, nullStack, true);
@@ -62,7 +62,7 @@ public final class FuzzyUpgradeGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void a_tag_voids_other_items_but_items_with_their_own_slot_still_store(GameTestHelper helper) {
         ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
         DeepNullInventory inventory = inventory(helper, nullStack, true);
@@ -84,7 +84,7 @@ public final class FuzzyUpgradeGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void fuzzy_settings_need_the_upgrade_and_are_saved_with_the_slot(GameTestHelper helper) {
         ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
         DeepNullInventory inventory = inventory(helper, nullStack, false);
@@ -105,7 +105,7 @@ public final class FuzzyUpgradeGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void the_upgrade_screen_wraps_to_a_second_row(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);

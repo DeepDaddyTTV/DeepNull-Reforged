@@ -43,7 +43,7 @@ public final class DockSidesGameTests implements ChunkLoadedGameTest {
         return total;
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void auto_export_pushes_stored_items_into_neighbours_within_keep_rules(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
         DeepNullInventory docked = dock.createInventory();
@@ -81,7 +81,7 @@ public final class DockSidesGameTests implements ChunkLoadedGameTest {
         });
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void dock_faces_let_neighbours_in_and_out_unless_blocked(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 20));
@@ -104,7 +104,7 @@ public final class DockSidesGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void dock_takes_energy_in_only_through_neutral_and_pull_faces(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.DIAMOND));
         dock.createInventory().getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENERGY.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENERGY));
@@ -125,7 +125,7 @@ public final class DockSidesGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void dock_pushes_and_pulls_items_through_its_faces(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
@@ -148,7 +148,7 @@ public final class DockSidesGameTests implements ChunkLoadedGameTest {
         });
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void docks_saved_with_auto_export_load_as_push_and_settings_survive_a_save(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
         var registries = helper.getLevel().registryAccess();
@@ -175,7 +175,7 @@ public final class DockSidesGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void dock_faces_are_named_from_the_dock(GameTestHelper helper) {
         // Floor dock, placed facing north.
         helper.assertValueEqual(dev.deepdaddyttv.deepnullreforged.block.DockFace.FRONT.toDirection(net.minecraft.core.Direction.UP, net.minecraft.core.Direction.NORTH), net.minecraft.core.Direction.UP, "Floor Front is up");
@@ -201,7 +201,7 @@ public final class DockSidesGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void synchronizer_copies_and_pastes_dock_sides(GameTestHelper helper) {
         var source = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
         BlockPos otherPos = DOCK.east(2);
@@ -237,7 +237,7 @@ public final class DockSidesGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void dock_transfer_limit_caps_each_face_per_tick(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE));
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));

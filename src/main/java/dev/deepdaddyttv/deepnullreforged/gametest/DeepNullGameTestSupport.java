@@ -31,6 +31,8 @@ import java.util.WeakHashMap;
 final class DeepNullGameTestSupport {
     static final String EMPTY_TEMPLATE_NAMESPACE = "fabric-gametest-api-v1";
     static final String EMPTY_TEMPLATE = FabricGameTest.EMPTY_STRUCTURE;
+    /** Every test's limit: the longest wait for chunks, plus time for the test itself. */
+    static final int TIMEOUT_TICKS = 760;
 
     private DeepNullGameTestSupport() {
     }

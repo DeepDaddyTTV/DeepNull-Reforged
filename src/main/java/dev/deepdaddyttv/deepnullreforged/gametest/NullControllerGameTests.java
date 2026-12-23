@@ -55,7 +55,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
     }
 
     /** A DeepNull's Stoneworks can use a DampNull's water when both docks are on one controller, apart or not. */
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void stoneworks_uses_a_dampnull_on_the_same_controller(GameTestHelper helper) {
         var controller = controller(helper);
         BlockPos deepPos = new BlockPos(4, 1, 1);
@@ -95,7 +95,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
                 .thenSucceed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void dampnull_generators_fill_deepnulls_on_the_same_controller_by_priority(GameTestHelper helper) {
         var controller = controller(helper);
         BlockPos lowPos = new BlockPos(4, 1, 1);
@@ -136,7 +136,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
                 .thenSucceed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void mined_controller_drops_itself(GameTestHelper helper) {
         controller(helper);
         var player = DeepNullGameTestSupport.fakePlayer(helper);
@@ -152,7 +152,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         });
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void rescan_lists_docks_placed_after_the_controller_with_a_range_upgrade(GameTestHelper helper) {
         // Manual pass: docks placed near a controller, then a Range upgrade, and Rescan still listed nothing.
         var player = DeepNullGameTestSupport.fakePlayer(helper);
@@ -184,7 +184,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void an_ownerless_controller_is_adopted_by_its_first_user_and_lists_their_docks(GameTestHelper helper) {
         // A controller set by command has no owner, and docks default to Only me, so its list stayed empty.
         var controller = controller(helper);
@@ -218,7 +218,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
                 "Placed " + item + " at " + pos + ", found " + helper.getLevel().getBlockState(helper.absolutePos(pos)));
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void scan_finds_docks_in_range_and_nothing_joins_until_linked(GameTestHelper helper) {
         var controller = controller(helper);
         dock(helper, new BlockPos(3, 1, 1), true);
@@ -234,7 +234,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void a_dock_belongs_to_one_controller_and_range_upgrades_reach_further(GameTestHelper helper) {
         var controller = controller(helper);
         BlockPos farPos = new BlockPos(1, 1, 12);
@@ -264,7 +264,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void controller_storage_inserts_to_matching_members_first_and_respects_keep_and_extract_switch(GameTestHelper helper) {
         var controller = controller(helper);
         var a = dock(helper, new BlockPos(3, 1, 1), true);
@@ -302,7 +302,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void undocked_and_broken_members_drop_out_of_io(GameTestHelper helper) {
         var controller = controller(helper);
         BlockPos pos = new BlockPos(3, 1, 1);
@@ -318,7 +318,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void screen_actions_link_rename_prioritise_and_respect_access(GameTestHelper helper) {
         var controller = controller(helper);
         var dockA = dock(helper, new BlockPos(3, 1, 1), true);
@@ -364,7 +364,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void a_null_opened_through_the_controller_stays_open_away_from_the_dock(GameTestHelper helper) {
         var controller = controller(helper);
         controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.RANGE_SLOT, new ItemStack(ModItems.CONTROLLER_RANGE_UPGRADES.get(0).get()));
@@ -391,7 +391,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void an_ender_card_in_the_card_slot_gives_its_items_back(GameTestHelper helper) {
         var controller = controller(helper);
         var target = dock(helper, new BlockPos(3, 1, 1), true);
@@ -437,7 +437,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         act(helper, player, action, pos, 0, text);
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void a_broken_controller_keeps_its_upgrades(GameTestHelper helper) {
         var controller = controller(helper);
         var range = new ItemStack(ModItems.CONTROLLER_RANGE_UPGRADES.get(3).get());
@@ -463,7 +463,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void controller_energy_sums_members_and_only_drains_where_allowed(GameTestHelper helper) {
         var controller = controller(helper);
         var a = dock(helper, new BlockPos(3, 1, 1), false);
@@ -501,7 +501,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void the_dock_access_tab_sets_access_and_unlinks(GameTestHelper helper) {
         var controller = controller(helper);
         var dock = dock(helper, new BlockPos(3, 1, 1), true);
@@ -529,7 +529,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void a_dock_only_shows_in_controllers_its_access_allows(GameTestHelper helper) {
         var controller = controller(helper);
         var dock = dock(helper, new BlockPos(3, 1, 1), true);
@@ -555,7 +555,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void the_controller_ender_upgrade_reaches_every_dimension(GameTestHelper helper) {
         var controller = controller(helper);
         var nether = helper.getLevel().getServer().getLevel(net.minecraft.world.level.Level.NETHER);
@@ -592,7 +592,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void a_reloaded_controller_lists_its_docks_without_a_rescan(GameTestHelper helper) {
         // DeepPC ccf7529: after a reload the list read "No docks found" until Rescan, because scans aren't saved.
         var controller = controller(helper);
@@ -607,7 +607,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void controller_rename_packet_carries_a_full_length_name(GameTestHelper helper) {
         // DeepPC ccf7529: a 42-character rename kicked the player because the packet stopped at 32 characters.
         String name = "x".repeat(dev.deepdaddyttv.deepnullreforged.controller.ControllerPayloads.ControllerActionPayload.MAX_TEXT);
@@ -624,7 +624,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void controller_recipe_hands_the_deepnull_back(GameTestHelper helper) {
         ItemStack deepNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
         new DeepNullInventory(DeepNullTier.GOLD, deepNull, helper.getLevel().registryAccess(), null)

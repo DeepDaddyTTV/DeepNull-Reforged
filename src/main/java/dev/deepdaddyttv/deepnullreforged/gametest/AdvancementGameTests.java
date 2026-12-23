@@ -52,7 +52,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTest {
 
 
     /** 1.21.1 reads the tab background as a full texture path (26.x takes a sprite id), else it draws missing texture. */
-    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void advancement_tab_background_is_a_texture_path(GameTestHelper helper) {
         AdvancementHolder root = helper.getLevel().getServer().getAdvancements().get(DeepNullReforged.id("root"));
         helper.assertTrue(root != null, "The root advancement loads");
@@ -64,7 +64,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTest {
                 "The tab background texture exists: " + background.get());
         helper.succeed();
     }
-    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void every_advancement_loads_into_one_tree(GameTestHelper helper) {
         List<AdvancementHolder> ours = new ArrayList<>();
         for (AdvancementHolder holder : helper.getLevel().getServer().getAdvancements().getAllAdvancements()) {
@@ -101,7 +101,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void null_action_matches_action_item_and_count(GameTestHelper helper) {
         var any = new NullActionTrigger.TriggerInstance(Optional.empty(), "docked", Optional.empty(), MinMaxBounds.Ints.ANY);
         helper.assertTrue(any.matches("docked", ItemStack.EMPTY, 0), "Same action matches");
@@ -112,7 +112,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void actions_earn_their_advancements(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         try {
@@ -140,7 +140,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void fake_players_earn_nothing(GameTestHelper helper) {
         ServerPlayer fake = net.fabricmc.fabric.api.entity.FakePlayer.get(helper.getLevel());
         NullAdvancements.fire(fake, NullAdvancements.DOCKED);
@@ -149,7 +149,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void audit_reports_a_fully_loaded_mk_vi(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         try {
@@ -183,7 +183,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void hopper_pulling_from_a_dock_counts_for_its_owner(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         try {
@@ -208,7 +208,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void workbench_style_and_trim_count(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         try {
@@ -224,7 +224,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void every_advancement_belongs_to_one_branch(GameTestHelper helper) {
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (List<String> paths : NullAdvancements.BRANCHES.values()) {
@@ -243,7 +243,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void finishing_a_branch_gives_experience_once(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         try {
@@ -267,7 +267,7 @@ public final class AdvancementGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    @net.minecraft.gametest.framework.GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void earning_everything_completes_the_tree(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         try {

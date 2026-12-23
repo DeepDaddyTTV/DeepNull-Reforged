@@ -36,7 +36,7 @@ public final class RefinedStorageRegressionGameTests implements ChunkLoadedGameT
     public RefinedStorageRegressionGameTests() {
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void refined_storage_grid_without_network_refuses_crouch_click(GameTestHelper helper) {
         var gridId = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("refinedstorage", "grid");
         if (!net.minecraft.core.registries.BuiltInRegistries.BLOCK.containsKey(gridId)) {
@@ -66,7 +66,7 @@ public final class RefinedStorageRegressionGameTests implements ChunkLoadedGameT
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void refined_storage_item_transfer_pushes_and_refills_only_matching_types(GameTestHelper helper) throws ReflectiveOperationException {
         if (!classPresent(STORAGE)) {
             helper.succeed();
@@ -103,7 +103,7 @@ public final class RefinedStorageRegressionGameTests implements ChunkLoadedGameT
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void refined_storage_fluid_transfer_pushes_and_refills_only_matching_types(GameTestHelper helper) throws ReflectiveOperationException {
         if (!classPresent(STORAGE)) {
             helper.succeed();
