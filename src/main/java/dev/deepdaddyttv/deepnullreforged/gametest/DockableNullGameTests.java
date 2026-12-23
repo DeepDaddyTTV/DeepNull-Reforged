@@ -26,6 +26,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -114,6 +115,9 @@ public final class DockableNullGameTests {
         click(helper, player, pos, false);
         helper.assertTrue(player.getMainHandItem().isEmpty(), "The add-on Null leaves the hand");
         helper.assertTrue(dock.hasDockedNull() && ItemStack.matches(dock.getStoredDeepNull(), addOn()), "The dock holds it with its data");
+        var registries = helper.getLevel().registryAccess();
+        var reloaded = (DeepNullDockBlockEntity) BlockEntity.loadStatic(absolute, dock.getBlockState(), dock.saveWithFullMetadata(registries), registries);
+        helper.assertTrue(ItemStack.matches(reloaded.getStoredDeepNull(), addOn()), "The dock saves and loads it");
         helper.assertFalse(dock.hasStoredDeepNull(), "It is not treated as a DeepNull");
 
         click(helper, player, pos, false);
