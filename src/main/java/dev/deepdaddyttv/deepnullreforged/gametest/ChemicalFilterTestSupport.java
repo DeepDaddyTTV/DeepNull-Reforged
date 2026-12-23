@@ -158,9 +158,15 @@ final class ChemicalFilterTestSupport {
         assertOnlyHydrogen(helper, dock, 500L);
         dock.createInventory().setFilterOthersAllowed(false);
         ChemicalStack ethene = new ChemicalStack(MekanismChemicals.ETHENE, 500);
-        helper.assertValueEqual(handler.insertChemical(ethene, Action.EXECUTE).getAmount(), 500L, "Others: Block keeps ethene out");
+        helper.assertValueEqual(handler.insertChemical(ethene, Action.EXECUTE).getAmount(), 500L, "Unlisted: Block keeps ethene out");
+        helper.assertValueEqual(handler.insertChemical(chlorine(500), Action.EXECUTE).getAmount(), 500L, "and chlorine, which is refused and not destroyed");
+        helper.assertValueEqual(handler.insertChemical(0, chlorine(500), Action.EXECUTE).getAmount(), 500L, "also when aimed at a tank");
+        helper.assertFalse(handler.isValid(0, chlorine(1)), "Tubes are told it doesn't fit");
+        dock.createInventory().setFilterEntry(FilterList.ALLOWED, 1, entry(chlorine(1)));
+        helper.assertTrue(handler.insertChemical(chlorine(500), Action.EXECUTE).isEmpty(), "Allowed and Discarded: chlorine goes in");
+        helper.assertValueEqual(stored(dock, MekanismChemicals.CHLORINE), 0L, "and is destroyed");
         dock.createInventory().setFilterOthersAllowed(true);
-        helper.assertTrue(handler.insertChemical(ethene, Action.EXECUTE).isEmpty(), "Others: Allow lets it in");
+        helper.assertTrue(handler.insertChemical(ethene, Action.EXECUTE).isEmpty(), "Unlisted: Allow lets it in");
         helper.assertValueEqual(stored(dock, MekanismChemicals.ETHENE), 500L, "and it is stored");
         helper.succeed();
     }
@@ -201,6 +207,36 @@ final class ChemicalFilterTestSupport {
                     assertOnlyHydrogen(helper, docks[1], 0L);
                     assertOnlyHydrogen(helper, docks[2], 0L);
                     helper.assertValueEqual(tanks[1].getChemicalTank().getStored() + inTube(helper, 1), 4_000L, "No oxygen is lost: it waits in the tank and tube");
+                })
+                .thenSucceed();
+    }
+
+    /** Two rows with chlorine on Discarded and Unlisted on Block: only the DampNull that also allows it destroys it. */
+    static void tubeKeptOut(GameTestHelper helper) {
+        TileEntityChemicalTank[] tanks = new TileEntityChemicalTank[2];
+        DeepNullDockBlockEntity[] docks = new DeepNullDockBlockEntity[2];
+        for (int row = 0; row < 2; row++) {
+            boolean allowed = row == 1;
+            BlockPos tankPos = new BlockPos(1, 1, 1 + row * 2);
+            tanks[row] = tank(helper, tankPos, chlorine(4_000));
+            helper.setBlock(tankPos.east(), mekanism("basic_pressurized_tube"));
+            docks[row] = dock(helper, tankPos.east(2), dampNull(helper, inventory -> {
+                inventory.setFilterEntry(FilterList.DISCARDED, 0, entry(chlorine(1)));
+                if (allowed) {
+                    inventory.setFilterEntry(FilterList.ALLOWED, 0, entry(chlorine(1)));
+                }
+                inventory.setFilterOthersAllowed(false);
+            }));
+            tanks[row].getConfig().getConfig(TransmissionType.CHEMICAL).setEjecting(true);
+        }
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(tanks[1].getChemicalTank().isEmpty(),
+                        "Allowed chlorine leaves its tank, left " + tanks[1].getChemicalTank().getStored()))
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(tanks[0].getChemicalTank().getStored() + inTube(helper, 0), 4_000L, "Chlorine that is kept out waits in the tank and tube");
+                    helper.assertValueEqual(stored(docks[0], MekanismChemicals.CHLORINE), 0L, "The first DampNull stores none");
+                    helper.assertValueEqual(stored(docks[1], MekanismChemicals.CHLORINE), 0L, "Neither does the second, which destroys it");
                 })
                 .thenSucceed();
     }

@@ -493,10 +493,7 @@ public class NullControllerBlockEntity extends BlockEntity {
                 continue; // an add-on's Null has no storage to share
             }
             boolean mayExtract = member(GlobalPos.of(dock.getLevel().dimension(), dock.getBlockPos())).map(Member::mayExtract).orElse(false);
-            net.neoforged.neoforge.items.IItemHandler item = dock.getAutomationHandler(null);
-            if (item != null) {
-                items.add(new ControllerItemHandler.Part(item, mayExtract));
-            }
+            items.add(new ControllerItemHandler.Part(dock.getStoringItemHandler(), mayExtract));
             net.neoforged.neoforge.fluids.capability.IFluidHandler fluid = dock.getStoringFluidHandler();
             if (fluid != null) {
                 fluids.add(new ControllerFluidHandler.Part(fluid, mayExtract));

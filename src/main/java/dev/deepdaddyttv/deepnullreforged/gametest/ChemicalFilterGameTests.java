@@ -41,6 +41,11 @@ public final class ChemicalFilterGameTests {
         withMekanism(helper, () -> ChemicalFilterTestSupport::tube);
     }
 
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    public static void a_real_tube_keeps_a_discarded_chemical_the_filter_does_not_let_in(GameTestHelper helper) {
+        withMekanism(helper, () -> ChemicalFilterTestSupport::tubeKeptOut);
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
     public static void pull_sides_and_controllers_never_destroy_a_discarded_chemical(GameTestHelper helper) {
         withMekanism(helper, () -> ChemicalFilterTestSupport::pullSidesAndController);

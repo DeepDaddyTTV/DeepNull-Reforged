@@ -57,6 +57,7 @@ public final class DeepNullReforged {
         modEventBus.addListener(DeepNullReforged::registerGameTests);
         dev.deepdaddyttv.deepnullreforged.gametest.DockableNullGameTests.registerItem(modEventBus);
         dev.deepdaddyttv.deepnullreforged.gametest.TestTank.register(modEventBus);
+        dev.deepdaddyttv.deepnullreforged.gametest.TestChest.register(modEventBus);
         modEventBus.addListener(DeepNullConfig::onLoad);
         modEventBus.addListener(DeepNullConfig::onReload);
         modEventBus.addListener(DeepNullReforged::registerInventorySorterCompat);

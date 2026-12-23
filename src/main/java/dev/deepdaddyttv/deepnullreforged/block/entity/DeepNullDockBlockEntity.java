@@ -95,7 +95,8 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private @Nullable CustomData energyCacheData;
     private int cachedEnergy;
     private int cachedEnergyRate;
-    private final IItemHandler automationHandler = new DockAutomationHandler(this);
+    private final IItemHandler automationHandler = new DockAutomationHandler(this, true);
+    private final IItemHandler storingItemHandler = new DockAutomationHandler(this, false);
 
     public static final int ITEM_PUSH_INTERVAL = 1;
 
@@ -176,9 +177,14 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     /**
-     * The docked Null's tanks, refusing the fluids its filter discards. A pipe aimed at the dock may pour those away, but
-     * the dock's own Pull faces and a Null Controller must not drain a tank only to destroy what was in it.
+     * The docked Null's slots, refusing the items its filter discards. A hopper or pipe aimed at the dock may throw those
+     * away, but the dock's own Pull faces and a Null Controller must not empty a chest only to destroy what was in it.
      */
+    public IItemHandler getStoringItemHandler() {
+        return storingItemHandler;
+    }
+
+    /** The docked Null's tanks, refusing the fluids its filter discards, as {@link #getStoringItemHandler()} does for items. */
     public @Nullable IFluidHandler getStoringFluidHandler() {
         return storingFluidHandler();
     }
@@ -994,8 +1000,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 ItemStack taken = automationHandler.extractItem(slot, accepted, false);
                 ItemStack refused = ItemHandlerHelper.insertItemStacked(target, taken, false);
                 if (!refused.isEmpty()) {
-                    // The target changed its mind between simulate and insert: put the rest back.
-                    automationHandler.insertItem(slot, refused, false);
+                    // The target changed its mind between simulate and insert: put the rest back, whatever the filter
+                    // says about it now.
+                    automationInventory().insertReturnedCraftingStack(refused, false);
                 }
                 int sent = taken.getCount() - refused.getCount();
                 budget -= sent;
@@ -1008,7 +1015,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     /**
      * Pull faces for items: pulls items from the inventories on Pull and Push/Pull faces into the docked Null, up to the
      * Transfer Rate per face. Items go in the way any automation insert does, so filters, Fuzzy and matching slots all
-     * apply. Other docks are skipped.
+     * apply. Items the filter discards are never pulled. Other docks are skipped.
      *
      * @return the items moved
      */
@@ -1126,9 +1133,12 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     private static final class DockAutomationHandler implements IItemHandlerModifiable {
         private final DeepNullDockBlockEntity dock;
+        /** Whether items on the filter's Discarded list are taken and destroyed, or refused. */
+        private final boolean discards;
 
-        private DockAutomationHandler(DeepNullDockBlockEntity dock) {
+        private DockAutomationHandler(DeepNullDockBlockEntity dock, boolean discards) {
             this.dock = dock;
+            this.discards = discards;
         }
 
         @Override
@@ -1180,6 +1190,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
             if (inventory.isFluidOnly()) {
                 return stack;
+            }
+            if (discards && inventory.discardsItem(stack)) {
+                return ItemStack.EMPTY;
             }
             // Keep an item in the slot that already holds it: an empty slot only takes it once those slots are full.
             if (slot >= 0 && slot < inventory.getSlots() && inventory.getStackInSlot(slot).isEmpty()
@@ -1243,7 +1256,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (inventory.isFluidOnly()) {
                 return false;
             }
-            return inventory.isItemValid(slot, stack);
+            return discards && inventory.discardsItem(stack) || inventory.isItemValid(slot, stack);
         }
 
         @Override
