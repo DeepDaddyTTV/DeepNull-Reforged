@@ -25,6 +25,7 @@ import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +33,9 @@ import java.util.Optional;
 
 public final class DeepNullItemModel implements ItemModel {
     private static final List<Identifier> MODEL_DEPENDENCIES = createModelDependencies();
+    /** Colours by tint index, for the styled models and the trims. */
+    static final List<ItemTintSource> TINTS = List.of(new StyleTintSource(0), new StyleTintSource(1), new StyleTintSource(2),
+            new StyleTintSource(3), new StyleTintSource(4), new StyleTintSource(5), new StyleTintSource(6));
 
     private final ItemModel[] deepNullBases;
     private final ItemModel[] dampNullBases;
@@ -117,11 +121,7 @@ public final class DeepNullItemModel implements ItemModel {
         models.add(model("damp_null_styled_display"));
         models.add(model("damp_null_fish_styled_display"));
         models.add(model("damp_null_fishing_rod_styled_display"));
-        for (NullTrimPattern pattern : NullTrimPattern.values()) {
-            if (pattern != NullTrimPattern.NONE) {
-                models.add(trimModel(pattern));
-            }
-        }
+        models.addAll(trimModels());
         return List.copyOf(models);
     }
 
@@ -137,6 +137,24 @@ public final class DeepNullItemModel implements ItemModel {
         return model("null_trim_" + pattern.id());
     }
 
+    static List<Identifier> trimModels() {
+        return Arrays.stream(NullTrimPattern.values()).filter(pattern -> pattern != NullTrimPattern.NONE).map(DeepNullItemModel::trimModel).toList();
+    }
+
+    static Map<NullTrimPattern, ItemModel> bakeTrims(ItemModel.BakingContext context, Matrix4fc transformation) {
+        Map<NullTrimPattern, ItemModel> trims = new EnumMap<>(NullTrimPattern.class);
+        for (NullTrimPattern pattern : NullTrimPattern.values()) {
+            if (pattern != NullTrimPattern.NONE) {
+                trims.put(pattern, bakeModel(context, transformation, trimModel(pattern), TINTS));
+            }
+        }
+        return trims;
+    }
+
+    static ItemModel bakeModel(ItemModel.BakingContext context, Matrix4fc transformation, Identifier identifier, List<ItemTintSource> tints) {
+        return new CuboidItemModelWrapper.Unbaked(identifier, Optional.empty(), tints).bake(context, transformation);
+    }
+
     private record StyleTintSource(int tintIndex) implements ItemTintSource {
         private static final MapCodec<StyleTintSource> MAP_CODEC = Codec.intRange(0, 2)
                 .fieldOf("tint_index")
@@ -144,14 +162,10 @@ public final class DeepNullItemModel implements ItemModel {
 
         @Override
         public int calculate(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity entity) {
-            if (!(stack.getItem() instanceof DeepNullItem deepNullItem)) {
+            DeepNullInventory.StyleRenderData style = DeepNullInventory.readStyleRenderData(stack);
+            if (style == null) {
                 return 0xFFFFFFFF;
             }
-            DeepNullInventory.StyleRenderData style = DeepNullInventory.readStyleRenderData(
-                    stack,
-                    deepNullItem.tier(),
-                    deepNullItem instanceof DampNullItem
-            );
             int rgb = switch (tintIndex) {
                 case 0 -> style.frameColor();
                 case 1 -> style.glassColor();
@@ -185,8 +199,7 @@ public final class DeepNullItemModel implements ItemModel {
                 dampNullBases[tier.ordinalId()] = bakeModel(context, transformation, model("damp_null_base_" + tier.ordinalId()), List.of());
             }
 
-            List<ItemTintSource> tints = List.of(new StyleTintSource(0), new StyleTintSource(1), new StyleTintSource(2),
-                    new StyleTintSource(3), new StyleTintSource(4), new StyleTintSource(5), new StyleTintSource(6));
+            List<ItemTintSource> tints = TINTS;
             Map<StyleGlassVariant, ItemModel> deepNullStyles = new EnumMap<>(StyleGlassVariant.class);
             deepNullStyles.put(StyleGlassVariant.DEFAULT, bakeModel(context, transformation, model("deep_null_styled_display"), tints));
             for (StyleGlassVariant variant : StyleGlassVariant.values()) {
@@ -200,12 +213,7 @@ public final class DeepNullItemModel implements ItemModel {
             dampNullStyles.put(StyleGlassVariant.FISH, bakeModel(context, transformation, model("damp_null_fish_styled_display"), tints));
             dampNullStyles.put(StyleGlassVariant.FISHING_ROD, bakeModel(context, transformation, model("damp_null_fishing_rod_styled_display"), tints));
 
-            Map<NullTrimPattern, ItemModel> trims = new EnumMap<>(NullTrimPattern.class);
-            for (NullTrimPattern pattern : NullTrimPattern.values()) {
-                if (pattern != NullTrimPattern.NONE) {
-                    trims.put(pattern, bakeModel(context, transformation, trimModel(pattern), tints));
-                }
-            }
+            Map<NullTrimPattern, ItemModel> trims = bakeTrims(context, transformation);
 
             return new DeepNullItemModel(deepNullBases, dampNullBases, deepNullStyles, dampNullStyles, trims);
         }
@@ -213,15 +221,6 @@ public final class DeepNullItemModel implements ItemModel {
         @Override
         public void resolveDependencies(ResolvableModel.Resolver resolver) {
             MODEL_DEPENDENCIES.forEach(resolver::markDependency);
-        }
-
-        private static ItemModel bakeModel(
-                ItemModel.BakingContext context,
-                Matrix4fc transformation,
-                Identifier identifier,
-                List<ItemTintSource> tints
-        ) {
-            return new CuboidItemModelWrapper.Unbaked(identifier, Optional.empty(), tints).bake(context, transformation);
         }
     }
 }
