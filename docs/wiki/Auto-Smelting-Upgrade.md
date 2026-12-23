@@ -11,7 +11,7 @@ Auto-Smelting processes supported world pickups before they enter a DeepNull.
 
 - Applies to world pickup, not docking or transfer actions
 - Excludes ore blocks
-- When the smelted item has no room, the raw item is stored instead, if it fits (from 5.0.0)
+- When the smelted item has no room, the raw item is stored instead, if it fits (from 5.0.0, or 4.3.1 on Minecraft 1.20.1 and older)
 - Works with Stoneworks to produce glass from sand
 
 ## Crafting
