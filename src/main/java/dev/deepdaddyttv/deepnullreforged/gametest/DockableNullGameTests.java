@@ -2,12 +2,17 @@ package dev.deepdaddyttv.deepnullreforged.gametest;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.api.DockableNull;
+import dev.deepdaddyttv.deepnullreforged.api.StyleableNull;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
-import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity.LinkResult;
 import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity.MemberState;
+import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenuOpener;
+import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -15,6 +20,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -22,10 +28,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.IEventBus;
@@ -42,6 +50,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /** An add-on's Null in a Docking Station. The add-on item exists only on the GameTest server. */
 public final class DockableNullGameTests {
     private static final Identifier ADD_ON = DeepNullReforged.id("test_add_on_null");
+    private static final Identifier STYLEABLE = DeepNullReforged.id("test_styleable_null");
     private static final Map<BlockPos, Integer> TICKS = new ConcurrentHashMap<>();
     private static final Map<BlockPos, BlockPos> OPENED = new ConcurrentHashMap<>();
 
@@ -53,8 +62,21 @@ public final class DockableNullGameTests {
             if (ServerModLoader.isGameTestServer()) {
                 event.register(Registries.ITEM, ADD_ON, () -> new AddOnNull(new Item.Properties()
                         .setId(ResourceKey.create(Registries.ITEM, ADD_ON)).stacksTo(1)));
+                event.register(Registries.ITEM, STYLEABLE, () -> new StyleableAddOnNull(new Item.Properties()
+                        .setId(ResourceKey.create(Registries.ITEM, STYLEABLE)).stacksTo(16)));
             }
         });
+    }
+
+    private static final class StyleableAddOnNull extends Item implements StyleableNull {
+        StyleableAddOnNull(Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        public DeepNullTier styleTier(ItemStack stack) {
+            return DeepNullTier.GOLD;
+        }
     }
 
     private static final class AddOnNull extends Item implements DockableNull {
@@ -103,6 +125,87 @@ public final class DockableNullGameTests {
         player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
                 new BlockHitResult(absolute.getCenter(), Direction.UP, absolute, false));
         player.setShiftKeyDown(false);
+    }
+
+    private static ItemStack styleable(int count) {
+        ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.getValue(STYLEABLE), count);
+        CompoundTag own = new CompoundTag();
+        own.putString("Contents", "kept");
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(own));
+        return stack;
+    }
+
+
+    public static void style_tab_colours_trims_and_resets_an_add_on_null(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(2, 1, 2);
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, pos);
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        var handler = workbench.getItemHandler();
+        int slot = NullWorkbenchBlockEntity.NULL_SLOT;
+        ItemStack fresh = styleable(1);
+        handler.setStackInSlot(slot, fresh.copy());
+        helper.assertTrue(DeepNullInventory.readStyleRenderData(fresh).glassColor() == DeepNullInventory.readStyleRenderData(
+                DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD)).glassColor(), "It starts with its tier's glass colour");
+
+        handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE, 2));
+        helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, 0xCB2B18, player), "Apply");
+        ItemStack styled = workbench.getStackInSlot(slot);
+        var style = DeepNullInventory.readStyleRenderData(styled);
+        helper.assertTrue(style.frameColor() == 0x112233 && style.glassColor() == 0x445566 && style.trimColor() == 0xCB2B18, "All three colours are set");
+        helper.assertValueEqual(style.trimPattern(), NullTrimPattern.SENTRY, "So is the trim");
+        helper.assertValueEqual(handler.getStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT).getCount(), 1, "One template is used");
+        CompoundTag data = styled.get(DataComponents.CUSTOM_DATA).copyTag();
+        helper.assertValueEqual(data.getStringOr("Contents", ""), "kept", "The add-on's own data stays");
+        helper.assertValueEqual(data.getCompoundOrEmpty("DeepNull").size(), 4, "Nothing but the style is added");
+
+        handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, ItemStack.EMPTY);
+        handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, new ItemStack(Items.CREEPER_HEAD));
+        helper.assertFalse(workbench.applyStyleColors(1, 2, 3, player), "Glass designs are not for add-on Nulls");
+        helper.assertValueEqual(handler.getStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT).getCount(), 1, "The head is not used up");
+        handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_MODIFIER_SLOT, ItemStack.EMPTY);
+
+        helper.assertFalse(workbench.canBackup() || workbench.canRestore() || workbench.canCopy(), "The Sync tab has nothing to do with it");
+        helper.assertTrue(workbench.resetStyleColors(player), "Reset");
+        helper.assertTrue(ItemStack.matches(workbench.getStackInSlot(slot), fresh), "Reset gives back the plain item");
+        helper.assertValueEqual(player.getInventory().countItem(Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE), 1, "And the template");
+        helper.succeed();
+    }
+
+    public static void workbench_takes_one_styleable_null_and_loses_nothing(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(2, 1, 2);
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, pos);
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        var handler = workbench.getItemHandler();
+        int slot = NullWorkbenchBlockEntity.NULL_SLOT;
+        helper.assertFalse(handler.isItemValid(slot, addOn()), "An add-on item that doesn't opt in is refused");
+        helper.assertTrue(DeepNullInventory.styleTier(addOn()) == null && DeepNullInventory.readStyleRenderData(addOn()) == null, "And has no style");
+
+        NullWorkbenchMenu menu = new NullWorkbenchMenu(1, player.getInventory(), workbench.getBlockPos());
+        int first = NullWorkbenchBlockEntity.SLOT_COUNT;
+        Item item = BuiltInRegistries.ITEM.getValue(STYLEABLE);
+        menu.getSlot(first).set(styleable(3));
+        menu.setActiveTab(NullWorkbenchMenu.TAB_SYNC);
+        menu.quickMoveStack(player, first);
+        helper.assertTrue(handler.getStackInSlot(slot).isEmpty() && player.getInventory().countItem(item) == 3, "Shift-click on the Sync tab leaves it alone");
+        menu.setActiveTab(NullWorkbenchMenu.TAB_STYLE);
+        menu.quickMoveStack(player, first);
+        helper.assertTrue(handler.getStackInSlot(slot).getCount() == 1 && player.getInventory().countItem(item) == 2, "The Style tab takes one of a stack");
+        ItemStack left = handler.insertItem(slot, styleable(2), false);
+        helper.assertTrue(left.getCount() == 2 && handler.getStackInSlot(slot).getCount() == 1, "And no more");
+
+        handler.setStackInSlot(NullWorkbenchBlockEntity.STYLE_TEMPLATE_SLOT, new ItemStack(Items.EYE_ARMOR_TRIM_SMITHING_TEMPLATE));
+        helper.assertTrue(workbench.applyStyleColors(0x112233, 0x445566, 0xCB2B18, player), "Apply");
+        ItemStack styled = handler.getStackInSlot(slot).copy();
+        menu.quickMoveStack(player, slot);
+        helper.assertTrue(handler.getStackInSlot(slot).isEmpty() && player.getInventory().contains(styled) && player.getInventory().countItem(item) == 3, "It comes out with its style");
+
+        handler.setStackInSlot(slot, styled.copy());
+        helper.getLevel().destroyBlock(helper.absolutePos(pos), true);
+        long dropped = helper.getEntities(EntityType.ITEM, pos, 4.0D).stream().filter(entity -> ItemStack.matches(entity.getItem(), styled)).count();
+        helper.assertValueEqual(dropped, 1L, "Breaking the Workbench drops it with its style");
+        helper.succeed();
     }
 
     public static void players_dock_open_and_take_back_an_add_on_null(GameTestHelper helper) {
