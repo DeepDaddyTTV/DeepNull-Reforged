@@ -135,6 +135,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             // whether the dock pushes out on its own.
             () -> true
     );
+    private final ResourceHandler<FluidResource> storingFluidHandler = new StoringFluids(transferFluidHandler);
     private final EnergyHandler transferEnergyHandler = TransferCapabilityAdapters.energy(
             this::createInventory,
             this::snapshotState,
@@ -243,6 +244,14 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             sidedItemHandlers[side.ordinal()] = handler;
         }
         return handler;
+    }
+
+    /**
+     * The docked Null's tanks, refusing the fluids its filter discards. A pipe aimed at the dock may pour those away, but
+     * the dock's own Pull faces and a Null Controller must not drain a tank only to destroy what was in it.
+     */
+    public @Nullable ResourceHandler<FluidResource> getStoringFluidHandler() {
+        return getTransferFluidHandler(null) == null ? null : storingFluidHandler;
     }
 
     public @Nullable ResourceHandler<FluidResource> getTransferFluidHandler(@Nullable Direction side) {
@@ -989,7 +998,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     /**
      * Pull and Push faces for a docked DampNull: pulls fluid from tanks on Pull faces and pushes it into tanks on Push
-     * faces, up to {@link #FLUID_PER_SIDE} mB per face. Other docks are skipped.
+     * faces, up to {@link #FLUID_PER_SIDE} mB per face. Fluids the filter discards are never pulled. Other docks are skipped.
      *
      * @return the millibuckets moved
      */
@@ -1006,7 +1015,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
             if (mode.pulls()) {
                 try (Transaction transfer = Transaction.openRoot()) {
-                    moved += net.neoforged.neoforge.transfer.ResourceHandlerUtil.move(other, transferFluidHandler, resource -> true, fluidTransferLimit(), transfer);
+                    moved += net.neoforged.neoforge.transfer.ResourceHandlerUtil.move(other, storingFluidHandler, resource -> true, fluidTransferLimit(), transfer);
                     transfer.commit();
                 }
             }
@@ -1217,6 +1226,33 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         @Override
         public int extract(T resource, int amount, TransactionContext transaction) {
             return canExtract.getAsBoolean() ? super.extract(resource, amount, transaction) : 0;
+        }
+    }
+
+    /** See {@link #getStoringFluidHandler()}. */
+    private final class StoringFluids extends net.neoforged.neoforge.transfer.DelegatingResourceHandler<FluidResource> {
+        StoringFluids(ResourceHandler<FluidResource> delegate) {
+            super(delegate);
+        }
+
+        private boolean discards(FluidResource resource) {
+            DeepNullInventory inventory = resource.isEmpty() ? null : createInventory();
+            return inventory != null && inventory.discardsFluid(resource.toStack(1));
+        }
+
+        @Override
+        public boolean isValid(int index, FluidResource resource) {
+            return !discards(resource) && super.isValid(index, resource);
+        }
+
+        @Override
+        public int insert(int index, FluidResource resource, int amount, TransactionContext transaction) {
+            return discards(resource) ? 0 : super.insert(index, resource, amount, transaction);
+        }
+
+        @Override
+        public int insert(FluidResource resource, int amount, TransactionContext transaction) {
+            return discards(resource) ? 0 : super.insert(resource, amount, transaction);
         }
     }
 

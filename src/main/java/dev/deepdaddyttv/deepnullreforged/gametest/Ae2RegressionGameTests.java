@@ -2,6 +2,9 @@ package dev.deepdaddyttv.deepnullreforged.gametest;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.FilterEntry;
+import dev.deepdaddyttv.deepnullreforged.inventory.FilterList;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -437,6 +440,40 @@ public final class Ae2RegressionGameTests {
         helper.assertTrue((Boolean) moveFluidsFrom.invoke(null, refillInventory, refillStorage.proxy(), actionSource), "AE2 refill should pull matching stored fluids");
         helper.assertValueEqual(refillInventory.getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME * 4, "Matching stored fluids should be refilled from AE2");
         helper.assertValueEqual(refillStorage.amount(aeFluidKeyOf.invoke(null, new FluidStack(Fluids.LAVA, FluidType.BUCKET_VOLUME))), FluidType.BUCKET_VOLUME * 4L, "Non-matching AE2 fluids should remain in storage");
+        helper.succeed();
+    }
+
+    /** What the filter blocks has to stay in the network: taking it out with nowhere to put it would destroy it. */
+    public static void refill_leaves_what_the_filter_blocks_in_the_ae2_network(GameTestHelper helper) throws ReflectiveOperationException {
+        if (!classPresent("appeng.api.storage.MEStorage")) {
+            helper.succeed();
+            return;
+        }
+        Class<?> compat = Class.forName("dev.deepdaddyttv.deepnullreforged.integration.ae2.Ae2TransferCompat");
+        Class<?> sourceClass = Class.forName("appeng.api.networking.security.IActionSource");
+        Class<?> storageClass = Class.forName("appeng.api.storage.MEStorage");
+        Object source = sourceClass.getMethod("empty").invoke(null);
+        ReflectiveMeStorage storage = new ReflectiveMeStorage(storageClass, Class.forName("appeng.api.config.Actionable"), sourceClass);
+
+        DeepNullInventory items = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.IRON);
+        items.setStackInSlot(0, new ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 1));
+        items.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER));
+        items.setFilterEntry(FilterList.BLOCKED, 0, FilterEntry.of(new ItemStack(net.minecraft.world.item.Items.COBBLESTONE)));
+        Object cobblestone = Class.forName("appeng.api.stacks.AEItemKey").getMethod("of", ItemStack.class).invoke(null, new ItemStack(net.minecraft.world.item.Items.COBBLESTONE));
+        storage.put(cobblestone, 6L);
+        compat.getMethod("moveItemsFromStorage", DeepNullInventory.class, storageClass, sourceClass).invoke(null, items, storage.proxy(), source);
+        helper.assertValueEqual(items.getStackInSlot(0).getCount(), 1, "The blocked item is not refilled");
+        helper.assertValueEqual(storage.amount(cobblestone), 6L, "and stays in the network");
+
+        DeepNullInventory fluids = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.IRON);
+        fluids.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+        fluids.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER));
+        fluids.setFilterEntry(FilterList.BLOCKED, 0, FilterEntry.of(new FluidStack(Fluids.WATER, 1)));
+        Object water = Class.forName("appeng.api.stacks.AEFluidKey").getMethod("of", FluidStack.class).invoke(null, new FluidStack(Fluids.WATER, 1));
+        storage.put(water, 6000L);
+        compat.getMethod("moveFluidsFromStorage", DeepNullInventory.class, storageClass, sourceClass).invoke(null, fluids, storage.proxy(), source);
+        helper.assertValueEqual(fluids.getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME, "The blocked fluid is not refilled");
+        helper.assertValueEqual(storage.amount(water), 6000L, "and stays in the network");
         helper.succeed();
     }
 
