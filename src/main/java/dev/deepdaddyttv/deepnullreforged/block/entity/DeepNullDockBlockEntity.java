@@ -1,6 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.block.entity;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
+import dev.deepdaddyttv.deepnullreforged.api.DockableNull;
 import dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock;
 import dev.deepdaddyttv.deepnullreforged.block.DockFace;
 import dev.deepdaddyttv.deepnullreforged.block.DockSideMode;
@@ -115,6 +116,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return !storedDeepNull.isEmpty() && storedDeepNull.getItem() instanceof DeepNullItem;
     }
 
+    /** True for a docked DeepNull or DampNull, and for an add-on's Null, which has no {@link #createInventory() inventory}. */
+    public boolean hasDockedNull() {
+        return hasStoredDeepNull() || storedDeepNull.getItem() instanceof DockableNull;
+    }
+
     public ItemStack getStoredDeepNull() {
         return storedDeepNull;
     }
@@ -135,7 +141,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     public boolean canAcceptDeepNull(ItemStack stack) {
-        return !hasStoredDeepNull() && !stack.isEmpty() && stack.getItem() instanceof DeepNullItem;
+        return !hasDockedNull() && (stack.getItem() instanceof DeepNullItem || stack.getItem() instanceof DockableNull);
     }
 
     public ItemStack removeStoredDeepNull() {
@@ -518,6 +524,24 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     /**
+     * The docks this dock works with: loaded docks touching it (corners included), then the other active docks on its
+     * Null Controller in the controller's order. Each dock is listed once. Server side only.
+     */
+    public java.util.List<DeepNullDockBlockEntity> connectedDocks() {
+        java.util.Set<DeepNullDockBlockEntity> docks = new java.util.LinkedHashSet<>();
+        if (level instanceof ServerLevel) {
+            for (BlockPos neighbor : BlockPos.betweenClosed(worldPosition.offset(-1, -1, -1), worldPosition.offset(1, 1, 1))) {
+                if (!neighbor.equals(worldPosition) && level.isLoaded(neighbor)
+                        && level.getBlockEntity(neighbor) instanceof DeepNullDockBlockEntity other) {
+                    docks.add(other);
+                }
+            }
+            docks.addAll(controllerPeers());
+        }
+        return java.util.List.copyOf(docks);
+    }
+
+    /**
      * The other active docks on this dock's Null Controller, in the controller's order. Empty unless this dock is
      * itself an active member (linked, in range, allowed and holding a Null).
      */
@@ -542,6 +566,10 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, DeepNullDockBlockEntity dock) {
+        if (level instanceof ServerLevel serverLevel && dock.storedDeepNull.getItem() instanceof DockableNull addOn) {
+            addOn.dockedTick(serverLevel, pos, dock, dock.storedDeepNull);
+            return;
+        }
         if (!dock.hasStoredDeepNull()) {
             return;
         }
@@ -627,7 +655,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
-        if (hasStoredDeepNull()) {
+        if (hasDockedNull()) {
             output.store(STORED_DANK_TAG, ItemStack.OPTIONAL_CODEC, storedDeepNull);
         }
         if (!generatorBuffer.isEmpty()) {
