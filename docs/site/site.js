@@ -120,6 +120,10 @@
       const ok = state.all || matches(el.dataset.ed.split(/\s+/));
       el.hidden = !ok;
     });
+    // The sidebar only lists the changelogs of this branch, plus the page being read.
+    document.querySelectorAll(".side a[data-branches]").forEach(a => {
+      a.parentElement.hidden = !a.hasAttribute("aria-current") && !a.dataset.branches.split(" ").includes(`${state.loader}-${state.mc}`);
+    });
     if (ver) ver.textContent = `${baseVer} · ${names[state.loader]} ${state.mc}`;
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
   }
@@ -133,6 +137,7 @@
     }
     apply();
   });
+  document.addEventListener("dn-branch", e => { if (valid(e.detail)) { Object.assign(state, e.detail); apply(); } });
   document.addEventListener("change", e => {
     if (e.target.matches(".edswitch select.mcver")) { state.mc = e.target.value; apply(); }
     if (e.target.matches(".edswitch .all input")) { state.all = e.target.checked; apply(); }
@@ -198,34 +203,53 @@
   });
 })();
 
-// Changelog tabs: one release per loader and Minecraft version. Opens the linked one, else the reader's own edition.
+// Changelogs: the branch menu shows one loader and Minecraft version at a time, shared with the switch on other pages.
 (() => {
-  const tabs = [...document.querySelectorAll(".cl-tabs [data-rel]")];
-  if (!tabs.length) return;
-  const pick = (name, focus) => tabs.forEach(t => {
-    const on = t.dataset.rel === name;
-    t.setAttribute("aria-selected", on);
-    t.tabIndex = on ? 0 : -1;
-    document.getElementById("rel-" + t.dataset.rel).hidden = !on;
-    if (on && focus) t.focus();
-  });
+  const box = document.querySelector(".cl-pick details");
+  if (!box) return;
+  const links = [...box.querySelectorAll("[data-branch]")];
+  const parts = new Map([...document.querySelectorAll(".cl-branch, .cl-rel")].map(el => [el.id.replace(/^rel-/, ""), el]));
+  const show = (name, save) => {
+    parts.forEach((el, k) => { el.hidden = k !== name; });
+    links.forEach(a => a.toggleAttribute("aria-current", a.dataset.branch === name));
+    document.getElementById("cl-now").textContent = links.find(a => a.dataset.branch === name).firstChild.textContent;
+    if (save) {
+      const at = name.indexOf("-");
+      document.dispatchEvent(new CustomEvent("dn-branch", { detail: { loader: name.slice(0, at), mc: name.slice(at + 1) } }));
+    }
+  };
   const fromHash = () => {
-    const el = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    const rel = el && el.closest(".cl-rel");
-    if (!rel) return false;
-    pick(rel.id.slice(4));
+    // A bare branch name matches no element id, so the page opens at the top with the menu in view.
+    const name = decodeURIComponent(location.hash.slice(1)).replace(/^rel-/, "");
+    if (parts.has(name)) { show(name, true); return true; }
+    const el = name && document.getElementById(name);
+    const part = el && el.closest(".cl-rel");
+    if (!part) return false;
+    show(part.id.replace(/^rel-/, ""), true);
     el.scrollIntoView();
     return true;
   };
-  tabs.forEach((t, i) => {
-    t.addEventListener("click", () => { pick(t.dataset.rel); history.replaceState(null, "", "#rel-" + t.dataset.rel); });
-    t.addEventListener("keydown", e => {
-      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-      if (step) { e.preventDefault(); pick(tabs[(i + step + tabs.length) % tabs.length].dataset.rel, true); }
+  links.forEach((a, i) => {
+    a.addEventListener("click", e => {
+      box.open = false;
+      if (!parts.has(a.dataset.branch) || e.ctrlKey || e.metaKey) return; // this version has no such build: open that branch's list
+      e.preventDefault();
+      show(a.dataset.branch, true);
+      history.replaceState(null, "", "#" + a.dataset.branch);
+      box.querySelector("summary").focus();
+    });
+    a.addEventListener("keydown", e => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (step) { e.preventDefault(); links[(i + step + links.length) % links.length].focus(); }
     });
   });
+  box.addEventListener("keydown", e => {
+    if (e.key === "Escape" && box.open) { box.open = false; box.querySelector("summary").focus(); }
+    if (e.key === "ArrowDown" && e.target.tagName === "SUMMARY") { e.preventDefault(); box.open = true; (links.find(a => a.hasAttribute("aria-current")) || links[0]).focus(); }
+  });
+  document.addEventListener("click", e => { if (!box.contains(e.target)) box.open = false; });
   addEventListener("hashchange", fromHash);
   let mine = "";
   try { const s = JSON.parse(localStorage.getItem("dn-edition")); mine = `${s.loader}-${s.mc}`; } catch (e) {}
-  if (!fromHash()) pick((tabs.find(t => t.dataset.rel === mine) || tabs[0]).dataset.rel);
+  if (!fromHash()) show(parts.has(mine) ? mine : parts.keys().next().value, false);
 })();

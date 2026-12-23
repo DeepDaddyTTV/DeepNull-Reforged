@@ -1,6 +1,8 @@
-"""Changelog pages: a timeline of every release, and one page per version with a tab for each loader and Minecraft version.
+"""Changelog pages, separated by branch (a loader and Minecraft version, such as Fabric 1.20.1).
 
-Notes live in docs/changelogs/<version>/<loader>-<mc>.md, with one-line summaries in summaries.json. A release that is
+The timeline and every version page hold all branches, and a branch menu at the top picks which one shows (site.js).
+Notes live in docs/changelogs/<version>/<loader>-<mc>.md. One-line summaries are in summaries.json, under the version
+or, where a branch needs its own, under <version>/<loader>-<mc>. A release that is
 published on GitHub but has no file yet is read from GitHub at build time, so drafts never show up here.
 """
 import html
@@ -64,6 +66,11 @@ def edition(name):
     return f"{LOADERS[loader]} {mc}"
 
 
+def branch_key(name):
+    loader, mc = name.split("-", 1)
+    return list(LOADERS).index(loader), [-x for x in key(mc)]
+
+
 def load(folder):
     """{version: [release, ...]}, newest version first."""
     found, tags = {}, set()
@@ -81,9 +88,8 @@ def load(folder):
             found.setdefault(m.group(1), []).append(
                 {"ed": m.group(2), "tag": r["tag_name"], "date": r["published_at"][:10], "early": r["prerelease"],
                  "text": r["body"] or ""})
-    order = list(LOADERS)
     for rels in found.values():
-        rels.sort(key=lambda r: (order.index(r["ed"].split("-")[0]), [-x for x in key(r["ed"].split("-")[1])]))
+        rels.sort(key=lambda r: branch_key(r["ed"]))
     return dict(sorted(found.items(), key=lambda kv: key(kv[0]), reverse=True))
 
 
@@ -107,6 +113,11 @@ class Changelogs:
     def __init__(self, folder, icon):
         self.icon = icon  # icon spec -> site path, or None
         self.all = load(folder)
+        self.branches = {}  # branch -> its versions, newest first
+        for v, rels in self.all.items():
+            for r in rels:
+                self.branches.setdefault(r["ed"], []).append((v, r))
+        self.branches = dict(sorted(self.branches.items(), key=lambda kv: branch_key(kv[0])))
         self.summaries = json.loads((folder / "summaries.json").read_text())
 
     def nav(self):
@@ -176,56 +187,61 @@ class Changelogs:
         flush()
         return "".join(out) + ("</section>" if opened else ""), heads
 
-    def chips(self, rels):
-        by = {}
-        for r in rels:
-            loader, mc = r["ed"].split("-", 1)
-            by.setdefault(loader, []).append(mc)
-        return "".join(f'<li data-l="{k}"><b>{LOADERS[k]}</b> {", ".join(v)}</li>' for k, v in by.items())
+    def summary(self, v, branch):
+        return html.escape(self.summaries.get(f"{v}/{branch}") or self.summaries.get(v, ""))
+
+    def in_branches(self, s):
+        """The branches a version page has notes for, for the sidebar."""
+        return " ".join(r["ed"] for r in self.all.get(s.removeprefix("Changelog-"), []))
+
+    def menu(self, rel, here):
+        """The branch dropdown. Its links work without scripts; site.js keeps the reader on the page where it can."""
+        cols = []
+        for loader, name in LOADERS.items():
+            links = "".join(
+                f'<a href="{rel}Changelogs/#{b}" data-branch="{b}"><span>{edition(b)}</span><small>{len(v)} {"release" if len(v) == 1 else "releases"}</small></a>'
+                for b, v in self.branches.items() if b.startswith(loader + "-"))
+            cols.append(f'<div role="group" aria-label="{name}"><b>{name}</b>{links}</div>')
+        first = edition(here)
+        return (f'<div class="cl-pick"><span class="cl-lab" id="cl-lab">Branch</span><details><summary aria-labelledby="cl-lab cl-now">'
+                f'<span id="cl-now">{first}</span></summary><div class="cl-menu">{"".join(cols)}</div></details></div>')
 
     def index_page(self, rel):
-        body = ['<p>Every DeepNull Reforged release, newest first. Pick a version to read its full notes.</p>']
-        toc, major = [], None
-        for n, (v, rels) in enumerate(self.all.items()):
-            if key(v)[0] != major:
-                if major is not None:
-                    body.append("</ol>")
-                major = key(v)[0]
-                body.append(f'<h2 id="v{major}">Version {major}</h2><ol class="cl-line">')
-                toc.append((f"v{major}", f"Version {major}"))
-            summary = self.summaries.get(v)
-            text = f"<p>{html.escape(summary)}</p>" if summary else ""
-            new = '<span class="cl-new">Latest</span>' if n == 0 else ""
-            when = min(r["date"] for r in rels)
-            body.append(f'<li style="--t:var(--tier-{tier(v)})"><span class="cl-node">{self.img(f"item:deepnull:{tier(v)}", rel, 48)}</span>'
-                        f'<div class="cl-card"><h3><a href="{rel}{slug(v)}/">{v}</a>{new}<time datetime="{when}">{nice_date(when)}</time></h3>'
-                        f'{text}<ul class="cl-chips">{self.chips(rels)}</ul></div></li>')
-        body.append("</ol>")
-        return "Changelogs", "".join(body), toc
+        body = [self.menu(rel, next(iter(self.branches)))]
+        for b, versions in self.branches.items():
+            body.append(f'<section class="cl-branch" id="rel-{b}" aria-label="{edition(b)}"><p class="cl-intro">Every release for <strong>{edition(b)}</strong>, newest first.</p><ol class="cl-line">')
+            for n, (v, r) in enumerate(versions):
+                chip = ('<span class="cl-new">Latest</span>' if n == 0 else "") + ('<span class="cl-early">Early build</span>' if r["early"] else "")
+                body.append(f'<li style="--t:var(--tier-{tier(v)})"><span class="cl-node">{self.img(f"item:deepnull:{tier(v)}", rel, 48)}</span>'
+                            f'<div class="cl-card"><h2><a href="{rel}{slug(v)}/#{b}">{v}</a>{chip}<time datetime="{r["date"]}">{nice_date(r["date"])}</time></h2>'
+                            f'<p>{self.summary(v, b)}</p></div></li>')
+            body.append("</ol></section>")
+        return "Changelogs", "".join(body), []
 
     def version_page(self, v, rel):
         rels = self.all[v]
-        when = min(r["date"] for r in rels)
-        out = [f'<div class="cl-top"><p>{html.escape(self.summaries.get(v, ""))}</p><p class="cl-when">Released {nice_date(when)}</p></div>']
-        if len(rels) > 1:
-            out.append('<div class="cl-tabs" role="tablist" aria-label="Loader and Minecraft version">' + "".join(
-                f'<button type="button" role="tab" id="tab-{r["ed"]}" aria-controls="rel-{r["ed"]}" aria-selected="false" data-rel="{r["ed"]}">{edition(r["ed"])}</button>'
-                for r in rels) + "</div>")
-        toc = []
+        out = [self.menu(rel, rels[0]["ed"])]
         for r in rels:
-            notes, heads = self.notes(r["text"], v, rel, r["ed"])
-            if len(rels) == 1:
-                toc = heads
+            b = r["ed"]
+            notes, heads = self.notes(r["text"], v, rel, b)
             jump = ""
             if len(heads) > 1:
                 jump = '<nav class="cl-jump" aria-label="Sections">' + "".join(f'<a href="#{i}">{html.escape(n)}</a>' for i, n in heads) + "</nav>"
             old = ('<p class="cl-renamed">These notes mention a 4.4.0 update. That update is now called 5.0.0. '
                    f'<a href="{rel}Upcoming/">See what\'s coming</a></p>') if "4.4.0" in r["text"] else ""
             early = '<span class="cl-early">Early build</span>' if r["early"] else ""
-            role = f' role="tabpanel" aria-labelledby="tab-{r["ed"]}"' if len(rels) > 1 else ""
-            out.append(f'<div class="cl-rel" id="rel-{r["ed"]}" style="--t:var(--tier-{tier(v)})"{role}><p class="cl-meta"><b>{edition(r["ed"])}</b>{early}'
-                       f'<time datetime="{r["date"]}">{nice_date(r["date"])}</time><a href="{RELEASE}{r["tag"]}">Release on GitHub</a></p>{old}{jump}{notes}</div>')
-        return f"DeepNull Reforged {v}", "".join(out), toc
+            mine = [x for x, _ in self.branches[b]]
+            i = mine.index(v)
+
+            def step(at, label, cls):
+                if not 0 <= at < len(mine):
+                    return "<span></span>"
+                return f'<a class="{cls}" href="{rel}{slug(mine[at])}/#{b}"><small>{label}</small><b>{mine[at]}</b></a>'
+            pager = f'<nav class="pager" aria-label="{edition(b)} releases">{step(i - 1, "Newer", "prev")}{step(i + 1, "Older", "next")}</nav>' if len(mine) > 1 else ""
+            out.append(f'<div class="cl-rel" id="rel-{b}" style="--t:var(--tier-{tier(v)})"><p class="cl-sum">{self.summary(v, b)}</p>'
+                       f'<p class="cl-meta"><b>{edition(b)}</b>{early}<time datetime="{r["date"]}">{nice_date(r["date"])}</time>'
+                       f'<a href="{RELEASE}{r["tag"]}">Release on GitHub</a></p>{old}{jump}{notes}{pager}</div>')
+        return f"DeepNull Reforged {v}", "".join(out), []
 
     def page(self, s, rel):
         if s == "Changelogs":

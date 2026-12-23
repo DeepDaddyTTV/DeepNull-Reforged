@@ -18,7 +18,7 @@ The mod is built around active use, automation, docking, upgrades, quality-of-li
 - [Controls, JEI, and Automation](Controls-JEI-and-Automation): controls, transfers, JEI, and docking behavior
 - [Config and Settings](Config-and-Settings): client, common, and server config reference
 - [Versions and Loaders](Versions-and-Loaders): which features each Minecraft version and loader has
-- [Changelogs](Changelogs): what changed in every release, back to the first
+- [Changelogs](Changelogs): what changed in every release, for each loader and Minecraft version
 
 Use the switch at the top of each page to pick your loader and Minecraft version. Notes that don't apply to your version are hidden.
 

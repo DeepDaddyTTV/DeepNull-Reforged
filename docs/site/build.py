@@ -394,7 +394,7 @@ def build(ctx):
         logs = Changelogs(ROOT / "docs" / "changelogs", lambda spec: icon_file(spec, version))
         at = [s for _, s, _ in nav].index("Changelogs") + 1
         nav[at:at] = [(v, s, 1) for v, s in logs.nav()]
-    order = [slug for _, slug, _ in nav]
+    order = [slug for _, slug, _ in nav if not slug.startswith("Changelog-")]  # version pages link their own neighbours
     titles = {slug: title for title, slug, _ in nav}
     pages = sorted(x.stem for x in WIKI.glob("*.md") if not x.stem.startswith("_"))
     icons = {slug: icon_file(spec, version) for slug, spec in ICONS.items()}
@@ -460,7 +460,8 @@ def build(ctx):
             cur = ' aria-current="page"' if s == slug else ""
             ic = f'<img src="{rel}{icons[s]}" alt="" width="16" height="16">' if s in icons else '<span class="dot"></span>'
             href = rel + ("" if s == "Home" else s + "/")
-            navhtml.append((depth, s, f'<a href="{href}"{cur}>{ic}<span>{html.escape(t)}</span></a>'))
+            eds = f' data-branches="{logs.in_branches(s)}"' if logs and s.startswith("Changelog-") else ""
+            navhtml.append((depth, s, f'<a href="{href}"{cur}{eds}>{ic}<span>{html.escape(t)}</span></a>'))
         navhtml = nav_tree(navhtml, slug)
 
         h2s = [t for t in toc for t in ([t] + t.get("children", []))] if toc else []
