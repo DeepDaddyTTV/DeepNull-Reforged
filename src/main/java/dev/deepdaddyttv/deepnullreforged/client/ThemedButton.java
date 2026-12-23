@@ -21,6 +21,11 @@ public class ThemedButton extends Button {
     protected void renderWidget(net.minecraft.client.gui.GuiGraphics raw, int mouseX, int mouseY, float partialTick) {
         GuiGraphicsExtractor graphics = new GuiGraphicsExtractor(raw);
         ThemedParts.button(graphics, theme.get(), Minecraft.getInstance().font, getX(), getY(), getWidth(), getHeight(),
-                getMessage().getString(), isHoveredOrFocused(), active);
+                getMessage().getString(), isLit(), active);
+    }
+
+    /** Focus only shows for keyboard users: a clicked button keeps the focus, and would look switched on. */
+    protected boolean isLit() {
+        return isHovered() || isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard();
     }
 }

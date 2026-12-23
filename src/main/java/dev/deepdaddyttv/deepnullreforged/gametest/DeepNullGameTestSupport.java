@@ -1,5 +1,9 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import java.util.List;
+import net.minecraft.world.entity.Entity;
+import net.neoforged.fml.util.ObfuscationReflectionHelper;
+import net.minecraft.server.players.PlayerList;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
@@ -93,6 +97,7 @@ final class DeepNullGameTestSupport {
             case FUZZY -> ModItems.FUZZY_UPGRADE.get();
             case UNLIMITED_WATER -> ModItems.UNLIMITED_WATER_UPGRADE.get();
             case UNLIMITED_LAVA -> ModItems.UNLIMITED_LAVA_UPGRADE.get();
+            case BALLOON -> ModItems.BALLOON_UPGRADE.get();
         });
     }
 
@@ -174,6 +179,21 @@ final class DeepNullGameTestSupport {
         player.containerMenu = player.inventoryMenu;
         player.moveTo(helper.absolutePos(new BlockPos(1, 1, 1)).getX() + 0.5D, helper.absolutePos(new BlockPos(1, 1, 1)).getY(), helper.absolutePos(new BlockPos(1, 1, 1)).getZ() + 0.5D);
         return player;
+    }
+
+    /**
+     * Takes the mock player out of the world without a logout event. Other mods answer that event by
+     * sending packets to every player (Mekanism does), and a mock connection never agreed to their
+     * channels, so the send throws and the test fails.
+     */
+    static void leave(GameTestHelper helper, ServerPlayer player) {
+        player.getAdvancements().stopListening();
+        player.serverLevel().removePlayerImmediately(player, Entity.RemovalReason.UNLOADED_WITH_PLAYER);
+        PlayerList list = helper.getLevel().getServer().getPlayerList();
+        List<ServerPlayer> online = ObfuscationReflectionHelper.getPrivateValue(PlayerList.class, list, "players");
+        Map<UUID, ServerPlayer> byId = ObfuscationReflectionHelper.getPrivateValue(PlayerList.class, list, "playersByUUID");
+        online.remove(player);
+        byId.remove(player.getUUID(), player);
     }
 
     static NullWorkbenchBlockEntity placeWorkbench(GameTestHelper helper, BlockPos pos) {

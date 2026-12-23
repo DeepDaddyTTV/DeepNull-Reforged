@@ -16,6 +16,7 @@ public final class DeepNullFluidHandler implements IFluidHandlerItem {
     private final int fixedTank;
     private final boolean singleSelectedTankView;
     private final BooleanSupplier canExtract;
+    private final boolean swallowsDiscarded;
 
     public DeepNullFluidHandler(DeepNullInventory inventory, ItemStack container) {
         this(() -> inventory, () -> container, -1, false);
@@ -56,11 +57,39 @@ public final class DeepNullFluidHandler implements IFluidHandlerItem {
             boolean singleSelectedTankView,
             BooleanSupplier canExtract
     ) {
+        this(inventorySupplier, containerSupplier, fixedTank, singleSelectedTankView, canExtract, false);
+    }
+
+    private DeepNullFluidHandler(
+            Supplier<@Nullable DeepNullInventory> inventorySupplier,
+            Supplier<ItemStack> containerSupplier,
+            int fixedTank,
+            boolean singleSelectedTankView,
+            BooleanSupplier canExtract,
+            boolean swallowsDiscarded
+    ) {
         this.canExtract = canExtract;
+        this.swallowsDiscarded = swallowsDiscarded;
         this.inventorySupplier = inventorySupplier;
         this.containerSupplier = containerSupplier;
         this.fixedTank = fixedTank;
         this.singleSelectedTankView = singleSelectedTankView;
+    }
+
+    /**
+     * This handler, but destroying what the filter discards instead of refusing it. For pipes aimed at a docked
+     * DampNull only: anything that takes fluid out of a tank itself must not do so just to destroy it.
+     */
+    public DeepNullFluidHandler swallowingDiscarded() {
+        return new DeepNullFluidHandler(inventorySupplier, containerSupplier, fixedTank, singleSelectedTankView, canExtract, true);
+    }
+
+    private boolean swallows(DeepNullInventory inventory, FluidStack stack) {
+        return swallowsDiscarded && inventory.discardsFluid(stack);
+    }
+
+    private boolean takes(DeepNullInventory inventory, FluidStack stack) {
+        return inventory.acceptsNormalFluids() && !stack.isEmpty() && (inventory.passesFilter(stack) || swallows(inventory, stack));
     }
 
     @Override
@@ -116,12 +145,12 @@ public final class DeepNullFluidHandler implements IFluidHandlerItem {
             return false;
         }
         if (fixedTank >= 0) {
-            return tank == 0 && inventory.acceptsNormalFluids() && !stack.isEmpty();
+            return tank == 0 && takes(inventory, stack);
         }
         if (singleSelectedTankView) {
-            return tank == 0 && inventory.acceptsNormalFluids() && !stack.isEmpty();
+            return tank == 0 && takes(inventory, stack);
         }
-        return tank >= 0 && tank < inventory.getFluidSlotCount() && inventory.acceptsNormalFluids() && !stack.isEmpty();
+        return tank >= 0 && tank < inventory.getFluidSlotCount() && takes(inventory, stack);
     }
 
     @Override
@@ -129,6 +158,9 @@ public final class DeepNullFluidHandler implements IFluidHandlerItem {
         DeepNullInventory inventory = currentInventory();
         if (inventory == null) {
             return 0;
+        }
+        if (swallows(inventory, resource)) {
+            return resource.getAmount();
         }
         if (fixedTank >= 0) {
             return inventory.fillFluid(fixedTank, resource, action.simulate());

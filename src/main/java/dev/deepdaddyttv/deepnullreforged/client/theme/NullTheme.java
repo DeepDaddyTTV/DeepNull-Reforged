@@ -359,6 +359,7 @@ public final class NullTheme {
         STONE_GENERATOR("stone_generator", 8, 8),
         THEME("theme", 8, 8),
         FUZZY("fuzzy", 8, 8),
+        PRESETS("presets", 8, 7),
         DOCK_SIDES("dock_sides", 9, 9),
         DOCK_ACCESS("dock_access", 9, 9),
         PLUS("plus", 10, 9),

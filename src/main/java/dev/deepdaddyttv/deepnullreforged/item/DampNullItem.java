@@ -56,6 +56,13 @@ public class DampNullItem extends DeepNullItem {
             tooltipComponents.add(Component.translatable("item.deepnullreforged.sponge_upgrade")
                     .withStyle(ChatFormatting.GRAY));
         }
+        if (inventory.supportsFiltering()) {
+            tooltipComponents.add(inventory.getFilter().summary().copy().withStyle(ChatFormatting.GRAY));
+        }
+        if (inventory.hasBalloonUpgrade()) {
+            tooltipComponents.add(Component.translatable("item.deepnullreforged.balloon_upgrade")
+                    .withStyle(ChatFormatting.GRAY));
+        }
         if (inventory.hasGasUpgrade()) {
             tooltipComponents.add(Component.translatable("item.deepnullreforged.gas_upgrade")
                     .withStyle(ChatFormatting.GRAY));

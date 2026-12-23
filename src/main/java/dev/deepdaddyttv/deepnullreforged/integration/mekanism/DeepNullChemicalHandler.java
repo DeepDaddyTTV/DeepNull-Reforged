@@ -13,22 +13,33 @@ import java.util.function.Supplier;
 public final class DeepNullChemicalHandler implements IChemicalHandler {
     private final Supplier<@Nullable DeepNullInventory> inventorySupplier;
     private final int fixedTank;
+    private final boolean swallowsDiscarded;
 
     public DeepNullChemicalHandler(DeepNullInventory inventory, ItemStack container) {
         this(inventory, container, -1);
     }
 
     public DeepNullChemicalHandler(DeepNullInventory inventory, ItemStack container, int fixedTank) {
-        this(() -> inventory, fixedTank);
+        this(() -> inventory, fixedTank, false);
     }
 
     public DeepNullChemicalHandler(Supplier<@Nullable DeepNullInventory> inventorySupplier) {
-        this(inventorySupplier, -1);
+        this(inventorySupplier, -1, false);
     }
 
-    private DeepNullChemicalHandler(Supplier<@Nullable DeepNullInventory> inventorySupplier, int fixedTank) {
+    private DeepNullChemicalHandler(Supplier<@Nullable DeepNullInventory> inventorySupplier, int fixedTank, boolean swallowsDiscarded) {
         this.inventorySupplier = inventorySupplier;
         this.fixedTank = fixedTank;
+        this.swallowsDiscarded = swallowsDiscarded;
+    }
+
+    /** For tubes aimed at a docked DampNull: destroys what its filter discards. Every other handler only refuses it. */
+    static DeepNullChemicalHandler docked(Supplier<@Nullable DeepNullInventory> inventorySupplier) {
+        return new DeepNullChemicalHandler(inventorySupplier, -1, true);
+    }
+
+    private boolean swallows(DeepNullInventory inventory, ChemicalStack stack) {
+        return swallowsDiscarded && inventory.discardsChemical(MekanismCompat.fromChemicalStack(stack));
     }
 
     @Override
@@ -75,7 +86,8 @@ public final class DeepNullChemicalHandler implements IChemicalHandler {
         if (actualTank < 0 || stack.isEmpty()) {
             return false;
         }
-        return !inventory.hasFluidInSlot(actualTank);
+        return swallows(inventory, stack)
+                || !inventory.hasFluidInSlot(actualTank) && inventory.passesFilter(MekanismCompat.fromChemicalStack(stack));
     }
 
     @Override
@@ -84,6 +96,9 @@ public final class DeepNullChemicalHandler implements IChemicalHandler {
         int actualTank = actualTank(inventory, tank);
         if (actualTank < 0 || stack.isEmpty()) {
             return stack;
+        }
+        if (swallows(inventory, stack)) {
+            return ChemicalStack.EMPTY;
         }
 
         int inserted = inventory.fillChemical(actualTank, MekanismCompat.fromChemicalStack(stack), action.simulate());
@@ -98,6 +113,9 @@ public final class DeepNullChemicalHandler implements IChemicalHandler {
         DeepNullInventory inventory = currentInventory();
         if (inventory == null || stack.isEmpty()) {
             return stack;
+        }
+        if (swallows(inventory, stack)) {
+            return ChemicalStack.EMPTY;
         }
 
         int actualTank = fixedTank >= 0

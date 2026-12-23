@@ -367,16 +367,17 @@ public final class NullWorkbenchRegressionGameTests {
         var grid = workbench.getItemHandler();
         int start = NullWorkbenchBlockEntity.INPUT_SLOT_START;
         net.minecraft.world.item.Item[] installed = {
-                ModItems.FILTER_UPGRADE.get(), ModItems.FLUID_UPGRADE.get(), ModItems.AUTO_FEEDING_UPGRADE.get(), ModItems.GAS_UPGRADE.get()
+                ModItems.FILTER_UPGRADE.get(), ModItems.FLUID_UPGRADE.get(), ModItems.AUTO_FEEDING_UPGRADE.get(), ModItems.AUTO_SMELTING_UPGRADE.get(), ModItems.GAS_UPGRADE.get()
         };
         DeepNullUpgradeType[] types = {
-                DeepNullUpgradeType.FILTER, DeepNullUpgradeType.FLUID, DeepNullUpgradeType.AUTO_FEEDING, DeepNullUpgradeType.GAS
+                DeepNullUpgradeType.FILTER, DeepNullUpgradeType.FLUID, DeepNullUpgradeType.AUTO_FEEDING, DeepNullUpgradeType.AUTO_SMELTING, DeepNullUpgradeType.GAS
         };
         ItemStack source = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
         DeepNullInventory sourceInventory = new DeepNullInventory(DeepNullTier.IRON, source, helper.getLevel().registryAccess(), null);
         for (int i = 0; i < installed.length; i++) {
             sourceInventory.getUpgradeHandler().setStackInSlot(types[i].slot(), new ItemStack(installed[i]));
         }
+        sourceInventory.setFilterOthersAllowed(false);
 
         // The craft goes ahead, and the upgrades queue behind the output slot instead of landing in the grid.
         grid.setStackInSlot(start, source.copy());
@@ -440,7 +441,9 @@ public final class NullWorkbenchRegressionGameTests {
             }
             helper.assertValueEqual(onDamp + fromQueue, 1, upgrade + " is kept exactly once");
         }
-        helper.assertTrue(handedBack.stream().anyMatch(stack -> stack.is(ModItems.FILTER_UPGRADE.get())), "The Filter Upgrade comes out after the DampNull");
+        helper.assertTrue(handedBack.stream().anyMatch(stack -> stack.is(ModItems.AUTO_SMELTING_UPGRADE.get())), "The Auto-Smelting Upgrade comes out after the DampNull");
+        helper.assertTrue(dampUpgrades.getStackInSlot(DeepNullUpgradeType.FILTER.slot()).is(ModItems.FILTER_UPGRADE.get()), "The Filter Upgrade stays installed");
+        helper.assertTrue(new DeepNullInventory(DeepNullTier.IRON, damp, helper.getLevel().registryAccess(), null).getFilter().othersAllowed(), "The DeepNull's item filter doesn't block the DampNull's fluids");
         helper.succeed();
     }
 
@@ -451,12 +454,12 @@ public final class NullWorkbenchRegressionGameTests {
         int start = NullWorkbenchBlockEntity.INPUT_SLOT_START;
         ItemStack source = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
         new DeepNullInventory(DeepNullTier.IRON, source, helper.getLevel().registryAccess(), null)
-                .getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), new ItemStack(ModItems.FILTER_UPGRADE.get()));
+                .getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.AUTO_SMELTING.slot(), new ItemStack(ModItems.AUTO_SMELTING_UPGRADE.get()));
         grid.setStackInSlot(start, source);
         grid.setStackInSlot(start + 1, new ItemStack(ModItems.FLUID_UPGRADE.get()));
         DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 80);
         helper.assertTrue(workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).is(ModItems.IRON_DAMP_NULL.get()), "The DampNull is made");
-        helper.assertValueEqual(workbench.getQueuedOutputCount(), 1, "The Filter Upgrade is queued");
+        helper.assertValueEqual(workbench.getQueuedOutputCount(), 1, "The Auto-Smelting Upgrade is queued");
 
         // The queue is saved with the block.
         var saved = workbench.saveWithoutMetadata(helper.getLevel().registryAccess());
@@ -467,7 +470,7 @@ public final class NullWorkbenchRegressionGameTests {
         // Breaking the Workbench drops the queued upgrade too.
         helper.destroyBlock(WORKBENCH_POS);
         helper.runAfterDelay(2, () -> {
-            helper.assertItemEntityPresent(ModItems.FILTER_UPGRADE.get(), WORKBENCH_POS, 3.0);
+            helper.assertItemEntityPresent(ModItems.AUTO_SMELTING_UPGRADE.get(), WORKBENCH_POS, 3.0);
             helper.assertItemEntityPresent(ModItems.IRON_DAMP_NULL.get(), WORKBENCH_POS, 3.0);
             helper.succeed();
         });
@@ -486,7 +489,7 @@ public final class NullWorkbenchRegressionGameTests {
         ItemStack source = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
         DeepNullInventory sourceInventory = new DeepNullInventory(DeepNullTier.IRON, source, helper.getLevel().registryAccess(), null);
         sourceInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ENDER.slot(), card);
-        sourceInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), new ItemStack(ModItems.FILTER_UPGRADE.get()));
+        sourceInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.AUTO_SMELTING.slot(), new ItemStack(ModItems.AUTO_SMELTING_UPGRADE.get()));
 
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         var grid = workbench.getItemHandler();
@@ -497,7 +500,7 @@ public final class NullWorkbenchRegressionGameTests {
         helper.assertTrue(damp.is(ModItems.IRON_DAMP_NULL.get()), "The Null becomes a DampNull");
         helper.assertTrue(new DeepNullInventory(DeepNullTier.IRON, damp, helper.getLevel().registryAccess(), null)
                 .getUpgradeHandler().getStackInSlot(DeepNullUpgradeType.ENDER.slot()).isEmpty(), "The item-channel card does not go on the DampNull");
-        helper.assertValueEqual(workbench.getQueuedOutputCount(), 2, "The Ender card and the Filter are queued");
+        helper.assertValueEqual(workbench.getQueuedOutputCount(), 2, "The Ender card and the Auto-Smelting Upgrade are queued");
 
         List<ItemStack> handedBack = new ArrayList<>();
         for (int i = 0; i < 2; i++) {
@@ -505,7 +508,7 @@ public final class NullWorkbenchRegressionGameTests {
             DeepNullGameTestSupport.tickWorkbench(helper, WORKBENCH_POS, 1);
             handedBack.add(workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).copy());
         }
-        helper.assertTrue(handedBack.stream().anyMatch(stack -> stack.is(ModItems.FILTER_UPGRADE.get())), "The Filter comes back");
+        helper.assertTrue(handedBack.stream().anyMatch(stack -> stack.is(ModItems.AUTO_SMELTING_UPGRADE.get())), "The Auto-Smelting Upgrade comes back");
         helper.assertTrue(handedBack.stream().anyMatch(stack -> stack.is(ModItems.ENDER_UPGRADE.get())
                 && channel.equals(EnderUpgradeItem.getChannel(stack))), "The Ender card comes back still on its channel");
         helper.succeed();

@@ -136,6 +136,7 @@ public final class CommonEvents {
                     flags[1] = true;
                 }
             }
+            flags[1] |= !remaining.isEmpty() && !flags[1] && carriesNullThatDiscards(player, remaining);
             remainingHolder[0] = remaining;
         });
         ItemStack remaining = remainingHolder[0];
@@ -184,6 +185,20 @@ public final class CommonEvents {
             }
             if (DeepNullConfig.voidFullItemsOnPickup() && inventory.shouldVoidOverflowingPickup(remaining)) {
                 return true;
+            }
+        }
+        return carriesNullThatDiscards(player, remaining);
+    }
+
+    /** Asked only about what no carried Null stored: a Null that wants the item goes before one that destroys it. */
+    private static boolean carriesNullThatDiscards(Player player, ItemStack remaining) {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack candidate = player.getInventory().getItem(slot);
+            if (candidate.getItem() instanceof DeepNullItem deepNullItem) {
+                DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), candidate, player.level().registryAccess(), null);
+                if (inventory.isAutoPickupEnabled() && inventory.discardsPickup(remaining)) {
+                    return true;
+                }
             }
         }
         return false;

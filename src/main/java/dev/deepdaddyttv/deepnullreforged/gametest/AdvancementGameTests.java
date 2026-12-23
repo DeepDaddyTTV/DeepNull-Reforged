@@ -12,21 +12,16 @@ import dev.deepdaddyttv.deepnullreforged.inventory.UpgradeInstall;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.critereon.MinMaxBounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.players.PlayerList;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.fml.ModList;
-import net.neoforged.fml.util.ObfuscationReflectionHelper;
 
 /** The advancement tab: every file loads into one tree, and the mod's actions earn the right advancements. */
 @net.neoforged.neoforge.gametest.PrefixGameTestTemplate(false)
@@ -44,28 +39,13 @@ public final class AdvancementGameTests {
         return player.getAdvancements().getOrStartProgress(advancement(helper, path)).isDone();
     }
 
-    /** A real (not fake) player standing in this test's own area, removed again by {@link #leave}. */
+    /** A real (not fake) player standing in this test's own area, removed again by {@link DeepNullGameTestSupport#leave}. */
     private static ServerPlayer player(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
         player.setPos(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D);
         player.getInventory().clearContent();
         return player;
-    }
-
-    /**
-     * Takes the mock player out of the world without a logout event. Other mods answer that event by
-     * sending packets to every player (Mekanism does), and a mock connection never agreed to their
-     * channels, so the send throws and the test fails.
-     */
-    private static void leave(GameTestHelper helper, ServerPlayer player) {
-        player.getAdvancements().stopListening();
-        player.serverLevel().removePlayerImmediately(player, Entity.RemovalReason.UNLOADED_WITH_PLAYER);
-        PlayerList list = helper.getLevel().getServer().getPlayerList();
-        List<ServerPlayer> online = ObfuscationReflectionHelper.getPrivateValue(PlayerList.class, list, "players");
-        Map<UUID, ServerPlayer> byId = ObfuscationReflectionHelper.getPrivateValue(PlayerList.class, list, "playersByUUID");
-        online.remove(player);
-        byId.remove(player.getUUID(), player);
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
@@ -139,7 +119,7 @@ public final class AdvancementGameTests {
             helper.assertTrue(done(helper, player, "trimmed"), "Any trim earns Trimmed");
             helper.assertFalse(done(helper, player, "haute_couture"), "One trim is not all of them");
         } finally {
-            leave(helper, player);
+            DeepNullGameTestSupport.leave(helper, player);
         }
         helper.succeed();
     }
@@ -182,7 +162,7 @@ public final class AdvancementGameTests {
             helper.assertTrue(done(helper, player, "bouncer"), "The audit reports the Filter Upgrade");
             helper.assertTrue(done(helper, player, "close_enough"), "The audit reports the Fuzzy Upgrade");
         } finally {
-            leave(helper, player);
+            DeepNullGameTestSupport.leave(helper, player);
         }
         helper.succeed();
     }
@@ -207,7 +187,7 @@ public final class AdvancementGameTests {
             helper.assertFalse(pulled.isEmpty(), "The dock should hand out cobblestone");
             helper.assertTrue(done(helper, player, "hands_free"), "Automation pulling from your dock earns Hands Free");
         } finally {
-            leave(helper, player);
+            DeepNullGameTestSupport.leave(helper, player);
         }
         helper.succeed();
     }
@@ -223,7 +203,7 @@ public final class AdvancementGameTests {
             helper.assertTrue(done(helper, player, "fashion_statement"), "Restyling earns Fashion Statement");
             helper.assertTrue(done(helper, player, "trimmed"), "Applying a template earns Trimmed");
         } finally {
-            leave(helper, player);
+            DeepNullGameTestSupport.leave(helper, player);
         }
         helper.succeed();
     }
@@ -266,7 +246,7 @@ public final class AdvancementGameTests {
             helper.assertTrue(NullAdvancements.isBranchComplete(player, "ender"), "The Ender branch is complete");
             helper.assertFalse(NullAdvancements.isBranchComplete(player, "tiers"), "Other branches aren't");
         } finally {
-            leave(helper, player);
+            DeepNullGameTestSupport.leave(helper, player);
         }
         helper.succeed();
     }
@@ -287,7 +267,7 @@ public final class AdvancementGameTests {
             helper.assertTrue(NullAdvancements.isTreeComplete(player), "Every other advancement is earned");
             helper.assertTrue(done(helper, player, "null_and_void"), "Earning the last one grants Null and Void");
         } finally {
-            leave(helper, player);
+            DeepNullGameTestSupport.leave(helper, player);
         }
         helper.succeed();
     }

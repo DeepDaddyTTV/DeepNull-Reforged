@@ -165,15 +165,29 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return automationHandler;
     }
 
+    /** The dock's tanks for the block on {@code side}. Fluid a pipe sends in is destroyed when the filter discards it. */
     public @Nullable IFluidHandler getFluidHandler(@Nullable Direction side) {
-        DeepNullInventory inventory = createInventory();
-        if (inventory == null || !inventory.supportsFluidStorage()) {
-            return null;
-        }
         if (side != null && !getSideMode(side).isOpen()) {
             return null;
         }
         // Pipes, tanks and storage buses may always drain a docked DampNull through an open face.
+        DeepNullFluidHandler handler = storingFluidHandler();
+        return handler == null ? null : handler.swallowingDiscarded();
+    }
+
+    /**
+     * The docked Null's tanks, refusing the fluids its filter discards. A pipe aimed at the dock may pour those away, but
+     * the dock's own Pull faces and a Null Controller must not drain a tank only to destroy what was in it.
+     */
+    public @Nullable IFluidHandler getStoringFluidHandler() {
+        return storingFluidHandler();
+    }
+
+    private @Nullable DeepNullFluidHandler storingFluidHandler() {
+        DeepNullInventory inventory = createInventory();
+        if (inventory == null || !inventory.supportsFluidStorage()) {
+            return null;
+        }
         return new DeepNullFluidHandler(this::createInventory, this::getStoredDeepNull, () -> true);
     }
 
@@ -1038,12 +1052,12 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     /**
      * Pull and Push faces for a docked DampNull: pulls fluid from tanks on Pull faces and pushes it into tanks on Push
-     * faces, up to the fluid Transfer Rate per face. Other docks are skipped.
+     * faces, up to the fluid Transfer Rate per face. Fluids the filter discards are never pulled. Other docks are skipped.
      *
      * @return the millibuckets moved
      */
     public int moveFluids(Level level, BlockPos pos) {
-        IFluidHandler own = getFluidHandler(null);
+        IFluidHandler own = getStoringFluidHandler();
         if (own == null) {
             return 0;
         }
