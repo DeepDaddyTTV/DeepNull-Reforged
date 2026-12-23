@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
+import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.registry.ModRecipeSerializers;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -146,9 +147,9 @@ public record NullWorkbenchRecipe(List<CountedIngredient> ingredients, ItemStack
             return stack.getCount() >= count && accepts(stack);
         }
 
-        /** The right item, however many there are. */
+        /** The right item, however many there are. A linked Ender card is never used up: its items could get lost. */
         public boolean accepts(ItemStack stack) {
-            return !stack.isEmpty() && ingredient.test(stack);
+            return !stack.isEmpty() && !EnderUpgradeItem.isLinkedCard(stack) && ingredient.test(stack);
         }
     }
 
