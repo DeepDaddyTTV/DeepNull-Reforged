@@ -6,6 +6,7 @@ import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullDockRenderer;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullItemModel;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullSelectedItemModel;
 import dev.deepdaddyttv.deepnullreforged.client.render.NullWorkbenchRenderer;
+import dev.deepdaddyttv.deepnullreforged.client.render.StyleableNullItemModel;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
@@ -153,6 +154,7 @@ public final class ClientModEvents {
                     () -> (MenuScreens.ScreenConstructor<dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu, NullControllerScreen>) NullControllerScreen::new);
             ITEM_MODEL_TYPES.register("selected_item", () -> DeepNullSelectedItemModel.Unbaked.MAP_CODEC);
             ITEM_MODEL_TYPES.register("deep_null", () -> DeepNullItemModel.Unbaked.MAP_CODEC);
+            ITEM_MODEL_TYPES.register("styleable_null", () -> StyleableNullItemModel.Unbaked.MAP_CODEC);
             BLOCK_ENTITY_RENDERERS.register(ModBlockEntities.DEEP_NULL_DOCK.getId().getPath(),
                     () -> {
                         BlockEntityRendererProvider<?, ?> provider = (BlockEntityRendererProvider<dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity, DeepNullDockRenderer.RenderState>) DeepNullDockRenderer::new;
