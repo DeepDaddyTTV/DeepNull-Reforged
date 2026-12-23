@@ -196,7 +196,7 @@ public final class CommonEvents {
             ItemStack candidate = player.getInventory().getItem(slot);
             if (candidate.getItem() instanceof DeepNullItem deepNullItem) {
                 DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), candidate, player.level().registryAccess(), null);
-                if (inventory.isAutoPickupEnabled() && inventory.discardsPickup(remaining)) {
+                if (inventory.isAutoPickupEnabled() && inventory.discardsItem(remaining)) {
                     return true;
                 }
             }
