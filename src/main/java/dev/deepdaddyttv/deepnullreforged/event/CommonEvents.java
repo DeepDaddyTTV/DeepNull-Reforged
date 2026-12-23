@@ -6,11 +6,13 @@ import dev.deepdaddyttv.deepnullreforged.integration.jei.ServerDeepNullJeiSessio
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState;
+import dev.deepdaddyttv.deepnullreforged.registry.ModRecipeSerializers;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.TriState;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements;
@@ -25,6 +27,12 @@ import net.minecraft.ChatFormatting;
 
 public final class CommonEvents {
     private static final int THROWN_ITEM_PICKUP_DELAY_TICKS = 20 * 5;
+
+    /** Clients aren't sent recipes by default; recipe viewers need the Null Workbench's. */
+    @SubscribeEvent
+    public void onDatapackSync(OnDatapackSyncEvent event) {
+        event.sendRecipes(ModRecipeSerializers.NULL_WORKBENCH_TYPE.get());
+    }
 
     /**
      * Minecraft skips a block's use when the player sneaks with an item in hand, so a crouching

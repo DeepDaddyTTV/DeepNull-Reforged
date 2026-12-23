@@ -1,0 +1,21 @@
+{
+  "type": "deepnullreforged:null_workbench",
+  "ingredients": [
+    {
+      "ingredient": "minecraft:gold_ingot",
+      "count": 1
+    },
+    {
+      "ingredient": "#deepnullreforged:null_frames",
+      "count": 1
+    },
+    {
+      "ingredient": "deepnullreforged:upgrade_core",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "deepnullreforged:synchronizer",
+    "count": 1
+  }
+}
