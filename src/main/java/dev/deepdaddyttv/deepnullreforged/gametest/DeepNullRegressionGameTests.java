@@ -2951,6 +2951,15 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         linked = new DeepNullInventory(DeepNullTier.EMERALD, held, helper.getLevel().registryAccess(), null);
         helper.assertTrue(linked.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 9), false).isEmpty(), "Nine ingots are taken");
         helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 2, "Nine ingots add exactly one block");
+
+        dock.createInventory().setStackInSlot(2, new ItemStack(Items.IRON_INGOT));
+        linked = new DeepNullInventory(DeepNullTier.EMERALD, held, helper.getLevel().registryAccess(), null);
+        helper.assertTrue(linked.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 11), true).isEmpty(), "The simulation accepts eleven ingots");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(2).getCount(), 1, "Simulating must not add leftover ingots to the linked storage");
+        linked = new DeepNullInventory(DeepNullTier.EMERALD, held, helper.getLevel().registryAccess(), null);
+        helper.assertTrue(linked.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 11), false).isEmpty(), "Eleven ingots are taken");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 3, "Nine of them add one block");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(2).getCount(), 3, "The other two are stored as ingots");
         helper.succeed();
     }
 
@@ -3067,5 +3076,57 @@ public final class DeepNullRegressionGameTests implements FabricGameTest {
         helper.assertValueEqual(lastSlot.insertPickedUpIntoFirstAvailableSlot(new ItemStack(Items.RAW_IRON, 8), true).getCount(), 5, "No raw slot: five are left over (simulated)");
         helper.assertValueEqual(lastSlot.insertPickedUpIntoFirstAvailableSlot(new ItemStack(Items.RAW_IRON, 8), false).getCount(), 5, "No raw slot: five are left over");
         helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void ingots_short_of_a_block_stay_in_the_null(GameTestHelper helper) {
+        java.util.Map<String, java.util.function.BiFunction<DeepNullInventory, Boolean, ItemStack>> inserts = java.util.Map.of(
+                "manual", (inventory, simulate) -> inventory.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 64), simulate),
+                "matching", (inventory, simulate) -> inventory.insertIntoMatchingSlots(new ItemStack(Items.IRON_INGOT, 64), simulate),
+                "pickup", (inventory, simulate) -> inventory.insertPickedUpIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 64), simulate),
+                "matching pickup", (inventory, simulate) -> inventory.insertPickedUpIntoMatchingSlots(new ItemStack(Items.IRON_INGOT, 64), simulate));
+        inserts.forEach((name, insert) -> {
+            // 64 ingots make seven blocks and leave one ingot, which joins the ingots already stored.
+            DeepNullInventory stored = compressionNull(helper, 64);
+            helper.assertTrue(insert.apply(stored, true).isEmpty(), name + ": the simulation accepts the whole stack");
+            helper.assertValueEqual(stored.getStackInSlot(0).getCount(), 64, name + ": the simulation stores no ingots");
+            helper.assertValueEqual(stored.getStackInSlot(1).getCount(), 1, name + ": the simulation makes no blocks");
+            helper.assertTrue(insert.apply(stored, false).isEmpty(), name + ": the whole stack is accepted");
+            helper.assertValueEqual(stored.getStackInSlot(1).getCount(), 8, name + ": seven blocks are made");
+            helper.assertValueEqual(stored.getStackInSlot(0).getCount(), 65, name + ": the odd ingot is stored");
+
+            // No room for the odd ingot: it is handed back, and the simulation says so too.
+            DeepNullInventory full = compressionNull(helper, 0);
+            for (int slot = 0; slot < full.getSlots(); slot++) {
+                if (slot != 1) {
+                    full.setStackInSlot(slot, new ItemStack(slot == 0 ? Items.IRON_INGOT : Items.DIRT, full.getSlotLimit(slot)));
+                }
+            }
+            helper.assertValueEqual(insert.apply(full, true).getCount(), 1, name + ": a full Null hands the odd ingot back (simulated)");
+            ItemStack back = insert.apply(full, false);
+            helper.assertTrue(back.is(Items.IRON_INGOT) && back.getCount() == 1, name + ": a full Null hands the odd ingot back");
+            helper.assertValueEqual(full.getStackInSlot(1).getCount(), 8, name + ": the blocks are still made");
+        });
+
+        // With no ingots stored, an insert that may start a new slot does so; one that only fills matching slots doesn't.
+        DeepNullInventory fresh = compressionNull(helper, 0);
+        helper.assertTrue(fresh.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 10), false).isEmpty(), "The odd ingot takes an empty slot");
+        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(fresh, Items.IRON_INGOT), 1, "One ingot is stored");
+        DeepNullInventory matching = compressionNull(helper, 0);
+        helper.assertValueEqual(matching.insertPickedUpIntoMatchingSlots(new ItemStack(Items.IRON_INGOT, 10), false).getCount(), 1, "A matching-only insert starts no new slot");
+        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(matching, Items.IRON_INGOT), 0, "No ingot is stored");
+        helper.succeed();
+    }
+
+    /** A Gold DeepNull with Advanced Compression, {@code ingots} iron ingots in slot 0 and one iron block in slot 1. */
+    private static DeepNullInventory compressionNull(GameTestHelper helper, int ingots) {
+        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.GOLD);
+        inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ADVANCED_COMPRESSION.slot(),
+                DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ADVANCED_COMPRESSION));
+        if (ingots > 0) {
+            inventory.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, ingots));
+        }
+        inventory.setStackInSlot(1, new ItemStack(Items.IRON_BLOCK));
+        return inventory;
     }
 }
