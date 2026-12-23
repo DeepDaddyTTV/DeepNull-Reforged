@@ -91,7 +91,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private dev.deepdaddyttv.deepnullreforged.block.DockAccess access = dev.deepdaddyttv.deepnullreforged.block.DockAccess.OWNER;
     private final RootCommitJournal syncContents = new RootCommitJournal(() -> syncImmediately(false));
     private final RootCommitJournal syncCapabilities = new RootCommitJournal(() -> syncImmediately(true));
-    private final IItemHandler automationHandler = new DockAutomationHandler(this);
+    private final IItemHandler automationHandler = new DockAutomationHandler(this, true);
     private ItemStack cachedStack;
     private CustomData cachedData;
     private DeepNullInventory cachedInventory;
@@ -121,11 +121,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         }
     };
     private final ResourceHandler<ItemResource> transferItemHandler = TransferCapabilityAdapters.item(
-            (IItemHandlerModifiable) automationHandler, tx -> {
-                snapshotItemStorage(tx);
-                DeepNullInventory inventory = automationInventory();
-                if (inventory != null) inventory.snapshotLinkedStorage(tx);
-            });
+            (IItemHandlerModifiable) automationHandler, this::snapshotItems);
+    private final ResourceHandler<ItemResource> storingItemHandler = TransferCapabilityAdapters.item(
+            new DockAutomationHandler(this, false), this::snapshotItems);
     private final ResourceHandler<FluidResource> transferFluidHandler = TransferCapabilityAdapters.fluid(
             this::createInventory,
             this::snapshotState,
@@ -210,6 +208,12 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return automationHandler;
     }
 
+    private void snapshotItems(TransactionContext tx) {
+        snapshotItemStorage(tx);
+        DeepNullInventory inventory = automationInventory();
+        if (inventory != null) inventory.snapshotLinkedStorage(tx);
+    }
+
     public void snapshotItemStorage(TransactionContext tx) {
         itemJournal.updateSnapshots(tx);
     }
@@ -247,9 +251,14 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     /**
-     * The docked Null's tanks, refusing the fluids its filter discards. A pipe aimed at the dock may pour those away, but
-     * the dock's own Pull faces and a Null Controller must not drain a tank only to destroy what was in it.
+     * The docked Null's slots, refusing the items its filter discards. A hopper or pipe aimed at the dock may throw those
+     * away, but the dock's own Pull faces and a Null Controller must not empty a chest only to destroy what was in it.
      */
+    public ResourceHandler<ItemResource> getStoringItemHandler() {
+        return storingItemHandler;
+    }
+
+    /** The docked Null's tanks, refusing the fluids its filter discards, as {@link #getStoringItemHandler()} does for items. */
     public @Nullable ResourceHandler<FluidResource> getStoringFluidHandler() {
         return getTransferFluidHandler(null) == null ? null : storingFluidHandler;
     }
@@ -970,7 +979,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     /**
      * Pull faces for items: pulls items from the inventories on Pull and Push/Pull faces into the docked Null, up to
      * {@link #ITEM_PUSH_PER_SIDE} per face. Items go in the way any automation insert does, so filters, Fuzzy and
-     * matching slots all apply. Other docks are skipped.
+     * matching slots all apply. Items the filter discards are never pulled. Other docks are skipped.
      *
      * @return the items moved
      */
@@ -985,7 +994,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 continue;
             }
             try (Transaction transfer = Transaction.openRoot()) {
-                int got = net.neoforged.neoforge.transfer.ResourceHandlerUtil.move(source, transferItemHandler, resource -> true, transferLimit, transfer);
+                int got = net.neoforged.neoforge.transfer.ResourceHandlerUtil.move(source, storingItemHandler, resource -> true, transferLimit, transfer);
                 transfer.commit();
                 moved += got;
             }
@@ -1282,9 +1291,12 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     private static final class DockAutomationHandler implements IItemHandlerModifiable, TransferCapabilityAdapters.PreferredItemInsert {
         private final DeepNullDockBlockEntity dock;
+        /** Whether items on the filter's Discarded list are taken and destroyed, or refused. */
+        private final boolean discards;
 
-        private DockAutomationHandler(DeepNullDockBlockEntity dock) {
+        private DockAutomationHandler(DeepNullDockBlockEntity dock, boolean discards) {
             this.dock = dock;
+            this.discards = discards;
         }
 
         @Override
@@ -1337,6 +1349,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (inventory.isFluidOnly()) {
                 return stack;
             }
+            if (discards && inventory.discardsItem(stack)) {
+                return insertPreferred(stack, simulate);
+            }
             // Keep an item in the slot that already holds it: an empty slot only takes it once those slots are full.
             if (slot >= 0 && slot < inventory.getSlots() && inventory.getStackInSlot(slot).isEmpty()
                     && inventory.hasMatchingSlotWithRoom(stack)) {
@@ -1355,7 +1370,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 }
                 return remaining;
             }
-            return inventory.insertForAutomation(stack, simulate);
+            // Auto-Smelting or Compression may still turn a discarded item into one the Null stores.
+            ItemStack remaining = inventory.insertForAutomation(stack, simulate);
+            return discards && inventory.discardsItem(remaining) ? ItemStack.EMPTY : remaining;
         }
 
         @Override
@@ -1412,7 +1429,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (inventory.isFluidOnly()) {
                 return false;
             }
-            return inventory.isItemValid(slot, stack);
+            return discards && inventory.discardsItem(stack) || inventory.isItemValid(slot, stack);
         }
 
         @Override
