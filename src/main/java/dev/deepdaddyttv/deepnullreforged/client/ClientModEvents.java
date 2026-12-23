@@ -6,6 +6,7 @@ import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullDockRenderer;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullItemModel;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullSelectedItemModel;
 import dev.deepdaddyttv.deepnullreforged.client.render.NullWorkbenchRenderer;
+import dev.deepdaddyttv.deepnullreforged.client.render.StyleableNullItemModel;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
@@ -130,6 +131,7 @@ public final class ClientModEvents {
     public static void registerItemModels(RegisterItemModelsEvent event) {
         event.register(DeepNullReforged.id("selected_item"), DeepNullSelectedItemModel.Unbaked.MAP_CODEC);
         event.register(DeepNullReforged.id("deep_null"), DeepNullItemModel.Unbaked.MAP_CODEC);
+        event.register(DeepNullReforged.id("styleable_null"), StyleableNullItemModel.Unbaked.MAP_CODEC);
     }
 
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
