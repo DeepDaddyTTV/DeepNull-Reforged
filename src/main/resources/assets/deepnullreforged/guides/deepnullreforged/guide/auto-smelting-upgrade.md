@@ -25,7 +25,7 @@ Automatically smelts supported world pickups when the raw or cooked result is al
 
 - Has its own whitelist / blacklist filter screen. An empty whitelist smelts everything (from 5.0.0)
 - Ore blocks are intentionally excluded
-- When the smelted item has no room, the raw item is stored instead, if it fits
+- When the smelted item has no room, the raw item joins a slot that already holds it, if it has room. It only starts a new slot when the DeepNull has a Filter Upgrade that allows it
 
 ## Crafting
 
