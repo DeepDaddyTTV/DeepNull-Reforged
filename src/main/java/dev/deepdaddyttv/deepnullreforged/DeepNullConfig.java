@@ -4,6 +4,7 @@ import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import com.electronwill.nightconfig.toml.TomlFormat;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import dev.deepdaddyttv.deepnullreforged.compat.fml.ModList;
 import net.minecraftforge.common.ForgeConfigSpec;
@@ -94,6 +95,7 @@ public final class DeepNullConfig {
     private static final ForgeConfigSpec.BooleanValue SERVER_DISABLE_TAG_MATCHING;
     private static final ForgeConfigSpec.ConfigValue<List<? extends String>> SERVER_TAG_BLACKLIST;
     private static final ForgeConfigSpec.ConfigValue<List<? extends String>> SERVER_TAG_WHITELIST;
+    private static final ForgeConfigSpec.ConfigValue<List<? extends String>> SERVER_DISABLED_ITEMS;
     private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_AUTO_PICKUP;
     private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_AUTO_FEEDING;
     private static final ForgeConfigSpec.BooleanValue SERVER_ENABLE_AUTO_SMELTING;
@@ -156,6 +158,7 @@ public final class DeepNullConfig {
     private static volatile boolean tagMatchingDisabled;
     private static volatile Set<Identifier> tagBlacklist = Set.of();
     private static volatile Set<Identifier> tagWhitelist = Set.of();
+    private static volatile Set<Identifier> disabledItems = Set.of();
     private static volatile boolean serverEnableAutoPickup = true;
     private static volatile boolean serverEnableAutoFeeding = true;
     private static volatile boolean serverEnableAutoSmelting = true;
@@ -272,6 +275,16 @@ public final class DeepNullConfig {
         SERVER_TAG_WHITELIST = SERVER_BUILDER
                 .comment("If non-empty, only these dictionary-style item tags will be allowed for tag matching. Example: c:ingots/copper")
                 .defineListAllowEmpty("tagWhitelist", List.of(), DeepNullConfig::validateTagName);
+        SERVER_BUILDER.pop();
+
+        SERVER_BUILDER.push("items");
+        SERVER_DISABLED_ITEMS = SERVER_BUILDER.comment(
+                        "DeepNull items to turn off, for modpacks. Example: [\"unlimited_lava_upgrade\", \"deep_null_5\"]",
+                        "A disabled item can't be crafted or found in chests, and JEI, REI and the creative tab don't show it.",
+                        "A disabled upgrade can't be installed, and one that is already installed does nothing until it is allowed again.",
+                        "Nulls and blocks that players already have keep working, so nothing stored in them is lost.",
+                        "To change what an item costs instead, change its recipe with a data pack.")
+                .defineListAllowEmpty("disabledItems", List.of(), DeepNullConfig::validateItemName);
         SERVER_BUILDER.pop();
 
         SERVER_BUILDER.push("features");
@@ -625,6 +638,29 @@ public final class DeepNullConfig {
         return allowDampNullInRecipes;
     }
 
+    /** The DeepNull items turned off by the server or modpack. Ask {@code DisabledItems} instead of reading this. */
+    public static Set<Identifier> disabledItems() {
+        return disabledItems;
+    }
+
+    /** On a client: goes by what the server it joined has turned off. */
+    public static void useServerDisabledItems(Set<Identifier> items) {
+        disabledItems = Set.copyOf(items);
+    }
+
+    /**
+     * Goes by this game's own config file: a server always does, a client until it joins one. Called once the items are
+     * registered, because the config is loaded before them and unknown names are skipped.
+     */
+    public static void useOwnDisabledItems() {
+        disabledItems = normalizeItemNames(SERVER_DISABLED_ITEMS.get());
+    }
+
+    /** For GameTests: switches the option without touching the config file. Not saved. */
+    public static void setDisabledItemsForTests(String... names) {
+        disabledItems = normalizeItemNames(List.of(names));
+    }
+
     /** Null Controller range in blocks for a Range upgrade tier (0 = Redstone ... 5 = Emerald), or -1 for none. */
     public static int controllerRange(int rangeTier) {
         int range = rangeTier >= 0 && rangeTier < controllerRangeByTier.length ? controllerRangeByTier[rangeTier] : controllerBaseRange;
@@ -853,6 +889,36 @@ public final class DeepNullConfig {
             }
         }
         return Set.copyOf(normalized);
+    }
+
+    /** Item names with or without the {@code deepnullreforged:} in front. A name that matches no item is logged. */
+    private static Set<Identifier> normalizeItemNames(List<? extends String> names) {
+        Set<Identifier> normalized = new LinkedHashSet<>();
+        for (String name : names) {
+            Identifier id = itemName(name);
+            if (id == null) {
+                continue;
+            }
+            if (!BuiltInRegistries.ITEM.containsKey(id)) {
+                DeepNullReforged.LOGGER.warn("disabledItems: there is no item called \"{}\"", name);
+                continue;
+            }
+            normalized.add(id);
+        }
+        return Set.copyOf(normalized);
+    }
+
+    private static @Nullable Identifier itemName(String name) {
+        String trimmed = name.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        Identifier id = Identifier.tryParse(trimmed.contains(":") ? trimmed : DeepNullReforged.MODID + ":" + trimmed);
+        return id != null && id.getNamespace().equals(DeepNullReforged.MODID) ? id : null;
+    }
+
+    private static boolean validateItemName(Object value) {
+        return value instanceof String name && itemName(name) != null;
     }
 
     private static boolean validateTagName(Object value) {

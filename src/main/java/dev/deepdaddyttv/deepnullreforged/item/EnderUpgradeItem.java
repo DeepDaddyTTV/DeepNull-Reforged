@@ -4,6 +4,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -57,6 +58,11 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
         }
         if (!(dock.getStoredDeepNull().getItem() instanceof DeepNullItem storedNullItem)) {
             return InteractionResult.PASS;
+        }
+
+        // A disabled Ender Upgrade can't start a new link; a card that is on a channel already can still move.
+        if (!isLinked(context.getItemInHand()) && DisabledItems.isDisabled(context.getItemInHand())) {
+            return InteractionResult.FAIL;
         }
 
         if (!context.getLevel().isClientSide()) {
@@ -128,6 +134,11 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
         return getChannel(stack) != null || getLink(stack) != null;
     }
 
+    /** Whether the stack is a linked card, which no recipe may use up: it can be the only way to its channel's items. */
+    public static boolean isLinkedCard(ItemStack stack) {
+        return stack.getItem() instanceof EnderUpgradeItem && isLinked(stack);
+    }
+
     public static boolean matchesNull(ItemStack stack, DeepNullTier tier, boolean fluidOnly) {
         return isLinked(stack) && linkedTier(stack) == tier && linkedFluidOnly(stack) == fluidOnly;
     }
@@ -177,7 +188,8 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
      */
     public static ItemStack channelCopy(ItemStack linked, ItemStack blank) {
         if (linked.isEmpty() || getChannel(linked) == null
-                || blank.isEmpty() || !(blank.getItem() instanceof EnderUpgradeItem) || isLinked(blank)) {
+                || blank.isEmpty() || !(blank.getItem() instanceof EnderUpgradeItem) || isLinked(blank)
+                || DisabledItems.isDisabled(blank)) {
             return ItemStack.EMPTY;
         }
         return linked.copyWithCount(1);
