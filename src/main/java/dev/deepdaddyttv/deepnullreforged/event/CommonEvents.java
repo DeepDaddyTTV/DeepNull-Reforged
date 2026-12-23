@@ -52,7 +52,7 @@ public final class CommonEvents {
             return InteractionResult.PASS;
         }
         BlockPos pos = hit.getBlockPos();
-        if (!(level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock) || !dock.hasStoredDeepNull()) {
+        if (!(level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock) || !dock.hasDockedNull()) {
             return InteractionResult.PASS;
         }
         BlockState state = level.getBlockState(pos);
