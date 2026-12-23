@@ -371,14 +371,14 @@ public class NullControllerScreen extends dev.deepdaddyttv.deepnullreforged.clie
         graphics.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, theme.titleColor(), false);
         String rangeLabel = Component.translatable("screen.deepnullreforged.controller.range_slot").getString();
         String enderLabel = Component.translatable("screen.deepnullreforged.controller.ender_slot").getString();
-        graphics.text(font, rangeLabel, menu.upgradeX() + 8 - font.width(rangeLabel) / 2, ControllerMenu.RANGE_Y - 10, theme.mutedColor(), false);
-        graphics.text(font, enderLabel, menu.upgradeX() + 8 - font.width(enderLabel) / 2, ControllerMenu.ENDER_Y - 10, theme.mutedColor(), false);
+        graphics.text(font, rangeLabel, ControllerMenu.UPGRADE_X + 8 - font.width(rangeLabel) / 2, ControllerMenu.RANGE_Y - 10, theme.mutedColor(), false);
+        graphics.text(font, enderLabel, ControllerMenu.UPGRADE_X + 8 - font.width(enderLabel) / 2, ControllerMenu.ENDER_Y - 10, theme.mutedColor(), false);
         String rangeTitle = Component.translatable("screen.deepnullreforged.controller.range_title").getString();
         String rangeValue = menu.getRange() < 0
                 ? Component.translatable("screen.deepnullreforged.controller.range_value_any").getString()
                 : Integer.toString(menu.getRange());
-        graphics.text(font, rangeTitle, menu.upgradeX() + 8 - font.width(rangeTitle) / 2, ControllerMenu.ENDER_Y + 24, theme.mutedColor(), false);
-        graphics.text(font, rangeValue, menu.upgradeX() + 8 - font.width(rangeValue) / 2, ControllerMenu.ENDER_Y + 34, theme.bodyColor(), false);
+        graphics.text(font, rangeTitle, ControllerMenu.UPGRADE_X + 8 - font.width(rangeTitle) / 2, ControllerMenu.ENDER_Y + 24, theme.mutedColor(), false);
+        graphics.text(font, rangeValue, ControllerMenu.UPGRADE_X + 8 - font.width(rangeValue) / 2, ControllerMenu.ENDER_Y + 34, theme.bodyColor(), false);
     }
 
     @Override
