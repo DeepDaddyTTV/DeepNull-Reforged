@@ -1341,6 +1341,11 @@ public class DeepNullInventory extends ItemStackHandler {
         return hasUpgrade(DeepNullUpgradeType.OBSIDIAN_GENERATOR);
     }
 
+    /** Balloons carry normal fluids, so the Chemical Upgrade rules them out. */
+    public boolean canThrowBalloons() {
+        return fluidOnly && hasUpgrade(DeepNullUpgradeType.BALLOON) && acceptsNormalFluids();
+    }
+
     public boolean hasSpongeUpgrade() {
         return hasUpgrade(DeepNullUpgradeType.SPONGE);
     }
