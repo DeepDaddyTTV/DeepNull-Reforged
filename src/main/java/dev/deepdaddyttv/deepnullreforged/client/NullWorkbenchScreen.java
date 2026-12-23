@@ -1017,10 +1017,14 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
         return String.format("#%06X", color & 0xFFFFFF);
     }
 
-    private static void sanitizeHexBox(EditBox box, String value) {
+    static void sanitizeHexBox(EditBox box, String value) {
         String normalized = normalizeHexValue(value);
         if (!normalized.equals(value)) {
+            // setValue moves the cursor to the end. Keep it after the same characters.
+            int cursor = normalizeHexValue(value.substring(0, Math.min(box.getCursorPosition(), value.length()))).length();
             box.setValue(normalized);
+            box.setCursorPosition(cursor);
+            box.setHighlightPos(cursor);
         }
     }
 
