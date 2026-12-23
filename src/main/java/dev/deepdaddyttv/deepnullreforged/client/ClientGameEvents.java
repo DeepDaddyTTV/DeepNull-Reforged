@@ -4,10 +4,16 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullHudState;
+import dev.deepdaddyttv.deepnullreforged.controller.ControllerUpgradeItem;
+import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoneGeneratorVariant;
 import dev.deepdaddyttv.deepnullreforged.inventory.TransferDirectionMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode;
+import dev.deepdaddyttv.deepnullreforged.item.DeepNullUpgradeItem;
+import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
+import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -21,13 +27,33 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
 import net.neoforged.neoforge.client.event.RenderHudEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 @EventBusSubscriber(modid = DeepNullReforged.MODID, value = Dist.CLIENT)
 public final class ClientGameEvents {
     private ClientGameEvents() {
+    }
+
+    /** Runs before recipe viewers read their recipes from the same event. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onRecipesReceived(RecipesReceivedEvent event) {
+        NullWorkbenchRecipes.setClientRecipes(event.getRecipeMap());
+    }
+
+    @SubscribeEvent
+    public static void onItemTooltip(ItemTooltipEvent event) {
+        ItemStack stack = event.getItemStack();
+        if (!DisabledItems.isDisabled(stack)) {
+            return;
+        }
+        boolean stopsWorking = stack.getItem() instanceof DeepNullUpgradeItem && !EnderUpgradeItem.isLinked(stack)
+                || stack.getItem() instanceof ControllerUpgradeItem;
+        event.getToolTip().add(Component.translatable(stopsWorking ? "dn.item_disabled.upgrade.desc" : "dn.item_disabled.desc")
+                .withStyle(ChatFormatting.RED));
     }
 
     @SubscribeEvent
