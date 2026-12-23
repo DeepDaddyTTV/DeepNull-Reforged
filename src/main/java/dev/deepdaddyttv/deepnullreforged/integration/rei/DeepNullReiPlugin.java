@@ -11,11 +11,18 @@ import net.minecraft.world.item.ItemStack;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.client.ClientDeepNullJeiSession;
 import dev.deepdaddyttv.deepnullreforged.integration.jei.DeepNullCraftingTransferSupport;
+import dev.deepdaddyttv.deepnullreforged.integration.jei.NullWorkbenchTransferSupport;
+import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
+import dev.deepdaddyttv.deepnullreforged.network.NullWorkbenchPayloads;
+import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
+import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
+import me.shedaniel.rei.api.client.registry.category.CategoryRegistry;
 import me.shedaniel.rei.api.client.plugins.REIClientPlugin;
 import me.shedaniel.rei.api.client.registry.transfer.TransferHandler;
 import me.shedaniel.rei.api.client.registry.transfer.TransferHandlerRegistry;
 import me.shedaniel.rei.plugin.common.displays.crafting.DefaultCraftingDisplay;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -28,7 +35,8 @@ import java.util.List;
 /**
  * REI support: the recipe "+" button fills the player and crafting-table grids from the inventory and carried
  * DeepNulls, like the JEI transfer. When the ingredients are not there it steps aside so REI's own handler shows
- * what is missing. Off when enableJeiCraftingTransfer is false. Items in the disabledItems option are hidden.
+ * what is missing. Off when enableJeiCraftingTransfer is false. The Null Workbench's recipes have their own page. Items
+ * in the disabledItems option are hidden.
  */
 public final class DeepNullReiPlugin implements REIClientPlugin {
     /** Leaves out the items this server has turned off. */
@@ -39,9 +47,16 @@ public final class DeepNullReiPlugin implements REIClientPlugin {
         }
     }
 
+    @Override
+    public void registerCategories(CategoryRegistry registry) {
+        registry.add(new NullWorkbenchCategory());
+        registry.addWorkstations(NullWorkbenchDisplay.CATEGORY, EntryStacks.of(ModBlocks.NULL_WORKBENCH.get()));
+    }
+
     /** Leaves out the recipes that would make an item this server has turned off. */
     @Override
     public void registerDisplays(DisplayRegistry registry) {
+        NullWorkbenchRecipes.all(registry.getRecipeManager()).forEach(holder -> registry.add(new NullWorkbenchDisplay(holder), holder));
         registry.registerVisibilityPredicate((category, display) -> makesDisabledItem(display) ? EventResult.interruptFalse() : EventResult.pass());
     }
 
@@ -53,8 +68,29 @@ public final class DeepNullReiPlugin implements REIClientPlugin {
 
     @Override
     public void registerTransferHandlers(TransferHandlerRegistry registry) {
+        registry.register(new WorkbenchHandler());
         if (DeepNullConfig.enableJeiCraftingTransfer()) {
             registry.register(new CraftingHandler());
+        }
+    }
+
+    /** Fills the Null Workbench's Craft tab from the player's inventory, like the JEI transfer. */
+    private static final class WorkbenchHandler implements TransferHandler {
+        @Override
+        public Result handle(Context context) {
+            Player player = context.getMinecraft().player;
+            if (!(context.getDisplay() instanceof NullWorkbenchDisplay display)
+                    || !(context.getMenu() instanceof NullWorkbenchMenu menu) || player == null) {
+                return Result.createNotApplicable();
+            }
+            if (!NullWorkbenchTransferSupport.canTransfer(menu, player, display.holder().value())) {
+                return Result.createFailed(Component.translatable("jei.deepnullreforged.transfer.missing"));
+            }
+            if (context.isActuallyCrafting()) {
+                PacketDistributor.sendToServer(new NullWorkbenchPayloads.TransferRecipePayload(
+                        menu.getBlockPos(), display.holder().id(), context.isStackedCrafting()));
+            }
+            return Result.createSuccessful().blocksFurtherHandling();
         }
     }
 

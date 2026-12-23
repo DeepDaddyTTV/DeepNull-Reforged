@@ -60,9 +60,9 @@ Supported targets include:
 
 EMI and REI fill the same grids the same way: their recipe fill button takes what it needs from your inventory and carried DeepNulls. With EMI, a fill the inventory can cover on its own, and crafting straight to the cursor or inventory, stay with EMI.
 
-If this causes trouble with a modded crafting table, set `enableJeiCraftingTransfer` to `false` in the common config. JEI, EMI and REI then handle crafting grids on their own, and the Null Workbench keeps its JEI transfer.
+If this causes trouble with a modded crafting table, set `enableJeiCraftingTransfer` to `false` in the common config. JEI, EMI and REI then handle crafting grids on their own, and the Null Workbench keeps its recipe buttons.
 
-The Null Workbench also has its own JEI recipe category for reduced-cost workbench recipes.
+JEI, EMI and REI also have a page for the Null Workbench's recipes. Their recipe buttons fill the Workbench's Craft tab from your inventory.
 
 ## Docking Station
 

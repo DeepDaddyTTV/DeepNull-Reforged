@@ -4,6 +4,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import dev.deepdaddyttv.deepnullreforged.registry.ModRecipeSerializers;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,7 +21,11 @@ public final class NullWorkbenchRecipes {
     }
 
     public static List<RecipeHolder<NullWorkbenchRecipe>> all(Level level) {
-        return level.getRecipeManager().getAllRecipesFor(ModRecipeSerializers.NULL_WORKBENCH_TYPE.get()).stream()
+        return all(level.getRecipeManager());
+    }
+
+    public static List<RecipeHolder<NullWorkbenchRecipe>> all(RecipeManager recipes) {
+        return recipes.getAllRecipesFor(ModRecipeSerializers.NULL_WORKBENCH_TYPE.get()).stream()
                 .sorted(Comparator.comparing(RecipeHolder::id))
                 .toList();
     }

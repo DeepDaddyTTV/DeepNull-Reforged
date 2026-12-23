@@ -2,9 +2,13 @@ package dev.deepdaddyttv.deepnullreforged.integration.emi;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
+import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
+import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
+import dev.deepdaddyttv.deepnullreforged.registry.ModMenus;
 import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
 import dev.emi.emi.api.recipe.handler.EmiRecipeHandler;
+import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.registry.EmiRecipeFiller;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
@@ -14,11 +18,13 @@ import java.util.List;
 
 /**
  * EMI support: the crafting-grid recipe fill (the "+" button) can take ingredients from carried DeepNulls, like the
- * JEI transfer. Off when enableJeiCraftingTransfer is false. Items in the disabledItems option are hidden.
+ * JEI transfer. Off when enableJeiCraftingTransfer is false. The Null Workbench's recipes have their own page. Items
+ * in the disabledItems option are hidden.
  */
 public final class DeepNullEmiPlugin implements EmiPlugin {
     @Override
     public void register(EmiRegistry registry) {
+        addWorkbenchRecipes(registry);
         hideDisabledItems(registry);
         if (!DeepNullConfig.enableJeiCraftingTransfer()) {
             return;
@@ -26,6 +32,13 @@ public final class DeepNullEmiPlugin implements EmiPlugin {
         // The player inventory screen is filed under no menu type.
         install(null);
         install(MenuType.CRAFTING);
+    }
+
+    private static void addWorkbenchRecipes(EmiRegistry registry) {
+        registry.addCategory(NullWorkbenchEmiRecipe.CATEGORY);
+        registry.addWorkstation(NullWorkbenchEmiRecipe.CATEGORY, EmiStack.of(ModBlocks.NULL_WORKBENCH.get()));
+        registry.addRecipeHandler(ModMenus.NULL_WORKBENCH_MENU.get(), new NullWorkbenchEmiHandler());
+        NullWorkbenchRecipes.all(registry.getRecipeManager()).forEach(holder -> registry.addRecipe(new NullWorkbenchEmiRecipe(holder)));
     }
 
     /** Leaves out the items this server has turned off and the recipes that would make them. */
