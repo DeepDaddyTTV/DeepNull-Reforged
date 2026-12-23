@@ -2,6 +2,9 @@ package dev.deepdaddyttv.deepnullreforged.gametest;
 
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.FilterEntry;
+import dev.deepdaddyttv.deepnullreforged.inventory.FilterList;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -145,6 +148,43 @@ public final class RefinedStorageRegressionGameTests implements ChunkLoadedGameT
         } catch (ClassNotFoundException | LinkageError exception) {
             return false;
         }
+    }
+
+    /** What the filter blocks has to stay in the network: taking it out with nowhere to put it would destroy it. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void refill_leaves_what_the_filter_blocks_in_the_refined_storage_network(GameTestHelper helper) throws ReflectiveOperationException {
+        if (!classPresent(STORAGE)) {
+            helper.succeed();
+            return;
+        }
+        Class<?> compat = Class.forName(COMPAT);
+        Class<?> storageClass = Class.forName(STORAGE);
+        Class<?> actorClass = Class.forName(ACTOR);
+        Object source = actorClass.getField("EMPTY").get(null);
+        FakeNetworkStorage storage = new FakeNetworkStorage(storageClass);
+
+        DeepNullInventory items = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.IRON);
+        items.setStackInSlot(0, new ItemStack(COBBLESTONE, 1));
+        items.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER));
+        items.setFilterEntry(FilterList.BLOCKED, 0, FilterEntry.of(new ItemStack(COBBLESTONE)));
+        Object cobblestone = Class.forName("com.refinedmods.refinedstorage.common.support.resource.ItemResource").getConstructor(net.minecraft.world.item.Item.class, DataComponentPatch.class)
+                .newInstance(COBBLESTONE, DataComponentPatch.EMPTY);
+        storage.put(cobblestone, 6L);
+        compat.getMethod("refillStoredItemTypes", DeepNullInventory.class, storageClass, actorClass).invoke(null, items, storage.proxy(), source);
+        helper.assertValueEqual(items.getStackInSlot(0).getCount(), 1, "The blocked item is not refilled");
+        helper.assertValueEqual(storage.amount(cobblestone), 6L, "and stays in the network");
+
+        DeepNullInventory fluids = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.IRON);
+        fluids.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+        fluids.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER));
+        fluids.setFilterEntry(FilterList.BLOCKED, 0, FilterEntry.of(new FluidStack(Fluids.WATER, 1)));
+        Object water = Class.forName("com.refinedmods.refinedstorage.common.support.resource.FluidResource").getConstructor(Fluid.class, DataComponentPatch.class)
+                .newInstance(Fluids.WATER, DataComponentPatch.EMPTY);
+        storage.put(water, 6000L);
+        compat.getMethod("refillStoredFluidTypes", DeepNullInventory.class, storageClass, actorClass, long.class).invoke(null, fluids, storage.proxy(), source, 1L);
+        helper.assertValueEqual(fluids.getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME, "The blocked fluid is not refilled");
+        helper.assertValueEqual(storage.amount(water), 6000L, "and stays in the network");
+        helper.succeed();
     }
 
     /** Stand-in for a network's storage: an unlimited map honouring SIMULATE and EXECUTE. */
