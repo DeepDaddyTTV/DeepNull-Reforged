@@ -131,6 +131,7 @@ ICONS = {
     "Null-Workbench": "block:null_workbench",
     "Null-Controller": "block:null_controller",
     "Versions-and-Loaders": "null:deepnull:diamond",
+    "Modpacks": "null:deepnull:iron",
     "Changelogs": "synchronizer",
     "Upcoming": "null:deepnull:creative",
 }
@@ -146,6 +147,10 @@ def props():
             k, v = line.split("=", 1)
             values[k.strip()] = v.strip()
     return values
+
+
+def number(version):
+    return tuple(int(x) for x in re.findall(r"\d+", version)[:3])
 
 
 def block_dirs(modver):
@@ -434,6 +439,9 @@ def build(ctx):
             body, toc = render_md(src)
             body = rewrite_links(body, rel)
             body = edition_notes(body)
+            # A notice with data-until goes away by itself once the wiki reaches that mod version.
+            body = re.sub(r'<p class="unreleased" data-until="([\d.]+)">.*?</p>\s*',
+                          lambda m: m.group(0) if number(version) < number(m.group(1)) else "", body, flags=re.S)
             # Pages may point into the site root ({{root}}) or the newest unreleased version ({{unreleased}}).
             upcoming = next((v for v in ctx["versions"] if v.get("unreleased")), None)
             body = body.replace("{{root}}", rel).replace("{{unreleased}}", rel + (upcoming["dir"] if upcoming else ""))

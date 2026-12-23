@@ -27,6 +27,7 @@
   - [Ender Upgrade Core](Ender-Upgrade-Core)
 - [Controls, JEI, and Automation](Controls-JEI-and-Automation)
 - [Config and Settings](Config-and-Settings)
+- [Modpacks](Modpacks)
 - [Versions and Loaders](Versions-and-Loaders)
 - [Changelogs](Changelogs)
 - [Upcoming in 5.0.0](Upcoming)
