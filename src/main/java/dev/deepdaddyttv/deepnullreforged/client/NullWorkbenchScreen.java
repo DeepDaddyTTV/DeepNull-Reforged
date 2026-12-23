@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.GuiPipeline;
@@ -27,6 +28,8 @@ import dev.deepdaddyttv.deepnullreforged.compat.network.PacketDistributor;
 import dev.deepdaddyttv.deepnullreforged.client.theme.NullTheme;
 import dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts;
 import net.minecraft.world.inventory.Slot;
+
+import java.util.Optional;
 
 public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMenu> {
     private static final Identifier CRAFT_TEXTURE = DeepNullReforged.id("textures/gui/null_workbench_crafting_gui.png");
@@ -436,6 +439,17 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
 
     public boolean isCraftTabOpen() {
         return activeTab == WorkbenchTab.CRAFT;
+    }
+
+    /** The colour boxes come before the slots: a slot group takes clicks anywhere in the rectangle around all its slots. */
+    @Override
+    public Optional<GuiEventListener> getChildAt(double x, double y) {
+        for (EditBox box : new EditBox[]{frameColorBox, glassColorBox, trimColorBox}) {
+            if (box != null && box.isMouseOver(x, y)) {
+                return Optional.of(box);
+            }
+        }
+        return super.getChildAt(x, y);
     }
 
     @Override
