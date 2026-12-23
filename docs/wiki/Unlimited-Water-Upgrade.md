@@ -13,6 +13,6 @@ From 5.0.0. Turns a DampNull water tank into an endless source.
 - DampNull only
 - Every tier
 
-## Recipe
+## Crafting
 
 Blue Ice across the top and bottom rows, a DampNull MK III on the left and right, and a Bucket Upgrade in the centre.

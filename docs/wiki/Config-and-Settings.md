@@ -48,6 +48,7 @@ DeepNull Reforged exposes client, common, and server config groups so players an
 
 | Setting | What It Does |
 | --- | --- |
+| `disabledItems` | (5.0.0, `items` section.) Turns DeepNull items off, for modpacks. A disabled item can't be crafted or found in chests, a disabled upgrade stops working, and Nulls that already exist keep working. See [Modpacks](Modpacks). |
 | `disableTagMatching` | Turns off dictionary-tag matching for DeepNull filters. |
 | `tagBlacklist` | Blocks specific tags from being used for tag matching. |
 | `tagWhitelist` | If populated, only listed tags are allowed for tag matching. |

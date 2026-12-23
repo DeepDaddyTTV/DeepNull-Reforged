@@ -16,6 +16,6 @@ From 5.0.0. Lets a DampNull throw its fluid. Each balloon carries one bucket and
 - Every tier
 - Not together with the [Chemical Upgrade](Chemical-Upgrade)
 
-## Recipe
+## Crafting
 
-Snowballs in the corners, String at the top, a Water Bucket at the bottom, Slimeballs on the left and right, and an Upgrade Core in the centre.
+Leather in the corners, String at the top, a Water Bucket at the bottom, Slimeballs on the left and right, and an Upgrade Core in the centre.

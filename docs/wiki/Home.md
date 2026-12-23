@@ -17,6 +17,7 @@ The mod is built around active use, automation, docking, upgrades, quality-of-li
 - [Items](Items): utility blocks and crafting components
 - [Controls, JEI, and Automation](Controls-JEI-and-Automation): controls, transfers, JEI, and docking behavior
 - [Config and Settings](Config-and-Settings): client, common, and server config reference
+- [Modpacks](Modpacks): change or remove recipes and turn items off (from 5.0.0)
 - [Versions and Loaders](Versions-and-Loaders): which features each Minecraft version and loader has
 
 Use the switch at the top of each page to pick your loader and Minecraft version. Notes that don't apply to your version are hidden.
