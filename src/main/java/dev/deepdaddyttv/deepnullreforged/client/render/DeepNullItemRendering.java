@@ -34,6 +34,7 @@ public final class DeepNullItemRendering {
 
         registerItemModel(DeepNullReforged.id("selected_item"), DeepNullSelectedItemModel.Unbaked.MAP_CODEC);
         registerItemModel(DeepNullReforged.id("deep_null"), DeepNullItemModel.Unbaked.MAP_CODEC);
+        registerItemModel(DeepNullReforged.id("styleable_null"), StyleableNullItemModel.Unbaked.MAP_CODEC);
         registerItemTint(DeepNullReforged.id("deep_null_frame"), FrameTintSource.MAP_CODEC);
         registerItemTint(DeepNullReforged.id("deep_null_glass"), GlassTintSource.MAP_CODEC);
     }
