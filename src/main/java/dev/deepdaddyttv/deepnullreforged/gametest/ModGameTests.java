@@ -43,6 +43,7 @@ public final class ModGameTests {
         registerSuite("fuzzy_upgrade", FuzzyUpgradeGameTests.class);
         registerSuite("unlimited_fluids", UnlimitedFluidGameTests.class);
         registerSuite("balloon_upgrade", BalloonGameTests.class);
+        registerSuite("null_filter", NullFilterGameTests.class);
         registerSuite("advancements", AdvancementGameTests.class);
     }
 

@@ -44,11 +44,13 @@ Shown in the Legacy Reimagined theme, the default from 5.0.0.
 - [Chemical Upgrade](Chemical-Upgrade)
 - [Unlimited Water Upgrade](Unlimited-Water-Upgrade) (5.0.0)
 - [Unlimited Lava Upgrade](Unlimited-Lava-Upgrade) (5.0.0)
+- [Balloon Upgrade](Balloon-Upgrade) (5.0.0)
+- [Filter Upgrade](Filter-Upgrade) (5.0.0)
 - [Ender Upgrade](Ender-Upgrade)
 
 ## Shared Notes
 
 - Energy and Deep Energy share one slot.
 - Stone Generator and Obsidian Generator share one DampNull slot.
-- Ender Upgrade works on both DeepNulls and DampNulls.
+- Filter Upgrade and Ender Upgrade work on both DeepNulls and DampNulls.
 - Some upgrade behavior can be disabled or rebalanced through [Config and Settings](Config-and-Settings).
