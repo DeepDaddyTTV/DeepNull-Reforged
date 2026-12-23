@@ -106,8 +106,6 @@ public class DampNullScreen extends AbstractContainerScreen<DampNullMenu> {
         this.tankOverlayTexture = DeepNullReforged.id("textures/gui/dampnullscreen" + tier.id() + "_tank.png");
         this.imageWidth = DeepNullLayout.WIDTH;
         this.imageHeight = DeepNullLayout.height(tier.rows());
-        this.inventoryLabelX = 7;
-        this.inventoryLabelY = this.imageHeight - 103;
         this.titleLabelX = 7;
         this.titleLabelY = 6;
     }
@@ -283,7 +281,7 @@ public class DampNullScreen extends AbstractContainerScreen<DampNullMenu> {
         } else {
             font.draw(matrix, title, titleLabelX, titleLabelY, 0xFFFFFF);
         }
-        font.draw(matrix, inventory.getDisplayName(), inventoryLabelX, inventoryLabelY, 0xFFFFFF);
+        // No "Inventory" label: the tanks reach down to the player's slots (main line).
     }
 
     private int titleRoom() {

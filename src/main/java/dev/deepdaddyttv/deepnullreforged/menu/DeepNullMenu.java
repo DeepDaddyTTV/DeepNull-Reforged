@@ -314,7 +314,10 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 ItemStack stored = handler.getStackInSlot(slotId);
                 if (carried.isEmpty()) {
                     int limit = stored.isEmpty() ? 0 : stored.getMaxStackSize();
-                    int amount = button == 0 ? limit : (limit + 1) / 2;
+                    // A right-click takes half of what is stored, like a chest; extractItem caps it at one stack.
+                    int held = tier.creative() ? limit : stored.getCount();
+                    int half = held - held / 2;
+                    int amount = button == 0 ? limit : half;
                     player.inventory.setCarried(handler.extractItem(slotId, amount, false));
                 } else {
                     int amount = button == 0 ? carried.getCount() : 1;
