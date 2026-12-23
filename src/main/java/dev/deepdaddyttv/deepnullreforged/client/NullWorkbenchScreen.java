@@ -837,9 +837,8 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
 
     private void selectTarget(StyleTarget target) {
         selectedStyleTarget = target;
-        frameColorBox.setFocused(target == StyleTarget.FRAME);
-        glassColorBox.setFocused(target == StyleTarget.GLASS);
-        trimColorBox.setFocused(target == StyleTarget.TRIM);
+        // Through the screen, which sends typed characters to the box it has focused itself.
+        setFocused(activeColorBox());
     }
 
     private void updateWidgetVisibility() {
