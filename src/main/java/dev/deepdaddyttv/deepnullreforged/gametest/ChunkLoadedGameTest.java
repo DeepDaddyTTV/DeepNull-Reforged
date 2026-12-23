@@ -4,6 +4,7 @@ import java.lang.reflect.Method;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
+import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 
@@ -14,10 +15,15 @@ import net.minecraft.gametest.framework.GameTestHelper;
 interface ChunkLoadedGameTest extends FabricGameTest {
     int SETUP_DELAY_TICKS = 3;
     /** The test starts by this tick even if a chunk round it isn't ticking entities yet. */
-    long CHUNK_WAIT_LIMIT_TICKS = 60L;
+    long CHUNK_WAIT_LIMIT_TICKS = 300L;
 
     @Override
     default void invokeTestMethod(GameTestHelper helper, Method method) {
+        GameTest settings = method.getAnnotation(GameTest.class);
+        if (settings != null && settings.timeoutTicks() < DeepNullGameTestSupport.TIMEOUT_TICKS) {
+            helper.fail("Set timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS, or a slow chunk load can time this test out");
+            return;
+        }
         DeepNullGameTestSupport.forceLoadAround(helper);
         // A sequence, not runAfterDelay: a body that schedules its own delays would change the delay map while the
         // test is walking it.

@@ -35,7 +35,7 @@ import java.util.List;
 public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTest {
     private static final BlockPos WORKBENCH_POS = new BlockPos(1, 1, 1);
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void null_workbench_recipe_catalog_stays_consistent(GameTestHelper helper) {
         List<NullWorkbenchRecipes.CraftRecipe> recipes = NullWorkbenchRecipes.all();
         helper.assertValueEqual(recipes.size(), 18, "Null Workbench recipe count");
@@ -65,7 +65,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void both_workbench_halves_expose_its_automation(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         BlockPos base = new BlockPos(2, 1, 2);
@@ -90,7 +90,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void workbench_style_apply_and_reset_stay_in_null_slot(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         workbench.getItemHandler().setStackInSlot(NullWorkbenchBlockEntity.NULL_SLOT, DeepNullGameTestSupport.deepNullStack(DeepNullTier.DIAMOND));
@@ -117,7 +117,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void glass_designs_come_from_their_items_and_rare_ones_name_the_null(GameTestHelper helper) {
         java.util.Map<net.minecraft.world.item.Item, StyleGlassVariant> designs = new java.util.LinkedHashMap<>();
         designs.put(Items.SKELETON_SKULL, StyleGlassVariant.SKULL);
@@ -230,7 +230,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
                 && stack.getComponentsPatch().get(net.minecraft.core.component.DataComponents.RARITY) == null, "No name/rarity override or marker " + when);
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void workbench_style_reset_refunds_the_glass_item(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         var player = DeepNullGameTestSupport.fakePlayer(helper);
@@ -257,7 +257,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void jei_transfer_moves_real_stacks_and_never_feeds_a_filled_null_to_the_dampnull_craft(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         var player = DeepNullGameTestSupport.fakePlayer(helper);
@@ -291,7 +291,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void workbench_shift_click_fills_the_open_tab(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         var player = DeepNullGameTestSupport.fakePlayer(helper);
@@ -330,7 +330,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         return count;
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void workbench_damp_null_craft_refuses_held_items_and_keeps_name(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         int nullSlot = NullWorkbenchBlockEntity.INPUT_SLOT_START;
@@ -362,7 +362,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void workbench_damp_null_craft_hands_back_upgrades_a_damp_null_cannot_hold(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         var grid = workbench.getItemHandler();
@@ -445,7 +445,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void workbench_queued_upgrades_survive_a_reload_and_drop_when_broken(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         var grid = workbench.getItemHandler();
@@ -474,7 +474,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         });
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void workbench_backup_and_restore_round_trip(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         ItemStack sourceNull = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
@@ -518,7 +518,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void workbench_transfer_support_moves_recipe_inputs_from_player_inventory(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         var player = DeepNullGameTestSupport.fakePlayer(helper);
@@ -583,7 +583,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         };
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void workbench_refreshes_an_inserted_ender_linked_null(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(3, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
@@ -641,7 +641,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         });
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void placed_workbench_has_both_halves_for_every_facing_and_breaks_as_one(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         BlockPos base = new BlockPos(2, 1, 2);
@@ -682,7 +682,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void breaking_either_workbench_half_drops_one_workbench(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
@@ -720,7 +720,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void workbench_trim_template_sets_pattern_and_reset_refunds_it(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         var player = DeepNullGameTestSupport.fakePlayer(helper);
@@ -773,7 +773,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void workbench_saved_before_the_template_slot_loads_and_keeps_items(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         // A 4.3.x Workbench saved 10 slots.
@@ -789,7 +789,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void every_vanilla_trim_template_has_its_own_null_trim(GameTestHelper helper) {
         for (NullTrimPattern pattern : NullTrimPattern.values()) {
             if (pattern == NullTrimPattern.NONE || pattern == NullTrimPattern.GENERIC) {
@@ -805,7 +805,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void workbench_trim_works_on_a_dampnull(GameTestHelper helper) {
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
         var handler = workbench.getItemHandler();
@@ -818,7 +818,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void bundled_resource_packs_load_on_this_minecraft_version(GameTestHelper helper) {
         // replaceBlocksWithLegacy turns on the bundled legacy_blocks pack; a pack.mcmeta this version can't read crashes startup.
         int clientFormat = net.minecraft.SharedConstants.getCurrentVersion().getPackVersion(net.minecraft.server.packs.PackType.CLIENT_RESOURCES);
@@ -840,7 +840,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void legacy_block_recipes_stay_off_by_default(GameTestHelper helper) {
         var recipes = helper.getLevel().getServer().getRecipeManager();
         java.util.function.Predicate<String> present = id -> recipes.byKey(net.minecraft.resources.ResourceLocation.parse(id)).isPresent();
@@ -852,7 +852,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void a_saved_workbench_keeps_its_layout_and_one_saved_before_5_0_0_turns(GameTestHelper helper) {
         var registries = helper.getLevel().registryAccess();
         BlockPos main = new BlockPos(2, 2, 2);
@@ -889,7 +889,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         });
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void an_original_workbench_turns_round_to_keep_facing_its_placer(GameTestHelper helper) {
         // A pre-5.0.0 bench: facing points at the player who placed it, main half clicked, extension on its left.
         BlockPos main = new BlockPos(2, 2, 2);
@@ -919,7 +919,7 @@ public final class NullWorkbenchRegressionGameTests implements ChunkLoadedGameTe
         });
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void a_stray_block_entity_on_the_extension_hands_its_items_to_the_bench(GameTestHelper helper) {
         BlockPos main = new BlockPos(2, 2, 2);
         var facing = net.minecraft.core.Direction.NORTH;

@@ -18,7 +18,7 @@ public final class ThemeLayoutGameTests implements ChunkLoadedGameTest {
     public ThemeLayoutGameTests() {
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void server_menus_keep_legacy_slot_positions_whatever_the_client_theme(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().setItem(0, DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD));
@@ -43,7 +43,7 @@ public final class ThemeLayoutGameTests implements ChunkLoadedGameTest {
     }
 
     /** Modern and Legacy Reimagined tint their accents with the Null's glass colour, sent when the menu opens. */
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void menu_open_carries_the_null_glass_colour_for_theme_accents(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack styled = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
@@ -65,7 +65,7 @@ public final class ThemeLayoutGameTests implements ChunkLoadedGameTest {
     }
 
     /** A held Null is sent the player's position in the dock slot; it must not show the dock-only tabs. */
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void held_null_menu_has_no_dock(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().setItem(0, DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD));

@@ -44,7 +44,7 @@ import static net.minecraft.world.item.Items.CRAFTING_TABLE;
 import static net.minecraft.world.item.Items.OAK_PLANKS;
 
 public final class CraftingTransferRegressionGameTests implements ChunkLoadedGameTest {
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void jei_transfer_detects_carried_deepnull_in_player_two_by_two(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
@@ -78,7 +78,7 @@ public final class CraftingTransferRegressionGameTests implements ChunkLoadedGam
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void jei_plugin_registers_exact_menu_handlers_for_carried_deepnulls(GameTestHelper helper) {
         RecordingTransferRegistration registration = new RecordingTransferRegistration();
         new DeepNullJeiPlugin().registerRecipeTransferHandlers(registration);
@@ -113,7 +113,7 @@ public final class CraftingTransferRegressionGameTests implements ChunkLoadedGam
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void jei_transfer_detects_carried_deepnull_in_main_inventory_slot(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
@@ -147,7 +147,7 @@ public final class CraftingTransferRegressionGameTests implements ChunkLoadedGam
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void jei_transfer_handles_large_stored_counts_from_carried_deepnull(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
@@ -196,7 +196,7 @@ public final class CraftingTransferRegressionGameTests implements ChunkLoadedGam
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void jei_transfer_detects_carried_deepnull_in_crafting_table_three_by_three(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
@@ -237,7 +237,7 @@ public final class CraftingTransferRegressionGameTests implements ChunkLoadedGam
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void jei_leftovers_return_to_matching_deepnull_slots_on_clear(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack sourceDeepNull = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
@@ -278,7 +278,7 @@ public final class CraftingTransferRegressionGameTests implements ChunkLoadedGam
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void jei_leftovers_return_to_preferred_deepnull_even_when_source_stack_was_fully_drained(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack sourceDeepNull = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
@@ -300,7 +300,7 @@ public final class CraftingTransferRegressionGameTests implements ChunkLoadedGam
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void jei_transfer_prefers_player_inventory_before_carried_deepnull_stock(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack sourceDeepNull = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
@@ -321,7 +321,7 @@ public final class CraftingTransferRegressionGameTests implements ChunkLoadedGam
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void jei_leftovers_return_to_partially_drained_source_deepnull(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack sourceDeepNull = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
@@ -345,7 +345,7 @@ public final class CraftingTransferRegressionGameTests implements ChunkLoadedGam
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void jei_leftovers_prefer_matching_deepnull_even_when_player_inventory_was_used_first(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack sourceDeepNull = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
@@ -371,7 +371,7 @@ public final class CraftingTransferRegressionGameTests implements ChunkLoadedGam
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void jei_transfer_respects_deepnull_extraction_rules(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack sourceDeepNull = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
@@ -402,7 +402,7 @@ public final class CraftingTransferRegressionGameTests implements ChunkLoadedGam
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void jei_close_return_snapshot_reclaims_items_after_vanilla_moved_them_to_inventory(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack sourceDeepNull = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
@@ -435,7 +435,7 @@ public final class CraftingTransferRegressionGameTests implements ChunkLoadedGam
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void jei_close_return_payload_reclaims_items_after_menu_closed(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack sourceDeepNull = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);
@@ -485,7 +485,7 @@ public final class CraftingTransferRegressionGameTests implements ChunkLoadedGam
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void craftingtweaks_clear_handler_returns_jei_grid_to_deepnull_and_clears_session(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack sourceDeepNull = DeepNullGameTestSupport.deepNullStack(dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.REDSTONE);

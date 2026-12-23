@@ -75,7 +75,7 @@ public final class DockEnergyGameTests implements ChunkLoadedGameTest {
         return dock;
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void docked_energy_push_moves_energy_once_and_respects_the_rate(GameTestHelper helper) {
         var dock = energyDock(helper, new BlockPos(1, 1, 1), 0);
         int rate = dock.createInventory().getEnergyTransferRate();
@@ -100,7 +100,7 @@ public final class DockEnergyGameTests implements ChunkLoadedGameTest {
     }
 
     /** A battery that sends its energy to its neighbours, like a Powah cell, keeps what an Auto-Export dock sends. */
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void auto_export_dock_takes_no_energy_back_from_a_battery(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 1, 1);
         var dock = energyDock(helper, pos, 0);
@@ -132,7 +132,7 @@ public final class DockEnergyGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void machines_draw_energy_from_a_dock_with_auto_export_off(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 1, 1);
         var dock = energyDock(helper, pos, 0);
@@ -151,7 +151,7 @@ public final class DockEnergyGameTests implements ChunkLoadedGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void docked_energy_push_skips_other_docks(GameTestHelper helper) {
         var source = energyDock(helper, new BlockPos(1, 1, 1), 0);
         source.createInventory().receiveEnergy(source.createInventory().getEnergyTransferRate(), false);
@@ -168,7 +168,7 @@ public final class DockEnergyGameTests implements ChunkLoadedGameTest {
      * Cost check for the per-tick energy push on a full Emerald DeepNull whose every slot holds a named stack.
      * One tick is 50 ms; the push must stay far below that. The measured cost is logged for comparison runs.
      */
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void docked_energy_push_stays_cheap_per_tick(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 1, 1);
         helper.setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -199,7 +199,7 @@ public final class DockEnergyGameTests implements ChunkLoadedGameTest {
      * Cost check for what an external storage (AE2 storage bus or Refined Storage External Storage) does when it
      * polls a docked DeepNull: read every slot's resource and amount. Logged for comparison runs.
      */
-    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void docked_storage_scan_stays_cheap(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 1, 1);
         helper.setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get());
