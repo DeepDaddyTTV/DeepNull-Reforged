@@ -136,6 +136,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "transfer/DampNull Shift+right-click moves fluids out and pulls only matching fluids back", this::shiftTransferFluids);
         check(failures, "dampnull screen/tank swap, merge, clear and select, and buckets pour into the clicked tank", this::dampNullScreenTanks);
         check(failures, "filter/whitelist, blacklist and presets decide what enters; the auto-smelt filter decides what smelts", this::filterUpgrade);
+        check(failures, "filter/a refill never takes an item the Null refuses out of a block that can't take it back", this::refillLeavesRefusedItems);
         check(failures, "stoneworks/cobble becomes each monitored output up to the target; clay takes water, glass Auto-Smelting", this::stoneworksCycle);
         check(failures, "stoneworks/a docked Null makes clay from a DampNull docked in a touching dock", this::stoneworksDockedClay);
         check(failures, "bucket upgrade/stored buckets and fluid containers count as usable buckets, milk does not", this::bucketUpgradeTargets);
@@ -1678,6 +1679,29 @@ public final class OpenIssueRegressions implements IDataProvider {
         dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.setMode(bag, true, dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.WHITELIST);
         require(!dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.passesAutoSmelt(bag, new ItemStack(Items.IRON_ORE)),
                 "an empty auto-smelt whitelist still smelted");
+    }
+
+    private void refillLeavesRefusedItems() {
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[2].get());
+        DeepNullItemHandler storage = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        storage.insertItem(0, new ItemStack(Items.DIRT, 4), false);
+        storage.insertItem(1, new ItemStack(Items.COBBLESTONE, storage.getSlotLimit(1) - 10), false);
+        DeepNullData.addUpgrade(bag, "filter_upgrade");
+        dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.setMode(bag, false, dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.WHITELIST);
+        // Gives items but takes none, like a network that is full: anything taken out and refused would be lost.
+        net.minecraftforge.items.ItemStackHandler source = new net.minecraftforge.items.ItemStackHandler(2) {
+            @Override
+            public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) { return stack; }
+        };
+        source.setStackInSlot(0, new ItemStack(Items.DIRT, 32));
+        source.setStackInSlot(1, new ItemStack(Items.COBBLESTONE, 64));
+        require(!NullTransfers.itemsFromTargetMatching(storage, source), "a refused refill reported moving something");
+        require(source.getStackInSlot(0).getCount() == 32 && source.getStackInSlot(1).getCount() == 64 && storage.getStackInSlot(0).getCount() == 4,
+                "the refill took items the filter blocks");
+        dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilters.setMode(bag, false, dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode.BLACKLIST);
+        require(NullTransfers.itemsFromTargetMatching(storage, source), "an allowed refill moved nothing");
+        require(source.getStackInSlot(0).isEmpty() && storage.getStackInSlot(0).getCount() == 36, "the allowed refill did not move all the dirt");
+        require(source.getStackInSlot(1).getCount() == 54 && storage.getStackInSlot(1).getCount() == storage.getSlotLimit(1), "a nearly full slot took more than it could hold");
     }
 
     private void stoneworksCycle() {
