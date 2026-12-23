@@ -159,7 +159,7 @@ The crafting transfer button can fill a crafting grid from:
 - your inventory
 - the DeepNulls you carry
 
-It works with the player `2x2` grid, crafting tables, and modded crafting menus that use a normal crafting grid. The Null Workbench has its own recipe category for its reduced-cost recipes.
+It works with the player `2x2` grid, crafting tables, and modded crafting menus that use a normal crafting grid. JEI, EMI and REI also have a page for the Null Workbench's recipes, and their recipe buttons fill its Craft tab from your inventory.
 
 If this causes trouble with a modded crafting table, set `enableJeiCraftingTransfer` to `false` in the common config.
 

@@ -66,7 +66,7 @@ Shown in the Legacy Reimagined theme, the default from 5.0.0.
 - Sync uses the two large slots on the left for input and the two large slots on the right for output
 - Copy and restore both take 3 seconds and return the Null plus Synchronizer on the right side
 - Workbench DeepNull recipes use the tier item, coal blocks, glass, and matching dye
-- The Workbench also makes the Docking Station, Null Controller, Synchronizer, Upgrade Cores and every upgrade except Unlimited Water and Unlimited Lava, mostly for a little less than the crafting table. JEI shows the costs. The crafting table recipes still work
+- The Workbench also makes the Docking Station, Null Controller, Synchronizer, Upgrade Cores and every upgrade except Unlimited Water and Unlimited Lava, mostly for a little less than the crafting table. JEI, EMI and REI show the costs. The crafting table recipes still work
 - Empty buckets, and upgrades that were in a used-up Null, come out of the output slot after the crafted item
 - Workbench DampNull recipes use a same-tier DeepNull and a Bucket Upgrade. The DeepNull must be empty: a Null that holds anything is refused, so nothing is lost. Its custom name carries over. Installed upgrades carry over too. Any that can't go on a DampNull (an Auto-Smelting Upgrade, for example) come out of the output slot one at a time after you take the DampNull. A Linked Ender Upgrade comes back still on its channel. Breaking the Workbench drops anything still waiting
 
