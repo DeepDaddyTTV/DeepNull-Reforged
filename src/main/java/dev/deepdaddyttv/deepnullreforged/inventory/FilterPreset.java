@@ -1,6 +1,5 @@
 package dev.deepdaddyttv.deepnullreforged.inventory;
 
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -28,8 +27,7 @@ public enum FilterPreset {
     NETWORK_ENGINEER("network_engineer", () -> Items.COMPARATOR),
     CONNECTIONS("connections", () -> Items.LIGHTNING_ROD.weathering().unaffected()),
     BUILDER("builder", () -> Items.BRICKS),
-    PLAIN_STONES("plain_stones", () -> Items.STONE),
-    WORN_GEAR("worn_gear", () -> Items.CHAINMAIL_CHESTPLATE);
+    PLAIN_STONES("plain_stones", () -> Items.STONE);
 
     private final String id;
     private final Supplier<Item> icon;
@@ -76,7 +74,6 @@ public enum FilterPreset {
             case CONNECTIONS -> isConnectionsItem(stack);
             case BUILDER -> stack.getItem() instanceof BlockItem;
             case PLAIN_STONES -> isPlainStone(stack);
-            case WORN_GEAR -> isWornGear(stack);
         };
     }
 
@@ -84,11 +81,6 @@ public enum FilterPreset {
         return stack.is(ConventionalItemTags.STONES) || stack.is(ConventionalItemTags.COBBLESTONES)
                 || stack.is(Items.CALCITE) || stack.is(Items.DRIPSTONE_BLOCK) || stack.is(Items.BLACKSTONE)
                 || stack.is(Items.BASALT) || stack.is(Items.SMOOTH_BASALT);
-    }
-
-    /** Used tools, weapons and armour, such as mob drops. Anything enchanted or named is left out: it may matter. */
-    private static boolean isWornGear(ItemStack stack) {
-        return stack.isDamaged() && !stack.isEnchanted() && !stack.has(DataComponents.CUSTOM_NAME);
     }
 
     private static boolean isMinerItem(ItemStack stack) {
