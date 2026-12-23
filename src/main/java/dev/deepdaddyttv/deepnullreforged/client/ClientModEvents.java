@@ -9,6 +9,7 @@ import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
+import dev.deepdaddyttv.deepnullreforged.registry.ModEntityTypes;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import dev.deepdaddyttv.deepnullreforged.registry.ModMenus;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -97,6 +98,8 @@ public final class ClientModEvents {
 
         BlockEntityRendererRegistry.register(ModBlockEntities.DEEP_NULL_DOCK.get(), DeepNullDockRenderer::new);
         BlockEntityRendererRegistry.register(ModBlockEntities.NULL_WORKBENCH.get(), dev.deepdaddyttv.deepnullreforged.client.render.NullWorkbenchRenderer::new);
+
+        net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(ModEntityTypes.DAMP_NULL_BALLOON.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
 
         ColorProviderRegistry.ITEM.register((stack, tintIndex) -> {
                     if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || tintIndex < 0 || tintIndex > 6) {

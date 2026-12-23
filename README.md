@@ -120,7 +120,7 @@ DeepNulls and DampNulls support a growing upgrade system, including:
 
 These upgrades allow features like:
 
-- whitelist / blacklist filtering
+- filter lists: allow, block or discard
 - using stored buckets and fluid containers directly from a DeepNull
 - energy storage and charging
 - automatic eating from stored food

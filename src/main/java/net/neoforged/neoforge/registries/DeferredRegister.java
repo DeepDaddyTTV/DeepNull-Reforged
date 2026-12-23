@@ -76,6 +76,9 @@ public class DeferredRegister<T> {
         if (Registries.BLOCK_ENTITY_TYPE.equals(registryKey)) {
             return (Registry<T>) BuiltInRegistries.BLOCK_ENTITY_TYPE;
         }
+        if (Registries.ENTITY_TYPE.equals(registryKey)) {
+            return (Registry<T>) BuiltInRegistries.ENTITY_TYPE;
+        }
         if (Registries.MENU.equals(registryKey)) {
             return (Registry<T>) BuiltInRegistries.MENU;
         }

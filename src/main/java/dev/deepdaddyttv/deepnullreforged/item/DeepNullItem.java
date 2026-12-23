@@ -5,6 +5,7 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.integration.ae2.Ae2TransferCompat;
 import dev.deepdaddyttv.deepnullreforged.integration.refinedstorage.RefinedStorageTransferCompat;
 import dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismTransferCompat;
+import dev.deepdaddyttv.deepnullreforged.entity.DampNullBalloon;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
@@ -102,8 +103,10 @@ public class DeepNullItem extends Item {
                 if (pickupResult != null) {
                     return new InteractionResultHolder<>(pickupResult, stack);
                 }
+                return InteractionResultHolder.pass(stack);
             }
-            return InteractionResultHolder.pass(stack);
+            InteractionResult balloonResult = tryThrowBalloon(level, player, hand, inventory);
+            return balloonResult == null ? InteractionResultHolder.pass(stack) : new InteractionResultHolder<>(balloonResult, stack);
         }
         InteractionResultHolder<ItemStack> bucketResult = tryUseStoredBucket(level, player, hand, stack, inventory);
         if (bucketResult != null) {
@@ -276,10 +279,7 @@ public class DeepNullItem extends Item {
             }
         }
         if (inventory.supportsFiltering()) {
-            tooltipComponents.add(Component.translatable("dn.filter_mode_label.desc")
-                    .append(": ")
-                    .append(inventory.getFilterMode().displayName())
-                    .withStyle(ChatFormatting.GRAY));
+            tooltipComponents.add(inventory.getFilter().summary().copy().withStyle(ChatFormatting.GRAY));
         }
         if (inventory.hasEnergyUpgrade()) {
             tooltipComponents.add(Component.translatable("dn.energy.desc")
@@ -926,18 +926,44 @@ public class DeepNullItem extends Item {
 
         DeepNullFluidHandler sourceHandler = new DeepNullFluidHandler(inventory, context.getItemInHand(), selectedSlot);
         FluidStack placeAmount = selectedFluid.copyWithAmount(Math.min(selectedFluid.getAmount(), FluidType.BUCKET_VOLUME));
-        // Place like a vanilla bucket: into the clicked block only when it can hold the fluid (a waterloggable
-        // block), otherwise on the clicked face. Trying the clicked block first replaced any block that counts as
-        // replaceable, such as tall grass, snow layers or modded fluid blocks, instead of placing next to it.
-        BlockState clickedState = level.getBlockState(clickedPos);
-        boolean fillsClickedBlock = clickedState.getBlock() instanceof net.minecraft.world.level.block.LiquidBlockContainer container
-                && container.canPlaceLiquid(player, level, clickedPos, clickedState, placeAmount.getFluid());
-        BlockPos targetPos = fillsClickedBlock ? clickedPos : clickedPos.relative(side);
+        BlockPos targetPos = bucketTarget(level, player, clickedPos, side, placeAmount.getFluid());
         if (FluidUtil.tryPlaceFluid(player, level, context.getHand(), targetPos, sourceHandler, placeAmount)) {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
         return null;
+    }
+
+    /**
+     * Where a vanilla bucket would put this fluid: into the clicked block only when it can hold the fluid (a
+     * waterloggable block), otherwise on the clicked face. Trying the clicked block first replaced any block that
+     * counts as replaceable, such as tall grass, snow layers or modded fluid blocks, instead of placing next to it.
+     */
+    public static BlockPos bucketTarget(Level level, @org.jetbrains.annotations.Nullable Player player, BlockPos clickedPos, Direction side, net.minecraft.world.level.material.Fluid fluid) {
+        BlockState clickedState = level.getBlockState(clickedPos);
+        boolean fillsClickedBlock = clickedState.getBlock() instanceof net.minecraft.world.level.block.LiquidBlockContainer container
+                && container.canPlaceLiquid(player, level, clickedPos, clickedState, fluid);
+        return fillsClickedBlock ? clickedPos : clickedPos.relative(side);
+    }
+
+    /** Aiming past reach throws a bucket of the selected tank. Anything within reach still places and picks up as usual. */
+    private static @org.jetbrains.annotations.Nullable InteractionResult tryThrowBalloon(Level level, Player player, InteractionHand hand, DeepNullInventory inventory) {
+        int tank = inventory.getSelectedSlot();
+        if (!inventory.canThrowBalloons() || tank < 0 || tank >= inventory.getFluidSlotCount()) {
+            return null;
+        }
+        FluidStack fluid = inventory.getFluidInSlot(tank);
+        if (fluid.getAmount() < FluidType.BUCKET_VOLUME) {
+            return null;
+        }
+        if (!level.isClientSide()) {
+            DampNullBalloon balloon = new DampNullBalloon(level, player, getInventorySlot(player, hand), tank, fluid);
+            balloon.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, 1.5F, 1.0F);
+            level.addFreshEntity(balloon);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), net.minecraft.sounds.SoundEvents.SNOWBALL_THROW,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 0.5F, 0.4F / (level.getRandom().nextFloat() * 0.4F + 0.8F));
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     private static InteractionResult tryPickUpSourceFluid(
@@ -1077,6 +1103,9 @@ public class DeepNullItem extends Item {
 
         int transferAmount = Math.min(FluidType.BUCKET_VOLUME, available.getAmount());
         FluidStack transferStack = available.copyWithAmount(transferAmount);
+        if (inventory.discardsFluid(available)) {
+            return new SourceAbsorbPlan(inventory.getSelectedSlot(), transferStack, true);
+        }
         int targetSlot = inventory.findFluidInsertSlot(available);
         if (targetSlot >= 0) {
             DeepNullFluidHandler internalHandler = new DeepNullFluidHandler(inventory, ItemStack.EMPTY, targetSlot);

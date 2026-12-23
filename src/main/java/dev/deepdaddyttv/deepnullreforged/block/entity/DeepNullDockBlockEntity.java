@@ -230,6 +230,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return handler;
     }
 
+    /** The docked Null's tanks for a Null Controller. See {@link DockTransferStorages#storingFluids()}. */
+    public net.fabricmc.fabric.api.transfer.v1.storage.@Nullable SlottedStorage<FluidVariant> getStoringFluidHandler() {
+        return transferStorages.storingFluids();
+    }
+
     public @Nullable EnergyStorage getTransferEnergyHandler(@Nullable Direction side) {
         EnergyStorage energy = transferStorages.energy();
         if (energy == null) {
@@ -993,7 +998,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 continue;
             }
             if (mode.pulls()) {
-                moved += StorageUtil.move(other, own, resource -> true, perFace, null);
+                moved += StorageUtil.move(other, transferStorages.storingFluids(), resource -> true, perFace, null);
             }
             if (mode.pushes()) {
                 moved += StorageUtil.move(own, other, resource -> true, perFace, null);

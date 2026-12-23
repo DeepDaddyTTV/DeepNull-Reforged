@@ -126,4 +126,12 @@ public final class FluidStack {
         }
         return first.fluid == second.fluid;
     }
+
+    public boolean is(Fluid other) {
+        return fluid == other;
+    }
+
+    public static boolean isSameFluid(FluidStack first, FluidStack second) {
+        return first.fluid == second.fluid;
+    }
 }

@@ -33,8 +33,8 @@ public class DeepNullUpgradeItem extends Item {
 
     protected MutableComponent upgradeKindLabel(ItemStack stack) {
         return switch (type) {
-            case STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS, UNLIMITED_WATER, UNLIMITED_LAVA -> Component.translatable("upgrade.kind.dampnull");
-            case ENDER -> Component.translatable("upgrade.kind.anynull");
+            case STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS, UNLIMITED_WATER, UNLIMITED_LAVA, BALLOON -> Component.translatable("upgrade.kind.dampnull");
+            case FILTER, ENDER -> Component.translatable("upgrade.kind.anynull");
             case FUZZY -> Component.translatable("upgrade.kind.deepnull");
             default -> Component.translatable("upgrade.kind.deepnull");
         };
@@ -46,7 +46,7 @@ public class DeepNullUpgradeItem extends Item {
             case FLUID -> Component.translatable("upgrade.tiers.every_tier");
             case ENERGY -> Component.translatable("upgrade.tiers.diamond_plus");
             case DEEP_ENERGY, UNLIMITED_LAVA -> Component.translatable("upgrade.tiers.emerald_only");
-            case UNLIMITED_WATER -> Component.translatable("upgrade.tiers.every_tier");
+            case UNLIMITED_WATER, BALLOON -> Component.translatable("upgrade.tiers.every_tier");
             case AUTO_FEEDING, AUTO_SMELTING, BASIC_COMPRESSION, ADVANCED_COMPRESSION, STONEWORKS, STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS, ENDER, FUZZY -> Component.translatable("upgrade.tiers.every_tier");
         };
     }
