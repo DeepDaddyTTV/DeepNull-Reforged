@@ -1,0 +1,25 @@
+{
+  "type": "deepnullreforged:null_workbench",
+  "ingredients": [
+    {
+      "ingredient": "minecraft:leather",
+      "count": 4
+    },
+    {
+      "ingredient": "minecraft:slime_ball",
+      "count": 2
+    },
+    {
+      "ingredient": "minecraft:string",
+      "count": 1
+    },
+    {
+      "ingredient": "deepnullreforged:upgrade_core",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "deepnullreforged:balloon_upgrade",
+    "count": 1
+  }
+}
