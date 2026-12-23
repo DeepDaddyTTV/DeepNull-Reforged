@@ -315,7 +315,9 @@ public class DeepNullMenu extends Container {
                 ItemStack stored = handler.getStackInSlot(slotId);
                 if (carried.isEmpty()) {
                     int limit = stored.isEmpty() ? 0 : stored.getMaxStackSize();
-                    int amount = button == 0 ? limit : (limit + 1) / 2;
+                    // Right-click takes half of what is stored; endless Creative storage counts as one stack.
+                    int half = ((tier.creative() ? limit : stored.getCount()) + 1) / 2;
+                    int amount = button == 0 ? limit : Math.min(limit, half);
                     player.inventory.setCarried(handler.extractItem(slotId, amount, false));
                 } else {
                     int amount = button == 0 ? carried.getCount() : 1;
