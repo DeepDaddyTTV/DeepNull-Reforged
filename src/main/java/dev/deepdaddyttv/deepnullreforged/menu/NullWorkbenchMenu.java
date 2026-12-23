@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.menu;
 
+import dev.deepdaddyttv.deepnullreforged.api.StyleableNull;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
@@ -97,7 +98,13 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
             addSlot(inputSlot2);
             addSlot(inputSlot3);
             addSlot(outputSlot);
-            addSlot(new SlotItemHandler(workbench.getItemHandler(), NullWorkbenchBlockEntity.NULL_SLOT, -1000, -1000));
+            addSlot(new SlotItemHandler(workbench.getItemHandler(), NullWorkbenchBlockEntity.NULL_SLOT, -1000, -1000) {
+                @Override
+                public int getMaxStackSize(ItemStack stack) {
+                    // One template trims one Null, also when an add-on's Null stacks.
+                    return stack.getItem() instanceof StyleableNull ? 1 : super.getMaxStackSize(stack);
+                }
+            });
             addSlot(new SlotItemHandler(workbench.getItemHandler(), NullWorkbenchBlockEntity.SYNCHRONIZER_SLOT, -1000, -1000));
             addSlot(new SlotItemHandler(workbench.getItemHandler(), NullWorkbenchBlockEntity.SYNC_NULL_OUTPUT_SLOT, -1000, -1000));
             addSlot(new SlotItemHandler(workbench.getItemHandler(), NullWorkbenchBlockEntity.SYNC_SYNCHRONIZER_OUTPUT_SLOT, -1000, -1000));
@@ -270,7 +277,7 @@ public class NullWorkbenchMenu extends AbstractContainerMenu {
                 if (activeTab == TAB_CRAFT) {
                     start = NullWorkbenchBlockEntity.INPUT_SLOT_START;
                     end = NullWorkbenchBlockEntity.INPUT_SLOT_START + NullWorkbenchBlockEntity.INPUT_SLOT_COUNT;
-                } else if (stack.getItem() instanceof DeepNullItem) {
+                } else if (stack.getItem() instanceof DeepNullItem || activeTab == TAB_STYLE && stack.getItem() instanceof StyleableNull) {
                     start = NullWorkbenchBlockEntity.NULL_SLOT;
                     end = start + 1;
                 } else if (activeTab == TAB_SYNC && stack.getItem() instanceof EnderUpgradeItem) {
