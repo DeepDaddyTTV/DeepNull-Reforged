@@ -30,6 +30,31 @@ public final class Ae2RegressionGameTests {
     private Ae2RegressionGameTests() {
     }
 
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void docks_pull_from_an_ae2_sky_stone_tank(GameTestHelper helper) {
+        var tankId = net.minecraft.resources.ResourceLocation.parse("ae2:sky_stone_tank");
+        if (!net.minecraft.core.registries.BuiltInRegistries.BLOCK.containsKey(tankId)) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var dockPos = new net.minecraft.core.BlockPos(2, 1, 2);
+        helper.setBlock(dockPos, dev.deepdaddyttv.deepnullreforged.registry.ModBlocks.DEEP_NULL_DOCK.get());
+        helper.setBlock(dockPos.west(), net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(tankId));
+        var dock = (dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity) level.getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON));
+        var tank = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, helper.absolutePos(dockPos.west()), net.minecraft.core.Direction.EAST);
+        helper.assertTrue(tank != null, "The tank offers its fluid to the dock's side");
+        helper.assertValueEqual(tank.fill(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 4000),
+                net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE), 4000, "The tank is filled");
+        dock.setSideMode(net.minecraft.core.Direction.WEST, dev.deepdaddyttv.deepnullreforged.block.DockSideMode.PULL);
+        helper.runAfterDelay(20, () -> {
+            helper.assertValueEqual(tank.getFluidInTank(0).getAmount(), 0, "The Pull face drains the tank");
+            helper.assertValueEqual(dock.createInventory().getFluidInSlot(0).getAmount(), 4000, "into the DampNull");
+            helper.succeed();
+        });
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void shift_right_click_on_an_ae2_cable_places_the_nulls_block(GameTestHelper helper) {
         var cableId = net.minecraft.resources.ResourceLocation.parse("ae2:fluix_glass_cable");
