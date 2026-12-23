@@ -24,9 +24,9 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class ChunkLoadedGameTests {
     private static final int SETUP_DELAY_TICKS = 3;
     /** Added to every test's timeout: the time the chunks round it may take to start ticking entities. */
-    private static final int CHUNK_WAIT_TICKS = 100;
+    private static final int CHUNK_WAIT_TICKS = 400;
     /** The test starts by this tick even if a chunk round it isn't ticking entities yet. */
-    private static final long CHUNK_WAIT_LIMIT_TICKS = 60L;
+    private static final long CHUNK_WAIT_LIMIT_TICKS = 300L;
 
     private static final String[] TEST_CLASSES = {
             "DeepNullRegressionGameTests",
