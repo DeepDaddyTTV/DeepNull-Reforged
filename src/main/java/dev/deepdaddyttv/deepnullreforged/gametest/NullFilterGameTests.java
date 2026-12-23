@@ -3,15 +3,18 @@ package dev.deepdaddyttv.deepnullreforged.gametest;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.block.DockSideMode;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.controller.ControllerCards;
 import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels;
 import dev.deepdaddyttv.deepnullreforged.inventory.FilterEntry;
 import dev.deepdaddyttv.deepnullreforged.inventory.FilterList;
 import dev.deepdaddyttv.deepnullreforged.inventory.FilterPreset;
 import dev.deepdaddyttv.deepnullreforged.inventory.NullFilter;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoredChemical;
+import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
@@ -26,6 +29,7 @@ import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
@@ -33,7 +37,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -42,6 +45,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -183,44 +188,69 @@ public final class NullFilterGameTests implements ChunkLoadedGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
-    public static void a_named_item_beats_a_preset_and_the_stricter_preset_wins(GameTestHelper helper) {
+    public static void a_named_item_beats_a_preset(GameTestHelper helper) {
         DeepNullInventory inventory = open(helper, filtered(helper, false, filter -> {
             add(filter, FilterList.DISCARDED, FilterEntry.of(FilterPreset.PLAIN_STONES));
             add(filter, FilterList.ALLOWED, Items.COBBLESTONE);
             add(filter, FilterList.ALLOWED, FilterEntry.of(FilterPreset.BUILDER));
         }));
         helper.assertTrue(lets(inventory, Items.COBBLESTONE), "Cobblestone is named in Allowed");
-        helper.assertTrue(inventory.discardsPickup(new ItemStack(Items.GRANITE)), "Granite is on two presets, and Discarded is stricter");
+        helper.assertTrue(inventory.discardsItem(new ItemStack(Items.GRANITE)), "Builder lets granite in, and Plain Stones destroys it");
         helper.assertTrue(lets(inventory, Items.OAK_PLANKS), "Builder allows other blocks");
         helper.succeed();
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
-    public static void an_entry_is_on_one_list_only(GameTestHelper helper) {
+    public static void an_entry_is_on_allowed_or_blocked_and_may_also_be_on_discarded(GameTestHelper helper) {
         DeepNullInventory inventory = open(helper, filtered(helper, false, filter -> {
             add(filter, FilterList.ALLOWED, Items.DIRT);
             add(filter, FilterList.ALLOWED, FilterEntry.of(FilterPreset.MINER));
             add(filter, FilterList.DISCARDED, Items.DIRT);
+            filter.setFilterEntry(FilterList.DISCARDED, 9, FilterEntry.of(new ItemStack(Items.DIRT)));
             add(filter, FilterList.BLOCKED, FilterEntry.of(FilterPreset.MINER));
         }));
-        helper.assertValueEqual(inventory.getFilter().count(FilterList.ALLOWED), 0, "Both entries left Allowed");
+        helper.assertValueEqual(inventory.getFilter().count(FilterList.ALLOWED), 1, "The preset left Allowed, dirt stayed");
         helper.assertValueEqual(inventory.getFilter().count(FilterList.BLOCKED), 1, "The preset moved to Blocked");
-        helper.assertValueEqual(inventory.getFilter().count(FilterList.DISCARDED), 1, "The item moved to Discarded");
+        helper.assertValueEqual(inventory.getFilter().count(FilterList.DISCARDED), 1, "Dirt is on Discarded once");
         helper.succeed();
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
-    public static void worn_gear_leaves_enchanted_named_and_new_items_alone(GameTestHelper helper) {
-        ItemStack worn = new ItemStack(Items.IRON_SWORD);
-        worn.setDamageValue(20);
-        ItemStack named = worn.copy();
-        named.set(DataComponents.CUSTOM_NAME, Component.literal("Keepsake"));
-        ItemStack enchanted = worn.copy();
-        enchanted.enchant(helper.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 1);
-        helper.assertTrue(FilterPreset.WORN_GEAR.matches(worn), "A worn sword is worn gear");
-        helper.assertFalse(FilterPreset.WORN_GEAR.matches(new ItemStack(Items.IRON_SWORD)), "A new sword isn't");
-        helper.assertFalse(FilterPreset.WORN_GEAR.matches(named), "A named sword isn't");
-        helper.assertFalse(FilterPreset.WORN_GEAR.matches(enchanted), "An enchanted sword isn't");
+    public static void discarded_only_destroys_what_the_filter_lets_in(GameTestHelper helper) {
+        DeepNullInventory inventory = open(helper, filtered(helper, false, filter -> {
+            add(filter, FilterList.ALLOWED, Items.DIRT);
+            add(filter, FilterList.ALLOWED, Items.COBBLESTONE);
+            add(filter, FilterList.BLOCKED, Items.SAND);
+            add(filter, FilterList.DISCARDED, Items.DIRT);
+            add(filter, FilterList.DISCARDED, Items.SAND);
+            add(filter, FilterList.DISCARDED, Items.GRAVEL);
+            add(filter, FilterList.DISCARDED, FilterEntry.of(FilterPreset.PLAIN_STONES));
+        }));
+        helper.assertTrue(inventory.discardsItem(new ItemStack(Items.GRAVEL)), "Unlisted items go in, so gravel is destroyed");
+        helper.assertFalse(inventory.discardsItem(new ItemStack(Items.SAND)), "Blocked sand is left alone");
+        inventory.setFilterOthersAllowed(false);
+        helper.assertTrue(inventory.discardsItem(new ItemStack(Items.DIRT)), "Dirt is allowed, then destroyed");
+        helper.assertFalse(lets(inventory, Items.DIRT), "and never stored");
+        helper.assertTrue(lets(inventory, Items.COBBLESTONE), "Cobblestone is allowed by name, which beats the discarded preset");
+        helper.assertFalse(inventory.discardsItem(new ItemStack(Items.GRANITE)), "Granite no longer goes in, so it is left alone");
+        helper.assertFalse(inventory.discardsItem(new ItemStack(Items.GRAVEL)), "and so is gravel");
+        helper.assertFalse(lets(inventory, Items.GRAVEL), "which isn't stored either");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void an_entry_of_a_preset_that_no_longer_exists_is_dropped(GameTestHelper helper) {
+        ItemStack stack = filtered(helper, false, filter -> {
+            add(filter, FilterList.DISCARDED, FilterEntry.of(FilterPreset.PLAIN_STONES));
+            add(filter, FilterList.DISCARDED, Items.GRAVEL);
+        });
+        CompoundTag data = stack.get(DataComponents.CUSTOM_DATA).copyTag();
+        CompoundTag root = data.getCompound(data.getAllKeys().iterator().next());
+        root.getCompound("Filter").getList("Discarded", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0).putString("Preset", "worn_gear");
+        stack.set(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(data));
+        NullFilter filter = open(helper, stack).getFilter();
+        helper.assertValueEqual(filter.count(FilterList.DISCARDED), 1, "Only the preset is gone");
+        helper.assertTrue(filter.get(FilterList.DISCARDED, 1).item().is(Items.GRAVEL), "Gravel kept its space");
         helper.succeed();
     }
 
@@ -228,12 +258,12 @@ public final class NullFilterGameTests implements ChunkLoadedGameTest {
     public static void lists_survive_saving_and_go_with_the_upgrade(GameTestHelper helper) {
         ItemStack stack = filtered(helper, false, filter -> {
             filter.setFilterEntry(FilterList.BLOCKED, 26, FilterEntry.of(new ItemStack(Items.SAND)));
-            filter.setFilterEntry(FilterList.DISCARDED, 3, FilterEntry.of(FilterPreset.WORN_GEAR));
+            filter.setFilterEntry(FilterList.DISCARDED, 3, FilterEntry.of(FilterPreset.HUNTER));
             filter.setFilterOthersAllowed(false);
         });
         NullFilter filter = open(helper, stack).getFilter();
         helper.assertTrue(filter.get(FilterList.BLOCKED, 26).item().is(Items.SAND), "The item kept its space");
-        helper.assertTrue(filter.get(FilterList.DISCARDED, 3).preset() == FilterPreset.WORN_GEAR, "The preset kept its space");
+        helper.assertTrue(filter.get(FilterList.DISCARDED, 3).preset() == FilterPreset.HUNTER, "The preset kept its space");
         helper.assertFalse(filter.othersAllowed(), "Others stayed blocked");
 
         ItemStack damp = filtered(helper, true, tanks -> add(tanks, FilterList.BLOCKED, water()));
@@ -272,7 +302,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTest {
 
         DeepNullInventory blacklist = withOldFilter(helper, 1, Items.DIRT);
         helper.assertFalse(lets(blacklist, Items.DIRT), "Blacklisted stays out");
-        helper.assertFalse(blacklist.discardsPickup(new ItemStack(Items.DIRT)), "Blacklisted is never destroyed");
+        helper.assertFalse(blacklist.discardsItem(new ItemStack(Items.DIRT)), "Blacklisted is never destroyed");
         helper.assertTrue(lets(blacklist, Items.SAND), "Everything else goes in");
         helper.assertTrue(lets(withOldFilter(helper, 1), Items.DIRT), "An empty blacklist still allows everything");
 
@@ -331,6 +361,9 @@ public final class NullFilterGameTests implements ChunkLoadedGameTest {
         helper.assertValueEqual(carried(player, Items.GRAVEL) + stored(helper, stack, Items.GRAVEL), 0, "and destroyed");
         pickUp(helper, player, new ItemStack(Items.SAND, 5));
         helper.assertValueEqual(carried(player, Items.SAND), 5, "Sand goes to the player's inventory");
+        open(helper, stack).setFilterOthersAllowed(false);
+        pickUp(helper, player, new ItemStack(Items.GRAVEL, 5));
+        helper.assertValueEqual(carried(player, Items.GRAVEL), 5, "Gravel the filter doesn't let in goes to the player too");
         helper.succeed();
     }
 
@@ -366,7 +399,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTest {
             add(filter, FilterList.DISCARDED, FilterEntry.of(new ItemStack(Items.DIRT)));
             helper.assertFalse(filter.setFilterEntry(FilterList.DISCARDED, 5, FilterEntry.of(DeepNullGameTestSupport.deepNullStack(TIER))), "A Null can't be on a list");
         });
-        helper.assertFalse(open(helper, stack).discardsPickup(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON)), "Nulls are safe");
+        helper.assertFalse(open(helper, stack).discardsItem(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON)), "Nulls are safe");
         helper.succeed();
     }
 
@@ -391,19 +424,96 @@ public final class NullFilterGameTests implements ChunkLoadedGameTest {
     // ---- automation ----
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
-    public static void docked_deepnull_refuses_blocked_and_discarded_items(GameTestHelper helper) {
+    public static void docked_deepnull_refuses_blocked_items_and_destroys_discarded_ones(GameTestHelper helper) {
         var dock = dock(helper, filtered(helper, false, filter -> {
             add(filter, FilterList.BLOCKED, Items.SAND);
             add(filter, FilterList.DISCARDED, Items.GRAVEL);
         }));
-        Storage<ItemVariant> items = ItemStorage.SIDED.find(helper.getLevel(), helper.absolutePos(DOCK), null);
+        var items = (SlottedStorage<ItemVariant>) ItemStorage.SIDED.find(helper.getLevel(), helper.absolutePos(DOCK), null);
         try (var tx = Transaction.openOuter()) {
             helper.assertValueEqual(items.insert(ItemVariant.of(Items.SAND), 3, tx), 0L, "Blocked is refused");
-            helper.assertValueEqual(items.insert(ItemVariant.of(Items.GRAVEL), 3, tx), 0L, "Discarded is refused, not destroyed");
+            helper.assertValueEqual(items.insert(ItemVariant.of(Items.GRAVEL), 3, tx), 3L, "Discarded is taken");
+            helper.assertValueEqual(items.getSlot(0).insert(ItemVariant.of(Items.GRAVEL), 3, tx), 3L, "also when aimed at a slot");
             helper.assertValueEqual(items.insert(ItemVariant.of(Items.DIRT), 3, tx), 3L, "Others go in");
             tx.commit();
         }
-        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(dock.createInventory(), Items.DIRT), 3, "and are stored");
+        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(dock.createInventory(), Items.DIRT), 3, "Dirt is stored");
+        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(dock.createInventory(), Items.GRAVEL), 0, "Gravel is gone");
+
+        dock.createInventory().setFilterOthersAllowed(false);
+        try (var tx = Transaction.openOuter()) {
+            helper.assertValueEqual(items.insert(ItemVariant.of(Items.GRAVEL), 3, tx), 0L, "Gravel the filter doesn't let in is refused");
+        }
+        dock.createInventory().setFilterOthersAllowed(true);
+        dock.createInventory().setTransferLocked(true);
+        try (var tx = Transaction.openOuter()) {
+            helper.assertValueEqual(items.insert(ItemVariant.of(Items.GRAVEL), 3, tx), 0L, "A locked Null destroys nothing");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void a_hopper_feeds_a_docked_deepnull_its_discarded_items(GameTestHelper helper) {
+        dock(helper, filtered(helper, false, filter -> {
+            add(filter, FilterList.BLOCKED, Items.SAND);
+            add(filter, FilterList.DISCARDED, Items.GRAVEL);
+        }));
+        helper.setBlock(DOCK.above(), Blocks.HOPPER);
+        var hopper = (HopperBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(DOCK.above()));
+        hopper.setItem(0, new ItemStack(Items.SAND, 2));
+        hopper.setItem(1, new ItemStack(Items.GRAVEL, 2));
+        helper.runAfterDelay(40, () -> {
+            helper.assertValueEqual(hopper.getItem(0).getCount(), 2, "Blocked sand stays in the hopper");
+            helper.assertTrue(hopper.getItem(1).isEmpty(), "Discarded gravel leaves it");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void docks_and_controllers_never_fetch_an_item_only_to_destroy_it(GameTestHelper helper) {
+        helper.setBlock(DOCK.north(), ModBlocks.NULL_CONTROLLER.get());
+        BlockPos controllerPos = helper.absolutePos(DOCK.north());
+        var controller = (NullControllerBlockEntity) helper.getLevel().getBlockEntity(controllerPos);
+        var dock = dock(helper, filtered(helper, false, filter -> add(filter, FilterList.DISCARDED, Items.GRAVEL)));
+        controller.link(dock.getBlockPos());
+        helper.setBlock(DOCK.west(), Blocks.CHEST);
+        var chest = (ChestBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(DOCK.west()));
+        chest.setItem(0, new ItemStack(Items.GRAVEL, 5));
+        chest.setItem(1, new ItemStack(Items.DIRT, 5));
+        dock.setSideMode(Direction.WEST, DockSideMode.PULL);
+        var items = (SlottedStorage<ItemVariant>) ItemStorage.SIDED.find(helper.getLevel(), controllerPos, null);
+        try (var tx = Transaction.openOuter()) {
+            helper.assertValueEqual(items.insert(ItemVariant.of(Items.GRAVEL), 3, tx), 0L, "The controller refuses gravel");
+            helper.assertValueEqual(items.getSlot(0).insert(ItemVariant.of(Items.GRAVEL), 3, tx), 0L, "also when aimed at a slot");
+        }
+        helper.runAfterDelay(DeepNullDockBlockEntity.ITEM_PUSH_INTERVAL * 3, () -> {
+            helper.assertValueEqual(chest.getItem(0).getCount(), 5, "The Pull face leaves gravel in the chest");
+            helper.assertTrue(chest.getItem(1).isEmpty(), "and takes the dirt");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void recovering_an_ender_card_never_destroys_its_items(GameTestHelper helper) {
+        helper.setBlock(DOCK.north(), ModBlocks.NULL_CONTROLLER.get());
+        var controller = (NullControllerBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(DOCK.north()));
+        var dock = dock(helper, filtered(helper, false, filter -> add(filter, FilterList.DISCARDED, Items.GRAVEL)));
+        controller.link(dock.getBlockPos());
+        var channels = EnderChannels.get();
+        var channel = channels.create(false, TIER, null, null);
+        try {
+            var stacks = net.minecraft.core.NonNullList.withSize(TIER.slotCount(), ItemStack.EMPTY);
+            stacks.set(0, new ItemStack(Items.GRAVEL, 5));
+            stacks.set(1, new ItemStack(Items.DIRT, 5));
+            DeepNullInventory.setChannelItems(helper.getLevel().registryAccess(), channel, stacks);
+            ItemStack card = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
+            EnderUpgradeItem.setChannel(card, channel.id(), false, TIER);
+            controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.CARD_SLOT, card);
+            helper.assertValueEqual(ControllerCards.moveInto(controller, GlobalPos.of(helper.getLevel().dimension(), dock.getBlockPos())), 5, "Only the dirt moves");
+            helper.assertValueEqual(DeepNullInventory.channelItems(helper.getLevel().registryAccess(), channel).get(0).getCount(), 5, "The gravel stays on the card");
+        } finally {
+            channels.remove(channel.id());
+        }
         helper.succeed();
     }
 
@@ -421,6 +531,10 @@ public final class NullFilterGameTests implements ChunkLoadedGameTest {
             tx.commit();
         }
         helper.assertTrue(dock.createInventory().getFluidInSlot(0).isEmpty(), "and is gone");
+        dock.createInventory().setFilterOthersAllowed(false);
+        try (var tx = Transaction.openOuter()) {
+            helper.assertValueEqual(fluids.insert(FluidVariant.of(Fluids.WATER), DROPLETS, tx), 0L, "Water the filter doesn't let in is refused");
+        }
         helper.succeed();
     }
 
@@ -496,8 +610,8 @@ public final class NullFilterGameTests implements ChunkLoadedGameTest {
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void chemicals_follow_the_lists(GameTestHelper helper) {
         NullFilter filter = open(helper, filtered(helper, true, tanks -> add(tanks, FilterList.BLOCKED, FilterEntry.of(chemical("oxygen", 5L))))).getFilter();
-        helper.assertTrue(filter.listFor(chemical("oxygen", 100L)) == FilterList.BLOCKED, "Oxygen is blocked in any amount");
-        helper.assertTrue(filter.listFor(chemical("hydrogen", 100L)) == null, "Hydrogen is on no list");
+        helper.assertFalse(filter.letsIn(chemical("oxygen", 100L)), "Oxygen is blocked in any amount");
+        helper.assertTrue(filter.stores(chemical("hydrogen", 100L)), "Hydrogen is on no list");
         helper.succeed();
     }
 

@@ -632,15 +632,18 @@ public class DeepNullInventory extends ItemStackHandler {
         save();
     }
 
-    /** Whether the filter destroys this item when it is picked up. A locked Null leaves everything alone. */
-    public boolean discardsPickup(ItemStack stack) {
+    /**
+     * Whether the filter destroys this item when it is picked up or pushed into the docked Null. A locked Null leaves
+     * everything alone, and Nulls are never destroyed.
+     */
+    public boolean discardsItem(ItemStack stack) {
         return canDiscard() && !fluidOnly && !stack.isEmpty() && !(stack.getItem() instanceof DeepNullItem)
-                && filter.listFor(stack) == FilterList.DISCARDED;
+                && !(stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.api.DockableNull) && filter.discards(stack);
     }
 
     /** Whether the filter destroys this fluid when it is picked up or piped in. */
     public boolean discardsFluid(FluidStack stack) {
-        return canDiscard() && acceptsNormalFluids() && !stack.isEmpty() && filter.listFor(stack) == FilterList.DISCARDED;
+        return canDiscard() && acceptsNormalFluids() && !stack.isEmpty() && filter.discards(stack);
     }
 
     private boolean canDiscard() {
@@ -648,11 +651,11 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     private boolean passesFilter(FluidStack stack) {
-        return !supportsFiltering() || stack.isEmpty() || filter.allows(filter.listFor(stack));
+        return !supportsFiltering() || stack.isEmpty() || filter.stores(stack);
     }
 
     private boolean passesFilter(StoredChemical stack) {
-        return !supportsFiltering() || stack.isEmpty() || filter.allows(filter.listFor(stack));
+        return !supportsFiltering() || stack.isEmpty() || filter.stores(stack);
     }
 
     public boolean supportsAutoSmeltFiltering() {
@@ -4101,7 +4104,7 @@ public class DeepNullInventory extends ItemStackHandler {
             return true;
         }
 
-        return filter.allows(filter.listFor(stack));
+        return filter.stores(stack);
     }
 
     private boolean passesAutoSmeltFilter(ItemStack stack) {
