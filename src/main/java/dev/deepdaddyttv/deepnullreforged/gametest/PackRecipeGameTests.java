@@ -4,12 +4,14 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
+import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipe;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
+import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
@@ -241,6 +243,39 @@ public final class PackRecipeGameTests {
         helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(
                 new DeepNullInventory(DeepNullTier.EMERALD, made, helper.getLevel().registryAccess(), null), Items.DIRT), 70, "Contents are kept");
         helper.assertTrue(workbench.previewCraft(twins, input).isEmpty(), "Two results would copy the contents, so a filled Null is refused");
+        helper.succeed();
+    }
+
+    /** A linked card can be the only way back to the items on its channel, so no recipe uses one up. */
+    public static void linked_ender_cards_are_never_ingredients(GameTestHelper helper) {
+        BlockPos dockPos = new BlockPos(3, 1, 1);
+        ItemStack card = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
+        ItemStack blank = card.copy();
+        helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
+        DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
+        dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
+        helper.assertTrue(DeepNullInventory.linkDockedNull(dock, card) != null, "The card is linked");
+
+        NullWorkbenchRecipe recipe = NullWorkbenchRecipes.byId(helper.getLevel(), DeepNullReforged.id("null_workbench/controller_ender_upgrade"));
+        for (ItemStack ender : List.of(blank, card)) {
+            boolean allowed = ender == blank;
+            ItemStack[] stacks = recipe.ingredients().stream()
+                    .map(ingredient -> ingredient.accepts(blank) ? ender : new ItemStack(ingredient.ingredient().items().findFirst().orElseThrow(), ingredient.count()))
+                    .toArray(ItemStack[]::new);
+            helper.assertValueEqual(recipe.matches(grid(stacks), helper.getLevel()), allowed, "Workbench takes the card, linked = " + !allowed);
+
+            ItemStack block = new ItemStack(Items.NETHERITE_BLOCK);
+            ItemStack pearl = new ItemStack(Items.ENDER_PEARL);
+            ItemStack star = new ItemStack(Items.NETHER_STAR);
+            CraftingInput table = CraftingInput.of(3, 3, List.of(block, pearl, block, star, ender, star, block, pearl, block));
+            helper.assertValueEqual(craftingRecipe(helper, table).isPresent(), allowed, "Crafting table takes the card, linked = " + !allowed);
+
+            CraftingRecipe shapeless = (CraftingRecipe) parse(helper, """
+                    {"type": "minecraft:crafting_shapeless", "ingredients": ["deepnullreforged:ender_upgrade", "minecraft:dirt"],
+                     "result": {"id": "minecraft:diamond"}}""");
+            helper.assertValueEqual(shapeless.matches(CraftingInput.of(2, 1, List.of(ender, new ItemStack(Items.DIRT))), helper.getLevel()), allowed,
+                    "Shapeless recipe takes the card, linked = " + !allowed);
+        }
         helper.succeed();
     }
 
