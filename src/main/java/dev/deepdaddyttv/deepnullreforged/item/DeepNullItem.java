@@ -281,10 +281,7 @@ public class DeepNullItem extends Item {
             }
         }
         if (inventory.supportsFiltering()) {
-            builder.accept(Component.translatable("dn.filter_mode_label.desc")
-                    .append(": ")
-                    .append(inventory.getFilterMode().displayName())
-                    .withStyle(ChatFormatting.GRAY));
+            builder.accept(inventory.getFilter().summary().copy().withStyle(ChatFormatting.GRAY));
         }
         if (inventory.hasEnergyUpgrade()) {
             builder.accept(Component.translatable("dn.energy.desc")
@@ -1114,6 +1111,9 @@ public class DeepNullItem extends Item {
         }
 
         int transferAmount = Math.min(FluidType.BUCKET_VOLUME, available.getAmount());
+        if (inventory.discardsFluid(available)) {
+            return new SourceAbsorbPlan(inventory.getSelectedSlot(), available.copyWithAmount(transferAmount), true);
+        }
         int targetSlot = inventory.findFluidInsertSlot(available);
         if (targetSlot < 0) {
             return null;

@@ -53,6 +53,7 @@ public enum DeepNullUpgradeType {
     public boolean isSupportedBy(DeepNullTier tier, boolean fluidOnly) {
         if (fluidOnly) {
             return switch (this) {
+                case FILTER -> tier.supportsFilterUpgrade();
                 case STONE_GENERATOR -> tier.supportsStoneGeneratorUpgrade();
                 case OBSIDIAN_GENERATOR -> tier.supportsObsidianGeneratorUpgrade();
                 case SPONGE -> tier.supportsSpongeUpgrade();

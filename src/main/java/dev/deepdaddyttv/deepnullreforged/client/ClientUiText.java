@@ -33,13 +33,13 @@ final class ClientUiText {
 
     static MutableComponent upgradeKindText(boolean fluidOnly, DeepNullUpgradeType type) {
         if (fluidOnly) {
-            return type == DeepNullUpgradeType.ENDER
+            return type == DeepNullUpgradeType.ENDER || type == DeepNullUpgradeType.FILTER
                     ? Component.translatable("upgrade.kind.anynull")
                     : Component.translatable("upgrade.kind.dampnull");
         }
         return switch (type) {
             case STONE_GENERATOR, OBSIDIAN_GENERATOR, SPONGE, GAS, UNLIMITED_WATER, UNLIMITED_LAVA, BALLOON -> Component.translatable("upgrade.kind.dampnull");
-            case ENDER -> Component.translatable("upgrade.kind.anynull");
+            case FILTER, ENDER -> Component.translatable("upgrade.kind.anynull");
             case FUZZY -> Component.translatable("upgrade.kind.deepnull");
             default -> Component.translatable("upgrade.kind.deepnull");
         };
