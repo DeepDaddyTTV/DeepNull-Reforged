@@ -1,6 +1,8 @@
 # Modpacks: Recipes and Disabled Items
 
-From 5.0.0, a modpack or server can change or remove every DeepNull Reforged recipe, and can turn items off altogether.
+<p class="unreleased" data-until="5.0.0"><b>For DeepNull Reforged 5.0.0, which isn't released yet.</b> Nothing on this page works in 4.3.x, and it may still change before release.</p>
+
+From 5.0.0, a modpack or server can change or remove every DeepNull Reforged recipe, and can turn items off altogether. 5.0.0 is for Minecraft 1.21.1 and 26.1 or newer.
 
 ## Turn Items Off
 
@@ -11,7 +13,7 @@ List items under `disabledItems` in the server config, `deepnullreforged-server.
 disabledItems = ["unlimited_lava_upgrade", "deep_null_5", "damp_null_5"]
 ```
 
-- A disabled item can't be crafted or found in chests, and JEI and the creative tab don't show it.
+- A disabled item can't be crafted or found in chests, and recipe viewers and the creative tab don't show it.
 - A disabled upgrade can't be installed. One that is already installed does nothing, but stays in the Null with its settings and works again if you allow it later.
 - Nulls and blocks that players already have keep working, so nothing stored in them is lost. A linked Ender Upgrade keeps its link for the same reason.
 - To turn off a whole tier, list its DeepNull, its panel and its DampNull, such as `deep_null_5`, `deep_null_panel_5` and `damp_null_5`. Tiers are numbered 0 (Redstone) to 5 (Emerald).
@@ -20,7 +22,9 @@ To see an item's name, turn on advanced tooltips with `F3 + H`.
 
 ## Change Recipes
 
-Recipes are ordinary recipe files, so data packs and KubeJS both work. The mod's files are in `data/deepnullreforged/recipe/`, and the ones for the Null Workbench are in its `null_workbench` folder. Most upgrades have two recipes, one for the crafting table and one for the Null Workbench, so change both.
+Recipes are ordinary recipe files. Data packs work on every version. KubeJS scripts need a KubeJS build for your loader and Minecraft version, which so far means NeoForge 1.21.1 and 26.1.2.
+
+The mod's files are in `data/deepnullreforged/recipe/`, and the ones for the Null Workbench are in its `null_workbench` folder. Most upgrades have two recipes, one for the crafting table and one for the Null Workbench, so change both.
 
 ### Null Workbench Recipes
 
@@ -35,6 +39,8 @@ Recipes are ordinary recipe files, so data packs and KubeJS both work. The mod's
   "result": { "id": "deepnullreforged:stoneworks_upgrade", "count": 1 }
 }
 ```
+
+> [!edition 1.21.1] Minecraft 1.21.1 writes ingredients as objects: `{ "item": "minecraft:netherite_ingot" }` for an item and `{ "tag": "minecraft:logs" }` for a tag. For example, `{ "ingredient": { "item": "minecraft:netherite_ingot" }, "count": 8 }`.
 
 - Use one to four ingredients. Each one fills one slot, in any order, so a count can't be higher than the item's stack size.
 - When more than one recipe fits what is in the slots, the one that uses the most items is made.
@@ -57,6 +63,10 @@ Crafting a Null into the next tier uses `deepnullreforged:null_upgrade`. It is w
 }
 ```
 
+> [!edition 1.21.1] Write each key as an object here too, such as `"p": { "item": "deepnullreforged:deep_null_panel_1" }`.
+
+<!-- -->
+
 > Always use `null_upgrade` for recipes that use up a Null to make a better one. A plain `minecraft:crafting_shaped` recipe destroys whatever the Null holds.
 
 ### Data Packs
@@ -74,7 +84,13 @@ Put a file with the same path in your data pack to replace a recipe, such as `da
 }
 ```
 
+The numbers after `min_format` and `max_format` are for Minecraft 26.1. Use your own Minecraft version's data pack format.
+
+> [!edition 1.21.1] On Minecraft 1.21.1, use `"pack_format": 48` in place of `min_format` and `max_format`.
+
 ### KubeJS
+
+These scripts are the same on every version that has KubeJS.
 
 ```js
 ServerEvents.recipes(event => {

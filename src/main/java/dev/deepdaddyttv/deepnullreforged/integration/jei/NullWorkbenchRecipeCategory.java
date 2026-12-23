@@ -31,11 +31,11 @@ public final class NullWorkbenchRecipeCategory implements IRecipeCategory<Recipe
     private static final int BACKGROUND_V = 48;
     private static final int BACKGROUND_WIDTH = 160;
     private static final int BACKGROUND_HEIGHT = 80;
-    private static final int INPUT_X = 14;
-    private static final int INPUT_Y = 24;
+    private static final int INPUT_X = 15;
+    private static final int INPUT_Y = 25;
     private static final int INPUT_SPACING = 21;
-    private static final int OUTPUT_X = 140;
-    private static final int OUTPUT_Y = 24;
+    private static final int OUTPUT_X = 141;
+    private static final int OUTPUT_Y = 25;
     private static final int PROGRESS_X = 21;
     private static final int PROGRESS_Y = 45;
     private static final int PROGRESS_WIDTH = 133;
