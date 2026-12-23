@@ -22,7 +22,8 @@ class ClientUiTextTest {
         assertEquals("upgrade.kind.dampnull", translationKey(ClientUiText.upgradeKindText(true, DeepNullUpgradeType.SPONGE)));
         assertEquals("upgrade.kind.anynull", translationKey(ClientUiText.upgradeKindText(true, DeepNullUpgradeType.ENDER)));
         assertEquals("upgrade.kind.dampnull", translationKey(ClientUiText.upgradeKindText(false, DeepNullUpgradeType.GAS)));
-        assertEquals("upgrade.kind.deepnull", translationKey(ClientUiText.upgradeKindText(false, DeepNullUpgradeType.FILTER)));
+        assertEquals("upgrade.kind.anynull", translationKey(ClientUiText.upgradeKindText(false, DeepNullUpgradeType.FILTER)));
+        assertEquals("upgrade.kind.deepnull", translationKey(ClientUiText.upgradeKindText(false, DeepNullUpgradeType.AUTO_FEEDING)));
     }
 
     @Test
