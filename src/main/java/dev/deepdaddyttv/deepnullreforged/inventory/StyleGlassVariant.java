@@ -85,6 +85,10 @@ public enum StyleGlassVariant {
     }
 
     public static StyleGlassVariant fromModifier(ItemStack nullStack, ItemStack modifier) {
+        if (nullStack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.api.StyleableNull) {
+            // An add-on's Null has its own glass.
+            return DEFAULT;
+        }
         return fromModifier(!nullStack.isEmpty() && nullStack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DampNullItem, modifier);
     }
 

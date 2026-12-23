@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.api.StyleableNull;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
@@ -389,7 +390,7 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
 
     private void refreshTheme() {
         ItemStack nullStack = menu.getNullStack();
-        int glass = nullStack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.DeepNullItem
+        int glass = DeepNullInventory.styleTier(nullStack) != null
                 ? DeepNullInventory.getGlassOverride(nullStack) : -1;
         if (glass != themeGlass) {
             themeGlass = glass;
@@ -878,16 +879,16 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
     private void refreshStyleFields() {
         ItemStack stack = menu.getNullStack();
         styleSourceSnapshot = stack.copy();
-        if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || minecraft == null || minecraft.level == null) {
+        DeepNullInventory.StyleRenderData style = DeepNullInventory.readStyleRenderData(stack);
+        if (style == null) {
             frameColorBox.setValue("#FFFFFF");
             glassColorBox.setValue("#FFFFFF");
             trimColorBox.setValue(formatHex(NullTrimPattern.DEFAULT_COLOR));
             return;
         }
-        DeepNullInventory inventory = new DeepNullInventory(deepNullItem.tier(), stack.copy(), minecraft.level.registryAccess(), null);
-        frameColorBox.setValue(formatHex(inventory.getFrameColor()));
-        glassColorBox.setValue(formatHex(inventory.getGlassColor()));
-        trimColorBox.setValue(formatHex(inventory.getTrimColor()));
+        frameColorBox.setValue(formatHex(style.frameColor()));
+        glassColorBox.setValue(formatHex(style.glassColor()));
+        trimColorBox.setValue(formatHex(style.trimColor()));
     }
 
     private void applyStyle(boolean reset) {
@@ -905,6 +906,16 @@ public class NullWorkbenchScreen extends AbstractContainerScreen<NullWorkbenchMe
 
     private ItemStack previewStack() {
         ItemStack stack = menu.getNullStack();
+        if (stack.getItem() instanceof StyleableNull) {
+            ItemStack preview = stack.copy();
+            DeepNullInventory.StyleRenderData style = DeepNullInventory.readStyleRenderData(stack);
+            DeepNullInventory.writeAddOnStyle(preview,
+                    parseHex(frameColorBox.getValue(), style.frameColor()),
+                    parseHex(glassColorBox.getValue(), style.glassColor()),
+                    menu.getStyleTemplateStack().isEmpty() ? style.trimPattern() : NullTrimPattern.fromTemplate(menu.getStyleTemplateStack()),
+                    parseHex(trimColorBox.getValue(), style.trimColor()));
+            return preview;
+        }
         if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || minecraft == null || minecraft.level == null) {
             return stack;
         }
