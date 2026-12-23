@@ -1,0 +1,25 @@
+{
+  "type": "deepnullreforged:null_workbench",
+  "ingredients": [
+    {
+      "ingredient": "minecraft:iron_block",
+      "count": 6
+    },
+    {
+      "ingredient": "deepnullreforged:basic_compression_upgrade",
+      "count": 1
+    },
+    {
+      "ingredient": "deepnullreforged:basic_compression_upgrade",
+      "count": 1
+    },
+    {
+      "ingredient": "deepnullreforged:upgrade_core",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "deepnullreforged:advanced_compression_upgrade",
+    "count": 1
+  }
+}

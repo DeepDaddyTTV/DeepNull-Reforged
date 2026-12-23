@@ -42,6 +42,7 @@ public final class DeepNullReforged {
         ModEntityTypes.ENTITY_TYPES.register(modEventBus);
         ModMenus.MENUS.register(modEventBus);
         ModRecipeSerializers.RECIPE_SERIALIZERS.register(modEventBus);
+        ModRecipeSerializers.RECIPE_TYPES.register(modEventBus);
         ModCreativeTabs.CREATIVE_MODE_TABS.register(modEventBus);
         ModGameTests.register(modEventBus);
         dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.register(modEventBus);

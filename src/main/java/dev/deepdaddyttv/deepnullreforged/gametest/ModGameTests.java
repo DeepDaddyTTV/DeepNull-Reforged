@@ -46,6 +46,7 @@ public final class ModGameTests {
         registerSuite("balloon_upgrade", BalloonGameTests.class);
         registerSuite("null_filter", NullFilterGameTests.class);
         registerSuite("advancements", AdvancementGameTests.class);
+        registerSuite("pack_recipes", PackRecipeGameTests.class);
     }
 
     private ModGameTests() {
