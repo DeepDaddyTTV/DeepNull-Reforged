@@ -97,6 +97,8 @@ dependencies {
     compileOnly("me.shedaniel:RoughlyEnoughItems-default-plugin-fabric:${rei_version}") { transitive = false }
     // REI's API answers with Architectury's event results.
     compileOnly("dev.architectury:architectury-fabric:${architectury_version}") { transitive = false }
+    // REI's widgets use its Point and Rectangle.
+    compileOnly "me.shedaniel.cloth:basic-math:${basic_math_version}"
     compileOnly "com.refinedmods.refinedstorage:refinedstorage-common-api:${refinedstorage_version}"
     // ItemResource and FluidResource are not in the API jars.
     compileOnly("com.refinedmods.refinedstorage:refinedstorage-common:${refinedstorage_version}") { transitive = false }
