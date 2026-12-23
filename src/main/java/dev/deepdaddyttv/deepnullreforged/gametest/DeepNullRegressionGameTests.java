@@ -810,6 +810,44 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
 
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    public void dropped_and_screen_thrown_items_get_the_same_pickup_delay(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
+        new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null)
+                .setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 8));
+        player.getInventory().setItem(0, deepNullStack);
+        player.getInventory().setSelectedSlot(1);
+
+        // The drop key, one item and then the whole stack, and a throw out of a screen.
+        player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 5));
+        player.drop(false);
+        assertDropDelay(helper, player, Items.COBBLESTONE, 1, 100, "drop key");
+        player.drop(true);
+        assertDropDelay(helper, player, Items.COBBLESTONE, 4, 100, "drop key with Ctrl");
+        player.drop(new ItemStack(Items.COBBLESTONE, 3), true);
+        assertDropDelay(helper, player, Items.COBBLESTONE, 3, 100, "screen throw");
+
+        // Items the Null wouldn't take, and items not thrown by hand, keep the vanilla two seconds.
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 2));
+        player.drop(true);
+        assertDropDelay(helper, player, Items.DIRT, 2, 40, "item the Null doesn't hold");
+        player.drop(new ItemStack(Items.COBBLESTONE, 6), true, false);
+        assertDropDelay(helper, player, Items.COBBLESTONE, 6, 40, "scattered on death");
+        helper.succeed();
+    }
+
+    /** Finds the one item entity of this size near the player, checks its pickup delay and removes it. */
+    private static void assertDropDelay(GameTestHelper helper, ServerPlayer player, net.minecraft.world.item.Item item, int count, int delay, String how) {
+        List<ItemEntity> dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(3.0D),
+                entity -> entity.getItem().is(item) && entity.getItem().getCount() == count);
+        helper.assertValueEqual(dropped.size(), 1, how + ": item entities dropped");
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        dropped.getFirst().saveWithoutId(output);
+        helper.assertValueEqual((int) output.buildResult().getShort("PickupDelay").orElse((short) -1), delay, how + ": pickup delay");
+        dropped.getFirst().discard();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
     public void player_tossed_items_get_a_five_second_pickup_delay(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
