@@ -2,6 +2,7 @@ package dev.deepdaddyttv.deepnullreforged.client;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 import net.minecraft.ChatFormatting;
@@ -334,6 +335,8 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         tooltip.add(Component.translatable("upgrade." + type.itemId() + ".tiers", ClientUiText.supportedTierText(type)).withStyle(ChatFormatting.DARK_GRAY));
         if (!menu.supportsUpgrade(type)) {
             tooltip.add(Component.translatable("dn.upgrade_unavailable.desc").withStyle(ChatFormatting.RED));
+        } else if (DisabledItems.isDisabled(type)) {
+            tooltip.add(Component.translatable("dn.item_disabled.upgrade.desc").withStyle(ChatFormatting.RED));
         }
         // Wrap the hint so long descriptions stay on screen at large GUI scales.
         List<net.minecraft.util.FormattedCharSequence> lines = new ArrayList<>();

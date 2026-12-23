@@ -2,12 +2,12 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "NTN",
+    "LTL",
     "SUS",
-    "NBN"
+    "LBL"
   ],
   "key": {
-    "N": "minecraft:snowball",
+    "L": "minecraft:leather",
     "T": "minecraft:string",
     "S": "minecraft:slime_ball",
     "U": "deepnullreforged:upgrade_core",

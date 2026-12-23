@@ -39,8 +39,11 @@ import dev.deepdaddyttv.deepnullreforged.compat.network.PacketDistributor;
 import dev.deepdaddyttv.deepnullreforged.compat.fluids.FluidStack;
 
 import java.lang.reflect.InvocationTargetException;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class DeepNullPayloads {
     private static final int MAX_TANK_CONTENTS = 256;
@@ -53,6 +56,9 @@ public final class DeepNullPayloads {
 
     public static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("4");
+        // Handled right away, on the client thread: the recipes come next and recipe viewers build their lists from them.
+        registrar.playToClient(DisabledItemsPayload.TYPE, DisabledItemsPayload.STREAM_CODEC, (payload, context) ->
+                DeepNullConfig.useServerDisabledItems(payload.items()));
         registrar.playToClient(FluidContentsPayload.TYPE, FluidContentsPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> handleClientFluidContents(payload)));
         registrar.playToClient(StorageActionResultPayload.TYPE, StorageActionResultPayload.STREAM_CODEC, (payload, context) ->
@@ -298,6 +304,13 @@ public final class DeepNullPayloads {
                         handleCraftingReturn(payload, player);
                     }
                 }));
+    }
+
+    /** The server config doesn't reach clients by itself on Fabric. */
+    public static void sendDisabledItems(ServerPlayer player) {
+        if (ServerPlayNetworking.canSend(player, DisabledItemsPayload.TYPE)) {
+            PacketDistributor.sendToPlayer(player, new DisabledItemsPayload(DeepNullConfig.disabledItems()));
+        }
     }
 
     private static void handleOpenItemMenu(OpenItemMenuPayload payload, ServerPlayer player) {
@@ -1458,6 +1471,22 @@ public final class DeepNullPayloads {
                         ByteBufCodecs.BOOL,
                         HeldAutoSmeltingPayload::enabled,
                         HeldAutoSmeltingPayload::new
+                );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** The items this server has turned off, so the client can mark them and leave them out of its lists. */
+    public record DisabledItemsPayload(Set<Identifier> items) implements CustomPacketPayload {
+        public static final Type<DisabledItemsPayload> TYPE = payloadType("disabled_items");
+        public static final StreamCodec<RegistryFriendlyByteBuf, DisabledItemsPayload> STREAM_CODEC =
+                StreamCodec.composite(
+                        Identifier.STREAM_CODEC.apply(ByteBufCodecs.collection(HashSet::new)),
+                        payload -> new HashSet<>(payload.items()),
+                        DisabledItemsPayload::new
                 );
 
         @Override

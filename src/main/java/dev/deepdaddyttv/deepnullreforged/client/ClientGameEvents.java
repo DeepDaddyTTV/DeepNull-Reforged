@@ -4,24 +4,39 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullHudState;
+import dev.deepdaddyttv.deepnullreforged.controller.ControllerUpgradeItem;
+import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoneGeneratorVariant;
 import dev.deepdaddyttv.deepnullreforged.inventory.TransferDirectionMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode;
+import dev.deepdaddyttv.deepnullreforged.item.DeepNullUpgradeItem;
+import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
+import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
+import dev.deepdaddyttv.deepnullreforged.registry.ModRecipeSerializers;
+import net.minecraft.ChatFormatting;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.recipe.v1.sync.ClientRecipeSynchronizedEvent;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import dev.deepdaddyttv.deepnullreforged.compat.network.PacketDistributor;
 
+import java.util.List;
+
 public final class ClientGameEvents {
+    private static final Identifier BEFORE_RECIPE_VIEWERS = DeepNullReforged.id("before_recipe_viewers");
     private static boolean initialized;
 
     private ClientGameEvents() {
@@ -34,10 +49,29 @@ public final class ClientGameEvents {
         initialized = true;
 
         ClientTickEvents.END_CLIENT_TICK.register(ClientGameEvents::onClientTick);
+        // JEI builds its recipes from the same event, so it has to run after this.
+        ClientRecipeSynchronizedEvent.EVENT.addPhaseOrdering(BEFORE_RECIPE_VIEWERS, Event.DEFAULT_PHASE);
+        ClientRecipeSynchronizedEvent.EVENT.register(BEFORE_RECIPE_VIEWERS, (client, recipes) ->
+                NullWorkbenchRecipes.setClientRecipes(recipes.getAllOfType(ModRecipeSerializers.NULL_WORKBENCH_TYPE.get())));
+        ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> client.execute(() -> {
+            NullWorkbenchRecipes.setClientRecipes(List.of());
+            DeepNullConfig.useOwnDisabledItems();
+        }));
+        ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> addDisabledItemTooltip(stack, lines));
         HudElementRegistry.addLast(DeepNullReforged.id("deepnull_hud"),
                 graphics -> DeepNullHudRenderer.render(graphics, Minecraft.getInstance().getDeltaTracker()));
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) ->
                 ScreenEvents.remove(screen).register(ClientGameEvents::onScreenClosing));
+    }
+
+    private static void addDisabledItemTooltip(ItemStack stack, List<Component> lines) {
+        if (!DisabledItems.isDisabled(stack)) {
+            return;
+        }
+        boolean stopsWorking = stack.getItem() instanceof DeepNullUpgradeItem && !EnderUpgradeItem.isLinked(stack)
+                || stack.getItem() instanceof ControllerUpgradeItem;
+        lines.add(Component.translatable(stopsWorking ? "dn.item_disabled.upgrade.desc" : "dn.item_disabled.desc")
+                .withStyle(ChatFormatting.RED));
     }
 
     private static void onClientTick(Minecraft minecraft) {
