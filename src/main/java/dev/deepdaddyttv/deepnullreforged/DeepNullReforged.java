@@ -5,6 +5,7 @@ import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import dev.deepdaddyttv.deepnullreforged.registry.ModCapabilities;
 import dev.deepdaddyttv.deepnullreforged.registry.ModCreativeTabs;
+import dev.deepdaddyttv.deepnullreforged.registry.ModEntityTypes;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import dev.deepdaddyttv.deepnullreforged.registry.ModMenus;
 import dev.deepdaddyttv.deepnullreforged.registry.ModRecipeSerializers;
@@ -34,6 +35,7 @@ public final class DeepNullReforged {
         ModBlocks.register();
         ModItems.register();
         ModBlockEntities.register();
+        ModEntityTypes.register();
         ModMenus.register();
         ModRecipeSerializers.register();
         ModCreativeTabs.register();

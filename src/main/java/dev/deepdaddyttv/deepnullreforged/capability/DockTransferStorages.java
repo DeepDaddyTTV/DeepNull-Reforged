@@ -29,7 +29,8 @@ public final class DockTransferStorages {
     private final DeepNullDockBlockEntity dock;
     private final Journal journal = new Journal();
     private final ItemStorage items = new ItemStorage();
-    private final FluidStorage fluids = new FluidStorage();
+    private final FluidStorage fluids = new FluidStorage(true);
+    private final FluidStorage storingFluids = new FluidStorage(false);
     private final EnergyView energy = new EnergyView();
 
     public DockTransferStorages(DeepNullDockBlockEntity dock) {
@@ -43,6 +44,16 @@ public final class DockTransferStorages {
     public @Nullable SlottedStorage<FluidVariant> fluids() {
         DeepNullInventory inventory = dock.createInventory();
         return inventory != null && inventory.supportsFluidStorage() ? fluids : null;
+    }
+
+    /** The same tanks, refusing what the filter discards instead of destroying it. */
+    public @Nullable SlottedStorage<FluidVariant> storingFluids() {
+        return fluids() == null ? null : storingFluids;
+    }
+
+    private boolean discards(FluidVariant resource) {
+        DeepNullInventory inventory = resource.isBlank() ? null : dock.createInventory();
+        return inventory != null && inventory.discardsFluid(new FluidStack(resource.getFluid(), 1));
     }
 
     public @Nullable EnergyStorage energy() {
@@ -315,6 +326,12 @@ public final class DockTransferStorages {
     }
 
     private final class FluidStorage implements SlottedStorage<FluidVariant> {
+        private final boolean swallowsDiscarded;
+
+        private FluidStorage(boolean swallowsDiscarded) {
+            this.swallowsDiscarded = swallowsDiscarded;
+        }
+
         @Override
         public int getSlotCount() {
             DeepNullInventory inventory = dock.createInventory();
@@ -323,16 +340,19 @@ public final class DockTransferStorages {
 
         @Override
         public SingleSlotStorage<FluidVariant> getSlot(int slot) {
-            return new FluidSlot(slot);
+            return new FluidSlot(slot, swallowsDiscarded);
         }
 
         @Override
         public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
+            if (discards(resource)) {
+                return swallowsDiscarded ? maxAmount : 0;
+            }
             // Pumps and pipes do not aim at a tank: the per-tank checks keep a fluid in the tank already holding it.
             long inserted = 0;
             for (int pass = 0; pass < 2 && inserted < maxAmount; pass++) {
                 for (int slot = 0; slot < getSlotCount() && inserted < maxAmount; slot++) {
-                    inserted += new FluidSlot(slot).insert(resource, maxAmount - inserted, transaction);
+                    inserted += getSlot(slot).insert(resource, maxAmount - inserted, transaction);
                 }
             }
             return inserted;
@@ -342,7 +362,7 @@ public final class DockTransferStorages {
         public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction) {
             long extracted = 0;
             for (int slot = 0; slot < getSlotCount() && extracted < maxAmount; slot++) {
-                extracted += new FluidSlot(slot).extract(resource, maxAmount - extracted, transaction);
+                extracted += getSlot(slot).extract(resource, maxAmount - extracted, transaction);
             }
             return extracted;
         }
@@ -351,7 +371,7 @@ public final class DockTransferStorages {
         public Iterator<StorageView<FluidVariant>> iterator() {
             List<StorageView<FluidVariant>> views = new ArrayList<>();
             for (int slot = 0; slot < getSlotCount(); slot++) {
-                views.add(new FluidSlot(slot));
+                views.add(getSlot(slot));
             }
             return views.iterator();
         }
@@ -361,8 +381,11 @@ public final class DockTransferStorages {
         private static final long DROPLETS_PER_MB = FluidConstants.BUCKET / FluidType.BUCKET_VOLUME;
         private final int slot;
 
-        private FluidSlot(int slot) {
+        private final boolean swallowsDiscarded;
+
+        private FluidSlot(int slot, boolean swallowsDiscarded) {
             this.slot = slot;
+            this.swallowsDiscarded = swallowsDiscarded;
         }
 
         private @Nullable DeepNullInventory inventory() {
@@ -382,6 +405,9 @@ public final class DockTransferStorages {
         public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
             DeepNullInventory inventory = inventory();
             int millibuckets = clampInt(maxAmount / DROPLETS_PER_MB);
+            if (inventory != null && discards(resource)) {
+                return swallowsDiscarded ? maxAmount : 0;
+            }
             if (inventory == null || millibuckets <= 0 || !representable(resource)) {
                 return 0;
             }
