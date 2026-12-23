@@ -28,7 +28,8 @@ import team.reborn.energy.api.EnergyStorage;
 public final class DockTransferStorages {
     private final DeepNullDockBlockEntity dock;
     private final Journal journal = new Journal();
-    private final ItemStorage items = new ItemStorage();
+    private final ItemStorage items = new ItemStorage(true);
+    private final ItemStorage storingItems = new ItemStorage(false);
     private final FluidStorage fluids = new FluidStorage(true);
     private final FluidStorage storingFluids = new FluidStorage(false);
     private final EnergyView energy = new EnergyView();
@@ -39,6 +40,14 @@ public final class DockTransferStorages {
 
     public SlottedStorage<ItemVariant> items() {
         return items;
+    }
+
+    /**
+     * The docked Null's slots, refusing the items its filter discards. A hopper or pipe aimed at the dock may throw those
+     * away, but the dock's own Pull faces and a Null Controller must not empty a chest only to destroy what was in it.
+     */
+    public SlottedStorage<ItemVariant> storingItems() {
+        return storingItems;
     }
 
     public @Nullable SlottedStorage<FluidVariant> fluids() {
@@ -208,9 +217,20 @@ public final class DockTransferStorages {
         }
     }
 
+    private IItemHandler itemHandler(boolean discards) {
+        return discards ? dock.getAutomationHandler(null) : dock.getStoringAutomationHandler();
+    }
+
     private final class ItemStorage implements SlottedStorage<ItemVariant> {
+        /** Whether items the filter discards are taken and destroyed; otherwise they are refused. */
+        private final boolean discards;
+
+        private ItemStorage(boolean discards) {
+            this.discards = discards;
+        }
+
         private IItemHandler handler() {
-            return dock.getAutomationHandler(null);
+            return itemHandler(discards);
         }
 
         @Override
@@ -220,7 +240,7 @@ public final class DockTransferStorages {
 
         @Override
         public SingleSlotStorage<ItemVariant> getSlot(int slot) {
-            return new ItemSlot(slot);
+            return new ItemSlot(slot, discards);
         }
 
         @Override
@@ -240,7 +260,7 @@ public final class DockTransferStorages {
             }
             long inserted = 0;
             for (int slot = 0; slot < getSlotCount() && inserted < maxAmount; slot++) {
-                inserted += new ItemSlot(slot).insert(resource, maxAmount - inserted, transaction);
+                inserted += new ItemSlot(slot, discards).insert(resource, maxAmount - inserted, transaction);
             }
             return inserted;
         }
@@ -249,7 +269,7 @@ public final class DockTransferStorages {
         public long extract(ItemVariant resource, long maxAmount, TransactionContext transaction) {
             long extracted = 0;
             for (int slot = 0; slot < getSlotCount() && extracted < maxAmount; slot++) {
-                extracted += new ItemSlot(slot).extract(resource, maxAmount - extracted, transaction);
+                extracted += new ItemSlot(slot, discards).extract(resource, maxAmount - extracted, transaction);
             }
             return extracted;
         }
@@ -258,7 +278,7 @@ public final class DockTransferStorages {
         public Iterator<StorageView<ItemVariant>> iterator() {
             List<StorageView<ItemVariant>> views = new ArrayList<>();
             for (int slot = 0; slot < getSlotCount(); slot++) {
-                views.add(new ItemSlot(slot));
+                views.add(new ItemSlot(slot, discards));
             }
             return views.iterator();
         }
@@ -266,13 +286,15 @@ public final class DockTransferStorages {
 
     private final class ItemSlot implements SingleSlotStorage<ItemVariant> {
         private final int slot;
+        private final boolean discards;
 
-        private ItemSlot(int slot) {
+        private ItemSlot(int slot, boolean discards) {
             this.slot = slot;
+            this.discards = discards;
         }
 
         private IItemHandler handler() {
-            return dock.getAutomationHandler(null);
+            return itemHandler(discards);
         }
 
         private boolean valid() {
