@@ -2862,7 +2862,7 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    /** @param rawInsert where raw items go when the output only partly fits */
+    /** @param rawInsert where the raw items that aren't converted go */
     private @Nullable ItemStack tryInsertAutoCompressed(ItemStack stack, RawInsert rawInsert) {
         CompressionConversion conversion = resolveCompression(stack);
         if (conversion == null || !passesFilter(conversion.outputSample())) {
@@ -2882,8 +2882,8 @@ public class DeepNullInventory extends ItemStackHandler {
         insertPreparedIntoFirstAvailableSlot(conversion.outputForInputs(consumedInputs), false);
         fireConversionAdvancement(dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.COMPRESS);
         ItemStack leftover = remainder(stack, consumedInputs);
-        // When the output ran out of room part way, the rest is stored raw.
-        return convertedRemainder.isEmpty() ? leftover : rawInsert.insert(this, leftover, false);
+        // Items short of a whole craft, or whose output has no room, are stored raw.
+        return leftover.isEmpty() ? leftover : rawInsert.insert(this, leftover, false);
     }
 
     /**
