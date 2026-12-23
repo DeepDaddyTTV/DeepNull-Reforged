@@ -106,7 +106,7 @@ public final class ControllerCards {
             return 0;
         }
         DeepNullInventory target = dock.createInventory();
-        if (target != null && channel.id().equals(target.getEnderChannelId())) {
+        if (target == null || channel.id().equals(target.getEnderChannelId())) {
             return 0;
         }
         ResourceHandler<ItemResource> handler = dock.getTransferItemHandler(null);
