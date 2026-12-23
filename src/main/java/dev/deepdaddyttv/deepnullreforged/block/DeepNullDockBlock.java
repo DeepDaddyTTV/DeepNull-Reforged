@@ -205,7 +205,7 @@ public class DeepNullDockBlock extends BaseEntityBlock {
                 dock.setStoredDeepNullClient(stack);
             } else {
                 dock.setStoredDeepNull(stack.copy());
-                player.setItemInHand(hand, ItemStack.EMPTY);
+                player.setItemInHand(hand, stack.copyWithCount(stack.getCount() - 1)); // an add-on's Null may stack
                 if (dock.hasStoredDeepNull()) {
                     dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.fire(player, dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.DOCKED, dock.getStoredDeepNull());
                 }

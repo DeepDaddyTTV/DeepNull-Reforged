@@ -135,6 +135,17 @@ public final class DockableNullGameTests {
         helper.succeed();
     }
 
+    public static void docking_one_of_a_stack_keeps_the_rest_in_hand(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        var dock = dock(helper, pos, ItemStack.EMPTY);
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, addOn().copyWithCount(3));
+        click(helper, player, pos, false);
+        helper.assertValueEqual(dock.getStoredDeepNull().getCount(), 1, "The dock takes one");
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 2, "The other two stay in hand");
+        helper.succeed();
+    }
+
     public static void automation_leaves_a_docked_add_on_null_alone(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 1, 1);
         var dock = dock(helper, pos, addOn());
