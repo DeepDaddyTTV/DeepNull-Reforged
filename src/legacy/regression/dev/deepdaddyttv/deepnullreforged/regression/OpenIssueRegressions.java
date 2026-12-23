@@ -2316,13 +2316,13 @@ public final class OpenIssueRegressions implements IDataProvider {
 
     private void rightClickTakesHalf() {
         // Stored count, Keep amount, expected on the cursor after a right-click.
-        for (int[] row : new int[][]{{40, 1, 20}, {41, 1, 21}, {1, 0, 1}, {1, 1, 0}, {40, 30, 10}, {64, 0, 32}, {500, 1, 64}}) {
+        for (int[] row : new int[][]{{40, 1, 20}, {41, 1, 21}, {1, 0, 1}, {1, 1, 0}, {40, 30, 10}, {64, 0, 32}, {500, 1, 64}, {Integer.MAX_VALUE, 0, 64}}) {
             PlayerEntity player = player();
-            ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[3].get());
+            ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[5].get());
             DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
             handler.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, row[0]));
             handler.setCustomExtractionMinimum(0, row[1]);
-            DeepNullMenu menu = new DeepNullMenu(1, player.inventory, handler, Hand.MAIN_HAND, DeepNullTier.GOLD);
+            DeepNullMenu menu = new DeepNullMenu(1, player.inventory, handler, Hand.MAIN_HAND, DeepNullTier.EMERALD);
             menu.clicked(0, 1, ClickType.PICKUP, player);
             int taken = player.inventory.getCarried().getCount();
             int left = handler.getStackInSlot(0).getCount();
