@@ -35,6 +35,7 @@ public final class ChunkLoadedGameTests {
             "DampNullRecipeGameTests",
             "DockEnergyGameTests",
             "DockSidesGameTests",
+            "DockableNullGameTests",
             "EnderChannelGameTests",
             "FuzzyUpgradeGameTests",
             "NullControllerGameTests",
