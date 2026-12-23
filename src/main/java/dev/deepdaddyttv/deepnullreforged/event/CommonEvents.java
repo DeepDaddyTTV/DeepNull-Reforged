@@ -75,7 +75,7 @@ public final class CommonEvents {
         }
         net.minecraft.core.BlockPos pos = hit.getBlockPos();
         if (!(level.getBlockEntity(pos) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock)
-                || !dock.hasStoredDeepNull()) {
+                || !dock.hasDockedNull()) {
             return net.minecraft.world.InteractionResult.PASS;
         }
         return level.getBlockState(pos).useItemOn(stack, level, player, hand, hit);
