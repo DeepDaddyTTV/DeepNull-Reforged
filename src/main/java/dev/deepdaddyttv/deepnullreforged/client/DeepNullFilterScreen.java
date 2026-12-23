@@ -66,6 +66,7 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
     private Button modeButton;
     private Button othersButton;
     private boolean presetsOpen;
+    private boolean draggingFromViewer;
 
     public DeepNullFilterScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, imageWidthFor(menu), menu.getLayout().height(FILTER_ROWS));
@@ -180,6 +181,11 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
     public void setEntry(int slot, FilterEntry entry) {
         menu.setFilterEntry(openList, slot, entry);
         ClientPacketDistributor.sendToServer(new DeepNullPayloads.MenuFilterEntryPayload(openList.ordinal(), slot, entry));
+    }
+
+    /** Set while an ingredient is dragged in from JEI, which hides the hint on empty spaces as a carried item does. */
+    public void setDraggingFromViewer(boolean dragging) {
+        draggingFromViewer = dragging;
     }
 
     public boolean isFilterListView() {
@@ -472,7 +478,7 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
         FilterEntry entry = menu.getFilter().get(openList, slot);
         List<Component> lines = new ArrayList<>();
         if (entry.isEmpty()) {
-            if (!menu.getCarried().isEmpty()) {
+            if (!menu.getCarried().isEmpty() || draggingFromViewer) {
                 return;
             }
             lines.add(Component.translatable(isFluidFilter() ? "dn.filter_slot.add_fluid" : "dn.filter_slot.add").withStyle(ChatFormatting.GRAY));

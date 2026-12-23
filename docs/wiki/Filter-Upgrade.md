@@ -58,7 +58,7 @@ A single item on a list beats a preset. With Plain Stones on Discarded and Cobbl
 
 On a DampNull the lists hold fluids and chemicals. Click a space with a filled bucket to add its fluid.
 
-- A discarded fluid is removed when the DampNull picks it up from the world, and swallowed when a pipe pushes it into a docked DampNull.
+- A discarded fluid is removed when the DampNull picks it up from the world, and destroyed when a pipe pushes it into a docked DampNull. The dock's own Pull sides leave it where it is, and a Null Controller only passes fluid to DampNulls that store it.
 - A tank you empty into a held DampNull by hand keeps a discarded fluid.
 
 ## Filters From Older Versions
