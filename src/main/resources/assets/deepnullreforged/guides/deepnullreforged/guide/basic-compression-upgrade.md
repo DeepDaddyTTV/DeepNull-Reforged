@@ -21,6 +21,10 @@ Automatically crafts supported `2x2` self-recipes when the compressed result is 
 - DeepNull only
 - Every tier
 
+## Notes
+
+- Items left over after compressing stay in the DeepNull if they fit
+
 ## Crafting
 
 <RecipeFor id="deepnullreforged:basic_compression_upgrade" fallbackText="See JEI for the current recipe." />
