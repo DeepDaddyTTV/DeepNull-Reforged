@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.inventory;
 
+import dev.deepdaddyttv.deepnullreforged.api.StyleableNull;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
@@ -245,6 +246,63 @@ public class DeepNullInventory extends ItemStackHandler {
                 root == null ? NullTrimPattern.NONE : NullTrimPattern.byId(root.getStringOr(TRIM_PATTERN_TAG, NullTrimPattern.NONE.id())),
                 root == null ? NullTrimPattern.DEFAULT_COLOR : sanitizeStyleColor(root.getIntOr(TRIM_COLOR_TAG, NullTrimPattern.DEFAULT_COLOR))
         );
+    }
+
+    /** The tier behind the default colours of anything the Style tab can colour, or null for other items. */
+    public static @Nullable DeepNullTier styleTier(ItemStack stack) {
+        if (stack.getItem() instanceof DeepNullItem item) {
+            return item.tier();
+        }
+        return stack.getItem() instanceof StyleableNull item ? item.styleTier(stack) : null;
+    }
+
+    /** {@link #readStyleRenderData(ItemStack, DeepNullTier, boolean)} for anything the Style tab can colour, or null for other items. */
+    public static @Nullable StyleRenderData readStyleRenderData(ItemStack stack) {
+        DeepNullTier tier = styleTier(stack);
+        return tier == null ? null : readStyleRenderData(stack, tier, stack.getItem() instanceof DampNullItem);
+    }
+
+    /**
+     * Sets the colours and trim of an add-on's Null. Only the style is written: the rest of a DeepNull's data has no
+     * meaning there. Default values are left out, so a reset item is the same as a new one.
+     */
+    public static void writeAddOnStyle(ItemStack stack, int frameColor, int glassColor, NullTrimPattern trim, int trimColor) {
+        DeepNullTier tier = styleTier(stack);
+        if (tier == null || stack.getItem() instanceof DeepNullItem) {
+            return;
+        }
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+            CompoundTag root = hasCompound(tag, ROOT_TAG) ? tag.getCompoundOrEmpty(ROOT_TAG) : new CompoundTag();
+            putUnlessDefault(root, FRAME_COLOR_TAG, sanitizeStyleColor(frameColor), defaultFrameColor(tier, false));
+            putUnlessDefault(root, GLASS_COLOR_TAG, sanitizeStyleColor(glassColor), defaultGlassColor(tier, false));
+            if (trim == NullTrimPattern.NONE) {
+                root.remove(TRIM_PATTERN_TAG);
+                root.remove(TRIM_COLOR_TAG);
+            } else {
+                root.putString(TRIM_PATTERN_TAG, trim.id());
+                root.putInt(TRIM_COLOR_TAG, sanitizeStyleColor(trimColor));
+            }
+            if (root.isEmpty()) {
+                tag.remove(ROOT_TAG);
+            } else {
+                tag.put(ROOT_TAG, root);
+            }
+        });
+    }
+
+    public static void resetAddOnStyle(ItemStack stack) {
+        DeepNullTier tier = styleTier(stack);
+        if (tier != null) {
+            writeAddOnStyle(stack, defaultFrameColor(tier, false), defaultGlassColor(tier, false), NullTrimPattern.NONE, NullTrimPattern.DEFAULT_COLOR);
+        }
+    }
+
+    private static void putUnlessDefault(CompoundTag root, String key, int value, int defaultValue) {
+        if (value == defaultValue) {
+            root.remove(key);
+        } else {
+            root.putInt(key, value);
+        }
     }
 
     /** The Style glass colour set on this Null, or -1 when it keeps its default glass. */
