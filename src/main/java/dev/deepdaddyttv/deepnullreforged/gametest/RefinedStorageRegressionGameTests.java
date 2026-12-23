@@ -1,7 +1,9 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -193,6 +195,39 @@ public final class RefinedStorageRegressionGameTests {
         helper.assertTrue((Boolean) refillFluids.invoke(null, refill, refillStorage.proxy()), "Refill pulls matching fluids");
         DeepNullGameTestSupport.assertValueEqual(helper, refill.getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME * 4, "Matching fluid is refilled");
         DeepNullGameTestSupport.assertValueEqual(helper, refillStorage.amount(Fluids.LAVA), FluidType.BUCKET_VOLUME * 4L, "Other fluids stay in the network");
+        helper.succeed();
+    }
+
+    /** What the Null refuses has to stay in the network: taking it out with nowhere to put it would destroy it. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void refill_leaves_what_the_null_refuses_in_the_refined_storage_network(GameTestHelper helper) throws ReflectiveOperationException {
+        if (!classPresent(NETWORK)) {
+            helper.succeed();
+            return;
+        }
+        Class<?> compat = Class.forName(COMPAT);
+        Class<?> networkClass = Class.forName(NETWORK);
+        FakeNetwork storage = new FakeNetwork(networkClass);
+        Method refillItems = compat.getMethod("refillStoredItemTypes", DeepNullInventory.class, networkClass);
+        Method refillFluids = compat.getMethod("refillStoredFluidTypes", DeepNullInventory.class, networkClass);
+
+        DeepNullInventory filtered = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.IRON);
+        filtered.setStackInSlot(0, new ItemStack(COBBLESTONE, 1));
+        filtered.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER));
+        filtered.setFilterMode(DeepNullFilterMode.BLACKLIST);
+        filtered.setFilterStack(0, new ItemStack(COBBLESTONE));
+        storage.put(COBBLESTONE, 6L);
+        helper.assertFalse((Boolean) refillItems.invoke(null, filtered, storage.proxy()), "A blocked item is not refilled");
+        DeepNullGameTestSupport.assertValueEqual(helper, filtered.getStackInSlot(0).getCount(), 1, "The Null still holds one cobblestone");
+        DeepNullGameTestSupport.assertValueEqual(helper, storage.amount(COBBLESTONE), 6L, "The blocked cobblestone stays in the network");
+
+        DeepNullInventory chemical = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.IRON);
+        chemical.fillFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME), false);
+        chemical.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.GAS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.GAS));
+        storage.put(Fluids.WATER, 6000L);
+        helper.assertFalse((Boolean) refillFluids.invoke(null, chemical, storage.proxy()), "A Null with a Chemical Upgrade takes no fluids");
+        DeepNullGameTestSupport.assertValueEqual(helper, chemical.getFluidInSlot(0).getAmount(), FluidType.BUCKET_VOLUME, "The tank still holds one bucket");
+        DeepNullGameTestSupport.assertValueEqual(helper, storage.amount(Fluids.WATER), 6000L, "The refused water stays in the network");
         helper.succeed();
     }
 

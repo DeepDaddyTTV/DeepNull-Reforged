@@ -140,8 +140,9 @@ public final class RefinedStorageTransferCompat {
             if (stored.isEmpty()) {
                 continue;
             }
+            // The Null may refuse what this slot holds. Taking it out of the network first would destroy it.
             int space = inventory.getSlotLimit(slot) - stored.getCount();
-            if (space <= 0) {
+            if (space <= 0 || !inventory.isItemValid(slot, stored)) {
                 continue;
             }
             ItemStack moved = storage.extractItem(stored.copyWithCount(1), space, EXACT, Action.PERFORM);
@@ -193,7 +194,7 @@ public final class RefinedStorageTransferCompat {
                 continue;
             }
             int space = inventory.getFluidCapacity() - stored.getAmount();
-            if (space <= 0) {
+            if (space <= 0 || inventory.fillFluid(slot, StackCompat.withAmount(stored, 1), true) <= 0) {
                 continue;
             }
             FluidStack moved = storage.extractFluid(stored, space, EXACT, Action.PERFORM);
