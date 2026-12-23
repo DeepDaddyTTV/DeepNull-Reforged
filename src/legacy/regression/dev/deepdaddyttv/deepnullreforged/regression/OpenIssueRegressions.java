@@ -105,6 +105,7 @@ public final class OpenIssueRegressions implements IDataProvider {
         check(failures, "modes/extraction keeps back the slot amount and persists", this::extractionModes);
         check(failures, "modes/shift-click and dock automation keep the extraction amount", this::extractionPaths);
         check(failures, "modes/slot clicks cycle extraction and placement, placement gates use", this::modeClicks);
+        check(failures, "storage/right-clicking a slot takes half of what is stored, up to a stack and within Keep", this::rightClickTakesHalf);
         check(failures, "dock/automation pulls with Auto-Export off and sees stored minus keep", this::dockAutoExport);
         check(failures, "dock/Auto-Export pushes energy to neighbours at the Null's rate", this::dockEnergyPush);
         check(failures, "upgrades/tier rules and shared slots", this::upgradeRules);
@@ -2311,6 +2312,29 @@ public final class OpenIssueRegressions implements IDataProvider {
         } finally {
             setConfig("serverVoidFullItemsOnPickup", voiding);
         }
+    }
+
+    private void rightClickTakesHalf() {
+        // Stored count, Keep amount, expected on the cursor after a right-click.
+        for (int[] row : new int[][]{{40, 1, 20}, {41, 1, 21}, {1, 0, 1}, {1, 1, 0}, {40, 30, 10}, {64, 0, 32}, {500, 1, 64}}) {
+            PlayerEntity player = player();
+            ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[3].get());
+            DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+            handler.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, row[0]));
+            handler.setCustomExtractionMinimum(0, row[1]);
+            DeepNullMenu menu = new DeepNullMenu(1, player.inventory, handler, Hand.MAIN_HAND, DeepNullTier.GOLD);
+            menu.clicked(0, 1, ClickType.PICKUP, player);
+            int taken = player.inventory.getCarried().getCount();
+            int left = handler.getStackInSlot(0).getCount();
+            require(taken == row[2] && left == row[0] - taken, "right-clicking " + row[0] + " with Keep " + row[1] + " took " + taken
+                    + " and left " + left + ", expected " + row[2]);
+        }
+        PlayerEntity player = player();
+        ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[6].get());
+        DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+        handler.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 1));
+        new DeepNullMenu(1, player.inventory, handler, Hand.MAIN_HAND, DeepNullTier.CREATIVE).clicked(0, 1, ClickType.PICKUP, player);
+        require(player.inventory.getCarried().getCount() == 32, "right-clicking endless storage took " + player.inventory.getCarried().getCount());
     }
 
     private void compressionPartialCraft() {
