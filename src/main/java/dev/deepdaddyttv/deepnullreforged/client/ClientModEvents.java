@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.registry.ModEntityTypes;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullDockRenderer;
@@ -94,6 +95,7 @@ public final class ClientModEvents {
         BlockEntityRendererRegistry.register(ModBlockEntities.NULL_WORKBENCH.get(), NullWorkbenchRenderer::new);
         BlockEntityRendererRegistry.register(ModBlockEntities.NULL_CONTROLLER.get(), dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer::new);
         dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer.registerShaderPackPrograms();
+        net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(ModEntityTypes.DAMP_NULL_BALLOON.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
     }
 
     private static AbstractContainerScreen<DeepNullMenu> createDeepNullScreen(DeepNullMenu menu, Inventory inventory, Component title) {

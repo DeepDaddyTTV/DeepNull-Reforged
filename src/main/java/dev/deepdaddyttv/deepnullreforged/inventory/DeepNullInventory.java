@@ -68,8 +68,6 @@ public class DeepNullInventory extends ItemStackHandler {
     private static final String FUZZY_TAGS_TAG = "FuzzyTags";
     private static final String LOCKED_TAG = "Locked";
     private static final String UPGRADES_TAG = "Upgrades";
-    private static final String FILTER_ITEMS_TAG = "FilterItems";
-    private static final String FILTER_MODE_TAG = "FilterMode";
     private static final String AUTO_SMELT_FILTER_ITEMS_TAG = "AutoSmeltFilterItems";
     private static final String AUTO_SMELT_FILTER_MODE_TAG = "AutoSmeltFilterMode";
     private static final String CONTENT_MODE_TAG = "ContentMode";
@@ -137,14 +135,13 @@ public class DeepNullInventory extends ItemStackHandler {
     private final boolean[] fuzzyIgnoreComponents;
     private final String[] fuzzyTags;
     private final UpgradeItemHandler upgradeHandler;
-    private final NonNullList<ItemStack> filterStacks;
+    private final NullFilter filter;
     private final NonNullList<ItemStack> autoSmeltFilterStacks;
     private final NonNullList<FluidStack> fluidStacks;
     private final NonNullList<StoredChemical> chemicalStacks;
 
     private int selectedSlot = -1;
     private boolean locked;
-    private DeepNullFilterMode filterMode = DeepNullFilterMode.BLACKLIST;
     private DeepNullFilterMode autoSmeltFilterMode = DeepNullFilterMode.BLACKLIST;
     private DeepNullContentMode contentMode = DeepNullContentMode.ITEMS;
     private StoneGeneratorVariant stoneGeneratorVariant = StoneGeneratorVariant.COBBLESTONE;
@@ -197,7 +194,7 @@ public class DeepNullInventory extends ItemStackHandler {
         this.fuzzyTags = new String[getSlots()];
         Arrays.fill(this.fuzzyTags, "");
         this.upgradeHandler = new UpgradeItemHandler();
-        this.filterStacks = NonNullList.withSize(FILTER_SLOT_COUNT, ItemStack.EMPTY);
+        this.filter = new NullFilter(fluidOnly);
         this.autoSmeltFilterStacks = NonNullList.withSize(FILTER_SLOT_COUNT, ItemStack.EMPTY);
         this.fluidStacks = NonNullList.withSize(initialFluidSlotCount(), FluidStack.EMPTY);
         this.chemicalStacks = NonNullList.withSize(initialFluidSlotCount(), StoredChemical.EMPTY);
@@ -501,20 +498,49 @@ public class DeepNullInventory extends ItemStackHandler {
         return hasUpgrade(DeepNullUpgradeType.FILTER);
     }
 
-    public DeepNullFilterMode getFilterMode() {
-        return filterMode;
+    /** The Filter Upgrade's lists. Change them through {@link #setFilterEntry} and {@link #setFilterOthersAllowed}. */
+    public NullFilter getFilter() {
+        return filter;
     }
 
-    public void setFilterMode(DeepNullFilterMode mode) {
+    public boolean setFilterEntry(FilterList list, int slot, FilterEntry entry) {
+        if (!supportsFiltering() || !filter.set(list, slot, entry)) {
+            return false;
+        }
+        save();
+        return true;
+    }
+
+    public void setFilterOthersAllowed(boolean allowed) {
         if (!supportsFiltering()) {
             return;
         }
-        filterMode = mode;
+        filter.setOthersAllowed(allowed);
         save();
     }
 
-    public void cycleFilterMode(boolean forward) {
-        setFilterMode(filterMode.cycle(forward));
+    /** Whether the filter destroys this item when it is picked up. A locked Null leaves everything alone. */
+    public boolean discardsPickup(ItemStack stack) {
+        return canDiscard() && !fluidOnly && !stack.isEmpty() && !(stack.getItem() instanceof DeepNullItem)
+                && filter.listFor(stack) == FilterList.DISCARDED;
+    }
+
+    /** Whether the filter destroys this fluid when it is picked up or piped in. */
+    public boolean discardsFluid(FluidStack stack) {
+        return canDiscard() && acceptsNormalFluids() && !stack.isEmpty() && filter.listFor(stack) == FilterList.DISCARDED;
+    }
+
+    private boolean canDiscard() {
+        return supportsFiltering() && !isTransferLocked() && !(supportsLocking() && locked);
+    }
+
+    /** Whether the filter lets this fluid in, whatever room the tanks have. */
+    public boolean passesFilter(FluidStack stack) {
+        return !supportsFiltering() || stack.isEmpty() || filter.allows(filter.listFor(stack));
+    }
+
+    private boolean passesFilter(StoredChemical stack) {
+        return !supportsFiltering() || stack.isEmpty() || filter.allows(filter.listFor(stack));
     }
 
     public boolean supportsAutoSmeltFiltering() {
@@ -577,24 +603,6 @@ public class DeepNullInventory extends ItemStackHandler {
 
     public int getFilterSlotCount() {
         return FILTER_SLOT_COUNT;
-    }
-
-    public ItemStack getFilterStack(int slot) {
-        validateFilterSlot(slot);
-        return filterStacks.get(slot);
-    }
-
-    public void setFilterStack(int slot, ItemStack stack) {
-        validateFilterSlot(slot);
-        if (!supportsFiltering()) {
-            return;
-        }
-        if (stack.isEmpty() || stack.getItem() instanceof DeepNullItem) {
-            filterStacks.set(slot, ItemStack.EMPTY);
-        } else {
-            filterStacks.set(slot, stack.copyWithCount(1));
-        }
-        save();
     }
 
     public FluidStack getStoredFluid() {
@@ -802,7 +810,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     public int findFluidInsertSlot(FluidStack stack) {
-        if (!acceptsNormalFluids()) {
+        if (!acceptsNormalFluids() || !passesFilter(stack)) {
             return -1;
         }
         int pickupSlot = findFluidPickupSlot(stack);
@@ -886,6 +894,11 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     public int fillFluid(int slot, FluidStack resource, boolean simulate) {
+        return passesFilter(resource) ? restoreFluid(slot, resource, simulate) : 0;
+    }
+
+    /** Fills a tank without asking the filter: for fluid that came out of it a moment ago and has to go back. */
+    private int restoreFluid(int slot, FluidStack resource, boolean simulate) {
         validateSlotIndex(slot);
         if (!acceptsNormalFluids() || resource.isEmpty()) {
             return 0;
@@ -1207,7 +1220,7 @@ public class DeepNullInventory extends ItemStackHandler {
 
     public int fillChemical(int slot, StoredChemical resource, boolean simulate) {
         validateSlotIndex(slot);
-        if (!supportsChemicalStorage() || resource.isEmpty()) {
+        if (!supportsChemicalStorage() || resource.isEmpty() || !passesFilter(resource)) {
             return 0;
         }
 
@@ -1392,6 +1405,15 @@ public class DeepNullInventory extends ItemStackHandler {
         return hasUpgrade(DeepNullUpgradeType.OBSIDIAN_GENERATOR);
     }
 
+    public boolean hasBalloonUpgrade() {
+        return hasUpgrade(DeepNullUpgradeType.BALLOON);
+    }
+
+    /** Balloons carry normal fluids, so the Chemical Upgrade rules them out. */
+    public boolean canThrowBalloons() {
+        return fluidOnly && hasBalloonUpgrade() && acceptsNormalFluids();
+    }
+
     public boolean hasSpongeUpgrade() {
         return hasUpgrade(DeepNullUpgradeType.SPONGE);
     }
@@ -1513,9 +1535,11 @@ public class DeepNullInventory extends ItemStackHandler {
             return false;
         }
 
-        clearFilterStacks();
+        // Copied from the other kind of Null: keep this one's own filter, the settings mean nothing here.
+        if (filter.canRead(configuration)) {
+            filter.load(registries, configuration);
+        }
         clearAutoSmeltFilterStacks();
-        readItemList(registries, configuration.getListOrEmpty(FILTER_ITEMS_TAG), filterStacks);
         readItemList(registries, configuration.getListOrEmpty(AUTO_SMELT_FILTER_ITEMS_TAG), autoSmeltFilterStacks);
         selectedSlot = configuration.getIntOr(SELECTED_TAG, -1);
         readEnumModes(configuration.getIntArray(EXTRACTION_TAG).orElseGet(() -> new int[0]), extractionModes, ItemExtractionMode.values(), ItemExtractionMode.KEEP_1);
@@ -1524,7 +1548,6 @@ public class DeepNullInventory extends ItemStackHandler {
         readBooleanModes(configuration.getByteArray(TAG_MATCHING_TAG).orElseGet(() -> new byte[0]), tagMatchingModes);
         readFuzzySettings(configuration);
         locked = supportsLocking() && configuration.getBooleanOr(LOCKED_TAG, false);
-        filterMode = DeepNullFilterMode.byId(configuration.getIntOr(FILTER_MODE_TAG, DeepNullFilterMode.BLACKLIST.ordinal()));
         autoSmeltFilterMode = normalizeAutoSmeltFilterMode(DeepNullFilterMode.byId(configuration.getIntOr(AUTO_SMELT_FILTER_MODE_TAG, DeepNullFilterMode.WHITELIST.ordinal())));
         contentMode = fluidOnly
                 ? DeepNullContentMode.FLUIDS
@@ -2133,7 +2156,8 @@ public class DeepNullInventory extends ItemStackHandler {
 
     // Voids what a Fuzzy slot claims. Runs after exact and tag-dictionary matches had their turn.
     private ItemStack voidFuzzyMatches(ItemStack stack, boolean simulate) {
-        if (stack.isEmpty() || fluidOnly || !hasFuzzyUpgrade()) {
+        // The filter comes first: what it blocks is left alone, not voided.
+        if (stack.isEmpty() || fluidOnly || !hasFuzzyUpgrade() || !passesFilter(stack)) {
             return stack;
         }
         for (int slot = 0; slot < getSlots(); slot++) {
@@ -2487,7 +2511,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     public boolean shouldVoidOverflowingPickup(ItemStack stack) {
-        if (fluidOnly || stack.isEmpty() || stack.getItem() instanceof DeepNullItem) {
+        if (fluidOnly || stack.isEmpty() || stack.getItem() instanceof DeepNullItem || !passesFilter(stack)) {
             return false;
         }
 
@@ -2995,12 +3019,12 @@ public class DeepNullInventory extends ItemStackHandler {
 
                 int filled = target.fill(drained, IFluidHandler.FluidAction.EXECUTE);
                 if (filled <= 0) {
-                    fillFluid(slot, drained, false);
+                    restoreFluid(slot, drained, false);
                     continue;
                 }
 
                 if (filled < drained.getAmount()) {
-                    fillFluid(slot, drained.copyWithAmount(drained.getAmount() - filled), false);
+                    restoreFluid(slot, drained.copyWithAmount(drained.getAmount() - filled), false);
                 }
                 movedAny = true;
                 progressed = true;
@@ -3036,12 +3060,12 @@ public class DeepNullInventory extends ItemStackHandler {
 
                 int filled = target.fill(drained, IFluidHandler.FluidAction.EXECUTE);
                 if (filled <= 0) {
-                    fillFluid(slot, drained, false);
+                    restoreFluid(slot, drained, false);
                     continue;
                 }
 
                 if (filled < drained.getAmount()) {
-                    fillFluid(slot, drained.copyWithAmount(drained.getAmount() - filled), false);
+                    restoreFluid(slot, drained.copyWithAmount(drained.getAmount() - filled), false);
                 }
                 movedAny = true;
                 progressed = true;
@@ -3102,7 +3126,7 @@ public class DeepNullInventory extends ItemStackHandler {
             upgradeHandler.deserializeNBT(registries, root.getCompoundOrEmpty(UPGRADES_TAG));
             upgradeHandler.ensureSlotCount();
         }
-        readItemList(registries, root.getListOrEmpty(FILTER_ITEMS_TAG), filterStacks);
+        filter.load(registries, root);
         readItemList(registries, root.getListOrEmpty(AUTO_SMELT_FILTER_ITEMS_TAG), autoSmeltFilterStacks);
         selectedSlot = root.getIntOr(SELECTED_TAG, -1);
         readEnumModes(root.getIntArray(EXTRACTION_TAG).orElseGet(() -> new int[0]), extractionModes, ItemExtractionMode.values(), ItemExtractionMode.KEEP_1);
@@ -3111,7 +3135,6 @@ public class DeepNullInventory extends ItemStackHandler {
         readBooleanModes(root.getByteArray(TAG_MATCHING_TAG).orElseGet(() -> new byte[0]), tagMatchingModes);
         readFuzzySettings(root);
         locked = supportsLocking() && root.getBooleanOr(LOCKED_TAG, false);
-        filterMode = DeepNullFilterMode.byId(root.getIntOr(FILTER_MODE_TAG, DeepNullFilterMode.BLACKLIST.ordinal()));
         autoSmeltFilterMode = normalizeAutoSmeltFilterMode(DeepNullFilterMode.byId(root.getIntOr(AUTO_SMELT_FILTER_MODE_TAG, DeepNullFilterMode.WHITELIST.ordinal())));
         contentMode = fluidOnly
                 ? DeepNullContentMode.FLUIDS
@@ -3272,7 +3295,6 @@ public class DeepNullInventory extends ItemStackHandler {
 
     private void writeLocalStateToRoot(CompoundTag root, HolderLookup.Provider registries) {
         root.put(UPGRADES_TAG, upgradeHandler.serializeNBT(registries));
-        root.put(FILTER_ITEMS_TAG, writeItemList(registries, filterStacks));
         root.put(AUTO_SMELT_FILTER_ITEMS_TAG, writeItemList(registries, autoSmeltFilterStacks));
         root.putInt(SELECTED_TAG, selectedSlot);
         root.putIntArray(EXTRACTION_TAG, Arrays.stream(extractionModes).mapToInt(Enum::ordinal).toArray());
@@ -3288,9 +3310,9 @@ public class DeepNullInventory extends ItemStackHandler {
         }
 
         if (supportsFiltering()) {
-            root.putInt(FILTER_MODE_TAG, filterMode.ordinal());
+            filter.save(registries, root);
         } else {
-            root.remove(FILTER_MODE_TAG);
+            NullFilter.remove(root);
         }
 
         if (supportsAutoSmeltFiltering()) {
@@ -3882,8 +3904,7 @@ public class DeepNullInventory extends ItemStackHandler {
             }
         }
         if (!supportsFiltering()) {
-            clearFilterStacks();
-            filterMode = DeepNullFilterMode.BLACKLIST;
+            filter.clear();
         }
         if (!supportsAutoSmeltFiltering()) {
             clearAutoSmeltFilterStacks();
@@ -3943,11 +3964,7 @@ public class DeepNullInventory extends ItemStackHandler {
             return true;
         }
 
-        if (filterMode.usesGhostSlots()) {
-            return passesGhostSlotFilter(filterStacks, filterMode, stack);
-        }
-
-        return filterMode.matchesPreset(stack);
+        return filter.allows(filter.listFor(stack));
     }
 
     private boolean passesAutoSmeltFilter(ItemStack stack) {
@@ -4111,22 +4128,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     private boolean filterExplicitlyAllows(ItemStack stack) {
-        if (!supportsFiltering() || stack.isEmpty()) {
-            return false;
-        }
-        if (filterMode.usesGhostSlots()) {
-            return hasGhostFilterEntries(filterStacks) && passesGhostSlotFilter(filterStacks, filterMode, stack);
-        }
-        return filterMode.matchesPreset(stack);
-    }
-
-    private boolean hasGhostFilterEntries(NonNullList<ItemStack> configuredStacks) {
-        for (ItemStack configuredStack : configuredStacks) {
-            if (!configuredStack.isEmpty()) {
-                return true;
-            }
-        }
-        return false;
+        return supportsFiltering() && !stack.isEmpty() && filter.explicitlyAllows(stack);
     }
 
     private boolean stackHasUpgrade(DeepNullUpgradeType type, ItemStack stack) {
@@ -4477,9 +4479,10 @@ public class DeepNullInventory extends ItemStackHandler {
                 return stored.copyWithCount(1);
             }
         }
-        for (ItemStack filterStack : filterStacks) {
-            if (isDustCandidate(filterStack)) {
-                return filterStack.copyWithCount(1);
+        for (int slot = 0; slot < NullFilter.LIST_SIZE; slot++) {
+            ItemStack allowed = filter.get(FilterList.ALLOWED, slot).item();
+            if (isDustCandidate(allowed)) {
+                return allowed.copyWithCount(1);
             }
         }
         for (var item : BuiltInRegistries.ITEM) {
@@ -4519,12 +4522,6 @@ public class DeepNullInventory extends ItemStackHandler {
 
         ItemStack result = recipe.value().assemble(new SingleRecipeInput(stack.copyWithCount(1)));
         return result.isEmpty() ? ItemStack.EMPTY : result.copy();
-    }
-
-    private void clearFilterStacks() {
-        for (int slot = 0; slot < filterStacks.size(); slot++) {
-            filterStacks.set(slot, ItemStack.EMPTY);
-        }
     }
 
     private void clearAutoSmeltFilterStacks() {
@@ -4574,8 +4571,8 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     private void validateFilterSlot(int slot) {
-        if (slot < 0 || slot >= filterStacks.size()) {
-            throw new RuntimeException("Filter slot " + slot + " not in valid range - [0," + filterStacks.size() + ")");
+        if (slot < 0 || slot >= FILTER_SLOT_COUNT) {
+            throw new RuntimeException("Filter slot " + slot + " not in valid range - [0," + FILTER_SLOT_COUNT + ")");
         }
     }
 

@@ -209,6 +209,14 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return handler;
     }
 
+    /**
+     * The docked Null's tanks, refusing the fluids its filter discards. A pipe aimed at the dock may pour those away, but
+     * the dock's own Pull faces and a Null Controller must not drain a tank only to destroy what was in it.
+     */
+    public net.fabricmc.fabric.api.transfer.v1.storage.@Nullable SlottedStorage<FluidVariant> getStoringFluidHandler() {
+        return transferStorages.storingFluids();
+    }
+
     public net.fabricmc.fabric.api.transfer.v1.storage.@Nullable SlottedStorage<FluidVariant> getTransferFluidHandler(@Nullable Direction side) {
         var fluids = transferStorages.fluids();
         if (fluids == null) {
@@ -1014,12 +1022,12 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     /**
      * Pull and Push faces for a docked DampNull: pulls fluid from tanks on Pull faces and pushes it into tanks on Push
-     * faces, up to the Transfer Rate (mB) per face. Other docks are skipped.
+     * faces, up to the Transfer Rate (mB) per face. Fluids the filter discards are never pulled. Other docks are skipped.
      *
      * @return the millibuckets moved
      */
     public int moveFluids(Level level, BlockPos pos) {
-        Storage<FluidVariant> own = transferStorages.fluids();
+        Storage<FluidVariant> own = transferStorages.storingFluids();
         if (own == null) {
             return 0;
         }
