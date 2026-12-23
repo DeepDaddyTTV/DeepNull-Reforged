@@ -6,7 +6,6 @@ import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.capability.DeepNullFluidHandler;
 import dev.deepdaddyttv.deepnullreforged.compat.items.IItemHandler;
 import dev.deepdaddyttv.deepnullreforged.event.CommonEvents;
-import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
@@ -439,7 +438,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.EMERALD, deepNullStack, helper.getLevel().registryAccess(), null);
         inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER));
         inventory = new DeepNullInventory(DeepNullTier.EMERALD, deepNullStack, helper.getLevel().registryAccess(), null);
-        inventory.setFilterMode(DeepNullFilterMode.BLACKLIST);
+        inventory.setFilterOthersAllowed(true);
         int limit = inventory.getSlotLimit(0);
         inventory.setStackInSlot(0, new ItemStack(Items.EMERALD_BLOCK, limit - 2));
 
@@ -484,7 +483,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.EMERALD, deepNullStack, helper.getLevel().registryAccess(), null);
         inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER));
         inventory = new DeepNullInventory(DeepNullTier.EMERALD, deepNullStack, helper.getLevel().registryAccess(), null);
-        inventory.setFilterMode(DeepNullFilterMode.BLACKLIST);
+        inventory.setFilterOthersAllowed(true);
         int limit = inventory.getSlotLimit(0);
         inventory.setStackInSlot(0, new ItemStack(Items.EMERALD_BLOCK, limit - 2));
 
@@ -1323,11 +1322,11 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
                 DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER)
         );
 
-        helper.assertValueEqual(inventory.getFilterMode(), DeepNullFilterMode.BLACKLIST, "A new filter starts as an empty blacklist");
+        helper.assertTrue(inventory.getFilter().othersAllowed(), "A new filter allows everything");
         helper.assertTrue(inventory.isItemValid(0, new ItemStack(Items.COBBLESTONE)), "A new filter lets items in");
-        inventory.setFilterMode(DeepNullFilterMode.WHITELIST);
+        inventory.setFilterOthersAllowed(false);
         helper.assertFalse(inventory.isItemValid(0, new ItemStack(Items.COBBLESTONE)), "An empty whitelist should reject incoming items");
-        inventory.setFilterMode(DeepNullFilterMode.BLACKLIST);
+        inventory.setFilterOthersAllowed(true);
         helper.assertTrue(inventory.isItemValid(0, new ItemStack(Items.COBBLESTONE)), "An empty blacklist should allow incoming items");
         helper.succeed();
     }

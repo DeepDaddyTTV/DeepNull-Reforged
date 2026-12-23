@@ -1,5 +1,17 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import java.util.ArrayList;
+import org.jetbrains.annotations.Nullable;
+import dev.deepdaddyttv.deepnullreforged.compat.fluids.FluidStack;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
+import dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismClientCompat;
+import dev.deepdaddyttv.deepnullreforged.client.render.StoredFluidVisual;
+import dev.deepdaddyttv.deepnullreforged.inventory.NullFilter;
+import dev.deepdaddyttv.deepnullreforged.inventory.FilterPreset;
+import dev.deepdaddyttv.deepnullreforged.inventory.FilterList;
+import dev.deepdaddyttv.deepnullreforged.inventory.FilterEntry;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullFilterMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
@@ -26,6 +38,10 @@ import dev.deepdaddyttv.deepnullreforged.client.theme.ThemeSwitch;
 import dev.deepdaddyttv.deepnullreforged.client.theme.ThemedParts;
 import net.minecraft.client.renderer.Rect2i;
 
+/**
+ * The Filter Upgrade's screen, showing one of its three lists at a time, and the Auto-Smelting Upgrade's simpler
+ * filter: one list with a whitelist/blacklist switch.
+ */
 public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> {
     private static final int FILTER_ROWS = 3;
     private static final int FILTER_COLUMNS = 9;
@@ -34,12 +50,24 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
     private static final Identifier ENERGY_FILL_TEXTURE = DeepNullReforged.id("textures/gui/deepnull_filter_energy_fill.png");
     private static final int ENERGY_LABEL_X = 57;
     private static final int ENERGY_TOOLTIP_WIDTH = 50;
+    private static final Identifier PRESETS_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_presets_button.png");
+    private static final Identifier PRESETS_PANEL_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_info_tab.png");
+    private static final int PRESET_ROWS_Y = 36;
+    private static final int PRESET_ROW_HEIGHT = 15;
+    private static final int PRESET_MARGIN = 12;
+    private static final int BUTTON_GAP = 2;
+
+    /** The list opened last, so going back to the Upgrades screen or switching theme doesn't lose the place. */
+    private static FilterList openList = FilterList.ALLOWED;
 
     private final Inventory playerInventory;
     private final boolean integratedEnergyGui;
     private final Identifier backgroundTexture;
     private final NullTheme theme;
     private Button modeButton;
+    private Button othersButton;
+    private boolean presetsOpen;
+    private boolean draggingFromViewer;
 
     public DeepNullFilterScreen(DeepNullMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, imageWidthFor(menu), menu.getLayout().height(FILTER_ROWS));
@@ -62,10 +90,272 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
     protected void init() {
         super.init();
 
+        if (!isAutoSmeltView()) {
+            initListButtons();
+            return;
+        }
+
         addRenderableWidget(new ThemedButton(leftPos, topPos - 20, 50, 18, Component.translatable("dn.back.desc"), button ->
                         PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.UPGRADES.ordinal())), () -> theme));
 
         modeButton = addRenderableWidget(new ThemedButton(leftPos + 55, topPos - 20, headerButtonWidth(), 18, filterModeLabel(), button -> cycleFilterMode(), () -> theme));
+    }
+
+    private void initListButtons() {
+        Component back = Component.translatable("dn.back.desc");
+        FilterList[] lists = FilterList.values();
+        // Every label gets the same margin, so the row fills the panel's width in any language.
+        int labels = font.width(back);
+        for (FilterList list : lists) {
+            labels += font.width(list.displayName());
+        }
+        int spare = imageWidth - labels - lists.length * BUTTON_GAP;
+        int margin = Math.floorDiv(spare, lists.length + 1);
+        int x = leftPos;
+        int width = font.width(back) + margin;
+        addRenderableWidget(new ThemedButton(x, topPos - 20, width, 18, back, button ->
+                PacketDistributor.sendToServer(new DeepNullPayloads.OpenMenuViewPayload(DeepNullMenu.ViewMode.UPGRADES.ordinal())), () -> theme));
+        for (FilterList list : lists) {
+            x += width + BUTTON_GAP;
+            width = list == lists[lists.length - 1] ? leftPos + imageWidth - x : font.width(list.displayName()) + margin;
+            addRenderableWidget(new ListButton(list, x, topPos - 20, width)).setTooltip(Tooltip.create(list.effect(isFluidFilter())));
+        }
+
+        int othersWidth = Math.max(font.width(othersLabel(true)), font.width(othersLabel(false))) + 8;
+        // Legacy's panel has a wider rim and a corner cut off.
+        int inset = theme.isLegacy() ? 8 : 5;
+        othersButton = addRenderableWidget(new ThemedButton(leftPos + imageWidth - othersWidth - inset, topPos + (theme.isLegacy() ? 4 : 2), othersWidth, 13,
+                othersLabel(menu.getFilter().othersAllowed()), button -> toggleOthers(), () -> theme));
+    }
+
+    /** One of the three list buttons: its list's colour runs along the bottom, and the open list's button stays lit. */
+    private final class ListButton extends ThemedButton {
+        private final FilterList list;
+
+        private ListButton(FilterList list, int x, int y, int width) {
+            super(x, y, width, 18, list.displayName(), button -> openList = list, () -> theme);
+            this.list = list;
+        }
+
+        @Override
+        protected void extractContents(GuiGraphicsExtractor graphics) {
+            ThemedParts.button(graphics, theme, font, getX(), getY(), getWidth(), getHeight(), getMessage().getString(),
+                    openList == list || isLit(), active);
+            int inset = theme.isLegacy() ? 4 : 2;
+            int bottom = getY() + getHeight() - inset;
+            graphics.fill(getX() + inset, bottom - (openList == list ? 2 : 1), getX() + getWidth() - inset, bottom, list.lineColor());
+        }
+    }
+
+    private Component othersLabel(boolean allowed) {
+        return Component.translatable(allowed ? "dn.filter_others.allow" : "dn.filter_others.block");
+    }
+
+    private void toggleOthers() {
+        boolean allowed = !menu.getFilter().othersAllowed();
+        menu.setFilterOthersAllowed(allowed);
+        PacketDistributor.sendToServer(new DeepNullPayloads.MenuFilterOthersPayload(allowed));
+    }
+
+    /** A DampNull's filter holds fluids and chemicals. */
+    private boolean isFluidFilter() {
+        return menu.getDankInventory().isFluidOnly();
+    }
+
+    /** What a JEI ingredient, or an item in the inventory, would add to this screen's filter. */
+    public FilterEntry entryFor(Object ingredient) {
+        FilterEntry entry = ingredient instanceof ItemStack stack ? menu.filterEntryFor(stack)
+                : ingredient instanceof FluidStack fluid ? FilterEntry.of(fluid) : FilterEntry.EMPTY;
+        return menu.getFilter().accepts(entry) ? entry : FilterEntry.EMPTY;
+    }
+
+    /** Adds an entry to the open list; false when it has no space left. */
+    public boolean addToOpenList(FilterEntry entry) {
+        int slot = entry.isEmpty() ? -1 : menu.getFilter().spaceFor(openList, entry);
+        if (slot < 0) {
+            return false;
+        }
+        setEntry(slot, entry);
+        return true;
+    }
+
+    public void setEntry(int slot, FilterEntry entry) {
+        menu.setFilterEntry(openList, slot, entry);
+        PacketDistributor.sendToServer(new DeepNullPayloads.MenuFilterEntryPayload(openList.ordinal(), slot, entry));
+    }
+
+    /** Set while an ingredient is dragged in from JEI, which hides the hint on empty spaces as a carried item does. */
+    public void setDraggingFromViewer(boolean dragging) {
+        draggingFromViewer = dragging;
+    }
+
+    public boolean isFilterListView() {
+        return !isAutoSmeltView();
+    }
+
+    /** Where a space of the open list is on the screen. */
+    public Rect2i filterSlotArea(int slot) {
+        return new Rect2i(leftPos + filterLeftPadding() + (slot % FILTER_COLUMNS) * pitch(),
+                topPos + menu.getLayout().storageY() + (slot / FILTER_COLUMNS) * pitch(), 16, 16);
+    }
+
+    private Component screenTitle() {
+        return Component.translatable(isAutoSmeltView() ? "dn.auto_smelt_filter_screen.desc"
+                : isFluidFilter() ? "dn.filter_screen.fluid" : "dn.filter_screen.desc");
+    }
+
+    // ---- presets tab ----
+
+    /** Presets are groups of items, so a DampNull has no tab for them. */
+    private boolean hasPresets() {
+        return !isAutoSmeltView() && !isFluidFilter();
+    }
+
+    /** The side tab, centred on the panel like every other Null screen's tabs; null when there is none. */
+    public @Nullable Rect2i getSideTabArea() {
+        return hasPresets() ? new Rect2i(theme.railX(leftPos, imageWidth), topPos + (imageHeight - theme.railHeight()) / 2,
+                theme.railWidth(), theme.railHeight()) : null;
+    }
+
+    public @Nullable Rect2i getPresetsPanelArea() {
+        if (!presetsOpen || !hasPresets()) {
+            return null;
+        }
+        int reach = theme.railX(leftPos, imageWidth) + theme.railWidth() + 1 - leftPos - imageWidth;
+        int right = leftPos + imageWidth + reach + 4;
+        int x = right + ThemedParts.SIDE_PANEL_WIDTH <= width - 4 ? right
+                : Math.max(4, leftPos - ThemedParts.SIDE_PANEL_WIDTH - 4);
+        return new Rect2i(x, topPos + 4, ThemedParts.SIDE_PANEL_WIDTH, ThemedParts.SIDE_PANEL_HEIGHT);
+    }
+
+    /** Drawn before the panel in the themes whose tabs tuck behind it, and after it in Legacy. */
+    private void renderPresetsTab(GuiGraphicsExtractor graphics) {
+        Rect2i tab = getSideTabArea();
+        if (tab == null) {
+            return;
+        }
+        if (theme.isLegacy()) {
+            NullTheme.legacyTab(graphics, PRESETS_BUTTON_TEXTURE, tab.getX(), tab.getY(), 0.0F, 0.0F,
+                    tab.getWidth(), tab.getHeight(), tab.getWidth(), tab.getHeight());
+        } else {
+            theme.railTab(graphics, tab.getX(), tab.getY(), NullTheme.RailGlyph.PRESETS);
+        }
+    }
+
+    private void renderPresetsPanel(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        Rect2i panel = getPresetsPanelArea();
+        if (panel == null) {
+            return;
+        }
+        graphics.nextStratum();
+        int x = panel.getX();
+        int y = panel.getY();
+        ThemedParts.sidePanel(graphics, theme, PRESETS_PANEL_TEXTURE, x, y, panel.getWidth());
+        graphics.text(font, Component.translatable("dn.filter_presets.title"), x + PRESET_MARGIN, y + 11, theme.titleColor(), false);
+        InfoPanelScroll.fittedText(graphics, font, Component.translatable("dn.filter_presets.adds_to", openList.displayName()),
+                x + PRESET_MARGIN, y + 23, panel.getWidth() - 2 * PRESET_MARGIN, theme.textColor());
+        Rect2i close = presetsCloseBox(panel);
+        ThemedParts.closeButton(graphics, theme, close.getX(), close.getY(), contains(close, mouseX, mouseY));
+
+        for (FilterPreset preset : FilterPreset.values()) {
+            Rect2i row = presetRow(panel, preset);
+            FilterList list = listHolding(preset);
+            boolean hovered = contains(row, mouseX, mouseY);
+            ThemedParts.button(graphics, theme, font, row.getX(), row.getY(), row.getWidth(), row.getHeight(), "", hovered, true);
+            InfoPanelScroll.fittedText(graphics, font, preset.displayName(), row.getX() + 8, row.getY() + 3, row.getWidth() - 12, theme.buttonTextColor(true));
+            if (list != null) {
+                graphics.fill(row.getX() + 3, row.getY() + 3, row.getX() + 5, row.getY() + row.getHeight() - 3, list.lineColor());
+            }
+            if (hovered) {
+                List<Component> lines = new ArrayList<>();
+                lines.add(preset.displayName());
+                lines.add(preset.description().copy().withStyle(ChatFormatting.GRAY));
+                if (list != null) {
+                    lines.add(Component.translatable("dn.filter_presets.on_list", list.displayName()).withStyle(list.textColor()));
+                }
+                graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+            }
+        }
+    }
+
+    private static Rect2i presetsCloseBox(Rect2i panel) {
+        int size = 12;
+        return new Rect2i(panel.getX() + panel.getWidth() - size - 8, panel.getY() + 9, size, size);
+    }
+
+    private static Rect2i presetRow(Rect2i panel, FilterPreset preset) {
+        return new Rect2i(panel.getX() + PRESET_MARGIN, panel.getY() + PRESET_ROWS_Y + preset.ordinal() * PRESET_ROW_HEIGHT,
+                panel.getWidth() - 2 * PRESET_MARGIN, PRESET_ROW_HEIGHT - 1);
+    }
+
+    private @Nullable FilterList listHolding(FilterPreset preset) {
+        FilterEntry entry = FilterEntry.of(preset);
+        for (FilterList list : FilterList.values()) {
+            for (int slot = 0; slot < NullFilter.LIST_SIZE; slot++) {
+                if (menu.getFilter().get(list, slot).sameTarget(entry)) {
+                    return list;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Clicks on the presets tab and its panel; the panel lies over the screen, so it takes every click on it. */
+    private boolean clickPresets(MouseButtonEvent event) {
+        Rect2i panel = getPresetsPanelArea();
+        if (panel != null && contains(panel, event.x(), event.y())) {
+            if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
+                if (contains(presetsCloseBox(panel), event.x(), event.y())) {
+                    presetsOpen = false;
+                }
+                for (FilterPreset preset : FilterPreset.values()) {
+                    if (contains(presetRow(panel, preset), event.x(), event.y())) {
+                        addToOpenList(FilterEntry.of(preset));
+                    }
+                }
+            }
+            return true;
+        }
+        Rect2i tab = getSideTabArea();
+        if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && tab != null && contains(tab, event.x(), event.y())) {
+            presetsOpen = !presetsOpen;
+            return true;
+        }
+        return false;
+    }
+
+    private boolean isUnderPresetsPanel(double mouseX, double mouseY) {
+        Rect2i panel = getPresetsPanelArea();
+        return panel != null && contains(panel, mouseX, mouseY);
+    }
+
+    private static boolean contains(Rect2i area, double mouseX, double mouseY) {
+        return isWithin(mouseX, mouseY, area.getX(), area.getY(), area.getWidth(), area.getHeight());
+    }
+
+    // ---- screen ----
+
+    @Override
+    protected boolean hasClickedOutside(double mouseX, double mouseY) {
+        Rect2i tab = getSideTabArea();
+        return super.hasClickedOutside(mouseX, mouseY) && !isUnderPresetsPanel(mouseX, mouseY)
+                && (tab == null || !contains(tab, mouseX, mouseY));
+    }
+
+    @Override
+    protected void updateSlotWidgets() {
+        List<SlotWidget> widgets = new ArrayList<>();
+        for (Slot slot : menu.slots) {
+            widgets.add(new SlotWidget(slot, minecraft, imageWidth, leftPos, topPos, SlotWidget.defaultTooltip(minecraft)) {
+                @Override
+                protected void extractTooltipForNextRenderPass(GuiGraphicsExtractor graphics) {
+                    if (!isUnderPresetsPanel(graphics.mouseX(), graphics.mouseY())) {
+                        super.extractTooltipForNextRenderPass(graphics);
+                    }
+                }
+            });
+        }
+        setSlotWidgets(widgets);
     }
 
     @Override
@@ -87,11 +377,17 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
         int mouseY = graphics.mouseY();
         float partialTick = graphics.partialTicks();
         if (theme.isLegacy()) {
-            graphics.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+            graphics.blit(GuiPipeline.TEXTURED, backgroundTexture, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
             renderEnergyFill(graphics);
         } else {
+            renderPresetsTab(graphics);
             theme.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
-            ThemedParts.circuitHeader(graphics, theme, leftPos, topPos, imageWidth, leftPos + titleLabelX + font.width(Component.translatable(isAutoSmeltView() ? "dn.auto_smelt_filter_screen.desc" : "dn.filter_screen.desc")));
+            if (isAutoSmeltView()) {
+                ThemedParts.circuitHeader(graphics, theme, leftPos, topPos, imageWidth, leftPos + titleLabelX + font.width(screenTitle()));
+            } else {
+                // The Others button sits where the circuit would go.
+                ThemedParts.headerLine(graphics, theme, leftPos, topPos, imageWidth);
+            }
             for (Slot slot : menu.slots) {
                 theme.slot(graphics, leftPos + slot.x, topPos + slot.y);
             }
@@ -104,14 +400,27 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
             }
         }
 
+        if (theme.isLegacy()) {
+            renderPresetsTab(graphics);
+        }
+
         int hovered = getFilterSlotAt(mouseX, mouseY);
-        for (int slot = 0; slot < menu.getDankInventory().getFilterSlotCount(); slot++) {
-            int x = leftPos + filterLeftPadding() + (slot % FILTER_COLUMNS) * pitch();
-            int y = topPos + menu.getLayout().storageY() + (slot / FILTER_COLUMNS) * pitch();
-            ItemStack filterStack = displayedFilterStack(slot);
-            if (!filterStack.isEmpty()) {
-                graphics.item(filterStack, x, y);
-                graphics.fill(x, y, x + 16, y + 16, 0x55000000);
+        for (int slot = 0; slot < FILTER_ROWS * FILTER_COLUMNS; slot++) {
+            Rect2i area = filterSlotArea(slot);
+            int x = area.getX();
+            int y = area.getY();
+            if (isAutoSmeltView()) {
+                ItemStack filterStack = menu.getAutoSmeltFilterStack(slot);
+                if (!filterStack.isEmpty()) {
+                    graphics.item(filterStack, x, y);
+                    graphics.fill(x, y, x + 16, y + 16, 0x55000000);
+                }
+            } else {
+                FilterEntry entry = menu.getFilter().get(openList, slot);
+                if (!entry.isEmpty()) {
+                    renderEntry(graphics, entry, x, y);
+                    graphics.outline(x - 1, y - 1, 18, 18, openList.lineColor());
+                }
             }
             if (slot == hovered) {
                 graphics.outline(x - 1, y - 1, 18, 18, theme.isLegacy() ? 0xFFD8DCE5 : 0xFFFFFFFF);
@@ -119,6 +428,24 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
         }
 
         super.extractContents(graphics);
+        renderPresetsPanel(graphics, mouseX, mouseY);
+    }
+
+    private void renderEntry(GuiGraphicsExtractor graphics, FilterEntry entry, int x, int y) {
+        if (!entry.fluid().isEmpty()) {
+            StoredFluidVisual visual = StoredFluidVisual.of(entry.fluid());
+            graphics.blitSprite(GuiPipeline.TEXTURED, visual.sprite(), x, y, 16, 16, visual.tint());
+        } else if (!entry.chemical().isEmpty()) {
+            TextureAtlasSprite sprite = MekanismClientCompat.getChemicalSprite(entry.chemical());
+            int tint = 0xFF000000 | entry.chemical().tint();
+            if (sprite == null) {
+                graphics.fill(x, y, x + 16, y + 16, tint);
+            } else {
+                graphics.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, 16, 16, tint);
+            }
+        } else {
+            graphics.item(entry.preset() == null ? entry.item() : entry.preset().icon(), x, y);
+        }
     }
 
     @Override
@@ -128,11 +455,17 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
         if (modeButton != null) {
             modeButton.setMessage(filterModeLabel());
         }
-        graphics.text(font, Component.translatable(isAutoSmeltView() ? "dn.auto_smelt_filter_screen.desc" : "dn.filter_screen.desc"), titleLabelX, titleLabelY, theme.titleColor(), false);
+        if (othersButton != null) {
+            boolean allowed = menu.getFilter().othersAllowed();
+            othersButton.setMessage(othersLabel(allowed));
+            othersButton.setTooltip(Tooltip.create(Component.translatable(allowed ? "dn.filter_others.allow.tooltip" : "dn.filter_others.block.tooltip")));
+        }
+        int titleRoom = othersButton == null ? imageWidth - titleLabelX - 5 : othersButton.getX() - leftPos - titleLabelX - 3;
+        InfoPanelScroll.fittedText(graphics, font, screenTitle(), titleLabelX, titleLabelY, titleRoom, theme.titleColor());
         graphics.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, theme.titleColor(), false);
-        if (!theme.isLegacy()) {
+        if (isAutoSmeltView() && !theme.isLegacy()) {
             // Legacy's baked header traces run under this spot; the mode button above already names the mode.
-            graphics.text(font, Component.translatable(isAutoSmeltView() ? "dn.auto_smelt_mode_label.desc" : "dn.filter_mode_label.desc"), 118, 6, theme.text(0xFFE8EDF5), false);
+            graphics.text(font, Component.translatable("dn.auto_smelt_mode_label.desc"), 118, 6, theme.text(0xFFE8EDF5), false);
         }
     }
 
@@ -143,9 +476,14 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
         float partialTick = graphics.partialTicks();
         super.extractRenderState(graphics);
 
+        if (isUnderPresetsPanel(mouseX, mouseY)) {
+            return;
+        }
         int hovered = getFilterSlotAt(mouseX, mouseY);
-        if (hovered >= 0) {
-            ItemStack filterStack = displayedFilterStack(hovered);
+        if (hovered >= 0 && !isAutoSmeltView()) {
+            renderEntryTooltip(graphics, hovered, mouseX, mouseY);
+        } else if (hovered >= 0) {
+            ItemStack filterStack = menu.getAutoSmeltFilterStack(hovered);
             if (!filterStack.isEmpty() && minecraft != null) {
                 graphics.setComponentTooltipForNextFrame(font, getTooltipFromItem(minecraft, filterStack), mouseX, mouseY);
             }
@@ -154,8 +492,30 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
         renderEnergyTooltip(graphics, mouseX, mouseY);
     }
 
+    private void renderEntryTooltip(GuiGraphicsExtractor graphics, int slot, int mouseX, int mouseY) {
+        FilterEntry entry = menu.getFilter().get(openList, slot);
+        List<Component> lines = new ArrayList<>();
+        if (entry.isEmpty()) {
+            if (!menu.getCarried().isEmpty() || draggingFromViewer) {
+                return;
+            }
+            lines.add(Component.translatable(isFluidFilter() ? "dn.filter_slot.add_fluid" : "dn.filter_slot.add").withStyle(ChatFormatting.GRAY));
+        } else {
+            lines.add(entry.displayName());
+            if (entry.preset() != null) {
+                lines.add(entry.preset().description().copy().withStyle(ChatFormatting.GRAY));
+            }
+            lines.add(openList.effect(isFluidFilter()).copy().withStyle(openList.textColor()));
+            lines.add(Component.translatable("dn.filter_slot.remove").withStyle(ChatFormatting.GRAY));
+        }
+        graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (clickPresets(event)) {
+            return true;
+        }
         if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_MIDDLE && isWithin(event.x(), event.y(), leftPos, topPos, imageWidth, imageHeight)) {
             return true;
         }
@@ -164,9 +524,11 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
             Slot hoveredSlot = findMenuSlot(event.x(), event.y());
             int hoveredMenuIndex = hoveredSlot == null ? -1 : menu.slots.indexOf(hoveredSlot);
             if (hoveredMenuIndex >= menu.getPlayerInventorySlotStartIndex() && hoveredSlot.hasItem()) {
-                int filterSlot = isAutoSmeltView()
-                        ? menu.addGhostAutoSmeltFilterStack(hoveredSlot.getItem())
-                        : menu.addGhostFilterStack(hoveredSlot.getItem());
+                if (!isAutoSmeltView()) {
+                    addToOpenList(entryFor(hoveredSlot.getItem()));
+                    return true;
+                }
+                int filterSlot = menu.addGhostAutoSmeltFilterStack(hoveredSlot.getItem());
                 if (filterSlot >= 0) {
                     PacketDistributor.sendToServer(new DeepNullPayloads.MenuFilterSlotPayload(filterSlot, hoveredSlot.getItem().copyWithCount(1)));
                     return true;
@@ -175,16 +537,27 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
         }
 
         int filterSlot = getFilterSlotAt(event.x(), event.y());
+        if (filterSlot >= 0 && !isAutoSmeltView()) {
+            if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) {
+                setEntry(filterSlot, FilterEntry.EMPTY);
+            } else if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
+                FilterEntry entry = entryFor(menu.getCarried());
+                if (!entry.isEmpty()) {
+                    setEntry(filterSlot, entry);
+                }
+            }
+            return true;
+        }
         if (filterSlot >= 0) {
             ItemStack carried = menu.getCarried();
             if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT || carried.isEmpty()) {
-                setDisplayedFilterStack(filterSlot, ItemStack.EMPTY);
+                menu.setAutoSmeltFilterStack(filterSlot, ItemStack.EMPTY);
                 PacketDistributor.sendToServer(new DeepNullPayloads.MenuFilterSlotPayload(filterSlot, ItemStack.EMPTY));
                 return true;
             }
             if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
                 ItemStack ghostStack = carried.copyWithCount(1);
-                setDisplayedFilterStack(filterSlot, ghostStack);
+                menu.setAutoSmeltFilterStack(filterSlot, ghostStack);
                 PacketDistributor.sendToServer(new DeepNullPayloads.MenuFilterSlotPayload(filterSlot, ghostStack));
                 return true;
             }
@@ -198,19 +571,13 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
     }
 
     private void cycleFilterMode() {
-        DeepNullFilterMode next = isAutoSmeltView()
-                ? (menu.getAutoSmeltFilterMode() == DeepNullFilterMode.WHITELIST ? DeepNullFilterMode.BLACKLIST : DeepNullFilterMode.WHITELIST)
-                : menu.getFilterMode().cycle(true);
-        if (isAutoSmeltView()) {
-            menu.setAutoSmeltFilterMode(next);
-        } else {
-            menu.setFilterMode(next);
-        }
+        DeepNullFilterMode next = menu.getAutoSmeltFilterMode() == DeepNullFilterMode.WHITELIST ? DeepNullFilterMode.BLACKLIST : DeepNullFilterMode.WHITELIST;
+        menu.setAutoSmeltFilterMode(next);
         PacketDistributor.sendToServer(new DeepNullPayloads.MenuFilterModePayload(next.ordinal()));
     }
 
     private Component filterModeLabel() {
-        return Component.translatable("dn.filter_mode_cycle.desc", displayedFilterMode().displayName());
+        return Component.translatable("dn.filter_mode_cycle.desc", menu.getAutoSmeltFilterMode().displayName());
     }
 
     private int getFilterSlotAt(double mouseX, double mouseY) {
@@ -254,22 +621,6 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
 
     private boolean isAutoSmeltView() {
         return menu.getViewMode() == DeepNullMenu.ViewMode.AUTO_SMELT_FILTER;
-    }
-
-    private DeepNullFilterMode displayedFilterMode() {
-        return isAutoSmeltView() ? menu.getAutoSmeltFilterMode() : menu.getFilterMode();
-    }
-
-    private ItemStack displayedFilterStack(int slot) {
-        return isAutoSmeltView() ? menu.getAutoSmeltFilterStack(slot) : menu.getFilterStack(slot);
-    }
-
-    private void setDisplayedFilterStack(int slot, ItemStack stack) {
-        if (isAutoSmeltView()) {
-            menu.setAutoSmeltFilterStack(slot, stack);
-        } else {
-            menu.setFilterStack(slot, stack);
-        }
     }
 
     private void renderEnergyFill(GuiGraphicsExtractor graphics) {
