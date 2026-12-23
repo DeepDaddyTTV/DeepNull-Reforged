@@ -4,9 +4,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullDockRenderer;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullItemRendering;
+import dev.deepdaddyttv.deepnullreforged.client.render.StyleableNullModels;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
-import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
-import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
 import dev.deepdaddyttv.deepnullreforged.registry.ModEntityTypes;
@@ -14,6 +13,7 @@ import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import dev.deepdaddyttv.deepnullreforged.registry.ModMenus;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.color.item.ItemColor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.neoforged.api.distmarker.Dist;
@@ -124,6 +124,11 @@ public final class ClientModEvents {
     }
 
     @SubscribeEvent
+    public static void wrapStyleableNullModels(ModelEvent.ModifyBakingResult event) {
+        StyleableNullModels.wrap(event);
+    }
+
+    @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModBlockEntities.DEEP_NULL_DOCK.get(), DeepNullDockRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.NULL_CONTROLLER.get(), dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer::new);
@@ -132,38 +137,36 @@ public final class ClientModEvents {
 
     @SubscribeEvent
     public static void registerItemColors(RegisterColorHandlersEvent.Item event) {
-        event.register((stack, tintIndex) -> {
-                    if (!(stack.getItem() instanceof DeepNullItem deepNullItem) || tintIndex < 0 || tintIndex > 6) {
-                        return 0xFFFFFF;
-                    }
-                    DeepNullInventory.StyleRenderData style = DeepNullInventory.readStyleRenderData(
-                            stack,
-                            deepNullItem.tier(),
-                            stack.getItem() instanceof DampNullItem
-                    );
-                    // AE2 Null terminal screen layers, in AE2's default (Fluix) cable colours.
-                    if (tintIndex == 3) {
-                        return 0xFF1B2344;
-                    }
-                    if (tintIndex == 4) {
-                        return 0xFF895CA8;
-                    }
-                    if (tintIndex == 5) {
-                        return 0xFFD7BBEC;
-                    }
-                    // TerraNull grass, flowers' leaves and ferns: the plains grass colour, as on a grass block item.
-                    if (tintIndex == 6) {
-                        return 0xFF91BD59;
-                    }
-                    if (tintIndex == 2) {
-                        return 0xFF000000 | (style.trimColor() & 0xFFFFFF);
-                    }
-                    if (!style.hasCustomStyle()) {
-                        return 0xFFFFFFFF;
-                    }
-                    int rgb = tintIndex == 0 ? style.frameColor() : style.glassColor();
-                    return 0xFF000000 | (rgb & 0xFFFFFF);
-                },
+        ItemColor colors = (stack, tintIndex) -> {
+            DeepNullInventory.StyleRenderData style = DeepNullInventory.readStyleRenderData(stack);
+            if (style == null || tintIndex < 0 || tintIndex > 6) {
+                return 0xFFFFFF;
+            }
+            // AE2 Null terminal screen layers, in AE2's default (Fluix) cable colours.
+            if (tintIndex == 3) {
+                return 0xFF1B2344;
+            }
+            if (tintIndex == 4) {
+                return 0xFF895CA8;
+            }
+            if (tintIndex == 5) {
+                return 0xFFD7BBEC;
+            }
+            // TerraNull grass, flowers' leaves and ferns: the plains grass colour, as on a grass block item.
+            if (tintIndex == 6) {
+                return 0xFF91BD59;
+            }
+            if (tintIndex == 2) {
+                return 0xFF000000 | (style.trimColor() & 0xFFFFFF);
+            }
+            if (!style.hasCustomStyle()) {
+                return 0xFFFFFFFF;
+            }
+            int rgb = tintIndex == 0 ? style.frameColor() : style.glassColor();
+            return 0xFF000000 | (rgb & 0xFFFFFF);
+        };
+        event.register(colors, StyleableNullModels.items());
+        event.register(colors,
                 ModItems.REDSTONE_DEEP_NULL.get(),
                 ModItems.LAPIS_DEEP_NULL.get(),
                 ModItems.IRON_DEEP_NULL.get(),

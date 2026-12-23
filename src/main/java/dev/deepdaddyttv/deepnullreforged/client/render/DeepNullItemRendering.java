@@ -95,9 +95,10 @@ public final class DeepNullItemRendering {
                 event.register(trimModelLocation(pattern));
             }
         }
+        StyleableNullModels.registerAdditional(event);
     }
 
-    private static ModelResourceLocation trimModelLocation(NullTrimPattern pattern) {
+    static ModelResourceLocation trimModelLocation(NullTrimPattern pattern) {
         return ModelResourceLocation.standalone(DeepNullReforged.id("item/null_trim_" + pattern.id()));
     }
 
