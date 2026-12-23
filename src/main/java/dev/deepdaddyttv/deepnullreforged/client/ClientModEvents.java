@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullDockRenderer;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullItemRendering;
+import dev.deepdaddyttv.deepnullreforged.client.render.StyleableNullRendering;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
@@ -66,6 +67,7 @@ public final class ClientModEvents {
 
         dev.deepdaddyttv.deepnullreforged.menu.NullLayout.setClientThemeSource(dev.deepdaddyttv.deepnullreforged.DeepNullConfig::getRenderedUiTheme);
         DeepNullItemRendering.initialize();
+        StyleableNullRendering.initialize();
         addLegacyBlocksPack();
         // The block models ask for the translucent layer (render_type), which only NeoForge reads from the JSON.
         net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlocks(

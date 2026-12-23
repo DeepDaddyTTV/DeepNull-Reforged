@@ -58,7 +58,7 @@ public class ItemStackHandler implements IItemHandlerModifiable {
         }
 
         ItemStack existing = stacks.get(slot);
-        int limit = Math.min(getSlotLimit(slot), stack.getMaxStackSize());
+        int limit = getStackLimit(slot, stack);
         if (!existing.isEmpty()) {
             if (!ItemStack.isSameItemSameComponents(existing, stack)) {
                 return stack;
@@ -115,6 +115,10 @@ public class ItemStackHandler implements IItemHandlerModifiable {
     @Override
     public int getSlotLimit(int slot) {
         return 64;
+    }
+
+    protected int getStackLimit(int slot, ItemStack stack) {
+        return Math.min(getSlotLimit(slot), stack.getMaxStackSize());
     }
 
     @Override
