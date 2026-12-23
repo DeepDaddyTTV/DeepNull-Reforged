@@ -150,6 +150,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "auto-smelting/raw items are stored when the smelted item has no room, or room for part of the batch", this::blockedSmeltingStoresRaw);
         check(failures, "screen/right-click takes half of what the slot holds, up to one stack, within its keep amount", this::rightClickTakesHalf);
         check(failures, "filter/items the Filter blocks stay where they are: chest pull, hotbar swap and shift-click", this::filteredPullKeepsItems);
+        check(failures, "pickup/items thrown with Q or from a screen wait 5 seconds when a Null would take them back", this::thrownItemsWait);
         check(failures, "client lookup/DampNull and Shift-transfer storage lookups on a client world count as no storage", this::clientSidedLookup);
         check(failures, "pickup dupe/nearly full Null without voiding gives only the rest, via the real playerTouch", this::pickupNearlyFullNoVoid);
         check(failures, "rei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
@@ -1236,6 +1237,63 @@ public final class OpenIssueRegressions implements ModInitializer {
                 && storage.getStackInSlot(1).getCount() == 15, "swapping in a blocked item moved something");
         menu.quickMoveStack(player, DeepNullTier.IRON.slots() + 27 + 3);
         require(player.inventory.getItem(3).getCount() == 20 && storage.getStackInSlot(0).getCount() == 10, "shift-clicking a blocked item lost it");
+    }
+
+    private void thrownItemsWait() {
+        Object voiding = staticField("serverVoidFullItemsOnPickup");
+        try {
+            setConfig("serverVoidFullItemsOnPickup", true);
+            Player player = player();
+            Level world = mock(Level.class);
+            player.level = world;
+            field(player, Entity.class, "random", new Random());
+            net.minecraft.world.item.crafting.RecipeManager recipes = mock(net.minecraft.world.item.crafting.RecipeManager.class);
+            when(world.getRecipeManager()).thenReturn(recipes);
+            when(recipes.getRecipeFor(any(), any(), eq(world))).thenReturn(java.util.Optional.empty());
+            when(player.drop(any(ItemStack.class), anyBoolean())).thenCallRealMethod();
+            when(player.drop(any(ItemStack.class), anyBoolean(), anyBoolean())).thenCallRealMethod();
+            ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[0].get());
+            player.inventory.setItem(0, bag);
+            DeepNullItemHandler handler = ((DeepNullItem) bag.getItem()).createHandler(bag);
+            handler.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 10));
+            handler.setStackInSlot(1, new ItemStack(Items.SAND, handler.getSlotLimit(1)));
+            CompoundTag before = bag.getTag().copy();
+
+            // Q calls drop(stack, false, true); clicking outside a screen calls drop(stack, true).
+            require(pickupDelay(player.drop(new ItemStack(Items.COBBLESTONE, 5), false, true)) == 100, "an item thrown with Q did not wait 5 seconds");
+            require(pickupDelay(player.drop(new ItemStack(Items.COBBLESTONE, 5), true)) == 100, "an item dropped from a screen did not wait 5 seconds");
+            require(pickupDelay(player.drop(new ItemStack(Items.DIRT, 5), false, true)) == 40, "an item no Null takes lost its normal delay");
+            require(pickupDelay(player.drop(new ItemStack(Items.COBBLESTONE, 5), true, false)) == 40, "a death drop was treated as thrown");
+            require(pickupDelay(player.drop(new ItemStack(Items.SAND, 5), false, true)) == 100, "a full Null that voids the item did not count");
+            setConfig("serverVoidFullItemsOnPickup", false);
+            require(pickupDelay(player.drop(new ItemStack(Items.SAND, 5), false, true)) == 40, "a full Null that leaves the item counted");
+            bag.getOrCreateTag().putBoolean(DeepNullData.AUTO_PICKUP, false);
+            require(pickupDelay(player.drop(new ItemStack(Items.COBBLESTONE, 5), false, true)) == 40, "a Null with auto-pickup off counted");
+            bag.getOrCreateTag().putBoolean(DeepNullData.AUTO_PICKUP, true);
+            require(handler.getStackInSlot(0).getCount() == 10 && bag.getTag().getCompound(DeepNullItemHandler.INVENTORY_TAG)
+                    .equals(before.getCompound(DeepNullItemHandler.INVENTORY_TAG)), "checking a thrown item changed the Null");
+
+            // Items the Null would compress wait too, and nothing is crafted while checking.
+            DeepNullData.addUpgrade(bag, "advanced_compression_upgrade");
+            handler.setStackInSlot(2, new ItemStack(Items.IRON_BLOCK));
+            net.minecraft.world.item.crafting.CraftingRecipe recipe = mock(net.minecraft.world.item.crafting.CraftingRecipe.class);
+            when(recipe.assemble(any())).thenAnswer(call -> new ItemStack(Items.IRON_BLOCK));
+            when(recipes.getRecipeFor(any(), any(), eq(world))).thenAnswer(call -> java.util.Optional.of(recipe));
+            require(pickupDelay(player.drop(new ItemStack(Items.IRON_INGOT, 9), false, true)) == 100, "ingots the Null compresses did not wait");
+            require(handler.getStackInSlot(2).getCount() == 1, "checking a thrown stack crafted a block");
+        } finally {
+            setConfig("serverVoidFullItemsOnPickup", voiding);
+        }
+    }
+
+    private static int pickupDelay(ItemEntity entity) {
+        try {
+            Field delay = ItemEntity.class.getDeclaredField("pickupDelay");
+            delay.setAccessible(true);
+            return delay.getInt(entity);
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError(error);
+        }
     }
 
     private void dockAutoExportPushesContents() {

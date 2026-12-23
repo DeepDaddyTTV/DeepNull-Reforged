@@ -33,6 +33,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResultHolder;
 
 public final class DeepNullEvents {
+    private static final int THROWN_ITEM_PICKUP_DELAY_TICKS = 20 * 5;
+
     private DeepNullEvents() {
     }
 
@@ -68,9 +70,9 @@ public final class DeepNullEvents {
             if (!(carried.getItem() instanceof DeepNullItem)) continue;
             if (!DeepNullData.isAutoPickupEnabled(carried)) continue;
             DeepNullItemHandler handler = ((DeepNullItem) carried.getItem()).createHandler(carried);
-            remainder = applyAutoSmelting(player, carried, handler, remainder);
-            remainder = applyCompression(player, carried, handler, remainder, 3, "advanced_compression_upgrade");
-            remainder = applyCompression(player, carried, handler, remainder, 2, "basic_compression_upgrade");
+            remainder = applyAutoSmelting(player, carried, handler, remainder, false);
+            remainder = applyCompression(player, carried, handler, remainder, 3, "advanced_compression_upgrade", false);
+            remainder = applyCompression(player, carried, handler, remainder, 2, "basic_compression_upgrade", false);
             if (handler.containsMatching(remainder)) {
                 remainder = handler.insertMatching(remainder, false);
                 // A full matching Null swallows the overflow instead of leaving it on the ground.
@@ -93,7 +95,34 @@ public final class DeepNullEvents {
         return false;
     }
 
-    private static ItemStack applyAutoSmelting(Player player, ItemStack carried, DeepNullItemHandler handler, ItemStack incoming) {
+    /**
+     * An item the player threw, with Q or out of a screen: if one of their Nulls would take it straight back, it
+     * can't be picked up for 5 seconds, so there is time to move away (main line).
+     */
+    public static void markThrownItem(Player player, ItemEntity entity) {
+        if (wouldPickUp(player, entity.getItem())) entity.setPickUpDelay(THROWN_ITEM_PICKUP_DELAY_TICKS);
+    }
+
+    /** True when {@link #onPickup} would take, convert or void any of this stack. Changes nothing. */
+    private static boolean wouldPickUp(Player player, ItemStack incoming) {
+        if (player.level.isClientSide || incoming.isEmpty() || !DeepNullConfig.isAutoPickupEnabled()
+                || !DeepNullPlayerState.isGlobalAutoPickupEnabled(player)) return false;
+        int count = incoming.getCount();
+        for (int slot = 0; slot < player.inventory.getContainerSize(); slot++) {
+            ItemStack carried = player.inventory.getItem(slot);
+            if (!(carried.getItem() instanceof DeepNullItem) || !DeepNullData.isAutoPickupEnabled(carried)) continue;
+            DeepNullItemHandler handler = ((DeepNullItem) carried.getItem()).createHandler(carried);
+            if (handler.containsMatching(incoming)
+                    && (DeepNullConfig.voidFullItemsOnPickup() || handler.simulateMatching(incoming).getCount() < count)) return true;
+            if (applyAutoSmelting(player, carried, handler, incoming, true).getCount() < count
+                    || applyCompression(player, carried, handler, incoming, 3, "advanced_compression_upgrade", true).getCount() < count
+                    || applyCompression(player, carried, handler, incoming, 2, "basic_compression_upgrade", true).getCount() < count) return true;
+        }
+        return false;
+    }
+
+    private static ItemStack applyAutoSmelting(Player player, ItemStack carried, DeepNullItemHandler handler, ItemStack incoming,
+                                               boolean simulate) {
         if (incoming.isEmpty() || !DeepNullConfig.isAutoSmeltingEnabled()
                 || !DeepNullData.hasUpgrade(carried, "auto_smelting_upgrade")
                 || !DeepNullData.isAutoSmeltingEnabled(carried)
@@ -105,14 +134,14 @@ public final class DeepNullEvents {
         if (output.isEmpty() || !handler.containsMatching(output)) return incoming;
         long total = (long) output.getCount() * incoming.getCount();
         output.setCount((int) Math.min(Integer.MAX_VALUE, total));
-        int consumed = insertWholeCrafts(handler, output, recipe.get().getResultItem().getCount());
+        int consumed = insertWholeCrafts(handler, output, recipe.get().getResultItem().getCount(), simulate);
         ItemStack inputRemainder = incoming.copy();
         inputRemainder.shrink(Math.min(consumed, incoming.getCount()));
         return inputRemainder;
     }
 
     private static ItemStack applyCompression(Player player, ItemStack carried, DeepNullItemHandler handler,
-                                       ItemStack incoming, int size, String upgrade) {
+                                       ItemStack incoming, int size, String upgrade, boolean simulate) {
         int ingredients = size * size;
         if (incoming.isEmpty() || incoming.getCount() < ingredients || !DeepNullConfig.isCompressionEnabled()
                 || !DeepNullData.hasUpgrade(carried, upgrade)) return incoming;
@@ -133,7 +162,7 @@ public final class DeepNullEvents {
         long wanted = (long) groups * singleResult.getCount();
         ItemStack output = singleResult.copy();
         output.setCount((int) Math.min(Integer.MAX_VALUE, wanted));
-        int completedGroups = insertWholeCrafts(handler, output, singleResult.getCount());
+        int completedGroups = insertWholeCrafts(handler, output, singleResult.getCount(), simulate);
         ItemStack result = incoming.copy();
         result.shrink(completedGroups * ingredients);
         return result;
@@ -143,10 +172,11 @@ public final class DeepNullEvents {
      * Stores as much of {@code output} as fits in whole crafts of {@code perCraft} items and returns how many crafts
      * that was. A part of a craft is never stored: its ingredients would stay behind, creating items from nothing.
      */
-    private static int insertWholeCrafts(DeepNullItemHandler handler, ItemStack output, int perCraft) {
+    private static int insertWholeCrafts(DeepNullItemHandler handler, ItemStack output, int perCraft, boolean simulate) {
         int size = Math.max(1, perCraft);
         int crafts = (output.getCount() - handler.simulateMatching(output).getCount()) / size;
         if (crafts <= 0) return 0;
+        if (simulate) return crafts;
         ItemStack stored = output.copy();
         stored.setCount(crafts * size);
         handler.insertMatching(stored, false);
