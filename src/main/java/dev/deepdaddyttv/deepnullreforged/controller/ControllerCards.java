@@ -109,7 +109,7 @@ public final class ControllerCards {
         if (target == null || channel.id().equals(target.getEnderChannelId())) {
             return 0;
         }
-        ResourceHandler<ItemResource> handler = dock.getTransferItemHandler(null);
+        ResourceHandler<ItemResource> handler = dock.getStoringItemHandler();
         NonNullList<ItemStack> stacks = DeepNullInventory.channelItems(registries, channel);
         int moved = 0;
         for (ItemStack stack : stacks) {
