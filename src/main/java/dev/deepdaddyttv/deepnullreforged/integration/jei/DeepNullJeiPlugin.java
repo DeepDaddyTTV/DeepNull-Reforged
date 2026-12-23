@@ -121,6 +121,13 @@ public final class DeepNullJeiPlugin implements IModPlugin {
                 return extraAreas(screen.getInfoPanelArea(), screen.getShortcutRailArea(), screen.getSideTabArea(), screen.getLeftSideTabArea());
             }
         });
+        registration.addGuiContainerHandler(dev.deepdaddyttv.deepnullreforged.client.DeepNullFilterScreen.class, new mezz.jei.api.gui.handlers.IGuiContainerHandler<>() {
+            @Override
+            public List<Rect2i> getGuiExtraAreas(dev.deepdaddyttv.deepnullreforged.client.DeepNullFilterScreen screen) {
+                return extraAreas(screen.getSideTabArea(), screen.getPresetsPanelArea());
+            }
+        });
+        registration.addGhostIngredientHandler(dev.deepdaddyttv.deepnullreforged.client.DeepNullFilterScreen.class, new FilterGhostHandler());
         // Hovering the Craft tab's progress bar offers JEI's "Show Recipes", like a furnace arrow.
         registration.addGuiContainerHandler(NullWorkbenchScreen.class, new mezz.jei.api.gui.handlers.IGuiContainerHandler<>() {
             @Override

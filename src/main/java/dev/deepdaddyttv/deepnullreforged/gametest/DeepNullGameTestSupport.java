@@ -81,6 +81,7 @@ final class DeepNullGameTestSupport {
             case FUZZY -> ModItems.FUZZY_UPGRADE.get();
             case UNLIMITED_WATER -> ModItems.UNLIMITED_WATER_UPGRADE.get();
             case UNLIMITED_LAVA -> ModItems.UNLIMITED_LAVA_UPGRADE.get();
+            case BALLOON -> ModItems.BALLOON_UPGRADE.get();
             case SPONGE -> ModItems.SPONGE_UPGRADE.get();
             case GAS -> ModItems.GAS_UPGRADE.get();
             case STONEWORKS -> ModItems.STONEWORKS_UPGRADE.get();
