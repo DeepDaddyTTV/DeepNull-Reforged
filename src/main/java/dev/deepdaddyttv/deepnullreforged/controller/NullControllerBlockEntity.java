@@ -443,7 +443,7 @@ public class NullControllerBlockEntity extends BlockEntity {
         if (!dockAllows(dock)) {
             return MemberState.NO_ACCESS;
         }
-        return dock.hasStoredDeepNull() ? MemberState.ACTIVE : MemberState.EMPTY;
+        return dock.hasDockedNull() ? MemberState.ACTIVE : MemberState.EMPTY;
     }
 
     /**
@@ -490,6 +490,9 @@ public class NullControllerBlockEntity extends BlockEntity {
         List<ControllerResourceHandler.Part<FluidVariant>> fluids = new ArrayList<>();
         List<ControllerEnergyHandler.Part> energy = new ArrayList<>();
         for (DeepNullDockBlockEntity dock : activeDocks()) {
+            if (!dock.hasStoredDeepNull()) {
+                continue; // an add-on's Null has no storage to share
+            }
             boolean mayExtract = member(GlobalPos.of(dock.getLevel().dimension(), dock.getBlockPos())).map(Member::mayExtract).orElse(false);
             items.add(new ControllerResourceHandler.Part<>(dock.getTransferItemHandler(null), mayExtract));
             SlottedStorage<FluidVariant> fluid = dock.getTransferFluidHandler(null);

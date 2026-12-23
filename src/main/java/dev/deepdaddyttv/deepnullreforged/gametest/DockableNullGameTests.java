@@ -1,0 +1,205 @@
+package dev.deepdaddyttv.deepnullreforged.gametest;
+
+import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
+import dev.deepdaddyttv.deepnullreforged.api.DockableNull;
+import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity.LinkResult;
+import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity.MemberState;
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
+import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenuOpener;
+import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.BlockHitResult;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** An add-on's Null in a Docking Station. The add-on item exists only on the GameTest server. */
+public final class DockableNullGameTests implements ChunkLoadedGameTest {
+    private static final ResourceLocation ADD_ON = DeepNullReforged.id("test_add_on_null");
+    private static final Map<BlockPos, Integer> TICKS = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, BlockPos> OPENED = new ConcurrentHashMap<>();
+
+    public DockableNullGameTests() {
+    }
+
+    /** Called while mods load, and only on the GameTest server. */
+    public static void registerItem() {
+        Registry.register(BuiltInRegistries.ITEM, ADD_ON, new AddOnNull(new Item.Properties().stacksTo(16)));
+    }
+
+    private static final class AddOnNull extends Item implements DockableNull {
+        AddOnNull(Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        public void openDocked(ServerPlayer player, DeepNullDockBlockEntity dock, @Nullable BlockPos controllerPos) {
+            OPENED.put(dock.getBlockPos().immutable(), controllerPos == null ? dock.getBlockPos() : controllerPos);
+        }
+
+        @Override
+        public void dockedTick(ServerLevel level, BlockPos pos, DeepNullDockBlockEntity dock, ItemStack docked) {
+            TICKS.merge(pos.immutable(), 1, Integer::sum);
+        }
+
+        @Override
+        public InteractionResult useItemOnDocked(Player player, InteractionHand hand, ItemStack held, DeepNullDockBlockEntity dock) {
+            if (!held.is(Items.STICK)) {
+                // An empty hand must never get here. Failing would keep the screen from opening.
+                return held.isEmpty() ? InteractionResult.FAIL : InteractionResult.PASS;
+            }
+            held.shrink(1);
+            return InteractionResult.SUCCESS;
+        }
+    }
+
+    private static ItemStack addOn() {
+        ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(ADD_ON));
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal("Add-on"));
+        return stack;
+    }
+
+    private static DeepNullDockBlockEntity dock(GameTestHelper helper, BlockPos pos, ItemStack docked) {
+        helper.setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+        if (!docked.isEmpty()) {
+            dock.setStoredDeepNull(docked);
+        }
+        return dock;
+    }
+
+    private static void click(GameTestHelper helper, ServerPlayer player, BlockPos pos, boolean crouch) {
+        BlockPos absolute = helper.absolutePos(pos);
+        player.setShiftKeyDown(crouch);
+        player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
+                new BlockHitResult(absolute.getCenter(), Direction.UP, absolute, false));
+        player.setShiftKeyDown(false);
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void players_dock_open_and_take_back_an_add_on_null(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        BlockPos absolute = helper.absolutePos(pos);
+        var dock = dock(helper, pos, ItemStack.EMPTY);
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, addOn());
+
+        click(helper, player, pos, false);
+        helper.assertTrue(player.getMainHandItem().isEmpty(), "The add-on Null leaves the hand");
+        helper.assertTrue(dock.hasDockedNull() && ItemStack.matches(dock.getStoredDeepNull(), addOn()), "The dock holds it with its data");
+        helper.assertFalse(dock.hasStoredDeepNull(), "It is not treated as a DeepNull");
+
+        click(helper, player, pos, false);
+        helper.assertValueEqual(OPENED.get(absolute), absolute, "Clicking the dock opens the add-on's screen");
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK, 2));
+        click(helper, player, pos, true);
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "The add-on handles an item used on it");
+        helper.assertTrue(dock.hasDockedNull(), "An item the add-on handled doesn't take the Null out");
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        click(helper, player, pos, false);
+        helper.assertTrue(ItemStack.matches(dock.getStoredDeepNull(), addOn()), "A DeepNull can't replace it");
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        click(helper, player, pos, true);
+        helper.assertFalse(dock.hasDockedNull(), "Crouch right-click takes it out");
+        helper.assertTrue(player.getInventory().contains(stack -> ItemStack.matches(stack, addOn())), "The player gets it back with its data");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void docking_one_of_a_stack_keeps_the_rest_in_hand(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        var dock = dock(helper, pos, ItemStack.EMPTY);
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, addOn().copyWithCount(3));
+        click(helper, player, pos, false);
+        helper.assertValueEqual(dock.getStoredDeepNull().getCount(), 1, "The dock takes one");
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 2, "The other two stay in hand");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void automation_leaves_a_docked_add_on_null_alone(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        var dock = dock(helper, pos, addOn());
+        dock.setAutoExportEnabled(true);
+        for (ItemStack stack : List.of(new ItemStack(Items.COBBLESTONE), DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON), addOn())) {
+            try (var tx = Transaction.openOuter()) {
+                helper.assertValueEqual(dock.getTransferItemHandler(null).insert(ItemVariant.of(stack), 1, tx), 0L, "Nothing goes in");
+            }
+        }
+        helper.assertTrue(dock.getTransferFluidHandler(null) == null && dock.getTransferEnergyHandler(null) == null, "No fluid or energy storage");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(TICKS.getOrDefault(helper.absolutePos(pos), 0) > 2, "The add-on Null ticks in the dock"))
+                .thenExecute(() -> {
+                    helper.assertTrue(ItemStack.matches(dock.getStoredDeepNull(), addOn()), "It is unchanged");
+                    helper.getLevel().destroyBlock(helper.absolutePos(pos), false);
+                    helper.assertItemEntityPresent(addOn().getItem(), pos, 2.0D);
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void an_add_on_null_works_with_touching_and_linked_docks(GameTestHelper helper) {
+        BlockPos controllerPos = new BlockPos(1, 1, 5);
+        helper.setBlock(controllerPos, ModBlocks.NULL_CONTROLLER.get());
+        var controller = (NullControllerBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(controllerPos));
+        BlockPos pos = new BlockPos(1, 1, 1);
+        BlockPos farPos = new BlockPos(5, 1, 5);
+        var dock = dock(helper, pos, addOn());
+        var touching = dock(helper, new BlockPos(2, 2, 2), DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        var far = dock(helper, farPos, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        helper.assertTrue(dock.connectedDocks().equals(List.of(touching)), "Unlinked: only the touching dock");
+
+        helper.assertValueEqual(controller.link(helper.absolutePos(pos)), LinkResult.LINKED, "The add-on's dock links");
+        helper.assertValueEqual(controller.link(helper.absolutePos(farPos)), LinkResult.LINKED, "The far dock links");
+        helper.assertValueEqual(controller.stateOf(controller.member(helper.absolutePos(pos)).orElseThrow()), MemberState.ACTIVE, "It counts as active");
+        helper.assertTrue(dock.connectedDocks().equals(List.of(touching, far)), "Linked: the touching dock, then the far one");
+
+        try (var tx = Transaction.openOuter()) {
+            long inserted = controller.getItemHandler().insert(ItemVariant.of(Items.COBBLESTONE), 32, tx);
+            helper.assertValueEqual(inserted, 32L, "The controller stores items past the add-on's dock");
+            tx.commit();
+        }
+        helper.assertValueEqual(far.createInventory().getStackInSlot(0).getCount(), 32, "They go into the DeepNull");
+
+        DeepNullMenuOpener.openDockViaController(DeepNullGameTestSupport.fakePlayer(helper), dock, controller.getBlockPos());
+        helper.assertValueEqual(OPENED.get(dock.getBlockPos()), controller.getBlockPos(), "The controller opens the add-on's screen");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void a_docked_add_on_null_is_saved_with_the_dock(GameTestHelper helper) {
+        var dock = dock(helper, new BlockPos(1, 1, 1), addOn());
+        var registries = helper.getLevel().registryAccess();
+        var saved = dock.saveWithoutMetadata(registries);
+        dock.setStoredDeepNull(ItemStack.EMPTY);
+        dock.loadWithComponents(saved, registries);
+        helper.assertTrue(ItemStack.matches(dock.getStoredDeepNull(), addOn()), "It is still docked after a reload, with its data");
+        helper.succeed();
+    }
+}

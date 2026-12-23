@@ -84,6 +84,10 @@ public final class DeepNullMenuOpener {
 
     public static void openDock(ServerPlayer player, DeepNullDockBlockEntity dock, DeepNullMenu.ViewMode viewMode,
             @org.jetbrains.annotations.Nullable net.minecraft.core.BlockPos controllerPos) {
+        if (dock.getStoredDeepNull().getItem() instanceof dev.deepdaddyttv.deepnullreforged.api.DockableNull addOn) {
+            addOn.openDocked(player, dock, controllerPos);
+            return;
+        }
         DeepNullTier tier = dock.getTier();
         DeepNullInventory inventory = dock.createInventory();
         DeepNullMenu.ViewMode normalizedView = normalizeView(viewMode, inventory);
