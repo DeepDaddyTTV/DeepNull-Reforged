@@ -1,0 +1,25 @@
+{
+  "type": "deepnullreforged:null_workbench",
+  "ingredients": [
+    {
+      "ingredient": "minecraft:gold_block",
+      "count": 3
+    },
+    {
+      "ingredient": "minecraft:repeater",
+      "count": 2
+    },
+    {
+      "ingredient": "minecraft:ender_pearl",
+      "count": 2
+    },
+    {
+      "ingredient": "deepnullreforged:upgrade_core",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "deepnullreforged:controller_range_upgrade_gold",
+    "count": 1
+  }
+}

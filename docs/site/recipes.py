@@ -52,6 +52,9 @@ PAGES = {
     "Stone-Generator": ["stone_generator_upgrade"],
     "Obsidian-Generator": ["obsidian_generator_upgrade"],
     "Sponge-Upgrade": ["sponge_upgrade"],
+    "Balloon-Upgrade": ["balloon_upgrade"],
+    "Unlimited-Water-Upgrade": ["unlimited_water_upgrade"],
+    "Unlimited-Lava-Upgrade": ["unlimited_lava_upgrade"],
     "Chemical-Upgrade": ["gas_upgrade"],
     "Ender-Upgrade": ["ender_upgrade"],
     "Ender-Upgrade-Core": ["ender_upgrade_core"],
@@ -167,6 +170,7 @@ class Grids:
         self.lang = json.loads((self.res / f"assets/{MOD}/lang/en_us.json").read_text())
         rdir = next(d for d in (self.res / f"data/{MOD}/recipe", self.res / f"data/{MOD}/recipes") if d.exists())
         self.recipes = {p.stem: json.loads(p.read_text()) for p in rdir.glob("*.json")}
+        self.bench_recipes = {p.stem: json.loads(p.read_text()) for p in rdir.glob("null_workbench/*.json")}
         for tag in (self.res / f"data/{MOD}/tags/item").glob("*.json"):
             TAG_ITEMS[f"{MOD}:{tag.stem}"] = json.loads(tag.read_text())["values"]
         self.icons = {}
@@ -273,6 +277,16 @@ class Grids:
         return (f'<figure class="craft">{cap}<div class="craft-row"><div class="grid3">{slots}</div>'
                 f'<span class="arrow" aria-hidden="true"></span>{self.slot(rel, [result], count=count, out=True)}{tag}</div></figure>')
 
+    def bench(self, rel, key):
+        """The Null Workbench recipe for the same item: up to four counted slots in a row."""
+        r = self.bench_recipes.get(key)
+        if not r:
+            return ""
+        slots = "".join(self.slot(rel, *self.ingredient(i["ingredient"]), count=i.get("count", 1)) for i in r["ingredients"])
+        res = r["result"]
+        return (f'<figure class="craft"><figcaption>Null Workbench</figcaption><div class="craft-row"><div class="grid4">{slots}</div>'
+                f'<span class="arrow" aria-hidden="true"></span>{self.slot(rel, [res["id"]], count=res.get("count", 1), out=True)}</div></figure>')
+
     def from_json(self, rel, key, caption=None):
         r = self.recipes.get(key)
         if not r:
@@ -343,6 +357,8 @@ class Grids:
             if k.startswith("tiers:"):
                 parts.append(self.tiered(rel, k.split(":")[1]))
             else:
-                parts.append(self.from_json(rel, k))
+                bench = self.bench(rel, k)
+                parts.append(self.from_json(rel, k, "Crafting table" if bench and k != "null_controller" else None))
+                parts.append(bench)
         body = "".join(p for p in parts if p)
         return f'<div class="crafts">{body}</div>' if body else ""

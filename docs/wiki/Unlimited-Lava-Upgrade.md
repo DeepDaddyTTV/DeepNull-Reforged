@@ -13,6 +13,6 @@ From 5.0.0. Turns a full DampNull lava tank into an endless source.
 - DampNull only
 - Emerald tier only
 
-## Recipe
+## Crafting
 
 Nether Stars across the top and bottom rows, an Emerald DampNull on the left and right, and a Bucket Upgrade in the centre.

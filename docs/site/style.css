@@ -199,6 +199,7 @@ td[data-tier]::before { content: ""; display: inline-block; width: 10px; height:
 .craft figcaption { font: 600 13px/1.2 "Pixelify Sans", Inter, sans-serif; color: #3f3f3f; }
 .craft-row { display: flex; align-items: center; gap: 10px; position: relative; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 36px); grid-auto-rows: 36px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 36px); grid-auto-rows: 36px; }
 .craft .slot { width: 36px; height: 36px; display: grid; place-items: center; position: relative; background: #8b8b8b;
   box-shadow: inset 2px 2px 0 #373737, inset -2px -2px 0 #fff; }
 .doc .craft .slot img { width: 32px; height: 32px; max-width: none; image-rendering: pixelated; grid-area: 1 / 1; border: 0; border-radius: 0; display: block; }
@@ -206,7 +207,7 @@ td[data-tier]::before { content: ""; display: inline-block; width: 10px; height:
 .craft .slot.out { width: 52px; height: 52px; }
 .doc .craft .slot.out img { width: 40px; height: 40px; }
 .craft .slot .txt { font: 700 11px/1 Inter, sans-serif; color: #fff; text-shadow: 1px 1px 0 #3f3f3f; }
-.craft .slot .n { position: absolute; right: 3px; bottom: 1px; font: 700 15px/1 "Pixelify Sans", sans-serif; font-style: normal; color: #fff; text-shadow: 2px 2px 0 #3f3f3f; }
+.craft .slot .n { position: absolute; right: 3px; bottom: 1px; font: 800 15px/1 Inter, sans-serif; font-style: normal; color: #fff; text-shadow: 1px 1px 0 #1a1a1a, -1px 1px 0 #1a1a1a, 1px -1px 0 #1a1a1a, -1px -1px 0 #1a1a1a; }
 .craft .slot:hover { background: #a8a8a8; }
 .craft .arrow { width: 30px; height: 22px; background: #8b8b8b; clip-path: polygon(0 32%, 60% 32%, 60% 0, 100% 50%, 60% 100%, 60% 68%, 0 68%); }
 .craft-tiers { width: 100%; }
