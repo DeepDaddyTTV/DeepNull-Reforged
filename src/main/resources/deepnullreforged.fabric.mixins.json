@@ -6,7 +6,7 @@
     "ItemEntityMixin",
     "PlayerAdvancementsMixin",
     "ResultSlotMixin",
-    "PlayerMixin"
+    "ServerPlayerMixin"
   ],
   "client": [
     "client.ClientLevelMixin",
