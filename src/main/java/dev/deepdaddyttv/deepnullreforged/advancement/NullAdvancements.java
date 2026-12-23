@@ -4,6 +4,7 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
 import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
@@ -101,7 +102,7 @@ public final class NullAdvancements {
 
     /** Fires for the owner of a block (a dock), if they're online. */
     public static void fireForOwner(@Nullable Level level, @Nullable UUID owner, String action) {
-        if (owner == null || level == null || level.isClientSide() || level.getServer() == null) {
+        if (owner == null || level == null || level.isClientSide || level.getServer() == null) {
             return;
         }
         fire(level.getServer().getPlayerList().getPlayer(owner), action);
@@ -146,7 +147,7 @@ public final class NullAdvancements {
         Set<Integer> neededSlots = new HashSet<>();
         Set<Integer> filledSlots = new HashSet<>();
         for (DeepNullUpgradeType type : DeepNullUpgradeType.values()) {
-            if (!inventory.supportsUpgrade(type)) {
+            if (!inventory.supportsUpgrade(type) || DisabledItems.isDisabled(type)) {
                 continue;
             }
             neededSlots.add(type.slot());

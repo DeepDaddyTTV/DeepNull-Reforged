@@ -1,0 +1,33 @@
+{
+  "type": "deepnullreforged:null_workbench",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "minecraft:iron_ingot"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:lapis_lazuli"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:paper"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "deepnullreforged:upgrade_core"
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "deepnullreforged:filter_upgrade",
+    "count": 1
+  }
+}

@@ -7,22 +7,26 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern;
 import dev.deepdaddyttv.deepnullreforged.inventory.StyleGlassVariant;
-import dev.deepdaddyttv.deepnullreforged.item.DampNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem;
+import dev.deepdaddyttv.deepnullreforged.recipe.NullUpgradeRecipe;
+import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipe;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -739,104 +743,116 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
         items.setStackInSlot(slot, existing);
     }
 
-    private void consumeIngredients(NullWorkbenchRecipes.CraftRecipe recipe) {
-        ItemStack[] grid = inputGridCopy();
-        consumeIngredients(recipe, grid);
-        for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
-            items.setStackInSlot(INPUT_SLOT_START + i, grid[i].isEmpty() ? ItemStack.EMPTY : grid[i]);
-        }
-    }
-
-    private static void consumeIngredients(NullWorkbenchRecipes.CraftRecipe recipe, ItemStack[] grid) {
-        boolean[] consumed = new boolean[grid.length];
-        for (NullWorkbenchRecipes.IngredientCount ingredient : recipe.ingredients()) {
-            for (int i = 0; i < grid.length; i++) {
-                if (consumed[i]) {
-                    continue;
-                }
-                if (ingredient.matches(grid[i])) {
-                    grid[i].shrink(ingredient.stack().getCount());
-                    if (grid[i].isEmpty()) {
-                        grid[i] = ItemStack.EMPTY;
-                    }
-                    consumed[i] = true;
-                    break;
-                }
-            }
-        }
-    }
-
     /** What the Craft tab will make, and how it takes its inputs. */
     private record WorkbenchCraft(ItemStack result, Runnable consume) {
     }
 
     private @Nullable WorkbenchCraft findCraft() {
-        NullWorkbenchRecipes.CraftRecipe recipe = findCraftRecipe();
-        if (recipe == null) {
+        if (!(level instanceof ServerLevel serverLevel)) {
             return null;
         }
-        if (recipe.result().getItem() instanceof DampNullItem) {
-            return findDampNullCraft(recipe);
+        List<ItemStack> grid = new ArrayList<>(INPUT_SLOT_COUNT);
+        for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
+            grid.add(items.getStackInSlot(INPUT_SLOT_START + i));
         }
-        return new WorkbenchCraft(recipe.result(), () -> consumeIngredients(recipe));
+        NullWorkbenchRecipe.Input input = new NullWorkbenchRecipe.Input(grid);
+        for (RecipeHolder<NullWorkbenchRecipe> holder : NullWorkbenchRecipes.matching(serverLevel, input)) {
+            WorkbenchCraft craft = prepareCraft(holder.value(), input, serverLevel);
+            if (craft != null) {
+                return craft;
+            }
+        }
+        return null;
     }
 
     /**
-     * Null + Fluid Upgrade makes a DampNull. A DampNull holds no items, so a Null that still holds anything is
-     * refused instead of having its contents wiped. Its installed upgrades move over to the DampNull; one that
-     * can't go on a DampNull of that tier comes out of the output slot after the DampNull is taken.
+     * Works out what a recipe makes from the stacks in the grid, or null when it would lose something.
+     *
+     * <p>A Null that becomes a Null of the same kind and at least the same tier keeps everything in it. Any other Null
+     * a recipe takes must be empty: its name and upgrades move over to a Null result, and an upgrade the result can't
+     * hold comes out of the output slot after it. Empty buckets and other leftovers come out the same way.
      */
-    private @Nullable WorkbenchCraft findDampNullCraft(NullWorkbenchRecipes.CraftRecipe recipe) {
-        if (level == null) {
+    private @Nullable WorkbenchCraft prepareCraft(NullWorkbenchRecipe recipe, NullWorkbenchRecipe.Input input, ServerLevel serverLevel) {
+        int[] slots = recipe.assignSlots(input);
+        if (slots == null) {
             return null;
         }
-        ItemStack source = ItemStack.EMPTY;
-        for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
-            ItemStack stack = items.getStackInSlot(slot);
-            if (stack.getItem() instanceof DeepNullItem && !(stack.getItem() instanceof DampNullItem)) {
-                source = stack;
-                break;
+        ItemStack result = recipe.result();
+        // Only one result can take over what a Null holds, or a recipe that makes two would copy it.
+        boolean resultTakesOver = result.getItem() instanceof DeepNullItem && result.getCount() == 1;
+        List<ItemStack> leftovers = new ArrayList<>();
+        for (int i = 0; i < slots.length; i++) {
+            ItemStack stack = input.getItem(slots[i]);
+            int count = recipe.ingredients().get(i).count();
+            if (!(stack.getItem() instanceof DeepNullItem nullItem)) {
+                addRemainder(leftovers, stack, count);
+                continue;
             }
+            if (count != 1) {
+                return null;
+            }
+            if (resultTakesOver && NullUpgradeRecipe.canUpgrade(stack, result.getItem())) {
+                result = NullUpgradeRecipe.upgrade(stack, recipe.resultTemplate());
+                resultTakesOver = false;
+                continue;
+            }
+            DeepNullInventory source = new DeepNullInventory(nullItem.tier(), stack.copyWithCount(1), serverLevel.registryAccess(), null);
+            if (holdsAnything(source)) {
+                return null;
+            }
+            IItemHandlerModifiable target = null;
+            if (resultTakesOver && result.getItem() instanceof DeepNullItem resultItem) {
+                result.set(DataComponents.CUSTOM_NAME, stack.get(DataComponents.CUSTOM_NAME));
+                target = new DeepNullInventory(resultItem.tier(), result, serverLevel.registryAccess(), null).getUpgradeHandler();
+                resultTakesOver = false;
+            }
+            moveUpgrades(source.getUpgradeHandler(), target, leftovers);
         }
-        if (source.isEmpty() || !(recipe.result().getItem() instanceof DampNullItem dampNullItem)) {
-            return null;
+        return new WorkbenchCraft(result, () -> {
+            for (int i = 0; i < slots.length; i++) {
+                int slot = INPUT_SLOT_START + slots[i];
+                ItemStack rest = items.getStackInSlot(slot).copy();
+                rest.shrink(recipe.ingredients().get(i).count());
+                items.setStackInSlot(slot, rest.isEmpty() ? ItemStack.EMPTY : rest);
+            }
+            for (ItemStack leftover : leftovers) {
+                outputQueue.add(leftover.copy());
+            }
+        });
+    }
+
+    /** What this recipe would make from these stacks, or empty when it would lose something. For tests. */
+    public ItemStack previewCraft(NullWorkbenchRecipe recipe, NullWorkbenchRecipe.Input input) {
+        WorkbenchCraft craft = level instanceof ServerLevel serverLevel ? prepareCraft(recipe, input, serverLevel) : null;
+        return craft == null ? ItemStack.EMPTY : craft.result();
+    }
+
+    /** The empty buckets and the like that {@code count} of this ingredient leave behind. */
+    private static void addRemainder(List<ItemStack> leftovers, ItemStack ingredient, int count) {
+        ItemStack left = ingredient.getCraftingRemainingItem();
+        if (left.isEmpty()) {
+            return;
         }
-        DeepNullInventory sourceInventory = new DeepNullInventory(dampNullItem.tier(), source.copyWithCount(1), level.registryAccess(), null);
-        if (holdsAnything(sourceInventory)) {
-            return null;
+        int total = left.getCount() * count;
+        while (total > 0) {
+            int size = Math.min(total, left.getMaxStackSize());
+            leftovers.add(left.copyWithCount(size));
+            total -= size;
         }
-        ItemStack result = recipe.result().copy();
-        result.copyFrom(source, net.minecraft.core.component.DataComponents.CUSTOM_NAME);
-        DeepNullInventory resultInventory = new DeepNullInventory(dampNullItem.tier(), result, level.registryAccess(), null);
-        IItemHandlerModifiable from = sourceInventory.getUpgradeHandler();
-        IItemHandlerModifiable to = resultInventory.getUpgradeHandler();
-        List<ItemStack> refunds = new ArrayList<>();
+    }
+
+    private static void moveUpgrades(IItemHandlerModifiable from, @Nullable IItemHandlerModifiable to, List<ItemStack> leftovers) {
         for (int slot = 0; slot < from.getSlots(); slot++) {
             ItemStack upgrade = from.getStackInSlot(slot);
             if (upgrade.isEmpty()) {
                 continue;
             }
-            if (slot >= to.getSlots() || !to.isItemValid(slot, upgrade)) {
-                refunds.add(upgrade.copy());
+            if (to == null || slot >= to.getSlots() || !to.isItemValid(slot, upgrade)) {
+                leftovers.add(upgrade.copy());
                 continue;
             }
             to.setStackInSlot(slot, upgrade.copy());
         }
-        return new WorkbenchCraft(result, () -> {
-            consumeIngredients(recipe);
-            // Upgrades the DampNull can't hold come out of the output slot after it, one at a time.
-            for (ItemStack refund : refunds) {
-                outputQueue.add(refund.copy());
-            }
-        });
-    }
-
-    private ItemStack[] inputGridCopy() {
-        ItemStack[] grid = new ItemStack[INPUT_SLOT_COUNT];
-        for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
-            grid[i] = items.getStackInSlot(INPUT_SLOT_START + i).copy();
-        }
-        return grid;
     }
 
     public static boolean holdsAnything(DeepNullInventory inventory) {
@@ -856,41 +872,6 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
             }
         }
         return false;
-    }
-
-    private @Nullable NullWorkbenchRecipes.CraftRecipe findCraftRecipe() {
-        for (NullWorkbenchRecipes.CraftRecipe recipe : NullWorkbenchRecipes.all()) {
-            if (matches(recipe)) {
-                return recipe;
-            }
-        }
-        return null;
-    }
-
-    private boolean matches(NullWorkbenchRecipes.CraftRecipe recipe) {
-        boolean[] used = new boolean[INPUT_SLOT_COUNT];
-        for (NullWorkbenchRecipes.IngredientCount ingredient : recipe.ingredients()) {
-            boolean matched = false;
-            for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
-                if (used[slot - INPUT_SLOT_START]) {
-                    continue;
-                }
-                if (ingredient.matches(items.getStackInSlot(slot))) {
-                    used[slot - INPUT_SLOT_START] = true;
-                    matched = true;
-                    break;
-                }
-            }
-            if (!matched) {
-                return false;
-            }
-        }
-        for (int slot = INPUT_SLOT_START; slot < INPUT_SLOT_START + INPUT_SLOT_COUNT; slot++) {
-            if (!used[slot - INPUT_SLOT_START] && !items.getStackInSlot(slot).isEmpty()) {
-                return false;
-            }
-        }
-        return true;
     }
 
     public enum SyncAction {

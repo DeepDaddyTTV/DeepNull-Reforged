@@ -60,4 +60,14 @@ public final class ChemicalFilterGameTests {
     public static void a_filled_tank_item_and_a_viewer_ingredient_name_their_chemical(GameTestHelper helper) {
         withMekanism(helper, () -> ChemicalFilterTestSupport::entries);
     }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void the_workbench_makes_the_chemical_upgrade(GameTestHelper helper) {
+        withMekanism(helper, () -> ChemicalFilterTestSupport::workbenchRecipe);
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void a_disabled_chemical_upgrade_keeps_the_stored_chemicals(GameTestHelper helper) {
+        withMekanism(helper, () -> ChemicalFilterTestSupport::disabledUpgrade);
+    }
 }

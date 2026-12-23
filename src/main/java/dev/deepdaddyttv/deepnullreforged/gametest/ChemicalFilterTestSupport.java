@@ -1,7 +1,10 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
+import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.block.DockSideMode;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismCompat;
 import dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismTransferCompat;
@@ -11,7 +14,9 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.inventory.FilterEntry;
 import dev.deepdaddyttv.deepnullreforged.inventory.FilterList;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
+import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
+import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import mekanism.api.Action;
 import mekanism.api.RelativeSide;
 import mekanism.api.chemical.Chemical;
@@ -33,8 +38,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.fluids.FluidStack;
 
 import java.util.function.Consumer;
 
@@ -321,6 +328,74 @@ final class ChemicalFilterTestSupport {
         helper.assertTrue(FilterEntry.of(MekanismCompat.chemicalFromIngredient(oxygen(1))).sameTarget(entry(oxygen(1))), "So can one from JEI");
         helper.assertTrue(MekanismCompat.chemicalFromIngredient(tankItem).isEmpty(), "Other ingredients aren't chemicals");
         helper.assertTrue(open(helper, player.getInventory().getItem(0)).getFilter().get(FilterList.DISCARDED, 4).sameTarget(held), "and it is saved with the DampNull");
+        helper.succeed();
+    }
+
+    static void workbenchRecipe(GameTestHelper helper) {
+        var recipe = NullWorkbenchRecipes.byId(helper.getLevel(), DeepNullReforged.id("null_workbench/gas_upgrade"));
+        helper.assertTrue(recipe != null, "The recipe loads with Mekanism installed");
+        BlockPos pos = new BlockPos(1, 1, 1);
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, pos);
+        int slot = NullWorkbenchBlockEntity.INPUT_SLOT_START;
+        for (var ingredient : recipe.ingredients()) {
+            helper.assertFalse(ingredient.stacks().isEmpty(), "Every ingredient exists in Mekanism");
+            ItemStack stack = ingredient.stacks().getFirst();
+            helper.assertTrue(BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals("mekanism"), "Found " + stack);
+            helper.assertTrue(stack.getCount() <= stack.getMaxStackSize(), "It fits in one slot: " + stack);
+            workbench.getItemHandler().setStackInSlot(slot++, stack);
+        }
+        DeepNullGameTestSupport.tickWorkbench(helper, pos, 80);
+        helper.assertTrue(workbench.getStackInSlot(NullWorkbenchBlockEntity.OUTPUT_SLOT).is(ModItems.GAS_UPGRADE.get()), "The Workbench makes it");
+        for (int i = 0; i < recipe.ingredients().size(); i++) {
+            helper.assertTrue(workbench.getStackInSlot(NullWorkbenchBlockEntity.INPUT_SLOT_START + i).isEmpty(), "and uses the ingredients up");
+        }
+        helper.succeed();
+    }
+
+    /** Turning gas_upgrade off stops chemicals from moving, but what is stored stays until it is allowed again. */
+    static void disabledUpgrade(GameTestHelper helper) {
+        ItemStack stack = dampNull(helper, inventory -> {
+            threeLists(inventory);
+            inventory.fillChemical(MekanismCompat.fromChemicalStack(hydrogen(3_000)), false);
+        });
+        var dock = dock(helper, DOCK, stack);
+        var full = tank(helper, DOCK.west(), hydrogen(4_000));
+        try {
+            DeepNullConfig.setDisabledItemsForTests("gas_upgrade");
+            IChemicalHandler handler = chemicals(helper, DOCK, Direction.EAST);
+            if (handler != null) {
+                helper.assertValueEqual(handler.insertChemical(hydrogen(500), Action.EXECUTE).getAmount(), 500L, "Nothing goes in");
+                helper.assertValueEqual(handler.insertChemical(chlorine(500), Action.EXECUTE).getAmount(), 500L, "Discarded chlorine isn't destroyed");
+                helper.assertTrue(handler.extractChemical(500L, Action.EXECUTE).isEmpty(), "Nothing comes out");
+            }
+            MekanismTransferCompat.moveChemicalsToTarget(dock.createInventory(), chemicals(helper, DOCK.west(), Direction.EAST));
+            helper.assertValueEqual(full.getChemicalTank().getStored(), 4_000L, "The tank next to it is left alone");
+
+            // Every way of writing the DampNull again, while its Chemical Upgrade is off.
+            DeepNullInventory inventory = dock.createInventory();
+            helper.assertFalse(inventory.supportsChemicalStorage(), "It holds no chemicals for others");
+            helper.assertTrue(NullWorkbenchBlockEntity.holdsAnything(inventory), "A recipe still sees that it isn't empty");
+            for (int slot = 0; slot < inventory.getFluidSlotCount(); slot++) {
+                helper.assertValueEqual(inventory.fillFluid(slot, new FluidStack(Fluids.WATER, 1_000), false), 0, "No tank takes water instead");
+            }
+            helper.assertValueEqual(inventory.fillFluid(new FluidStack(Fluids.WATER, 1_000), false), 0, "nor does the DampNull as a whole");
+            inventory.setSelectedSlot(1);
+            inventory.setFilterOthersAllowed(false);
+
+            // Even with the turned-off card taken out, water goes to another tank.
+            DeepNullInventory opened = dock.createInventory();
+            ItemStack card = opened.getUpgradeHandler().extractItem(DeepNullUpgradeType.GAS.slot(), 1, false);
+            helper.assertTrue(card.is(ModItems.GAS_UPGRADE.get()), "The card comes out");
+            opened.fillFluid(new FluidStack(Fluids.WATER, 1_000), false);
+            helper.assertTrue(NullWorkbenchBlockEntity.holdsAnything(dock.createInventory()), "The chemicals stay in the DampNull");
+            helper.assertFalse(dock.createInventory().getUpgradeHandler().insertItem(DeepNullUpgradeType.GAS.slot(), card, false).isEmpty(), "The card doesn't go back in");
+            DeepNullConfig.setDisabledItemsForTests();
+            helper.assertTrue(dock.createInventory().getUpgradeHandler().insertItem(DeepNullUpgradeType.GAS.slot(), card, false).isEmpty(), "until it is allowed");
+        } finally {
+            DeepNullConfig.setDisabledItemsForTests();
+        }
+        helper.assertValueEqual(stored(dock, MekanismChemicals.HYDROGEN), 3_000L, "Allowed again, all the hydrogen is there");
+        helper.assertValueEqual(chemicals(helper, DOCK, Direction.EAST).extractChemical(3_000L, Action.EXECUTE).getAmount(), 3_000L, "and it comes out");
         helper.succeed();
     }
 }

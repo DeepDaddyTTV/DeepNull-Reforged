@@ -24,6 +24,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
+import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipe;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -38,28 +39,28 @@ public final class NullWorkbenchRegressionGameTests {
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void null_workbench_recipe_catalog_stays_consistent(GameTestHelper helper) {
-        List<NullWorkbenchRecipes.CraftRecipe> recipes = NullWorkbenchRecipes.all();
-        helper.assertValueEqual(recipes.size(), 18, "Null Workbench recipe count");
+        List<NullWorkbenchRecipe> recipes = NullWorkbenchRecipes.all(helper.getLevel()).stream().map(net.minecraft.world.item.crafting.RecipeHolder::value).toList();
+        helper.assertTrue(recipes.size() >= 18, "Null Workbench recipe count: " + recipes.size());
 
         for (DeepNullTier tier : DeepNullTier.values()) {
             if (tier.creative()) {
                 continue;
             }
 
-            NullWorkbenchRecipes.CraftRecipe deepRecipe = findRecipeByResult(DeepNullGameTestSupport.deepNullStack(tier), recipes);
+            NullWorkbenchRecipe deepRecipe = findRecipeByResult(DeepNullGameTestSupport.deepNullStack(tier), recipes);
             assertIngredient(helper, deepRecipe, tierItem(tier), 16, tier + " DeepNull tier ingredient");
             assertIngredient(helper, deepRecipe, Items.COAL_BLOCK, 10, tier + " DeepNull coal requirement");
             assertIngredient(helper, deepRecipe, Items.GLASS, 1, tier + " DeepNull glass requirement");
             assertIngredient(helper, deepRecipe, tierDye(tier), 1, tier + " DeepNull dye requirement");
 
-            NullWorkbenchRecipes.CraftRecipe panelRecipe = findRecipeByResult(DeepNullGameTestSupport.panelStack(tier, 5), recipes);
+            NullWorkbenchRecipe panelRecipe = findRecipeByResult(DeepNullGameTestSupport.panelStack(tier, 5), recipes);
             helper.assertValueEqual(panelRecipe.result().getCount(), 5, tier + " panel output count");
             assertIngredient(helper, panelRecipe, tierItem(tier), 16, tier + " panel tier ingredient");
             assertIngredient(helper, panelRecipe, Items.COAL_BLOCK, 10, tier + " panel coal requirement");
             assertIngredient(helper, panelRecipe, Items.GLASS_PANE, 1, tier + " panel pane requirement");
             assertIngredient(helper, panelRecipe, tierDye(tier), 1, tier + " panel dye requirement");
 
-            NullWorkbenchRecipes.CraftRecipe dampRecipe = findRecipeByResult(DeepNullGameTestSupport.dampNullStack(tier), recipes);
+            NullWorkbenchRecipe dampRecipe = findRecipeByResult(DeepNullGameTestSupport.dampNullStack(tier), recipes);
             assertIngredient(helper, dampRecipe, DeepNullGameTestSupport.deepNullStack(tier).getItem(), 1, tier + " DampNull DeepNull ingredient");
             assertIngredient(helper, dampRecipe, ModItems.FLUID_UPGRADE.get(), 1, tier + " DampNull fluid upgrade ingredient");
         }
@@ -238,8 +239,7 @@ public final class NullWorkbenchRegressionGameTests {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().clearContent();
         NullWorkbenchMenu menu = new NullWorkbenchMenu(0, player.getInventory(), workbench);
-        NullWorkbenchRecipes.CraftRecipe dampRecipe = NullWorkbenchTransferSupport.findRecipe(
-                net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(ModItems.REDSTONE_DAMP_NULL.get()));
+        NullWorkbenchRecipe dampRecipe = NullWorkbenchRecipes.byId(helper.getLevel(), DeepNullReforged.id("null_workbench/damp_null_0"));
         helper.assertTrue(dampRecipe != null, "The DampNull recipe exists");
 
         // DeepPC's repro: the only Null holds 64 redstone. JEI must not move it in, and nothing may be lost.
@@ -565,7 +565,7 @@ public final class NullWorkbenchRegressionGameTests {
         player.getInventory().clearContent();
 
         NullWorkbenchMenu menu = new NullWorkbenchMenu(0, player.getInventory(), workbench);
-        NullWorkbenchRecipes.CraftRecipe recipe = NullWorkbenchRecipes.all().stream()
+        NullWorkbenchRecipe recipe = NullWorkbenchRecipes.all(helper.getLevel()).stream().map(net.minecraft.world.item.crafting.RecipeHolder::value).toList().stream()
                 .filter(candidate -> candidate.result().is(ModItems.REDSTONE_PANEL.get()))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Missing redstone panel workbench recipe"));
@@ -585,16 +585,16 @@ public final class NullWorkbenchRegressionGameTests {
         helper.succeed();
     }
 
-    private static NullWorkbenchRecipes.CraftRecipe findRecipeByResult(ItemStack result, List<NullWorkbenchRecipes.CraftRecipe> recipes) {
+    private static NullWorkbenchRecipe findRecipeByResult(ItemStack result, List<NullWorkbenchRecipe> recipes) {
         return recipes.stream()
                 .filter(recipe -> ItemStack.isSameItemSameComponents(recipe.result(), result) && recipe.result().getCount() == result.getCount())
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Missing workbench recipe for " + result));
     }
 
-    private static void assertIngredient(GameTestHelper helper, NullWorkbenchRecipes.CraftRecipe recipe, Item item, int count, String label) {
+    private static void assertIngredient(GameTestHelper helper, NullWorkbenchRecipe recipe, Item item, int count, String label) {
         helper.assertTrue(
-                recipe.ingredients().stream().anyMatch(ingredient -> ingredient.stack().is(item) && ingredient.stack().getCount() == count),
+                recipe.ingredients().stream().anyMatch(ingredient -> ingredient.accepts(new ItemStack(item)) && ingredient.count() == count),
                 "Missing ingredient for " + label
         );
     }

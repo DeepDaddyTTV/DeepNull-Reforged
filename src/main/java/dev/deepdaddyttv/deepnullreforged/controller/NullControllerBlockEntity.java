@@ -3,6 +3,7 @@ package dev.deepdaddyttv.deepnullreforged.controller;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
+import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -112,7 +113,7 @@ public class NullControllerBlockEntity extends BlockEntity {
     /** The range slot takes a Range upgrade or the Controller Ender upgrade; the card slot takes a linked Ender card. */
     public static boolean acceptsUpgrade(int slot, ItemStack stack) {
         if (slot == RANGE_SLOT) {
-            return stack.getItem() instanceof ControllerUpgradeItem;
+            return stack.getItem() instanceof ControllerUpgradeItem && !DisabledItems.isDisabled(stack);
         }
         return stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem
                 && dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.getChannel(stack) != null;
@@ -219,13 +220,14 @@ public class NullControllerBlockEntity extends BlockEntity {
 
     /** True with the Controller Ender upgrade in the range slot: no range limit, every dimension. */
     public boolean isUnlimited() {
-        return upgrades.getStackInSlot(RANGE_SLOT).getItem() instanceof ControllerUpgradeItem upgrade && !upgrade.isRange();
+        ItemStack range = upgrades.getStackInSlot(RANGE_SLOT);
+        return range.getItem() instanceof ControllerUpgradeItem upgrade && !upgrade.isRange() && !DisabledItems.isDisabled(range);
     }
 
     /** The range in blocks; meaningless when {@link #isUnlimited()}. */
     public int getRange() {
         ItemStack range = upgrades.getStackInSlot(RANGE_SLOT);
-        int tier = range.getItem() instanceof ControllerUpgradeItem upgrade && upgrade.isRange() ? upgrade.rangeTier() : -1;
+        int tier = range.getItem() instanceof ControllerUpgradeItem upgrade && upgrade.isRange() && !DisabledItems.isDisabled(range) ? upgrade.rangeTier() : -1;
         return DeepNullConfig.controllerRange(tier);
     }
 
