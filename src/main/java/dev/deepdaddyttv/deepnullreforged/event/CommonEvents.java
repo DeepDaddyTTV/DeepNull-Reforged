@@ -44,7 +44,7 @@ public final class CommonEvents {
                 || event.getItemStack().getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem) {
             return;
         }
-        if (event.getLevel().getBlockEntity(event.getPos()) instanceof DeepNullDockBlockEntity dock && dock.hasStoredDeepNull()) {
+        if (event.getLevel().getBlockEntity(event.getPos()) instanceof DeepNullDockBlockEntity dock && dock.hasDockedNull()) {
             event.setUseBlock(TriState.TRUE);
         }
     }
