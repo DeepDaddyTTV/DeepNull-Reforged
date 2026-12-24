@@ -32,7 +32,7 @@ public final class DeepNullClientPayloadHandler {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player != null && minecraft.player.containerMenu instanceof DeepNullMenu menu
                 && menu.containerId == payload.containerId()) {
-            menu.acceptExtractionSettings(payload.slots(), payload.modeIds(), payload.amounts());
+            menu.acceptExtractionSettings(payload.slots(), payload.modeIds(), payload.amounts(), payload.voidLimits());
         }
     }
 
