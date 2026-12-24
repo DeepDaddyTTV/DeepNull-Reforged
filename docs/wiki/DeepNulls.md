@@ -8,6 +8,7 @@ DeepNulls are the item-storage half of DeepNull Reforged. Each slot locks to one
 
 - Large per-slot item storage
 - Per-slot extraction and placement rules
+- Per-slot Void Above number, to keep some of an item and destroy the rest
 - Direct use of stored blocks, buckets, food, potions, and many other right-click items
 - Automatic pickup of matching stored items
 - Docking station automation support
