@@ -4,12 +4,18 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import dev.architectury.event.EventResult;
 import me.shedaniel.rei.api.client.registry.display.DisplayRegistry;
 import me.shedaniel.rei.api.client.registry.entry.EntryRegistry;
+import me.shedaniel.rei.api.client.registry.screen.ExclusionZones;
+import me.shedaniel.math.Rectangle;
 import me.shedaniel.rei.api.common.display.Display;
 import me.shedaniel.rei.api.common.entry.EntryIngredient;
 import me.shedaniel.rei.api.common.util.EntryStacks;
 import net.minecraft.world.item.ItemStack;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.client.ClientDeepNullJeiSession;
+import dev.deepdaddyttv.deepnullreforged.client.DeepNullFilterScreen;
+import dev.deepdaddyttv.deepnullreforged.client.DeepNullFluidScreen;
+import dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen;
+import dev.deepdaddyttv.deepnullreforged.client.ViewerExtraAreas;
 import dev.deepdaddyttv.deepnullreforged.integration.jei.DeepNullCraftingTransferSupport;
 import dev.deepdaddyttv.deepnullreforged.integration.jei.NullWorkbenchTransferSupport;
 import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
@@ -22,6 +28,7 @@ import me.shedaniel.rei.api.client.plugins.REIClientPlugin;
 import me.shedaniel.rei.api.client.registry.transfer.TransferHandler;
 import me.shedaniel.rei.api.client.registry.transfer.TransferHandlerRegistry;
 import me.shedaniel.rei.plugin.common.displays.crafting.DefaultCraftingDisplay;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -64,6 +71,17 @@ public final class DeepNullReiPlugin implements REIClientPlugin {
         List<EntryIngredient> outputs = display.getOutputEntries();
         return !outputs.isEmpty() && outputs.stream().flatMap(List::stream)
                 .allMatch(entry -> entry.getValue() instanceof ItemStack stack && DisabledItems.isDisabled(stack));
+    }
+
+    @Override
+    public void registerExclusionZones(ExclusionZones zones) {
+        zones.register(DeepNullScreen.class, screen -> rectangles(ViewerExtraAreas.of(screen)));
+        zones.register(DeepNullFluidScreen.class, screen -> rectangles(ViewerExtraAreas.of(screen)));
+        zones.register(DeepNullFilterScreen.class, screen -> rectangles(ViewerExtraAreas.of(screen)));
+    }
+
+    private static List<Rectangle> rectangles(List<Rect2i> areas) {
+        return areas.stream().map(area -> new Rectangle(area.getX(), area.getY(), area.getWidth(), area.getHeight())).toList();
     }
 
     @Override
