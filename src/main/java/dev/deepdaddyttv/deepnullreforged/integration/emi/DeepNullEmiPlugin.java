@@ -1,6 +1,10 @@
 package dev.deepdaddyttv.deepnullreforged.integration.emi;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
+import dev.deepdaddyttv.deepnullreforged.client.DeepNullFilterScreen;
+import dev.deepdaddyttv.deepnullreforged.client.DeepNullFluidScreen;
+import dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen;
+import dev.deepdaddyttv.deepnullreforged.client.ViewerExtraAreas;
 import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
@@ -9,12 +13,15 @@ import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
 import dev.emi.emi.api.recipe.handler.EmiRecipeHandler;
 import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.api.widget.Bounds;
 import dev.emi.emi.registry.EmiRecipeFiller;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * EMI support: the crafting-grid recipe fill (the "+" button) can take ingredients from carried DeepNulls, like the
@@ -26,12 +33,23 @@ public final class DeepNullEmiPlugin implements EmiPlugin {
     public void register(EmiRegistry registry) {
         addWorkbenchRecipes(registry);
         hideDisabledItems(registry);
+        keepOffSideTabs(registry);
         if (!DeepNullConfig.enableJeiCraftingTransfer()) {
             return;
         }
         // The player inventory screen is filed under no menu type.
         install(null);
         install(MenuType.CRAFTING);
+    }
+
+    private static void keepOffSideTabs(EmiRegistry registry) {
+        registry.addExclusionArea(DeepNullScreen.class, (screen, consumer) -> exclude(ViewerExtraAreas.of(screen), consumer));
+        registry.addExclusionArea(DeepNullFluidScreen.class, (screen, consumer) -> exclude(ViewerExtraAreas.of(screen), consumer));
+        registry.addExclusionArea(DeepNullFilterScreen.class, (screen, consumer) -> exclude(ViewerExtraAreas.of(screen), consumer));
+    }
+
+    private static void exclude(List<Rect2i> areas, Consumer<Bounds> consumer) {
+        areas.forEach(area -> consumer.accept(new Bounds(area.getX(), area.getY(), area.getWidth(), area.getHeight())));
     }
 
     private static void addWorkbenchRecipes(EmiRegistry registry) {

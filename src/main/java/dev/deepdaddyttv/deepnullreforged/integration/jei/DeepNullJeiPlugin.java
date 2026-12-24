@@ -6,6 +6,7 @@ import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.client.DeepNullFluidScreen;
 import dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen;
 import dev.deepdaddyttv.deepnullreforged.client.NullWorkbenchScreen;
+import dev.deepdaddyttv.deepnullreforged.client.ViewerExtraAreas;
 import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoneGeneratorVariant;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
@@ -99,16 +100,6 @@ public final class DeepNullJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.NULL_WORKBENCH.get()), NullWorkbenchRecipeCategory.RECIPE_TYPE);
     }
 
-    private static List<Rect2i> extraAreas(Rect2i... areas) {
-        List<Rect2i> list = new java.util.ArrayList<>();
-        for (Rect2i area : areas) {
-            if (area != null) {
-                list.add(area);
-            }
-        }
-        return list;
-    }
-
     @Override
     public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime jeiRuntime) {
         FilterGhostHandler.setRuntime(jeiRuntime);
@@ -142,19 +133,19 @@ public final class DeepNullJeiPlugin implements IModPlugin {
         registration.addGuiContainerHandler(DeepNullScreen.class, new mezz.jei.api.gui.handlers.IGuiContainerHandler<>() {
             @Override
             public List<Rect2i> getGuiExtraAreas(DeepNullScreen screen) {
-                return extraAreas(screen.getInfoPanelArea(), screen.getShortcutRailArea(), screen.getSideTabArea(), screen.getLeftSideTabArea());
+                return ViewerExtraAreas.of(screen);
             }
         });
         registration.addGuiContainerHandler(DeepNullFluidScreen.class, new mezz.jei.api.gui.handlers.IGuiContainerHandler<>() {
             @Override
             public List<Rect2i> getGuiExtraAreas(DeepNullFluidScreen screen) {
-                return extraAreas(screen.getInfoPanelArea(), screen.getShortcutRailArea(), screen.getSideTabArea(), screen.getLeftSideTabArea());
+                return ViewerExtraAreas.of(screen);
             }
         });
         registration.addGuiContainerHandler(dev.deepdaddyttv.deepnullreforged.client.DeepNullFilterScreen.class, new mezz.jei.api.gui.handlers.IGuiContainerHandler<>() {
             @Override
             public List<Rect2i> getGuiExtraAreas(dev.deepdaddyttv.deepnullreforged.client.DeepNullFilterScreen screen) {
-                return extraAreas(screen.getSideTabArea(), screen.getPresetsPanelArea());
+                return ViewerExtraAreas.of(screen);
             }
         });
         registration.addGhostIngredientHandler(dev.deepdaddyttv.deepnullreforged.client.DeepNullFilterScreen.class, new FilterGhostHandler());
