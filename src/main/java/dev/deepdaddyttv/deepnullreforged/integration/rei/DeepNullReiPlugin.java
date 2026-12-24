@@ -1,6 +1,9 @@
 package dev.deepdaddyttv.deepnullreforged.integration.rei;
 
 import dev.architectury.event.EventResult;
+import dev.deepdaddyttv.deepnullreforged.client.DeepNullFilterScreen;
+import dev.deepdaddyttv.deepnullreforged.client.DeepNullFluidScreen;
+import dev.deepdaddyttv.deepnullreforged.client.DeepNullScreen;
 import dev.deepdaddyttv.deepnullreforged.compat.network.PacketDistributor;
 import dev.deepdaddyttv.deepnullreforged.integration.jei.NullWorkbenchTransferSupport;
 import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
@@ -9,23 +12,29 @@ import dev.deepdaddyttv.deepnullreforged.network.NullWorkbenchPayloads;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
+import me.shedaniel.math.Rectangle;
 import me.shedaniel.rei.api.client.entry.filtering.base.BasicFilteringRule;
 import me.shedaniel.rei.api.client.plugins.REIClientPlugin;
 import me.shedaniel.rei.api.client.registry.category.CategoryRegistry;
 import me.shedaniel.rei.api.client.registry.display.DisplayRegistry;
+import me.shedaniel.rei.api.client.registry.screen.ExclusionZones;
 import me.shedaniel.rei.api.client.registry.transfer.TransferHandler;
 import me.shedaniel.rei.api.client.registry.transfer.TransferHandlerRegistry;
 import me.shedaniel.rei.api.common.display.Display;
 import me.shedaniel.rei.api.common.entry.EntryStack;
 import me.shedaniel.rei.api.common.entry.type.VanillaEntryTypes;
 import me.shedaniel.rei.api.common.util.EntryStacks;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * Optional Roughly Enough Items support. REI loads this through the {@code rei_client} entrypoint, so nothing here
@@ -42,6 +51,22 @@ public final class DeepNullReiPlugin implements REIClientPlugin {
     public void registerCategories(CategoryRegistry registry) {
         registry.add(new NullWorkbenchCategory());
         registry.addWorkstations(NullWorkbenchDisplay.CATEGORY, EntryStacks.of(ModBlocks.NULL_WORKBENCH.get()));
+    }
+
+    /** Keeps REI's list off the tabs and panels beside the Null screens, like the JEI plugin does. */
+    @Override
+    public void registerExclusionZones(ExclusionZones zones) {
+        zones.register(DeepNullScreen.class, screen -> areas(
+                screen.getInfoPanelArea(), screen.getShortcutRailArea(), screen.getSideTabArea(), screen.getLeftSideTabArea()));
+        zones.register(DeepNullFluidScreen.class, screen -> areas(
+                screen.getInfoPanelArea(), screen.getShortcutRailArea(), screen.getSideTabArea(), screen.getLeftSideTabArea()));
+        zones.register(DeepNullFilterScreen.class, screen -> areas(screen.getSideTabArea(), screen.getPresetsPanelArea()));
+    }
+
+    private static List<Rectangle> areas(@Nullable Rect2i... areas) {
+        return Stream.of(areas).filter(Objects::nonNull)
+                .map(area -> new Rectangle(area.getX(), area.getY(), area.getWidth(), area.getHeight()))
+                .toList();
     }
 
     /** Leaves the items this server has turned off out of REI's list. */
