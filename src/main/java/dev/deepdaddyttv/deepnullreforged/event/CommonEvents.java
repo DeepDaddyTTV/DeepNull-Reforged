@@ -135,6 +135,8 @@ public final class CommonEvents {
                 if (DeepNullConfig.voidFullItemsOnPickup() && !remaining.isEmpty() && inventory.shouldVoidOverflowingPickup(remaining)) {
                     flags[1] = true;
                 }
+                // A slot's own void limit was set on purpose, so it counts whatever the server option says.
+                flags[1] |= inventory.voidsAboveLimit(remaining);
             }
             flags[1] |= !remaining.isEmpty() && !flags[1] && carriesNullThatDiscards(player, remaining);
             remainingHolder[0] = remaining;
@@ -183,7 +185,8 @@ public final class CommonEvents {
             if (remaining.getCount() != before) {
                 return true;
             }
-            if (DeepNullConfig.voidFullItemsOnPickup() && inventory.shouldVoidOverflowingPickup(remaining)) {
+            if (DeepNullConfig.voidFullItemsOnPickup() && inventory.shouldVoidOverflowingPickup(remaining)
+                    || inventory.voidsAboveLimit(remaining)) {
                 return true;
             }
         }

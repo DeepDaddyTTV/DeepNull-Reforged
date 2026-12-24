@@ -1133,7 +1133,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     private static final class DockAutomationHandler implements IItemHandlerModifiable {
         private final DeepNullDockBlockEntity dock;
-        /** Whether items on the filter's Discarded list are taken and destroyed, or refused. */
+        /** Whether items on the filter's Discarded list or above a slot's void limit are taken and destroyed, or refused. */
         private final boolean discards;
 
         private DockAutomationHandler(DeepNullDockBlockEntity dock, boolean discards) {
@@ -1193,6 +1193,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
             if (discards && inventory.discardsItem(stack)) {
                 return ItemStack.EMPTY;
+            }
+            if (inventory.hasVoidLimitFor(stack)) {
+                return discards ? inventory.insertForAutomationVoiding(stack, simulate) : inventory.insertForAutomation(stack, simulate);
             }
             // Keep an item in the slot that already holds it: an empty slot only takes it once those slots are full.
             if (slot >= 0 && slot < inventory.getSlots() && inventory.getStackInSlot(slot).isEmpty()
