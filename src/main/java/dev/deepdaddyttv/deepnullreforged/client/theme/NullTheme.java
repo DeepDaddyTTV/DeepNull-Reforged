@@ -155,6 +155,11 @@ public final class NullTheme {
         return theme == UiTheme.LEGACY;
     }
 
+    /** Whether panels and boxes use the bevels of vanilla's own screens. */
+    public boolean isVanillaStyle() {
+        return theme == UiTheme.VANILLA || theme == UiTheme.VANILLA_DARK || theme == UiTheme.VANILLA_EXTRA_DARK;
+    }
+
     /** Every theme except the light Vanilla one draws light text on a dark panel. */
     public boolean isDark() {
         return theme != UiTheme.VANILLA;
