@@ -65,11 +65,11 @@ The Info panel opens on the left and lists the clicks and keys this screen under
 
 | Tier | Slots | Capacity Per Slot |
 | --- | ---: | ---: |
-| Redstone | 9 | 128 |
-| Lapis | 18 | 512 |
-| Iron | 27 | 1,152 |
-| Gold | 36 | 2,048 |
-| Diamond | 45 | 3,200 |
+| Redstone | 9 | 256 |
+| Lapis | 18 | 1,024 |
+| Iron | 27 | 4,096 |
+| Gold | 36 | 8,192 |
+| Diamond | 45 | 16,384 |
 | Emerald | 54 | 2,147,483,647 |
 | Creative | 54 | 2,147,483,647 |
 
