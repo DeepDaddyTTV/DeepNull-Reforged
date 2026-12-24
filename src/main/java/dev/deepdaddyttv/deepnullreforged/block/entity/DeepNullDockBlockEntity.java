@@ -1178,7 +1178,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     public static final class DockAutomationHandler implements IItemHandlerModifiable {
         private final DeepNullDockBlockEntity dock;
-        /** Whether items on the filter's Discarded list are taken and destroyed, or refused. */
+        /** Whether items on the filter's Discarded list or above a slot's void limit are taken and destroyed, or refused. */
         private final boolean discards;
 
         private DockAutomationHandler(DeepNullDockBlockEntity dock, boolean discards) {
@@ -1236,7 +1236,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (inventory.isFluidOnly()) {
                 return stack;
             }
-            if (discards && inventory.discardsItem(stack)) {
+            if (discards && inventory.discardsItem(stack) || inventory.hasVoidLimitFor(stack)) {
                 return insertPreferred(stack, simulate);
             }
             // Keep an item in the slot that already holds it: an empty slot only takes it once those slots are full.
@@ -1257,7 +1257,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 return remaining;
             }
             // Auto-Smelting or Compression may still turn a discarded item into one the Null stores.
-            ItemStack remaining = inventory.insertForAutomation(stack, simulate);
+            ItemStack remaining = discards ? inventory.insertForAutomationVoiding(stack, simulate) : inventory.insertForAutomation(stack, simulate);
             return discards && inventory.discardsItem(remaining) ? ItemStack.EMPTY : remaining;
         }
 
