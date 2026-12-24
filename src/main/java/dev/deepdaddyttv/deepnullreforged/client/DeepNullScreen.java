@@ -261,7 +261,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         voidLimitBox.setTextColorUneditable(theme.text(0xFFFFFFFF));
         voidLimitBox.setTextShadow(theme.isDark());
         voidLimitBox.setFilter(value -> value.chars().allMatch(Character::isDigit));
-        voidLimitBox.setHint(Component.translatable("dn.void_above.off").withStyle(style -> style.withColor(theme.text(0xFF8A97A5) & 0xFFFFFF)));
+        // The box draws its hint with a shadow whatever setTextShadow says, which smudges black text on light Vanilla.
+        voidLimitBox.setHint(Component.translatable("dn.void_above.off").withStyle(style -> {
+            var coloured = style.withColor(theme.text(0xFF8A97A5) & 0xFFFFFF);
+            return theme.isDark() ? coloured : coloured.withoutShadow();
+        }));
         voidLimitBox.setResponder(this::onVoidLimitChanged);
         voidLimitBox.visible = false;
         voidLimitBox.active = false;
