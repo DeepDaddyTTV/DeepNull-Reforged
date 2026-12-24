@@ -56,6 +56,7 @@ The Info panel opens on the left and lists the clicks and keys this screen under
 
 - Large per-slot item storage
 - Per-slot extraction and placement rules
+- Per-slot Void Above number, to keep some of an item and destroy the rest
 - Direct use of stored blocks, buckets, food, potions, and many other right-click items
 - Automatic pickup of matching stored items
 - Docking station automation support
