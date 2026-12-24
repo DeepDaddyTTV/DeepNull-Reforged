@@ -1396,13 +1396,13 @@ public final class DeepNullRegressionGameTests {
         List<Integer> slots = serverMenu.extractionEditSlots();
         List<Integer> modes = slots.stream().map(slot -> serverMenu.getDankInventory().getExtractionMode(slot).protocolId()).toList();
         List<Integer> amounts = slots.stream().map(slot -> serverMenu.getDankInventory().getCustomExtractionAmount(slot)).toList();
-        clientMenu.acceptExtractionSettings(slots, modes, amounts);
+        clientMenu.acceptExtractionSettings(slots, modes, amounts, List.of(0));
         helper.assertValueEqual(clientMenu.getDankInventory().getExtractionMode(0), ItemExtractionMode.KEEP_16, "The Info tab reads the applied setting");
 
         helper.assertTrue(serverMenu.undoExtractionEdit(1L), "Undo");
         modes = slots.stream().map(slot -> serverMenu.getDankInventory().getExtractionMode(slot).protocolId()).toList();
         amounts = slots.stream().map(slot -> serverMenu.getDankInventory().getCustomExtractionAmount(slot)).toList();
-        clientMenu.acceptExtractionSettings(slots, modes, amounts);
+        clientMenu.acceptExtractionSettings(slots, modes, amounts, List.of(0));
         helper.assertValueEqual(clientMenu.getDankInventory().getExtractionMode(0), ItemExtractionMode.KEEP_1, "Undo is synced too");
         helper.succeed();
     }
