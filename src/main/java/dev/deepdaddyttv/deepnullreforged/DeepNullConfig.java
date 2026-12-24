@@ -773,15 +773,18 @@ public final class DeepNullConfig {
                 : DEFAULT_CONTROLLER_RANGE_BY_TIER.clone();
         controllerMaxRange = SERVER_CONTROLLER_MAX_RANGE.getAsInt();
         controllerMemberCap = SERVER_CONTROLLER_MEMBER_CAP.getAsInt();
+        boolean replacedOldDefaults = false;
         itemCapacityByTier = normalizeItemCapacityByTier(SERVER_ITEM_CAPACITY_BY_TIER.get());
         if (Arrays.equals(itemCapacityByTier, DEFAULT_ITEM_CAPACITY_BY_TIER)
                 && !SERVER_ITEM_CAPACITY_BY_TIER.get().equals(intList(DEFAULT_ITEM_CAPACITY_BY_TIER))) {
             SERVER_ITEM_CAPACITY_BY_TIER.set(intList(DEFAULT_ITEM_CAPACITY_BY_TIER));
+            replacedOldDefaults = true;
         }
         fluidCapacityByTier = normalizeFluidCapacityByTier(SERVER_FLUID_CAPACITY_BY_TIER.get());
         if (Arrays.equals(fluidCapacityByTier, DEFAULT_FLUID_CAPACITY_BY_TIER)
                 && !SERVER_FLUID_CAPACITY_BY_TIER.get().equals(intList(DEFAULT_FLUID_CAPACITY_BY_TIER))) {
             SERVER_FLUID_CAPACITY_BY_TIER.set(intList(DEFAULT_FLUID_CAPACITY_BY_TIER));
+            replacedOldDefaults = true;
         }
         energyCapacityByTier = normalizeIntList(SERVER_ENERGY_CAPACITY_BY_TIER.get(), DEFAULT_ENERGY_CAPACITY_BY_TIER);
         deepEnergyCapacityByTier = normalizeIntList(SERVER_DEEP_ENERGY_CAPACITY_BY_TIER.get(), DEFAULT_DEEP_ENERGY_CAPACITY_BY_TIER);
@@ -792,6 +795,10 @@ public final class DeepNullConfig {
         spongeAbsorbLimitByTier = normalizeIntList(SERVER_SPONGE_ABSORB_LIMIT_BY_TIER.get(), DEFAULT_SPONGE_ABSORB_LIMIT_BY_TIER);
         spongeRangeWidthByTier = normalizeIntList(SERVER_SPONGE_RANGE_WIDTH_BY_TIER.get(), DEFAULT_SPONGE_RANGE_WIDTH_BY_TIER);
         spongeRangeHeightByTier = normalizeIntList(SERVER_SPONGE_RANGE_HEIGHT_BY_TIER.get(), DEFAULT_SPONGE_RANGE_HEIGHT_BY_TIER);
+        if (replacedOldDefaults) {
+            // Keeps the file in step with the values in use. Saving fires a reload, which finds nothing left to replace.
+            SERVER_ITEM_CAPACITY_BY_TIER.save();
+        }
     }
 
     private static int tierValue(int[] configuredValues, DeepNullTier tier, int fallback) {
