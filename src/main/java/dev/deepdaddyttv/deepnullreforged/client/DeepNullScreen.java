@@ -262,6 +262,7 @@ public class DeepNullScreen extends dev.deepdaddyttv.deepnullreforged.client.gui
         voidLimitBox.setTextColor(theme.text(0xFFFFFFFF));
         voidLimitBox.setTextColorUneditable(theme.text(0xFFFFFFFF));
         voidLimitBox.setFilter(value -> value.chars().allMatch(Character::isDigit));
+        EditBoxTextShadow.set(voidLimitBox, theme.isDark());
         voidLimitBox.setHint(Component.translatable("dn.void_above.off").withStyle(style -> style.withColor(theme.text(0xFF8A97A5) & 0xFFFFFF)));
         voidLimitBox.setResponder(this::onVoidLimitChanged);
         voidLimitBox.visible = false;
