@@ -1,6 +1,6 @@
 # Modpacks: Recipes and Disabled Items
 
-From 5.0.0, a modpack or server can change or remove every DeepNull Reforged recipe, and can turn items off altogether.
+From 5.0.0, a modpack or server can change or remove every DeepNull Reforged recipe, and can turn items off altogether. 5.0.0 is for Minecraft 1.21.1 and 26.1 or newer.
 
 ## Turn Items Off
 
@@ -11,7 +11,7 @@ List items under `disabledItems` in the server config, `deepnullreforged-server.
 disabledItems = ["unlimited_lava_upgrade", "deep_null_5", "damp_null_5"]
 ```
 
-- A disabled item can't be crafted or found in chests, and JEI and the creative tab don't show it.
+- A disabled item can't be crafted or found in chests, and recipe viewers and the creative tab don't show it.
 - A disabled upgrade can't be installed. One that is already installed does nothing, but stays in the Null with its settings and works again if you allow it later.
 - Nulls and blocks that players already have keep working, so nothing stored in them is lost. A linked Ender Upgrade keeps its link for the same reason.
 - To turn off a whole tier, list its DeepNull, its panel and its DampNull, such as `deep_null_5`, `deep_null_panel_5` and `damp_null_5`. Tiers are numbered 0 (Redstone) to 5 (Emerald).
@@ -20,7 +20,9 @@ To see an item's name, turn on advanced tooltips with `F3 + H`.
 
 ## Change Recipes
 
-Recipes are ordinary recipe files, so data packs and KubeJS both work. The mod's files are in `data/deepnullreforged/recipe/`, and the ones for the Null Workbench are in its `null_workbench` folder. Most upgrades have two recipes, one for the crafting table and one for the Null Workbench, so change both.
+Recipes are ordinary recipe files. Data packs work on every version. KubeJS scripts need a KubeJS build for your loader and Minecraft version, which so far means NeoForge 1.21.1 and 26.1.2.
+
+The mod's files are in `data/deepnullreforged/recipe/`, and the ones for the Null Workbench are in its `null_workbench` folder. Most upgrades have two recipes, one for the crafting table and one for the Null Workbench, so change both.
 
 ### Null Workbench Recipes
 

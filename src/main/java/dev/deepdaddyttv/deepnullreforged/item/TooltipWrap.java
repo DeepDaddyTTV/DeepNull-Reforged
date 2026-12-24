@@ -4,14 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Breaks tooltip text between words. Kept free of game classes so it can be unit tested. */
-final class TooltipWrap {
+public final class TooltipWrap {
     /** Longest tooltip line, in characters, before it wraps. Unwrapped descriptions ran off narrow screens. */
-    static final int WIDTH = 40;
+    public static final int WIDTH = 40;
 
     private TooltipWrap() {
     }
 
-    static List<String> wrapWords(String text, int width) {
+    public static List<String> wrapWords(String text, int width) {
         List<String> lines = new ArrayList<>();
         StringBuilder line = new StringBuilder();
         for (String word : text.split(" ")) {
