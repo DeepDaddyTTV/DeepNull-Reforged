@@ -71,7 +71,7 @@ These server settings are read in tier order:
 
 | Setting | What It Controls |
 | --- | --- |
-| `itemCapacityByTier` | DeepNull item capacity per slot. |
+| `itemCapacityByTier` | DeepNull item capacity per slot. Default 256, 1,024, 4,096, 8,192, 16,384, then 2,147,483,647 for Emerald and Creative. A list still set to the defaults from before 5.0.0 (128, 512, 1,152, 2,048, 3,200) changes to the new ones; to keep the old sizes, change any one number slightly. |
 | `fluidCapacityByTier` | DampNull fluid capacity per tank. |
 | `energyCapacityByTier` | FE capacity for the Energy Upgrade. |
 | `deepEnergyCapacityByTier` | FE capacity for the Deep Energy Upgrade. |
