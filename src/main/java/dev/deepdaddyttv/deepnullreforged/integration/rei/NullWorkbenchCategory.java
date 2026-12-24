@@ -62,9 +62,9 @@ final class NullWorkbenchCategory implements DisplayCategory<NullWorkbenchDispla
             graphics.blit(PROGRESS_TEXTURE, x + 21, y + 45, 61, 93, filled, 26);
         }));
         for (int i = 0; i < display.getInputEntries().size(); i++) {
-            widgets.add(Widgets.createSlot(new Point(x + 14 + (i * 21), y + 24)).entries(display.getInputEntries().get(i)).markInput());
+            widgets.add(Widgets.createSlot(new Point(x + 15 + (i * 21), y + 25)).entries(display.getInputEntries().get(i)).markInput());
         }
-        widgets.add(Widgets.createSlot(new Point(x + 140, y + 24)).entries(display.getOutputEntries().getFirst()).markOutput());
+        widgets.add(Widgets.createSlot(new Point(x + 141, y + 25)).entries(display.getOutputEntries().getFirst()).markOutput());
         return widgets;
     }
 }

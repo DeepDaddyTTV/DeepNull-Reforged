@@ -40,9 +40,9 @@ final class NullWorkbenchEmiRecipe extends BasicEmiRecipe {
         widgets.addTexture(BACKGROUND_TEXTURE, 0, 0, width, height, 40, 48);
         widgets.addAnimatedTexture(PROGRESS_TEXTURE, 21, 45, 133, 26, 61, 93, PROGRESS_MILLIS, true, false, false);
         for (int i = 0; i < inputs.size(); i++) {
-            widgets.addSlot(inputs.get(i), 13 + (i * 21), 23);
+            widgets.addSlot(inputs.get(i), 14 + (i * 21), 24);
         }
-        widgets.addSlot(outputs.getFirst(), 139, 23).recipeContext(this);
+        widgets.addSlot(outputs.getFirst(), 140, 24).recipeContext(this);
     }
 
     private static final class Category extends EmiRecipeCategory {

@@ -9,9 +9,11 @@ import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.item.DeepNullPanelItem;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipe;
 import dev.deepdaddyttv.deepnullreforged.recipe.NullWorkbenchRecipes;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
+import dev.deepdaddyttv.deepnullreforged.registry.ModCreativeTabs;
 import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
@@ -21,6 +23,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundUpdateRecipesPacket;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -28,11 +31,17 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /** Recipes and items that a modpack can change: Null Workbench recipes, tier upgrades and the disabledItems option. */
 public final class PackRecipeGameTests implements ChunkLoadedGameTest {
@@ -278,6 +287,40 @@ public final class PackRecipeGameTests implements ChunkLoadedGameTest {
                      "result": {"id": "minecraft:diamond"}}""");
             helper.assertValueEqual(shapeless.matches(CraftingInput.of(2, 1, List.of(ender, new ItemStack(Items.DIRT))), helper.getLevel()), allowed,
                     "Shapeless recipe takes the card, linked = " + !allowed);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public void disabled_items_stay_out_of_chests_and_the_creative_tab(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var dungeon = level.getServer().reloadableRegistries().getLootTable(BuiltInLootTables.SIMPLE_DUNGEON);
+        LootParams params = new LootParams.Builder(level)
+                .withParameter(LootContextParams.ORIGIN, helper.absoluteVec(Vec3.ZERO))
+                .create(LootContextParamSets.CHEST);
+        Predicate<ItemStack> isMk1 = stack -> stack.is(ModItems.REDSTONE_DEEP_NULL.get()) || stack.is(ModItems.REDSTONE_DAMP_NULL.get());
+        Predicate<ItemStack> isPanel = stack -> stack.getItem() instanceof DeepNullPanelItem;
+        CreativeModeTab tab = ModCreativeTabs.DEEP_NULL_TAB.get();
+        var display = new CreativeModeTab.ItemDisplayParameters(level.enabledFeatures(), true, level.registryAccess());
+        try {
+            DeepNullConfig.setLootForTests(true, 100.0D);
+            List<ItemStack> loot = dungeon.getRandomItems(params);
+            helper.assertTrue(loot.stream().anyMatch(isMk1) && loot.stream().anyMatch(isPanel), "A dungeon chest has an MK I Null and a panel at full chance: " + loot);
+            tab.buildContents(display);
+            helper.assertTrue(tab.getDisplayItems().stream().anyMatch(isMk1) && tab.getDisplayItems().stream().anyMatch(isPanel), "The tab has both");
+
+            DeepNullConfig.setDisabledItemsForTests("deep_null_0", "damp_null_0", "deep_null_panel_0", "deep_null_panel_1", "deep_null_panel_2");
+            for (int i = 0; i < 20; i++) {
+                loot = dungeon.getRandomItems(params);
+                helper.assertFalse(loot.stream().anyMatch(isMk1) || loot.stream().anyMatch(isPanel), "Neither is found once disabled: " + loot);
+            }
+            tab.buildContents(display);
+            helper.assertFalse(tab.getDisplayItems().stream().anyMatch(isMk1), "The tab leaves the disabled Nulls out");
+            helper.assertTrue(tab.getDisplayItems().stream().anyMatch(stack -> stack.is(ModItems.LAPIS_DEEP_NULL.get())), "and keeps the next tier");
+        } finally {
+            DeepNullConfig.setDisabledItemsForTests();
+            DeepNullConfig.setLootForTests(true, 1.0D);
+            tab.buildContents(display);
         }
         helper.succeed();
     }
