@@ -106,6 +106,12 @@ public final class DeepNullPayloads {
                         handleExtractionEditSet(payload, player);
                     }
                 }));
+        registrar.playToServer(ExtractionEditVoidLimitPayload.TYPE, ExtractionEditVoidLimitPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        handleExtractionEditVoidLimit(payload, player);
+                    }
+                }));
         registrar.playToServer(ExtractionEditUndoPayload.TYPE, ExtractionEditUndoPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player) {
@@ -479,6 +485,7 @@ public final class DeepNullPayloads {
             var inventory = menu.getDankInventory();
             var mode = inventory.getExtractionMode(payload.slot());
             int minimum = mode == ItemExtractionMode.KEEP_ALL ? inventory.getSlotLimit(payload.slot()) : inventory.getExtractionMinimum(payload.slot());
+            sendExtractionSettings(player, menu);
             PacketDistributor.sendToPlayer(player, new ExtractionEditResultPayload(menu.containerId, payload.editId(),
                     ExtractionEditOperation.BEGIN.id(), true, mode.protocolId(), minimum));
         } else {
@@ -497,6 +504,14 @@ public final class DeepNullPayloads {
             }
         }
         sendExtractionEditResult(player, payload.containerId(), payload.editId(), ExtractionEditOperation.SET, success);
+    }
+
+    private static void handleExtractionEditVoidLimit(ExtractionEditVoidLimitPayload payload, ServerPlayer player) {
+        if (player.containerMenu instanceof DeepNullMenu menu && menu.containerId == payload.containerId()
+                && menu.setVoidLimitEdit(payload.editId(), payload.limit())) {
+            menu.broadcastChanges();
+            sendExtractionSettings(player, menu);
+        }
     }
 
     private static void handleExtractionEditUndo(ExtractionEditUndoPayload payload, ServerPlayer player) {
@@ -533,11 +548,13 @@ public final class DeepNullPayloads {
         List<Integer> slots = menu.extractionEditSlots();
         List<Integer> modes = new ArrayList<>(slots.size());
         List<Integer> amounts = new ArrayList<>(slots.size());
+        List<Integer> voidLimits = new ArrayList<>(slots.size());
         for (int slot : slots) {
             modes.add(inventory.getExtractionMode(slot).protocolId());
             amounts.add(inventory.getCustomExtractionAmount(slot));
+            voidLimits.add(inventory.getVoidLimit(slot));
         }
-        PacketDistributor.sendToPlayer(player, new ExtractionSettingsPayload(menu.containerId, slots, modes, amounts));
+        PacketDistributor.sendToPlayer(player, new ExtractionSettingsPayload(menu.containerId, slots, modes, amounts, voidLimits));
     }
 
     private static void handleClientExtractionSettings(ExtractionSettingsPayload payload) {
@@ -1047,6 +1064,23 @@ public final class DeepNullPayloads {
         }
     }
 
+    /** Sent once, when the dialog closes, so a half-typed number never destroys anything. */
+    public record ExtractionEditVoidLimitPayload(int containerId, long editId, int limit) implements CustomPacketPayload {
+        public static final Type<ExtractionEditVoidLimitPayload> TYPE = payloadType("extraction_edit_void_limit");
+        public static final StreamCodec<RegistryFriendlyByteBuf, ExtractionEditVoidLimitPayload> STREAM_CODEC =
+                StreamCodec.composite(
+                        ByteBufCodecs.VAR_INT, ExtractionEditVoidLimitPayload::containerId,
+                        ByteBufCodecs.VAR_LONG, ExtractionEditVoidLimitPayload::editId,
+                        ByteBufCodecs.VAR_INT, ExtractionEditVoidLimitPayload::limit,
+                        ExtractionEditVoidLimitPayload::new
+                );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public record ExtractionEditUndoPayload(int containerId, long editId) implements CustomPacketPayload {
         public static final Type<ExtractionEditUndoPayload> TYPE = payloadType("extraction_edit_undo");
         public static final StreamCodec<RegistryFriendlyByteBuf, ExtractionEditUndoPayload> STREAM_CODEC =
@@ -1078,7 +1112,7 @@ public final class DeepNullPayloads {
     }
 
     /** The server's extraction settings for the slots an edit changed, so the client's copy stays current. */
-    public record ExtractionSettingsPayload(int containerId, List<Integer> slots, List<Integer> modeIds, List<Integer> amounts) implements CustomPacketPayload {
+    public record ExtractionSettingsPayload(int containerId, List<Integer> slots, List<Integer> modeIds, List<Integer> amounts, List<Integer> voidLimits) implements CustomPacketPayload {
         public static final Type<ExtractionSettingsPayload> TYPE = payloadType("extraction_settings");
         public static final StreamCodec<RegistryFriendlyByteBuf, ExtractionSettingsPayload> STREAM_CODEC =
                 StreamCodec.composite(
@@ -1086,6 +1120,7 @@ public final class DeepNullPayloads {
                         ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), ExtractionSettingsPayload::slots,
                         ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), ExtractionSettingsPayload::modeIds,
                         ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), ExtractionSettingsPayload::amounts,
+                        ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), ExtractionSettingsPayload::voidLimits,
                         ExtractionSettingsPayload::new
                 );
 

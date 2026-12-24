@@ -294,7 +294,11 @@ public final class ModCapabilities {
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            return inventory.get().insertItem(slot, stack, simulate);
+            DeepNullInventory current = inventory.get();
+            if (current.getStackInSlot(slot).isEmpty() && current.hasVoidLimitFor(stack)) {
+                return stack;
+            }
+            return current.insertItem(slot, stack, simulate);
         }
 
         @Override
