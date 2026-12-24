@@ -45,6 +45,7 @@ public final class ModGameTests {
         registerSuite("unlimited_fluids", UnlimitedFluidGameTests.class);
         registerSuite("balloon_upgrade", BalloonGameTests.class);
         registerSuite("null_filter", NullFilterGameTests.class);
+        registerSuite("void_limit", VoidLimitGameTests.class);
         registerSuite("advancements", AdvancementGameTests.class);
         registerSuite("pack_recipes", PackRecipeGameTests.class);
     }
