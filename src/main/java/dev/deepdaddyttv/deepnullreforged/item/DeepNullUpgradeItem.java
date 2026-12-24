@@ -52,7 +52,7 @@ public class DeepNullUpgradeItem extends Item {
     }
 
     /** Longest tooltip line, in characters, before it wraps. Unwrapped descriptions ran off narrow screens. */
-    static final int TOOLTIP_WRAP = 40;
+    public static final int TOOLTIP_WRAP = 40;
 
     /** Adds a long description as several tooltip lines, broken between words. */
     protected static void acceptWrapped(Consumer<Component> builder, Component text, ChatFormatting style) {
@@ -61,7 +61,7 @@ public class DeepNullUpgradeItem extends Item {
         }
     }
 
-    static java.util.List<String> wrapWords(String text, int width) {
+    public static java.util.List<String> wrapWords(String text, int width) {
         java.util.List<String> lines = new java.util.ArrayList<>();
         StringBuilder line = new StringBuilder();
         for (String word : text.split(" ")) {

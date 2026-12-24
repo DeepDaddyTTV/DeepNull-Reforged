@@ -70,8 +70,10 @@ public final class ClientGameEvents {
         }
         boolean stopsWorking = stack.getItem() instanceof DeepNullUpgradeItem && !EnderUpgradeItem.isLinked(stack)
                 || stack.getItem() instanceof ControllerUpgradeItem;
-        lines.add(Component.translatable(stopsWorking ? "dn.item_disabled.upgrade.desc" : "dn.item_disabled.desc")
-                .withStyle(ChatFormatting.RED));
+        String text = Component.translatable(stopsWorking ? "dn.item_disabled.upgrade.desc" : "dn.item_disabled.desc").getString();
+        for (String line : DeepNullUpgradeItem.wrapWords(text, DeepNullUpgradeItem.TOOLTIP_WRAP)) {
+            lines.add(Component.literal(line).withStyle(ChatFormatting.RED));
+        }
     }
 
     private static void onClientTick(Minecraft minecraft) {
