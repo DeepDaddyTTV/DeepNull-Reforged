@@ -283,6 +283,7 @@ public final class ModCapabilities {
             DeepNullInventory inventory = working.isEmpty() ? null : createInventory(working);
             if (inventory == null || inventory.isFluidOnly() || slot < 0 || slot >= inventory.getSlots()) return 0;
             if (!insert && !resource.matches(inventory.getStackInSlot(slot))) return 0;
+            if (insert && inventory.getStackInSlot(slot).isEmpty() && inventory.hasVoidLimitFor(resource.toStack(1))) return 0;
             int amount = toInt(maxAmount);
             try (Transaction nested = transaction.openNested()) {
                 inventory.snapshotLinkedStorage(nested);

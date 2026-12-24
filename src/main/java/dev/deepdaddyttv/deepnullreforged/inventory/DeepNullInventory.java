@@ -63,6 +63,7 @@ public class DeepNullInventory extends ItemStackHandler {
     private static final String SELECTED_TAG = "Selected";
     private static final String EXTRACTION_TAG = "ExtractionModes";
     private static final String CUSTOM_EXTRACTION_TAG = "CustomExtractionModes";
+    private static final String VOID_LIMIT_TAG = "VoidLimits";
     private static final String PLACEMENT_TAG = "PlacementModes";
     private static final String TAG_MATCHING_TAG = "TagMatching";
     private static final String FUZZY_COMPONENTS_TAG = "FuzzyComponents";
@@ -131,6 +132,8 @@ public class DeepNullInventory extends ItemStackHandler {
     private final boolean fluidOnly;
     private final ItemExtractionMode[] extractionModes;
     private final int[] customExtractionAmounts;
+    /** How many items a slot keeps before it destroys more of them, or 0 to fill up to the tier's capacity. */
+    private final int[] voidLimits;
     private final ItemPlacementMode[] placementModes;
     private final boolean[] tagMatchingModes;
     private final boolean[] fuzzyIgnoreComponents;
@@ -189,6 +192,7 @@ public class DeepNullInventory extends ItemStackHandler {
         this.styleVariant = StyleGlassVariant.DEFAULT;
         this.extractionModes = new ItemExtractionMode[getSlots()];
         this.customExtractionAmounts = new int[getSlots()];
+        this.voidLimits = new int[getSlots()];
         this.placementModes = new ItemPlacementMode[getSlots()];
         this.tagMatchingModes = new boolean[getSlots()];
         this.fuzzyIgnoreComponents = new boolean[getSlots()];
@@ -1622,6 +1626,7 @@ public class DeepNullInventory extends ItemStackHandler {
         selectedSlot = configuration.getIntOr(SELECTED_TAG, -1);
         readEnumModes(configuration.getIntArray(EXTRACTION_TAG).orElseGet(() -> new int[0]), extractionModes, ItemExtractionMode.values(), ItemExtractionMode.KEEP_1);
         readIntModes(configuration.getIntArray(CUSTOM_EXTRACTION_TAG).orElseGet(() -> new int[0]), customExtractionAmounts);
+        readIntModes(configuration.getIntArray(VOID_LIMIT_TAG).orElseGet(() -> new int[0]), voidLimits);
         readEnumModes(configuration.getIntArray(PLACEMENT_TAG).orElseGet(() -> new int[0]), placementModes, ItemPlacementMode.values(), ItemPlacementMode.KEEP_1);
         readBooleanModes(configuration.getByteArray(TAG_MATCHING_TAG).orElseGet(() -> new byte[0]), tagMatchingModes);
         readFuzzySettings(configuration);
@@ -2142,6 +2147,73 @@ public class DeepNullInventory extends ItemStackHandler {
         setExtractionMode(slot, getExtractionMode(slot).cycle(forward));
     }
 
+    /** The amount above which the slot destroys more of its item, or 0 when it isn't set. */
+    public int getVoidLimit(int slot) {
+        validateSlotIndex(slot);
+        return voidLimits[slot];
+    }
+
+    /** Sets the slot's void limit; 0 turns it off. What is already stored stays, even above the new limit. */
+    public boolean setVoidLimit(int slot, int limit) {
+        validateSlotIndex(slot);
+        int clamped = fluidOnly ? 0 : Math.max(0, Math.min(getSlotLimit(slot), limit));
+        if (voidLimits[slot] == clamped) {
+            return false;
+        }
+        voidLimits[slot] = clamped;
+        save();
+        return true;
+    }
+
+    /** How many items the slot takes: its void limit when set, otherwise the tier's capacity. */
+    public int getFillLimit(int slot) {
+        validateSlotIndex(slot);
+        return voidLimits[slot] > 0 ? Math.min(voidLimits[slot], getSlotLimit(slot)) : getSlotLimit(slot);
+    }
+
+    private boolean hasVoidLimits() {
+        for (int limit : voidLimits) {
+            if (limit > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether a slot with a void limit holds this item. Its overflow never starts another slot by itself. */
+    public boolean hasVoidLimitFor(ItemStack stack) {
+        for (int slot = 0; slot < getSlots(); slot++) {
+            if (voidLimits[slot] > 0 && matchesIncoming(slot, stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether the Null destroys this item when it is picked up or pushed into the docked Null, because every slot
+     * holding it is full and at least one of them has a void limit. As with the filter's Discarded list, a locked
+     * Null leaves everything alone and Nulls are never destroyed.
+     */
+    public boolean voidsAboveLimit(ItemStack stack) {
+        if (fluidOnly || stack.isEmpty() || isTransferLocked() || (supportsLocking() && locked)
+                || stack.getItem() instanceof DeepNullItem
+                || stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.api.DockableNull || !passesFilter(stack)) {
+            return false;
+        }
+        boolean limited = false;
+        for (int slot = 0; slot < getSlots(); slot++) {
+            if (!matchesIncoming(slot, stack)) {
+                continue;
+            }
+            if (getStackInSlot(slot).getCount() < getFillLimit(slot)) {
+                return false;
+            }
+            limited |= voidLimits[slot] > 0;
+        }
+        return limited;
+    }
+
     public ItemPlacementMode getPlacementMode(int slot) {
         validateSlotIndex(slot);
         return placementModes[slot];
@@ -2292,6 +2364,10 @@ public class DeepNullInventory extends ItemStackHandler {
         customExtractionAmounts[fromSlot] = customExtractionAmounts[toSlot];
         customExtractionAmounts[toSlot] = customExtractionAmount;
 
+        int voidLimit = voidLimits[fromSlot];
+        voidLimits[fromSlot] = voidLimits[toSlot];
+        voidLimits[toSlot] = voidLimit;
+
         ItemPlacementMode placementMode = placementModes[fromSlot];
         placementModes[fromSlot] = placementModes[toSlot];
         placementModes[toSlot] = placementMode;
@@ -2330,7 +2406,7 @@ public class DeepNullInventory extends ItemStackHandler {
             return false;
         }
 
-        int moved = Math.min(Math.max(0, getSlotLimit(toSlot) - toStack.getCount()), fromStack.getCount());
+        int moved = Math.min(Math.max(0, getFillLimit(toSlot) - toStack.getCount()), fromStack.getCount());
         if (moved <= 0) {
             return false;
         }
@@ -2558,6 +2634,21 @@ public class DeepNullInventory extends ItemStackHandler {
         return insertPreparedIntoFirstAvailableSlot(stack, simulate);
     }
 
+    /** As {@link #insertForAutomation}, but what a slot's void limit leaves over is destroyed. */
+    public ItemStack insertForAutomationVoiding(ItemStack stack, boolean simulate) {
+        ItemStack remaining = insertForAutomation(stack, simulate);
+        if (remaining.isEmpty() || !hasVoidLimits()) {
+            return remaining;
+        }
+        if (simulate) {
+            // Whether the slots end up full only shows once the item is stored, so store it in a copy.
+            DeepNullInventory copy = simulationCopy();
+            remaining = copy.insertForAutomation(stack, false);
+            return copy.voidsAboveLimit(remaining) ? ItemStack.EMPTY : remaining;
+        }
+        return voidsAboveLimit(remaining) ? ItemStack.EMPTY : remaining;
+    }
+
     /** True when a slot already holding this item (or tag-matching it) still has room for at least one more. */
     public boolean hasMatchingSlotWithRoom(ItemStack stack) {
         if (fluidOnly || stack.isEmpty()) {
@@ -2710,9 +2801,15 @@ public class DeepNullInventory extends ItemStackHandler {
         ItemStack remaining = insertIntoMatchingSlotsPrepared(stack, simulate, true);
         remaining = insertIntoMatchingSlotsPrepared(remaining, simulate, false);
         remaining = voidFuzzyMatches(remaining, simulate);
+        if (hasVoidLimitFor(remaining)) {
+            return remaining;
+        }
         for (int slot = 0; slot < getSlots() && !remaining.isEmpty(); slot++) {
             if (getStackInSlot(slot).isEmpty()) {
                 remaining = insertItem(slot, remaining, simulate);
+                if (voidLimits[slot] > 0) {
+                    break;
+                }
             }
         }
         return remaining;
@@ -2769,7 +2866,7 @@ public class DeepNullInventory extends ItemStackHandler {
         }
 
         ItemStack existing = getStackInSlot(slot);
-        int limit = getSlotLimit(slot);
+        int limit = getFillLimit(slot);
         if (existing.isEmpty()) {
             int inserted = Math.min(stack.getCount(), limit);
             if (!simulate) {
@@ -3213,6 +3310,7 @@ public class DeepNullInventory extends ItemStackHandler {
         selectedSlot = root.getIntOr(SELECTED_TAG, -1);
         readEnumModes(root.getIntArray(EXTRACTION_TAG).orElseGet(() -> new int[0]), extractionModes, ItemExtractionMode.values(), ItemExtractionMode.KEEP_1);
         readIntModes(root.getIntArray(CUSTOM_EXTRACTION_TAG).orElseGet(() -> new int[0]), customExtractionAmounts);
+        readIntModes(root.getIntArray(VOID_LIMIT_TAG).orElseGet(() -> new int[0]), voidLimits);
         readEnumModes(root.getIntArray(PLACEMENT_TAG).orElseGet(() -> new int[0]), placementModes, ItemPlacementMode.values(), ItemPlacementMode.KEEP_1);
         readBooleanModes(root.getByteArray(TAG_MATCHING_TAG).orElseGet(() -> new byte[0]), tagMatchingModes);
         readFuzzySettings(root);
@@ -3381,6 +3479,11 @@ public class DeepNullInventory extends ItemStackHandler {
         root.putInt(SELECTED_TAG, selectedSlot);
         root.putIntArray(EXTRACTION_TAG, Arrays.stream(extractionModes).mapToInt(Enum::ordinal).toArray());
         root.putIntArray(CUSTOM_EXTRACTION_TAG, Arrays.copyOf(customExtractionAmounts, customExtractionAmounts.length));
+        if (hasVoidLimits()) {
+            root.putIntArray(VOID_LIMIT_TAG, Arrays.copyOf(voidLimits, voidLimits.length));
+        } else {
+            root.remove(VOID_LIMIT_TAG);
+        }
         root.putIntArray(PLACEMENT_TAG, Arrays.stream(placementModes).mapToInt(Enum::ordinal).toArray());
         root.putByteArray(TAG_MATCHING_TAG, booleanModesAsBytes(tagMatchingModes));
         writeFuzzySettings(root);
@@ -3974,6 +4077,7 @@ public class DeepNullInventory extends ItemStackHandler {
             } else {
                 customExtractionAmounts[slot] = 0;
             }
+            voidLimits[slot] = fluidOnly ? 0 : Math.max(0, Math.min(voidLimits[slot], getSlotLimit(slot)));
             if (!supportsTagMatching(slot)) {
                 tagMatchingModes[slot] = false;
             }
