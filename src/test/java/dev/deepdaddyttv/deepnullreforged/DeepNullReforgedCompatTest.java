@@ -14,6 +14,33 @@ import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 class DeepNullReforgedCompatTest {
     @Test
+    void oldItemCapacityDefaultsMigrateAndCustomValuesStay() {
+        int max = Integer.MAX_VALUE;
+        assertArrayEquals(
+                new int[]{256, 1024, 4096, 8192, 16384, max, max},
+                DeepNullConfig.normalizeItemCapacityByTier(List.of(128, 512, 1152, 2048, 3200, max, max))
+        );
+        assertArrayEquals(
+                new int[]{128, 512, 1152, 2048, 3201, max, max},
+                DeepNullConfig.normalizeItemCapacityByTier(List.of(128, 512, 1152, 2048, 3201, max, max))
+        );
+    }
+
+    @Test
+    void packagedGuideMatchesDeepNullDefaults() throws Exception {
+        try (var input = Objects.requireNonNull(getClass().getResourceAsStream(
+                "/assets/deepnullreforged/guides/deepnullreforged/guide/deepnulls.md"))) {
+            var rows = new String(input.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
+            for (var tier : dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.values()) {
+                String name = tier.name().substring(0, 1) + tier.name().substring(1).toLowerCase(java.util.Locale.ROOT);
+                String row = String.format(java.util.Locale.US, "| %s | %d | %,d |",
+                        name, tier.slotCount(), tier.perSlotCapacity());
+                org.junit.jupiter.api.Assertions.assertTrue(rows.contains(row), row);
+            }
+        }
+    }
+
+    @Test
     void legacyFluidCapacityDefaultsMigrateToDoubledValues() {
         assertArrayEquals(
                 new int[]{16_000, 32_000, 64_000, 128_000, 256_000, 512_000, Integer.MAX_VALUE},
