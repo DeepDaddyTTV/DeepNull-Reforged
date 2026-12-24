@@ -121,6 +121,21 @@ Middle-click an **occupied** slot to open its extraction editor. The extraction 
 
 Example: Apply All with the slider on 64 makes every stored item keep at least 64.
 
+#### Void Above
+
+The **Void Above** box in the same window sets how many items the slot stores before it destroys more of them. Leave it empty to turn it off, and the slot fills to the tier's capacity as usual.
+
+- More of that item is destroyed when you pick it up off the ground, and when a hopper, pipe or storage network pushes it into a docked DeepNull. This works whatever `voidFullItemsOnPickup` is set to.
+- Items you put in by hand are never destroyed. The slot stops at the number and you keep the rest.
+- A dock's own Pull sides, the Null Controller and refills from AE2 or Refined Storage stop at the number and leave the rest where it is.
+- Setting it below what the slot already holds destroys nothing. The slot takes no more until it's below the number again.
+- If another slot or another Null you carry stores the same item and has room, the item goes there first.
+- Transfer Lock, turning auto-pickup off, and a filter that blocks the item all stop it from destroying anything.
+- The number is used when you close the window, not while you type. A small red square in the slot shows that it has one.
+- Like the other slot settings, it stays when the slot empties. A different item stored there later follows the same number.
+
+Example: set cobblestone's slot to 64 and leave the others empty. You always keep one stack of cobblestone, and everything else fills up as far as it can.
+
 ## DampNull Screen
 
 - Left-click a tank to select it. The whole tank is the target, not just its fluid line.
