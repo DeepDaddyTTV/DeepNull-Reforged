@@ -1926,7 +1926,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return;
         }
         theme.well(graphics, field.getX(), field.getY(), field.getWidth(), field.getHeight());
-        if (focused) {
+        // The vanilla themes keep the plain sunken box, as vanilla does; the cursor shows which one is typed in.
+        if (focused && !theme.isVanillaStyle()) {
             graphics.outline(field.getX(), field.getY(), field.getWidth(), field.getHeight(), selectedPaletteColor(0xFF));
         }
     }
@@ -2017,11 +2018,13 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         }
         if (isWithin(customExtractionDialogBounds(), event.x(), event.y())) {
             voidLimitBox.setFocused(false);
+            voidLimitBox.setHighlightPos(voidLimitBox.getCursorPosition());
             customExtractionBox.setFocused(true);
             return customExtractionBox.mouseClicked(event, false);
         }
         if (isWithin(voidLimitFieldBounds(), event.x(), event.y())) {
             customExtractionBox.setFocused(false);
+            customExtractionBox.setHighlightPos(customExtractionBox.getCursorPosition());
             voidLimitBox.setFocused(true);
             return voidLimitBox.mouseClicked(event, false);
         }
