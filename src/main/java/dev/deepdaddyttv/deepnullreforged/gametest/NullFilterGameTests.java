@@ -3,20 +3,26 @@ package dev.deepdaddyttv.deepnullreforged.gametest;
 import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.block.DockSideMode;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import dev.deepdaddyttv.deepnullreforged.controller.ControllerCards;
 import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels;
 import dev.deepdaddyttv.deepnullreforged.inventory.FilterEntry;
 import dev.deepdaddyttv.deepnullreforged.inventory.FilterList;
 import dev.deepdaddyttv.deepnullreforged.inventory.FilterPreset;
 import dev.deepdaddyttv.deepnullreforged.inventory.NullFilter;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoredChemical;
+import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
+import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -462,6 +468,31 @@ public final class NullFilterGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void recovering_an_ender_card_leaves_discarded_items_on_it(GameTestHelper helper) {
+        helper.setBlock(DOCK.north(), ModBlocks.NULL_CONTROLLER.get());
+        var controller = (NullControllerBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(DOCK.north()));
+        var dock = dock(helper, filtered(helper, false, filter -> add(filter, FilterList.DISCARDED, Items.GRAVEL)));
+        controller.link(dock.getBlockPos());
+        var registries = helper.getLevel().registryAccess();
+        var channel = EnderChannels.get().create(false, TIER, null, null);
+        var stacks = NonNullList.withSize(TIER.slotCount(), ItemStack.EMPTY);
+        stacks.set(0, new ItemStack(Items.GRAVEL, 5));
+        stacks.set(1, new ItemStack(Items.DIRT, 5));
+        DeepNullInventory.setChannelItems(registries, channel, stacks);
+        ItemStack card = new ItemStack(ModItems.ENDER_UPGRADE.get());
+        EnderUpgradeItem.setChannel(card, channel.id(), false, TIER);
+        controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.CARD_SLOT, card);
+
+        int moved = ControllerCards.moveInto(controller, GlobalPos.of(helper.getLevel().dimension(), dock.getBlockPos()));
+        var left = DeepNullInventory.channelItems(registries, channel);
+        EnderChannels.get().remove(channel.id());
+        helper.assertValueEqual(moved, 5, "Only the dirt moves");
+        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(dock.createInventory(), Items.DIRT), 5, "and is stored");
+        helper.assertTrue(left.get(0).is(Items.GRAVEL) && left.get(0).getCount() == 5, "The gravel stays on the card");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
     public static void docks_and_controllers_never_fetch_an_item_only_to_destroy_it(GameTestHelper helper) {
         helper.setBlock(DOCK.north(), ModBlocks.NULL_CONTROLLER.get());
         BlockPos controllerPos = helper.absolutePos(DOCK.north());
@@ -526,7 +557,10 @@ public final class NullFilterGameTests {
         helper.setBlock(lavaCauldron, Blocks.LAVA_CAULDRON);
         dock.setSideMode(Direction.WEST, DockSideMode.PULL);
         dock.setSideMode(Direction.EAST, DockSideMode.PULL);
+        var tank = TestTank.place(helper, DOCK.north(), Fluids.WATER, 5 * BUCKET);
+        dock.setSideMode(Direction.NORTH, DockSideMode.PULL);
         helper.runAfterDelay(DeepNullDockBlockEntity.ITEM_PUSH_INTERVAL * 3, () -> {
+            helper.assertValueEqual(tank.getFluidAmount(), 5 * BUCKET, "A tank of discarded water stays full");
             helper.assertBlockPresent(Blocks.WATER_CAULDRON, cauldron);
             helper.assertBlockPresent(Blocks.CAULDRON, lavaCauldron);
             helper.assertValueEqual(dock.createInventory().getFluidInSlot(0).getAmount(), BUCKET, "The lava it does want is pulled in");

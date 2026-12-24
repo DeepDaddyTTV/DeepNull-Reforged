@@ -11,6 +11,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.TransferDirectionMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.TransferOutputMode;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
+import dev.deepdaddyttv.deepnullreforged.item.TooltipWrap;
 import dev.deepdaddyttv.deepnullreforged.network.DeepNullPayloads;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -44,8 +45,10 @@ public final class ClientGameEvents {
         }
         boolean stopsWorking = stack.getItem() instanceof DeepNullUpgradeItem && !EnderUpgradeItem.isLinked(stack)
                 || stack.getItem() instanceof ControllerUpgradeItem;
-        event.getToolTip().add(Component.translatable(stopsWorking ? "dn.item_disabled.upgrade.desc" : "dn.item_disabled.desc")
-                .withStyle(ChatFormatting.RED));
+        String text = Component.translatable(stopsWorking ? "dn.item_disabled.upgrade.desc" : "dn.item_disabled.desc").getString();
+        for (String line : TooltipWrap.wrapWords(text, TooltipWrap.WIDTH)) {
+            event.getToolTip().add(Component.literal(line).withStyle(ChatFormatting.RED));
+        }
     }
 
     @SubscribeEvent
