@@ -6,11 +6,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Rarity;
 
 public enum DeepNullTier {
-    REDSTONE(0, 128, Rarity.COMMON),
-    LAPIS(1, 512, Rarity.UNCOMMON),
-    IRON(2, 1152, Rarity.UNCOMMON),
-    GOLD(3, 2048, Rarity.RARE),
-    DIAMOND(4, 3200, Rarity.RARE),
+    REDSTONE(0, 256, Rarity.COMMON),
+    LAPIS(1, 1024, Rarity.UNCOMMON),
+    IRON(2, 4096, Rarity.UNCOMMON),
+    GOLD(3, 8192, Rarity.RARE),
+    DIAMOND(4, 16384, Rarity.RARE),
     EMERALD(5, Integer.MAX_VALUE, Rarity.EPIC),
     CREATIVE(6, Integer.MAX_VALUE, Rarity.EPIC);
 
