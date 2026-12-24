@@ -152,6 +152,8 @@ public final class CommonEvents {
             if (DeepNullConfig.voidFullItemsOnPickup() && !remaining.isEmpty() && inventory.shouldVoidOverflowingPickup(remaining)) {
                 voidOverflow = true;
             }
+            // A slot's own void limit was set on purpose, so it counts whatever the server option says.
+            voidOverflow |= inventory.voidsAboveLimit(remaining);
         }
 
         // Only what no carried Null stored is discarded: a Null that wants the item goes before one that destroys it.
