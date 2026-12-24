@@ -35,6 +35,9 @@ public final class DeepNullConfig {
     public static final ForgeConfigSpec SERVER_SPEC;
 
     private static final int[] DEFAULT_ITEM_CAPACITY_BY_TIER = {
+            256, 1024, 4096, 8192, 16384, Integer.MAX_VALUE, Integer.MAX_VALUE
+    };
+    private static final int[] LEGACY_DEFAULT_ITEM_CAPACITY_BY_TIER = {
             128, 512, 1152, 2048, 3200, Integer.MAX_VALUE, Integer.MAX_VALUE
     };
     private static final int[] DEFAULT_FLUID_CAPACITY_BY_TIER = {
@@ -355,7 +358,8 @@ public final class DeepNullConfig {
 
         SERVER_BUILDER.push("tiers");
         SERVER_ITEM_CAPACITY_BY_TIER = integerListConfig(SERVER_BUILDER, "itemCapacityByTier", DEFAULT_ITEM_CAPACITY_BY_TIER,
-                "Per-slot item capacity by tier: Redstone, Lapis, Iron, Gold, Diamond, Emerald, Creative.");
+                "Per-slot item capacity by tier: Redstone, Lapis, Iron, Gold, Diamond, Emerald, Creative. "
+                        + "A list that exactly matches the defaults from before 5.0.0 is replaced by the new defaults.");
         SERVER_FLUID_CAPACITY_BY_TIER = integerListConfig(SERVER_BUILDER, "fluidCapacityByTier", DEFAULT_FLUID_CAPACITY_BY_TIER,
                 "Per-tank fluid capacity in mB by tier.");
         SERVER_ENERGY_CAPACITY_BY_TIER = integerListConfig(SERVER_BUILDER, "energyCapacityByTier", DEFAULT_ENERGY_CAPACITY_BY_TIER,
@@ -789,7 +793,11 @@ public final class DeepNullConfig {
                 : DEFAULT_CONTROLLER_RANGE_BY_TIER.clone();
         controllerMaxRange = SERVER_CONTROLLER_MAX_RANGE.get();
         controllerMemberCap = SERVER_CONTROLLER_MEMBER_CAP.get();
-        itemCapacityByTier = normalizeIntList(SERVER_ITEM_CAPACITY_BY_TIER.get(), DEFAULT_ITEM_CAPACITY_BY_TIER);
+        itemCapacityByTier = normalizeItemCapacityByTier(SERVER_ITEM_CAPACITY_BY_TIER.get());
+        if (Arrays.equals(itemCapacityByTier, DEFAULT_ITEM_CAPACITY_BY_TIER)
+                && !SERVER_ITEM_CAPACITY_BY_TIER.get().equals(intList(DEFAULT_ITEM_CAPACITY_BY_TIER))) {
+            SERVER_ITEM_CAPACITY_BY_TIER.set(intList(DEFAULT_ITEM_CAPACITY_BY_TIER));
+        }
         fluidCapacityByTier = normalizeFluidCapacityByTier(SERVER_FLUID_CAPACITY_BY_TIER.get());
         if (Arrays.equals(fluidCapacityByTier, DEFAULT_FLUID_CAPACITY_BY_TIER)
                 && !SERVER_FLUID_CAPACITY_BY_TIER.get().equals(intList(DEFAULT_FLUID_CAPACITY_BY_TIER))) {
@@ -855,6 +863,14 @@ public final class DeepNullConfig {
 
     private static List<Integer> intList(int[] values) {
         return java.util.Arrays.stream(values).boxed().toList();
+    }
+
+    static int[] normalizeItemCapacityByTier(List<? extends Integer> configuredValues) {
+        int[] normalized = normalizeIntList(configuredValues, DEFAULT_ITEM_CAPACITY_BY_TIER);
+        if (Arrays.equals(normalized, LEGACY_DEFAULT_ITEM_CAPACITY_BY_TIER)) {
+            return DEFAULT_ITEM_CAPACITY_BY_TIER.clone();
+        }
+        return normalized;
     }
 
     static int[] normalizeFluidCapacityByTier(List<? extends Integer> configuredValues) {
