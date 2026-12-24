@@ -31,6 +31,7 @@
       "dev.deepdaddyttv.deepnullreforged.gametest.UnlimitedFluidGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.AdvancementGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.NullFilterGameTests",
+      "dev.deepdaddyttv.deepnullreforged.gametest.VoidLimitGameTests",
       "dev.deepdaddyttv.deepnullreforged.gametest.BalloonGameTests"
     ],
     "emi": [
