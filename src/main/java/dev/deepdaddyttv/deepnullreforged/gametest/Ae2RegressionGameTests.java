@@ -427,6 +427,12 @@ public final class Ae2RegressionGameTests {
         helper.assertValueEqual(refillInventory.getStackInSlot(0).getCount(), 7, "Matching stored items should be refilled from AE2");
         helper.assertTrue(refillInventory.getStackInSlot(1).isEmpty(), "Non-matching AE2 items should not create new DeepNull stacks");
         helper.assertValueEqual(refillStorage.amount(aeItemKeyOf.invoke(null, new ItemStack(STICK))), 9L, "Non-matching AE2 items should remain in storage");
+
+        refillInventory.setVoidLimit(0, 10);
+        refillStorage.put(aeItemKeyOf.invoke(null, new ItemStack(COBBLESTONE)), 6L);
+        moveItemsFrom.invoke(null, refillInventory, refillStorage.proxy(), actionSource);
+        helper.assertValueEqual(refillInventory.getStackInSlot(0).getCount(), 10, "A refill stops at the slot's void limit");
+        helper.assertValueEqual(refillStorage.amount(aeItemKeyOf.invoke(null, new ItemStack(COBBLESTONE))), 3L, "and leaves the rest in the network");
         helper.succeed();
     }
 
