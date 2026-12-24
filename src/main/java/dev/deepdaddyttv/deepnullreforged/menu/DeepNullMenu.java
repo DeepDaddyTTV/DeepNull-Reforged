@@ -565,6 +565,21 @@ public class DeepNullMenu extends AbstractContainerMenu {
         return true;
     }
 
+    /** Sets the void limit of the slots the open edit covers; 0 turns it off. */
+    public boolean setVoidLimitEdit(long editId, int limit) {
+        if (!hasExtractionEdit(editId)) {
+            return false;
+        }
+        if (!isExtractionSourceValid()) {
+            invalidateExtractionEdit();
+            return false;
+        }
+        for (ExtractionSnapshot snapshot : extractionSnapshots) {
+            dankInventory.setVoidLimit(snapshot.slot(), limit);
+        }
+        return true;
+    }
+
     public boolean undoExtractionEdit(long editId) {
         if (!hasExtractionEdit(editId)) {
             return false;
@@ -585,12 +600,13 @@ public class DeepNullMenu extends AbstractContainerMenu {
     }
 
     /** Client side: takes the server's extraction settings so the screen and Info tab show what was applied. */
-    public void acceptExtractionSettings(List<Integer> slots, List<Integer> modeIds, List<Integer> amounts) {
-        for (int i = 0; i < slots.size() && i < modeIds.size() && i < amounts.size(); i++) {
+    public void acceptExtractionSettings(List<Integer> slots, List<Integer> modeIds, List<Integer> amounts, List<Integer> voidLimits) {
+        for (int i = 0; i < slots.size() && i < modeIds.size() && i < amounts.size() && i < voidLimits.size(); i++) {
             int slot = slots.get(i);
             ItemExtractionMode mode = ItemExtractionMode.byProtocolId(modeIds.get(i));
             if (mode != null && slot >= 0 && slot < dankInventory.getSlots()) {
                 dankInventory.setExtractionSetting(slot, mode, amounts.get(i));
+                dankInventory.setVoidLimit(slot, voidLimits.get(i));
             }
         }
     }
@@ -1485,7 +1501,8 @@ public class DeepNullMenu extends AbstractContainerMenu {
 
         @Override
         public int getMaxStackSize(ItemStack stack) {
-            return getItemHandler().getSlotLimit(index);
+            // Never below what is stored, or vanilla would move the difference onto the cursor.
+            return Math.max(((DeepNullInventory) getItemHandler()).getFillLimit(index), getItem().getCount());
         }
     }
 
