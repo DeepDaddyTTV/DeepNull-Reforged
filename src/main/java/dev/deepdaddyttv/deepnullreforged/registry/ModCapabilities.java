@@ -188,6 +188,7 @@ public final class ModCapabilities {
             var inv = createInventory(working);
             if (!valid(inv, slot) || resource.isEmpty() || amount <= 0) return 0;
             if (!insert && !resource.matches(inv.getStackInSlot(slot))) return 0;
+            if (insert && inv.getStackInSlot(slot).isEmpty() && inv.hasVoidLimitFor(resource.toStack(1))) return 0;
             try (var child = Transaction.open(tx)) {
                 inv.snapshotLinkedStorage(child);
                 int moved = insert ? amount - inv.insertItem(slot, resource.toStack(amount), false).getCount()

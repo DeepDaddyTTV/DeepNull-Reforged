@@ -104,7 +104,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private static final int MINUS_BUTTON_U = 54;
     private static final int MINUS_BUTTON_V = 55;
     private static final int EXTRACT_DIALOG_WIDTH = 166;
-    private static final int EXTRACT_DIALOG_HEIGHT = 76;
+    private static final int EXTRACT_DIALOG_HEIGHT = 116;
+    private static final int VOID_LABEL_Y = 64;
+    private static final int VOID_FIELD_Y = 75;
     private static final int EXTRACT_FIELD_WIDTH = 70;
     private static final int EXTRACT_FIELD_HEIGHT = 15;
     private static final int EXTRACT_FIELD_INSET = 4;
@@ -148,6 +150,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private static final Identifier FUZZY_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_fuzzy_button.png");
     private FilteredEditBox stoneworksAmountBox;
     private FilteredEditBox customExtractionBox;
+    private FilteredEditBox voidLimitBox;
+    /** Set once the void limit is typed in, and sent only when the dialog closes. */
+    private boolean voidLimitTouched;
+    private boolean suppressVoidLimitResponder;
+    private @org.jetbrains.annotations.Nullable String pendingVoidLimitCarry;
     private boolean tertiaryClickCaptured;
     private int customExtractionSlot = -1;
     private int customExtractionAnchorX;
@@ -240,6 +247,25 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         customExtractionBox.visible = false;
         customExtractionBox.active = false;
 
+        voidLimitBox = addWidget(new FilteredEditBox(
+                font,
+                0,
+                0,
+                EXTRACT_FIELD_WIDTH - 2 * EXTRACT_FIELD_INSET,
+                font.lineHeight,
+                Component.translatable("dn.void_above.desc")
+        ));
+        voidLimitBox.setMaxLength(10);
+        voidLimitBox.setBordered(false);
+        voidLimitBox.setTextColor(theme.text(0xFFFFFFFF));
+        voidLimitBox.setTextColorUneditable(theme.text(0xFFFFFFFF));
+        voidLimitBox.setTextShadow(theme.isDark());
+        voidLimitBox.setFilter(value -> value.chars().allMatch(Character::isDigit));
+        voidLimitBox.setHint(Component.translatable("dn.void_above.off").withStyle(style -> style.withColor(theme.text(0xFF8A97A5) & 0xFFFFFF)));
+        voidLimitBox.setResponder(this::onVoidLimitChanged);
+        voidLimitBox.visible = false;
+        voidLimitBox.active = false;
+
         updateStoneworksAmountBox();
     }
 
@@ -329,6 +355,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             renderCustomExtractionEditor(graphics);
             graphics.nextStratum();
             customExtractionBox.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            voidLimitBox.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            if (isWithin(voidLimitRowBounds(), mouseX, mouseY)) {
+                graphics.setTooltipForNextFrame(font, font.split(Component.translatable("dn.void_above.tooltip"), 180), mouseX, mouseY);
+            }
             if (isWithin(customExtractionApplyAllBounds(), mouseX, mouseY)) {
                 graphics.setTooltipForNextFrame(font, font.split(Component.translatable("dn.apply_all.tooltip"), 180), mouseX, mouseY);
             }
@@ -543,6 +573,9 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (scrollY != 0.0D && customExtractionBox != null && customExtractionBox.visible
                 && isWithin(customExtractionPopupBounds(), mouseX, mouseY)) {
+            if (isWithin(voidLimitRowBounds(), mouseX, mouseY)) {
+                return true;
+            }
             int current = NullExtractionPresets.indexOf(customExtractionMode, parseCustomExtractionAmount());
             setExtractionPreset(current + (scrollY > 0.0D ? 1 : -1));
             return true;
@@ -580,7 +613,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             }
             return true;
         }
-        if (customExtractionBox != null && customExtractionBox.isFocused()) {
+        if (extractionEditorFocused()) {
             if (event.isConfirmation()) {
                 closeCustomExtractionEditor(true);
                 return true;
@@ -590,7 +623,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 cancelAllPendingActions();
                 return true;
             }
-            return customExtractionBox.keyPressed(event) || passTypingKeyToScreen(event);
+            return (voidLimitBox.isFocused() ? voidLimitBox : customExtractionBox).keyPressed(event) || passTypingKeyToScreen(event);
         }
         if (stoneworksAmountBox != null && stoneworksAmountBox.isFocused()) {
             if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) {
@@ -658,8 +691,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         if (dockSidesOpen && dockSidesPanel.charTyped(event)) {
             return true;
         }
-        if (customExtractionBox != null && customExtractionBox.isFocused()) {
-            return customExtractionBox.charTyped(event);
+        if (extractionEditorFocused()) {
+            return (voidLimitBox.isFocused() ? voidLimitBox : customExtractionBox).charTyped(event);
         }
         if (stoneworksAmountBox != null && stoneworksAmountBox.isFocused()) {
             return stoneworksAmountBox.charTyped(event);
@@ -726,6 +759,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             tooltip.add(stack.getHoverName());
         }
         tooltip.add(Math.min(1, tooltip.size()), countLine);
+        int voidLimit = menu.getDankInventory().getVoidLimit(hoveredSlot.index);
+        if (voidLimit > 0) {
+            tooltip.add(Math.min(2, tooltip.size()), Component.translatable("dn.void_above.line", String.format(java.util.Locale.ROOT, "%,d", voidLimit))
+                    .withStyle(ChatFormatting.RED));
+        }
         return tooltip;
     }
 
@@ -822,11 +860,18 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         );
     }
 
+    private boolean extractionEditorFocused() {
+        return customExtractionBox != null && customExtractionBox.isFocused() || voidLimitBox != null && voidLimitBox.isFocused();
+    }
+
     private void drawModeMarkers(GuiGraphicsExtractor graphics, int slotIndex, int x, int y) {
         graphics.fill(x, y, x + 16, y + 2, extractionColor(slotIndex));
         graphics.fill(x, y + 14, x + 16, y + 16, placementColor(slotIndex));
         if (menu.getDankInventory().isTagMatchingEnabled(slotIndex)) {
             graphics.fill(x + 12, y + 2, x + 16, y + 6, 0xFF39C6DD);
+        }
+        if (menu.getDankInventory().getVoidLimit(slotIndex) > 0) {
+            graphics.fill(x, y + 2, x + 4, y + 6, 0xFFE0433C);
         }
     }
 
@@ -898,6 +943,10 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         lineY = Math.max(lineY, itemY + 16) + 4;
         lineY = drawWrapped(graphics, label("dn.count.desc", countText(stack)), textX - 20, lineY, textWidth, theme.text(0xFFE8EDF5));
         lineY = drawWrapped(graphics, label("dn.extract.desc", menu.getDankInventory().getExtractionTooltip(storageSlot)), textX - 20, lineY, textWidth, theme.text(0xFFE8EDF5));
+        int voidLimit = menu.getDankInventory().getVoidLimit(storageSlot);
+        if (voidLimit > 0) {
+            lineY = drawWrapped(graphics, Component.translatable("dn.void_above.line", String.format(java.util.Locale.ROOT, "%,d", voidLimit)), textX - 20, lineY, textWidth, theme.text(0xFFE8EDF5));
+        }
         lineY = drawWrapped(graphics, label("dn.place.desc", menu.getDankInventory().getPlacementMode(storageSlot).tooltip()), textX - 20, lineY, textWidth, theme.text(0xFFE8EDF5));
         lineY = drawWrapped(graphics, label("dn.tag_matching.desc", tagText(storageSlot)), textX - 20, lineY, textWidth, theme.text(0xFFE8EDF5));
         return renderUpgradeSummary(graphics, panelX, startY + INFO_TAB_HEIGHT - 30 - INFO_PANEL_PADDING, lineY, panelWidth);
@@ -1696,6 +1745,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         int amount = parseCustomExtractionAmount();
         ItemExtractionMode mode = customExtractionMode;
         boolean changed = mode != customExtractionInitialMode || amount != customExtractionInitialValue;
+        String voidLimit = voidLimitTouched ? voidLimitBox.getValue() : null;
+        voidLimitTouched = false;
         if (changed) {
             ClientPacketDistributor.sendToServer(new DeepNullPayloads.ExtractionEditUndoPayload(menu.containerId, activeExtractionEditId));
         }
@@ -1703,11 +1754,17 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         if (changed && customExtractionSlot == slot) {
             pendingExtractionCarry = new ExtractionCarry(mode, amount);
         }
+        if (customExtractionSlot == slot) {
+            pendingVoidLimitCarry = voidLimit;
+        }
     }
 
     private void closeCustomExtractionEditor(boolean retainChanges) {
         if (customExtractionBox == null) {
             return;
+        }
+        if (retainChanges) {
+            sendVoidLimit();
         }
         if (activeExtractionEditId != Long.MIN_VALUE) {
             ClientPacketDistributor.sendToServer(new DeepNullPayloads.ExtractionEditInvalidatePayload(
@@ -1729,6 +1786,41 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         customExtractionBox.setFocused(false);
         customExtractionBox.visible = false;
         customExtractionBox.active = false;
+        voidLimitTouched = false;
+        pendingVoidLimitCarry = null;
+        voidLimitBox.setFocused(false);
+        voidLimitBox.visible = false;
+        voidLimitBox.active = false;
+    }
+
+    private void onVoidLimitChanged(String value) {
+        if (suppressVoidLimitResponder || !extractionEditReady || customExtractionSlot < 0 || customExtractionSlot >= menu.getStorageSlotCount()) {
+            return;
+        }
+        voidLimitTouched = true;
+        int capacity = menu.getDankInventory().getSlotLimit(customExtractionSlot);
+        if (!value.isEmpty() && Long.parseLong(value) > capacity) {
+            setVoidLimitBoxValue(capacity);
+        }
+    }
+
+    /** Empty and 0 both mean off. */
+    private void setVoidLimitBoxValue(int limit) {
+        suppressVoidLimitResponder = true;
+        voidLimitBox.setValue(limit <= 0 ? "" : Integer.toString(limit));
+        suppressVoidLimitResponder = false;
+    }
+
+    private void resetVoidLimitBox() {
+        setVoidLimitBoxValue(menu.getDankInventory().getVoidLimit(customExtractionSlot));
+    }
+
+    private void sendVoidLimit() {
+        if (!voidLimitTouched || !extractionEditReady || activeExtractionEditId == Long.MIN_VALUE) {
+            return;
+        }
+        ClientPacketDistributor.sendToServer(new DeepNullPayloads.ExtractionEditVoidLimitPayload(
+                menu.containerId, activeExtractionEditId, parseNumericBox(voidLimitBox, 0)));
     }
 
     private void updateCustomExtractionBox() {
@@ -1750,6 +1842,11 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         customExtractionBox.setY(bounds.getY() + (bounds.getHeight() - font.lineHeight) / 2);
         customExtractionBox.visible = true;
         customExtractionBox.active = extractionEditReady;
+        Rect2i voidField = voidLimitFieldBounds();
+        voidLimitBox.setX(voidField.getX() + EXTRACT_FIELD_INSET);
+        voidLimitBox.setY(voidField.getY() + (voidField.getHeight() - font.lineHeight) / 2);
+        voidLimitBox.visible = true;
+        voidLimitBox.active = extractionEditReady;
     }
 
 
@@ -1793,7 +1890,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         graphics.outline(applyAllBounds.getX(), applyAllBounds.getY(), applyAllBounds.getWidth(), applyAllBounds.getHeight(),
                 customExtractionApplyAll ? 0xFF9EC7FF : EXTRACT_TRACK_COLOR);
         InfoPanelScroll.fittedText(graphics, font, Component.translatable("dn.apply_all.desc"), applyAllBounds.getX() + 4,
-                applyAllBounds.getY() + 2, applyAllBounds.getWidth() - 8, customExtractionApplyAll ? theme.text(0xFF9EC7FF) : theme.textColor());
+                applyAllBounds.getY() + 2, applyAllBounds.getWidth() - 8, customExtractionApplyAll ? 0xFF9EC7FF : 0xFFFFFFFF);
         Component modeLabel = customExtractionMode.tooltip(parseCustomExtractionAmount());
         InfoPanelScroll.fittedText(graphics, font, modeLabel, popup.getX() + 8, popup.getY() + 17, popup.getWidth() - 32, theme.text(0xFFBAC6D4));
 
@@ -1809,18 +1906,28 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
         graphics.fill(selectedX - 3, centerY - 3, selectedX + 4, centerY + 4, selectedPaletteColor(0xFF));
         graphics.text(font, Component.literal("\uD83D\uDD12"), extractionStopX(slider, NullExtractionPresets.stopCount() - 1) - 3, slider.getY() - 10, theme.text(0xFFFFFFFF), false);
 
-        if (theme.isLegacy()) {
-            graphics.fill(dialog.getX(), dialog.getY(), dialog.getX() + dialog.getWidth(), dialog.getY() + dialog.getHeight(), 0xFF1B222A);
-            graphics.outline(dialog.getX(), dialog.getY(), dialog.getWidth(), dialog.getHeight(),
-                    extractionEditReady && customExtractionBox.isFocused() ? selectedPaletteColor(0xFF) : EXTRACT_TRACK_COLOR);
-        } else {
-            theme.well(graphics, dialog.getX(), dialog.getY(), dialog.getWidth(), dialog.getHeight());
-            if (extractionEditReady && customExtractionBox.isFocused()) {
-                graphics.outline(dialog.getX(), dialog.getY(), dialog.getWidth(), dialog.getHeight(), selectedPaletteColor(0xFF));
-            }
-        }
+        renderEditorField(graphics, dialog, customExtractionBox);
+        Rect2i voidField = voidLimitFieldBounds();
+        Component voidLabel = Component.translatable("dn.void_above.desc");
+        int voidLabelWidth = Math.min(font.width(voidLabel), popup.getWidth() - 16);
+        InfoPanelScroll.fittedText(graphics, font, voidLabel, popup.getX() + (popup.getWidth() - voidLabelWidth) / 2,
+                popup.getY() + VOID_LABEL_Y, voidLabelWidth, theme.titleColor());
+        renderEditorField(graphics, voidField, voidLimitBox);
         drawEditorButton(graphics, customExtractionUndoButtonBounds(), Component.translatable("dn.undo.desc"), extractionEditReady);
         drawEditorButton(graphics, customExtractionApplyButtonBounds(), Component.translatable("dn.apply.desc"), extractionEditReady);
+    }
+
+    private void renderEditorField(GuiGraphicsExtractor graphics, Rect2i field, FilteredEditBox box) {
+        boolean focused = extractionEditReady && box.isFocused();
+        if (theme.isLegacy()) {
+            graphics.fill(field.getX(), field.getY(), field.getX() + field.getWidth(), field.getY() + field.getHeight(), 0xFF1B222A);
+            graphics.outline(field.getX(), field.getY(), field.getWidth(), field.getHeight(), focused ? selectedPaletteColor(0xFF) : EXTRACT_TRACK_COLOR);
+            return;
+        }
+        theme.well(graphics, field.getX(), field.getY(), field.getWidth(), field.getHeight());
+        if (focused) {
+            graphics.outline(field.getX(), field.getY(), field.getWidth(), field.getHeight(), selectedPaletteColor(0xFF));
+        }
     }
 
     private void drawEditorButton(GuiGraphicsExtractor graphics, Rect2i bounds, Component label, boolean active) {
@@ -1902,13 +2009,20 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             if (extractionEditReady) {
                 extractionSliderDragging = true;
                 customExtractionBox.setFocused(false);
+                voidLimitBox.setFocused(false);
                 setExtractionSliderFromMouse(event.x());
             }
             return true;
         }
         if (isWithin(customExtractionDialogBounds(), event.x(), event.y())) {
+            voidLimitBox.setFocused(false);
             customExtractionBox.setFocused(true);
             return customExtractionBox.mouseClicked(event, false);
+        }
+        if (isWithin(voidLimitFieldBounds(), event.x(), event.y())) {
+            customExtractionBox.setFocused(false);
+            voidLimitBox.setFocused(true);
+            return voidLimitBox.mouseClicked(event, false);
         }
         return false;
     }
@@ -2063,6 +2177,16 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                 EXTRACT_FIELD_WIDTH,
                 EXTRACT_FIELD_HEIGHT
         );
+    }
+
+    private Rect2i voidLimitFieldBounds() {
+        Rect2i popup = customExtractionPopupBounds();
+        return new Rect2i(popup.getX() + (EXTRACT_DIALOG_WIDTH - EXTRACT_FIELD_WIDTH) / 2, popup.getY() + VOID_FIELD_Y, EXTRACT_FIELD_WIDTH, EXTRACT_FIELD_HEIGHT);
+    }
+
+    private Rect2i voidLimitRowBounds() {
+        Rect2i popup = customExtractionPopupBounds();
+        return new Rect2i(popup.getX() + 4, popup.getY() + VOID_LABEL_Y - 1, popup.getWidth() - 8, VOID_FIELD_Y + EXTRACT_FIELD_HEIGHT - VOID_LABEL_Y + 1);
     }
 
     private Rect2i customExtractionPopupBounds() {
@@ -2291,6 +2415,14 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
                     setCustomExtractionBoxValue(carry.amount());
                     sendExtractionSetting(carry.mode(), carry.amount());
                 }
+                voidLimitTouched = false;
+                resetVoidLimitBox();
+                if (pendingVoidLimitCarry != null) {
+                    setVoidLimitBoxValue(pendingVoidLimitCarry.isEmpty() ? 0 : Integer.parseInt(pendingVoidLimitCarry));
+                    voidLimitTouched = true;
+                    pendingVoidLimitCarry = null;
+                }
+                voidLimitBox.active = true;
                 if (customExtractionBox != null) {
                     customExtractionBox.active = true;
                     customExtractionBox.setCursorPosition(0);
@@ -2300,6 +2432,8 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             case UNDO -> {
                 customExtractionMode = customExtractionInitialMode;
                 setCustomExtractionBoxValue(customExtractionInitialValue);
+                resetVoidLimitBox();
+                voidLimitTouched = false;
             }
             case SET, INVALIDATE -> { }
         }
