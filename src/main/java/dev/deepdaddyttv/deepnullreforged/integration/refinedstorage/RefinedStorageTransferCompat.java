@@ -134,7 +134,7 @@ public final class RefinedStorageTransferCompat {
                 continue;
             }
             // The filter may refuse what this slot holds. Taking it out of the network first would destroy it.
-            int space = inventory.getSlotLimit(slot) - stored.getCount();
+            int space = inventory.getFillLimit(slot) - stored.getCount();
             if (space <= 0 || !inventory.isItemValid(slot, stored)) {
                 continue;
             }
