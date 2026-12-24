@@ -4,6 +4,7 @@ import dev.deepdaddyttv.deepnullreforged.controller.ControllerUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
 import dev.deepdaddyttv.deepnullreforged.item.DeepNullUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
+import dev.deepdaddyttv.deepnullreforged.item.TooltipWrap;
 import net.minecraft.ChatFormatting;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import java.util.List;
@@ -54,8 +55,10 @@ public final class ClientGameEvents {
         }
         boolean stopsWorking = stack.getItem() instanceof DeepNullUpgradeItem && !EnderUpgradeItem.isLinked(stack)
                 || stack.getItem() instanceof ControllerUpgradeItem;
-        lines.add(Component.translatable(stopsWorking ? "dn.item_disabled.upgrade.desc" : "dn.item_disabled.desc")
-                .withStyle(ChatFormatting.RED));
+        String text = Component.translatable(stopsWorking ? "dn.item_disabled.upgrade.desc" : "dn.item_disabled.desc").getString();
+        for (String line : TooltipWrap.wrapWords(text, TooltipWrap.WIDTH)) {
+            lines.add(Component.literal(line).withStyle(ChatFormatting.RED));
+        }
     }
 
     private static void onClientTick(Minecraft minecraft) {
