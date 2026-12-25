@@ -642,9 +642,17 @@ public final class DeepNullItemRendering {
      * The original designs have a model per tier with the tier colours baked in. The 5.0.0 designs only have the
      * greyscale styled model, which is tinted with the Null's (default) style colours instead.
      */
-    public static boolean hasTierModels(StyleGlassVariant variant) {
+    private static boolean hasTierModels(StyleGlassVariant variant) {
         return variant == StyleGlassVariant.DEFAULT || variant == StyleGlassVariant.CREEPER || variant == StyleGlassVariant.PICKAXE
                 || variant == StyleGlassVariant.FISH || variant == StyleGlassVariant.FISHING_ROD;
+    }
+
+    /**
+     * Whether an uncoloured Null of this design is drawn with a model that has the tier's colours baked in, so tinting it
+     * would apply them twice. A network Null whose mod is gone shows as a plain Null, so it counts too.
+     */
+    public static boolean hasTierColors(StyleGlassVariant variant) {
+        return !variant.available() || hasTierModels(variant);
     }
 
     private static ResourceLocation styledVariantModelLocation(boolean fluidOnly, StyleGlassVariant variant) {
