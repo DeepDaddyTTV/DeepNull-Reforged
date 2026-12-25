@@ -434,16 +434,52 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return new DockState(storedDeepNull.copy(), generatorBuffer.copy());
     }
 
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void restoreComponentsInPlace(ItemStack target, ItemStack snapshot) {
+        net.minecraft.core.component.DataComponentPatch wanted = snapshot.getComponentsPatch();
+        java.util.Set<net.minecraft.core.component.DataComponentType<?>> wantedTypes = new java.util.HashSet<>();
+        for (var entry : wanted.entrySet()) {
+            wantedTypes.add(entry.getKey());
+        }
+        net.minecraft.core.component.DataComponentMap prototype = target.getPrototype();
+        for (var entry : target.getComponentsPatch().entrySet()) {
+            net.minecraft.core.component.DataComponentType type = entry.getKey();
+            if (wantedTypes.contains(type)) {
+                continue;
+            }
+            Object prototypeValue = prototype.get(type);
+            if (prototypeValue != null) {
+                target.set(type, prototypeValue);
+            } else {
+                target.remove(type);
+            }
+        }
+        target.applyComponents(wanted);
+        target.setCount(snapshot.getCount());
+    }
+
+    /**
+     * Puts the dock back as it was before a transfer that was only tried out. Nobody is notified: changes inside a
+     * transaction are only sent once it commits, so neighbours, clients and the save never saw the attempt. Notifying
+     * here would make a storage bus drop the dock between trying an insert and doing it.
+     */
     public void restoreState(DockState state) {
-        // Restore copies: caches key on the stack object, so a copy makes them miss and reload the restored data.
-        this.storedDeepNull = state.storedDeepNull().copy();
+        ItemStack snapshot = state.storedDeepNull();
+        if (!storedDeepNull.isEmpty() && !snapshot.isEmpty() && storedDeepNull.getItem() == snapshot.getItem()) {
+            // Restore the same stack object: an open Null screen is bound to it, and would otherwise go on
+            // changing a stack that is no longer in the dock.
+            restoreComponentsInPlace(storedDeepNull, snapshot);
+        } else {
+            this.storedDeepNull = snapshot.copy();
+        }
         this.generatorBuffer = state.generatorBuffer().copy();
+        // The caches keyed on the stack hold contents from inside the rolled-back transfer; drop them so the next
+        // read loads the restored data.
         cachedInventory = null;
         cachedStack = null;
         cachedData = null;
         energyCacheStack = null;
         energyCacheData = null;
-        setChangedAndSync(false);
     }
 
     /**
