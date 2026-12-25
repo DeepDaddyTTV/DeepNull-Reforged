@@ -131,7 +131,7 @@ public class DeepNullUpgradeScreen extends dev.deepdaddyttv.deepnullreforged.cli
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics.raw(), mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         renderUnlinkOption(graphics, mouseX, mouseY);
         renderUpgradeTooltip(graphics, mouseX, mouseY);
         renderEnergyTooltip(graphics, mouseX, mouseY);
