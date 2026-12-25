@@ -155,11 +155,31 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return new DockState(storedDeepNull.copy(), generatorBuffer.copy(), autoExportEnabled);
     }
 
+    /**
+     * Puts the dock back as it was before a transfer that was only tried out. Nobody is notified: changes inside a
+     * transaction are only sent once it commits, so neighbours, clients and the save never saw the attempt. Notifying
+     * here would make a storage bus drop the dock between trying an insert and doing it.
+     */
     public void restoreState(DockState state) {
-        storedDeepNull = state.storedDeepNull().copy();
+        ItemStack snapshot = state.storedDeepNull();
+        if (!storedDeepNull.isEmpty() && !snapshot.isEmpty() && storedDeepNull.getItem() == snapshot.getItem()) {
+            // Restore the same stack object: an open Null screen is bound to it, and would otherwise go on
+            // changing a stack that is no longer in the dock.
+            net.minecraft.nbt.CompoundTag data = snapshot.getTag();
+            storedDeepNull.setTag(data == null ? null : data.copy());
+            storedDeepNull.setCount(snapshot.getCount());
+        } else {
+            storedDeepNull = snapshot.copy();
+        }
         generatorBuffer = state.generatorBuffer().copy();
         autoExportEnabled = state.autoExportEnabled();
-        setChangedAndSync(false);
+        // The caches keyed on the stack hold contents from inside the rolled-back transfer; drop them so the next
+        // read loads the restored data.
+        cachedInventory = null;
+        cachedStack = null;
+        cachedData = null;
+        energyCacheStack = null;
+        energyCacheData = null;
     }
 
     // Automation reads (storage buses, pipes) poll every slot often. Reuse one decoded inventory until the Null's
