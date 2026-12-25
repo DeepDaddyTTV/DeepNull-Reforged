@@ -544,4 +544,43 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTests {
         helper.assertFalse(player.getMainHandItem().hasFoil(), "A cleared Synchronizer stops glowing");
         helper.succeed();
     }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    public void a_dock_only_reports_changes_from_committed_transfers(GameTestHelper helper) {
+        DeepNullInventory contents = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.EMERALD);
+        contents.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        var dock = dock(helper, contents.backingStack());
+        BlockPos pos = helper.absolutePos(DOCK);
+        var chunk = helper.getLevel().getChunkAt(pos);
+        ItemVariant cobblestone = ItemVariant.of(Items.COBBLESTONE);
+        for (net.minecraft.core.Direction side : new net.minecraft.core.Direction[] {null, net.minecraft.core.Direction.NORTH}) {
+            Storage<ItemVariant> items = dock.getTransferItemHandler(side);
+            // Marking the chunk unsaved, telling neighbours and telling clients all happen in the same step.
+            chunk.tryMarkSaved();
+            try (var tx = Transaction.openOuter()) {
+                helper.assertValueEqual(items.insert(cobblestone, 8, tx), 8L, "The dock takes the tried insert");
+                helper.assertFalse(chunk.isUnsaved(), "A dock reports nothing while a transfer is open");
+            }
+            helper.assertFalse(chunk.isUnsaved(), "A dock reports nothing after an insert was only tried out");
+            try (var tx = Transaction.openOuter()) {
+                try (var nested = tx.openNested()) {
+                    items.extract(cobblestone, 8, nested);
+                }
+            }
+            helper.assertFalse(chunk.isUnsaved(), "A dock reports nothing after a nested transfer was only tried out");
+            helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 64, "Trying transfers out changes nothing");
+            try (var tx = Transaction.openOuter()) {
+                items.insert(cobblestone, 8, tx);
+                tx.commit();
+            }
+            helper.assertTrue(chunk.isUnsaved(), "A committed insert is reported");
+            chunk.tryMarkSaved();
+            try (var tx = Transaction.openOuter()) {
+                items.extract(cobblestone, 8, tx);
+                tx.commit();
+            }
+            helper.assertTrue(chunk.isUnsaved(), "A committed extract is reported");
+        }
+        helper.succeed();
+    }
 }

@@ -458,6 +458,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         target.setCount(snapshot.getCount());
     }
 
+    /**
+     * Puts the dock back as it was before a transfer that was only tried out. Nobody is notified: changes inside a
+     * transaction are only sent once it commits, so neighbours, clients and the save never saw the attempt. Notifying
+     * here would make a storage bus drop the dock between trying an insert and doing it.
+     */
     public void restoreState(DockState state) {
         ItemStack snapshot = state.storedDeepNull();
         if (!storedDeepNull.isEmpty() && !snapshot.isEmpty() && storedDeepNull.getItem() == snapshot.getItem()) {
@@ -477,7 +482,6 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         cachedData = null;
         energyCacheStack = null;
         energyCacheData = null;
-        setChangedAndSync(false);
     }
 
     /**
