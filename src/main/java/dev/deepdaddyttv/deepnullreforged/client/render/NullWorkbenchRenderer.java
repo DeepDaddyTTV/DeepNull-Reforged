@@ -2,6 +2,7 @@ package dev.deepdaddyttv.deepnullreforged.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import dev.deepdaddyttv.deepnullreforged.DeepNullConfig;
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchBlock;
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
@@ -16,10 +17,11 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Displays the Null currently in the workbench on the tabletop of the workbench's second half. */
+/** Displays the Null currently in the workbench on the glass work surface of its main half. */
 public final class NullWorkbenchRenderer implements BlockEntityRenderer<NullWorkbenchBlockEntity> {
     private static final float DISPLAY_SCALE = 0.85F;
-    private static final double TABLETOP_Y = 12.0D / 16.0D;
+    private static final double TABLETOP_Y = 14.0D / 16.0D;
+    private static final double LEGACY_TABLETOP_Y = 12.0D / 16.0D;
     // A full-cube item model in the FIXED context spans -0.25..0.25 before scaling; rest its base on the tabletop.
     private static final double FIXED_MODEL_MIN_Y = -0.25D;
 
@@ -39,15 +41,16 @@ public final class NullWorkbenchRenderer implements BlockEntityRenderer<NullWork
         }
 
         Direction facing = state.getValue(NullWorkbenchBlock.FACING);
-        Direction extensionDirection = facing.getCounterClockWise();
-        BlockPos displayPos = workbench.getBlockPos().relative(extensionDirection);
+        boolean legacy = DeepNullConfig.replaceBlocksWithLegacy();
+        // The original table shows the Null on its second half.
+        BlockPos displayPos = legacy ? workbench.getBlockPos().relative(facing.getCounterClockWise()) : workbench.getBlockPos();
         int light = LevelRenderer.getLightColor(workbench.getLevel(), displayPos.above());
 
         poseStack.pushPose();
         poseStack.translate(
-                0.5D + extensionDirection.getStepX(),
-                TABLETOP_Y + 0.01D - FIXED_MODEL_MIN_Y * DISPLAY_SCALE,
-                0.5D + extensionDirection.getStepZ()
+                0.5D + displayPos.getX() - workbench.getBlockPos().getX(),
+                (legacy ? LEGACY_TABLETOP_Y : TABLETOP_Y) + 0.01D - FIXED_MODEL_MIN_Y * DISPLAY_SCALE,
+                0.5D + displayPos.getZ() - workbench.getBlockPos().getZ()
         );
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - facing.toYRot()));
         poseStack.scale(DISPLAY_SCALE, DISPLAY_SCALE, DISPLAY_SCALE);
@@ -58,7 +61,7 @@ public final class NullWorkbenchRenderer implements BlockEntityRenderer<NullWork
 
     @Override
     public boolean shouldRenderOffScreen(NullWorkbenchBlockEntity workbench) {
-        // The display sits on the neighboring half, outside the owning block.
+        // The display reaches above the owning block, and the original table shows it on the neighboring half.
         return true;
     }
 }
