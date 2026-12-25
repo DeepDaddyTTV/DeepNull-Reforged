@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullDockRenderer;
 import dev.deepdaddyttv.deepnullreforged.client.render.DeepNullItemRendering;
+import dev.deepdaddyttv.deepnullreforged.client.render.NullWorkbenchRenderer;
 import dev.deepdaddyttv.deepnullreforged.client.render.StyleableNullModels;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
@@ -131,6 +132,7 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModBlockEntities.DEEP_NULL_DOCK.get(), DeepNullDockRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.NULL_WORKBENCH.get(), NullWorkbenchRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.NULL_CONTROLLER.get(), dev.deepdaddyttv.deepnullreforged.client.render.NullControllerRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.DAMP_NULL_BALLOON.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
     }
