@@ -540,6 +540,14 @@ public final class DeepNullItemRendering {
     }
 
     /** The older designs have a coloured model per tier; the newer outline and rare designs are tinted only. */
+    /**
+     * Whether an uncoloured Null of this design is drawn with a model that has the tier's colours baked in, so tinting it
+     * would apply them twice. A network Null whose mod is gone shows as a plain Null, so it counts too.
+     */
+    public static boolean hasTierColors(StyleGlassVariant variant) {
+        return !variant.available() || hasTierBaseModel(variant);
+    }
+
     private static boolean hasTierBaseModel(StyleGlassVariant variant) {
         return switch (variant) {
             case DEFAULT, CREEPER, PICKAXE, FISH, FISHING_ROD -> true;
