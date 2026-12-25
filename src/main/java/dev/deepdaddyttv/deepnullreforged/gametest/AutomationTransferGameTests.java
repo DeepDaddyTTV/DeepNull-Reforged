@@ -245,4 +245,86 @@ public final class AutomationTransferGameTests {
         helper.assertValueEqual(water(after), BUCKET * 2, "No second water tank was started");
         helper.succeed();
     }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void a_dock_only_reports_changes_from_committed_transfers(GameTestHelper helper) {
+        DeepNullInventory contents = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.EMERALD);
+        contents.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        var dock = dock(helper, contents.backingStack());
+        BlockPos pos = helper.absolutePos(DOCK);
+        var chunk = helper.getLevel().getChunkAt(pos);
+        ItemVariant cobblestone = ItemVariant.of(Items.COBBLESTONE);
+        for (net.minecraft.core.Direction side : new net.minecraft.core.Direction[] {null, net.minecraft.core.Direction.NORTH}) {
+            Storage<ItemVariant> items = ItemStorage.SIDED.find(helper.getLevel(), helper.absolutePos(DOCK), side);
+            // Marking the chunk unsaved, telling neighbours and telling clients all happen in the same step.
+            chunk.setUnsaved(false);
+            try (var tx = Transaction.openOuter()) {
+                helper.assertValueEqual(items.insert(cobblestone, 8, tx), 8L, "The dock takes the tried insert");
+                helper.assertFalse(chunk.isUnsaved(), "A dock reports nothing while a transfer is open");
+            }
+            helper.assertFalse(chunk.isUnsaved(), "A dock reports nothing after an insert was only tried out");
+            try (var tx = Transaction.openOuter()) {
+                try (var nested = tx.openNested()) {
+                    items.extract(cobblestone, 8, nested);
+                }
+            }
+            helper.assertFalse(chunk.isUnsaved(), "A dock reports nothing after a nested transfer was only tried out");
+            helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 64, "Trying transfers out changes nothing");
+            try (var tx = Transaction.openOuter()) {
+                items.insert(cobblestone, 8, tx);
+                tx.commit();
+            }
+            helper.assertTrue(chunk.isUnsaved(), "A committed insert is reported");
+            chunk.setUnsaved(false);
+            try (var tx = Transaction.openOuter()) {
+                items.extract(cobblestone, 8, tx);
+                tx.commit();
+            }
+            helper.assertTrue(chunk.isUnsaved(), "A committed extract is reported");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void an_open_dock_screen_keeps_its_null_after_a_tried_out_transfer(GameTestHelper helper) {
+        DeepNullInventory contents = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.EMERALD);
+        contents.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        contents.setExtractionMode(0, ItemExtractionMode.KEEP_NONE);
+        var dock = dock(helper, contents.backingStack());
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        var menu = dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu.forDock(1, player.getInventory(), dock);
+        player.containerMenu = menu;
+        Storage<ItemVariant> items = ItemStorage.SIDED.find(helper.getLevel(), helper.absolutePos(DOCK), null);
+        ItemVariant cobblestone = ItemVariant.of(Items.COBBLESTONE);
+        try (var tx = Transaction.openOuter()) {
+            items.insert(cobblestone, 10, tx);
+            items.extract(cobblestone, 5, tx);
+        }
+        menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, player);
+        int taken = player.getInventory().countItem(Items.COBBLESTONE);
+        helper.assertTrue(taken > 0, "Shift-clicking takes cobblestone out of the docked Null");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount() + taken, 64, "What the screen gives out leaves the dock");
+        helper.assertTrue(menu.hasCurrentSourceIdentity(), "The open screen still shows the docked Null");
+
+        try (var tx = Transaction.openOuter()) {
+            items.insert(cobblestone, 10, tx);
+            tx.commit();
+        }
+        menu.broadcastChanges();
+        helper.assertValueEqual(menu.getSlot(0).getItem().getCount(), 74 - taken, "The open screen shows a committed insert");
+
+        // The other way round: what a player puts in after a tried-out transfer has to stay in the dock.
+        try (var tx = Transaction.openOuter()) {
+            items.extract(cobblestone, 5, tx);
+        }
+        for (int slot = 0; slot < menu.slots.size(); slot++) {
+            if (menu.getSlot(slot).container == player.getInventory() && menu.getSlot(slot).getItem().is(Items.COBBLESTONE)) {
+                menu.clicked(slot, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, player);
+            }
+        }
+        helper.assertValueEqual(player.getInventory().countItem(Items.COBBLESTONE), 0, "Shift-clicking puts the cobblestone back");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 74, "What the screen takes in reaches the dock");
+        player.containerMenu = player.inventoryMenu;
+        helper.succeed();
+    }
 }
