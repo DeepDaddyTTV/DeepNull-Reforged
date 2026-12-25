@@ -151,6 +151,7 @@ public final class OpenIssueRegressions implements ModInitializer {
         check(failures, "screen/right-click takes half of what the slot holds, up to one stack, within its keep amount", this::rightClickTakesHalf);
         check(failures, "filter/items the Filter blocks stay where they are: chest pull, hotbar swap and shift-click", this::filteredPullKeepsItems);
         check(failures, "pickup/items thrown with Q or from a screen wait 5 seconds when a Null would take them back", this::thrownItemsWait);
+        check(failures, "dock/an open screen keeps items and fluids right after pipes try moves that are rolled back", this::dockScreenAfterRollback);
         check(failures, "client lookup/DampNull and Shift-transfer storage lookups on a client world count as no storage", this::clientSidedLookup);
         check(failures, "pickup dupe/nearly full Null without voiding gives only the rest, via the real playerTouch", this::pickupNearlyFullNoVoid);
         check(failures, "rei/Workbench page transfer fills the Craft inputs from the inventory", this::workbenchJeiTransfer);
@@ -1294,6 +1295,89 @@ public final class OpenIssueRegressions implements ModInitializer {
         } catch (ReflectiveOperationException error) {
             throw new AssertionError(error);
         }
+    }
+
+    private void dockScreenAfterRollback() {
+        EnderChannels.useForTests(new EnderChannels());
+        try {
+            for (boolean linked : new boolean[]{false, true}) {
+                String label = linked ? "Ender-linked Null: " : "plain Null: ";
+                Player player = player();
+                Level level = mock(Level.class);
+                player.level = level;
+                DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+                when(level.getBlockEntity(BlockPos.ZERO)).thenReturn(dock);
+                ItemStack bag = new ItemStack(ModContent.DEEP_NULLS[3].get());
+                if (linked) {
+                    EnderChannels.Channel channel = EnderChannels.get().create(false, DeepNullTier.GOLD, null, BlockPos.ZERO);
+                    ItemStack card = enderCard();
+                    EnderUpgradeItem.setChannel(card, channel.id(), false, DeepNullTier.GOLD);
+                    require(DeepNullUpgrades.installStack(bag, card), "the linked card did not install");
+                }
+                DeepNullItemHandler setup = ((DeepNullItem) bag.getItem()).createHandler(bag);
+                setup.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+                setup.setCustomExtractionMinimum(0, 0);
+                require(dock.insertNull(bag), "dock refused the Null");
+                DeepNullMenu menu = DeepNullMenu.forDock(1, player.inventory, dock.createNullHandler(), DeepNullTier.GOLD, BlockPos.ZERO);
+                net.fabricmc.fabric.api.transfer.v1.storage.Storage<ItemVariant> pipe = dock.getItemStorage(Direction.UP);
+                ItemVariant cobble = ItemVariant.of(Items.COBBLESTONE);
+
+                // The screen reads the Null in the middle of the attempt too, so it has seen contents that get undone.
+                tryAndRollBack(pipe, cobble, menu);
+                require(menu.stillValid(player) && menu.getHandler().getStackInSlot(0).getCount() == 64, label + "the attempt changed the screen");
+                menu.clicked(0, 1, ClickType.PICKUP, player);
+                require(player.inventory.getCarried().getCount() == 32 && docked(dock, 0) == 32,
+                        label + "took " + player.inventory.getCarried().getCount() + ", dock kept " + docked(dock, 0));
+
+                tryAndRollBack(pipe, cobble, menu);
+                menu.clicked(0, 0, ClickType.PICKUP, player);
+                require(player.inventory.getCarried().isEmpty() && docked(dock, 0) == 64, label + "items put in were lost: dock holds " + docked(dock, 0));
+
+                try (Transaction tx = Transaction.openOuter()) {
+                    require(pipe.insert(cobble, 10, tx) == 10, label + "the real insert was refused");
+                    tx.commit();
+                }
+                require(menu.getHandler().getStackInSlot(0).getCount() == 74 && docked(dock, 0) == 74, label + "the screen missed a real insert");
+            }
+
+            // The DampNull screen, with a bucket's worth of water tried in and out first.
+            Player player = player();
+            Level level = mock(Level.class);
+            player.level = level;
+            DeepNullDockBlockEntity dock = new DeepNullDockBlockEntity();
+            when(level.getBlockEntity(BlockPos.ZERO)).thenReturn(dock);
+            ItemStack damp = new ItemStack(ModContent.DAMP_NULLS[2].get());
+            ((DampNullItem) damp.getItem()).createHandler(damp).fill(new FluidStack(Fluids.WATER, 3000), EXECUTE);
+            require(dock.insertNull(damp), "dock refused the DampNull");
+            DampNullFluidHandler open = ((DampNullItem) dock.getNull().getItem()).createHandler(dock.getNull());
+            net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant water = net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(Fluids.WATER);
+            try (Transaction tx = Transaction.openOuter()) {
+                dock.getFluidStorage(Direction.UP).insert(water, 81000L, tx);
+                dock.getFluidStorage(Direction.UP).extract(water, 81000L * 2, tx);
+                require(open.getFluidInTank(0).getAmount() == 2000, "the attempt was not visible while open");
+            }
+            require(open.drain(new FluidStack(Fluids.WATER, 1000), EXECUTE).getAmount() == 1000, "drain failed");
+            require(((DampNullItem) dock.getNull().getItem()).createHandler(dock.getNull()).getFluidInTank(0).getAmount() == 2000,
+                    "fluid taken after an undone transfer stayed in the dock too");
+        } finally {
+            EnderChannels.useForTests(null);
+        }
+    }
+
+    private static void tryAndRollBack(net.fabricmc.fabric.api.transfer.v1.storage.Storage<ItemVariant> pipe, ItemVariant item, DeepNullMenu menu) {
+        int before = menu.getHandler().getStackInSlot(0).getCount();
+        try (Transaction tx = Transaction.openOuter()) {
+            pipe.insert(item, 10, tx);
+            pipe.extract(item, 5, tx);
+            require(menu.getHandler().getStackInSlot(0).getCount() == before + 5, "the attempt did not happen");
+        }
+        try (Transaction tx = Transaction.openOuter()) {
+            pipe.extract(item, 5, tx);
+        }
+    }
+
+    private static int docked(DeepNullDockBlockEntity dock, int slot) {
+        return dock.createNullHandler().getStackInSlot(slot).getCount();
     }
 
     private void dockAutoExportPushesContents() {
