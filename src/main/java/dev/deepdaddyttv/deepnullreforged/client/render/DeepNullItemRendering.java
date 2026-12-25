@@ -279,6 +279,10 @@ public final class DeepNullItemRendering {
 
             boolean fluidOnly = stack.getItem() instanceof DampNullItem;
             StyleGlassVariant styleVariant = DeepNullInventory.getStyleVariant(stack);
+            if (!styleVariant.available()) {
+                // A network Null whose mod is gone: its model was never loaded, so it shows as a plain Null.
+                styleVariant = StyleGlassVariant.DEFAULT;
+            }
             if (styleVariant != StyleGlassVariant.DEFAULT) {
                 return loadAdditionalModel(
                         DeepNullInventory.hasColorOverrides(stack) || !hasTierModels(styleVariant)

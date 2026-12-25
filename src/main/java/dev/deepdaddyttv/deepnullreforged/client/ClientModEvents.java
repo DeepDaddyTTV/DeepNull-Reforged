@@ -132,6 +132,10 @@ public final class ClientModEvents {
                     if (!style.hasCustomStyle() && dev.deepdaddyttv.deepnullreforged.client.render.DeepNullItemRendering.hasTierModels(style.styleVariant())) {
                         return 0xFFFFFFFF;
                     }
+                    if (!style.hasColorOverrides() && !style.styleVariant().available()) {
+                        // Shown as a plain Null, whose model has the tier colours baked in.
+                        return 0xFFFFFFFF;
+                    }
                     int rgb = tintIndex == 0 ? style.frameColor() : style.glassColor();
                     return 0xFF000000 | (rgb & 0xFFFFFF);
                 },
