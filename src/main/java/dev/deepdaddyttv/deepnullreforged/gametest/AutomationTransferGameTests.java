@@ -7,6 +7,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
+import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
@@ -22,6 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -337,5 +339,100 @@ public final class AutomationTransferGameTests {
         helper.assertValueEqual(tank.amount, FluidConstants.BUCKET * 3 / 2, "The tank fills to its capacity");
         helper.assertValueEqual(water(dock.createInventory()), BUCKET / 2, "What the tank can't take stays in the DampNull");
         helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void a_dock_only_reports_changes_from_committed_transfers(GameTestHelper helper) {
+        var dock = dock(helper, stockedNull(helper));
+        var chunk = helper.getLevel().getChunkAt(helper.absolutePos(DOCK));
+        Storage<ItemVariant> items = dock.getTransferStorages().items();
+        ItemVariant cobblestone = ItemVariant.of(Items.COBBLESTONE);
+        // Marking the chunk unsaved, telling neighbours and telling clients all happen in the same step.
+        chunk.setUnsaved(false);
+        try (var tx = Transaction.openOuter()) {
+            helper.assertValueEqual(items.insert(cobblestone, 8, tx), 8L, "The dock takes the tried insert");
+            helper.assertFalse(chunk.isUnsaved(), "A dock reports nothing while a transfer is open");
+        }
+        helper.assertFalse(chunk.isUnsaved(), "A dock reports nothing after an insert was only tried out");
+        try (var tx = Transaction.openOuter()) {
+            try (var nested = tx.openNested()) {
+                items.extract(cobblestone, 8, nested);
+            }
+        }
+        helper.assertFalse(chunk.isUnsaved(), "A dock reports nothing after a nested transfer was only tried out");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 64, "Trying transfers out changes nothing");
+        try (var tx = Transaction.openOuter()) {
+            items.insert(cobblestone, 8, tx);
+            tx.commit();
+        }
+        helper.assertTrue(chunk.isUnsaved(), "A committed insert is reported");
+        chunk.setUnsaved(false);
+        try (var tx = Transaction.openOuter()) {
+            items.extract(cobblestone, 8, tx);
+            tx.commit();
+        }
+        helper.assertTrue(chunk.isUnsaved(), "A committed extract is reported");
+        helper.succeed();
+    }
+
+    /** A hopper below the dock with no room for the stored item tries to take it and rolls that back. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void items_taken_through_an_open_dock_screen_leave_the_null_after_a_blocked_hopper(GameTestHelper helper) {
+        var dock = dock(helper, stockedNull(helper));
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        var menu = DeepNullMenu.forDock(1, player.getInventory(), dock);
+        player.containerMenu = menu;
+        blockedHopperPull(helper);
+
+        menu.clicked(0, 0, ClickType.QUICK_MOVE, player);
+        int taken = player.getInventory().countItem(Items.COBBLESTONE);
+        helper.assertTrue(taken > 0, "Shift-clicking takes cobblestone out of the docked Null");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount() + taken, 64, "Cobblestone in the dock and the player's inventory");
+        helper.assertTrue(menu.hasCurrentSourceIdentity(), "The open screen still belongs to the docked Null");
+
+        try (var tx = Transaction.openOuter()) {
+            dock.getTransferStorages().items().insert(ItemVariant.of(Items.COBBLESTONE), 10, tx);
+            tx.commit();
+        }
+        menu.broadcastChanges();
+        helper.assertValueEqual(menu.getSlot(0).getItem().getCount(), 74 - taken, "The open screen shows a committed insert");
+        player.containerMenu = player.inventoryMenu;
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void items_put_in_through_an_open_dock_screen_are_stored_after_a_blocked_hopper(GameTestHelper helper) {
+        var dock = dock(helper, stockedNull(helper));
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        var menu = DeepNullMenu.forDock(1, player.getInventory(), dock);
+        player.containerMenu = menu;
+        blockedHopperPull(helper);
+
+        menu.setCarried(new ItemStack(Items.COBBLESTONE, 16));
+        menu.clicked(0, 0, ClickType.PICKUP, player);
+        helper.assertTrue(menu.getCarried().isEmpty(), "The screen takes the held cobblestone");
+        helper.assertValueEqual(dock.createInventory().getStackInSlot(0).getCount(), 80, "Cobblestone in the dock");
+        player.containerMenu = player.inventoryMenu;
+        helper.succeed();
+    }
+
+    private static ItemStack stockedNull(GameTestHelper helper) {
+        ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
+        var contents = new DeepNullInventory(DeepNullTier.EMERALD, nullStack, helper.getLevel().registryAccess(), null);
+        contents.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 64));
+        contents.setExtractionMode(0, ItemExtractionMode.KEEP_NONE);
+        return nullStack;
+    }
+
+    private static void blockedHopperPull(GameTestHelper helper) {
+        BlockPos below = DOCK.below();
+        helper.setBlock(below, Blocks.HOPPER);
+        var hopper = (HopperBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(below));
+        for (int slot = 0; slot < hopper.getContainerSize(); slot++) {
+            hopper.setItem(slot, new ItemStack(Items.DIRT));
+        }
+        HopperBlockEntity.suckInItems(helper.getLevel(), hopper);
+        helper.assertValueEqual(hopper.countItem(Items.COBBLESTONE), 0, "Cobblestone in the blocked hopper");
+        helper.setBlock(below, Blocks.AIR);
     }
 }
