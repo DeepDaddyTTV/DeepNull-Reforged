@@ -1,12 +1,15 @@
 package dev.deepdaddyttv.deepnullreforged.block;
 
-/** Who may list and use a docked Null through a Null Controller. */
+/**
+ * Who may use a docked Null: open its screen, take it out, change the dock or break it, and link it to their Null
+ * Controller. Hoppers, pipes and Dock Sides don't ask.
+ */
 public enum DockAccess {
-    /** Only Controllers owned by the dock's owner. */
+    /** Only the dock's owner. */
     OWNER,
-    /** Controllers owned by the dock's owner or a member of the owner's FTB team. */
+    /** The dock's owner and the members of the owner's FTB team. */
     TEAM,
-    /** Any Controller. */
+    /** Any player. */
     EVERYONE;
 
     public static DockAccess byId(int id) {

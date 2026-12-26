@@ -57,6 +57,33 @@ public final class CommonEvents {
         }
     }
 
+    /** Dock Access also covers breaking the dock, which drops its Null. This catches Creative and mining tools that skip the dig time. */
+    @SubscribeEvent
+    public void onBreakBlock(net.neoforged.neoforge.event.level.block.BreakBlockEvent event) {
+        if (event.getLevel().getBlockEntity(event.getPos()) instanceof DeepNullDockBlockEntity dock
+                && !dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock.mayBreak(event.getPlayer(), dock)) {
+            event.setCanceled(true);
+            dock.refuse(event.getPlayer());
+        }
+    }
+
+    /**
+     * Says why a dock doesn't crack when a player it refuses mines it, at the start and again at the end: a client that
+     * can't tell it is refused has broken the dock by then. Only Creative needs the cancel: in Survival the dig makes no
+     * progress, and a cancel would start it again every tick.
+     */
+    @SubscribeEvent
+    public void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
+        if ((event.getAction() == PlayerInteractEvent.LeftClickBlock.Action.START || event.getAction() == PlayerInteractEvent.LeftClickBlock.Action.STOP)
+                && event.getLevel().getBlockEntity(event.getPos()) instanceof DeepNullDockBlockEntity dock
+                && !dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock.mayBreak(event.getEntity(), dock)) {
+            dock.refuse(event.getEntity());
+            if (event.getEntity().getAbilities().instabuild) {
+                event.setCanceled(true);
+            }
+        }
+    }
+
     @SubscribeEvent
     public void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         if (event.getHand() == InteractionHand.MAIN_HAND && installOffhandUpgrade(event.getEntity())) {
