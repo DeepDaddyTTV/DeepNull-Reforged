@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import net.minecraft.world.item.ItemStack;
+import dev.deepdaddyttv.deepnullreforged.item.TooltipWrap;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
@@ -9,6 +11,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.GuiPipeline;
@@ -317,6 +321,31 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         }
         button.setMessage(label);
         button.setTooltip(shared ? net.minecraft.client.gui.components.Tooltip.create(full) : null);
+    }
+
+    @Override
+    protected void updateSlotWidgets() {
+        List<SlotWidget> widgets = new ArrayList<>();
+        SlotWidget.TooltipProvider tooltips = SlotWidget.defaultTooltip(minecraft);
+        for (Slot slot : menu.slots) {
+            widgets.add(new SlotWidget(slot, minecraft, imageWidth, leftPos, topPos,
+                    (filled, stack) -> isCutOffEnderSlot(filled) ? cutOffTooltip(stack) : tooltips.forFilledSlot(filled, stack)));
+        }
+        setSlotWidgets(widgets);
+    }
+
+    private boolean isCutOffEnderSlot(Slot slot) {
+        return slot instanceof DeepNullMenu.UpgradeSlot upgrade && upgrade.getUpgradeType() == DeepNullUpgradeType.ENDER
+                && menu.getDankInventory().isEnderCutOff();
+    }
+
+    /** Says on the installed Ender Upgrade why its storage doesn't show. */
+    private Tooltip cutOffTooltip(ItemStack stack) {
+        List<Component> tooltip = new ArrayList<>(getTooltipFromItem(minecraft, stack));
+        for (String line : TooltipWrap.wrapWords(Component.translatable("upgrade.ender_upgrade.not_shared.desc").getString(), TooltipWrap.WIDTH)) {
+            tooltip.add(Component.literal(line).withStyle(ChatFormatting.GOLD));
+        }
+        return Tooltip.createForItem(tooltip, stack);
     }
 
     private void renderUpgradeTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {

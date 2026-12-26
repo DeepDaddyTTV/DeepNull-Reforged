@@ -228,7 +228,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         CustomData data = storedDeepNull.get(DataComponents.CUSTOM_DATA);
         if (cachedInventory != null && cachedStack == storedDeepNull && cachedData == data) return cachedInventory;
         DeepNullInventory inventory = createInventory();
-        cachedInventory = inventory != null && !inventory.isOnEnderChannel() ? inventory : null;
+        cachedInventory = inventory != null && !inventory.dependsOnEnderChannel() ? inventory : null;
         cachedStack = storedDeepNull;
         cachedData = storedDeepNull.get(DataComponents.CUSTOM_DATA);
         return inventory;
@@ -757,6 +757,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     public void setOwner(java.util.@Nullable UUID owner) {
         this.owner = owner;
+        updateEnderShare();
         setChangedAndSync(false);
     }
 
@@ -766,6 +767,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     public void setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess access) {
         this.access = access;
+        updateEnderShare();
         leaveRefusedController();
         setChangedAndSync(false);
     }
@@ -815,17 +817,17 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     private boolean allows(java.util.@Nullable UUID user) {
-        if (owner == null || access == dev.deepdaddyttv.deepnullreforged.block.DockAccess.EVERYONE) {
-            return true;
+        return access.allows(owner, user);
+    }
+
+    /** Tells the docked Null's Ender channel who this dock is shared with, so cards linked here follow Dock Access. */
+    public void updateEnderShare() {
+        dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels channels = level == null || level.isClientSide()
+                ? null : dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels.get();
+        if (channels != null) {
+            channels.dockChanged(net.minecraft.core.GlobalPos.of(level.dimension(), worldPosition.immutable()), owner, access,
+                    DeepNullInventory.enderLinkOf(storedDeepNull));
         }
-        if (user == null) {
-            return false;
-        }
-        if (owner.equals(user)) {
-            return true;
-        }
-        return access == dev.deepdaddyttv.deepnullreforged.block.DockAccess.TEAM
-                && dev.deepdaddyttv.deepnullreforged.integration.ftbteams.FtbTeamsCompat.sameTeam(owner, user);
     }
 
     @Override
@@ -847,6 +849,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             if (!storedDeepNull.isEmpty()) {
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), storedDeepNull.copy());
                 storedDeepNull = ItemStack.EMPTY;
+                updateEnderShare();
             }
             if (!generatorBuffer.isEmpty()) {
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), generatorBuffer.copy());
@@ -870,6 +873,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             BlockState state = getBlockState();
             level.sendBlockUpdated(worldPosition, state, state, 3);
             if (invalidateCapabilities) {
+                updateEnderShare(); // a Null may have been docked or taken out
                 level.invalidateCapabilities(worldPosition);
             }
         }
