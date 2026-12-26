@@ -27,7 +27,9 @@ item_ids:
   </ItemGrid>
 </Column>
 
-![DampNull GUI](images/dampnull.png)
+![DampNulls on Docking Stations in many colours, glass designs and trims](images/dampnulls.png)
+
+DampNulls in their tier colours, and restyled with the Style tab of the [Null Workbench](null-workbench.md).
 
 DampNulls are the fluid-storage half of the mod. They store fluids by tank, can place and pick up source fluids in the world, and can interact with tanks and automation through the Docking Station or shift-right-click transfers.
 
