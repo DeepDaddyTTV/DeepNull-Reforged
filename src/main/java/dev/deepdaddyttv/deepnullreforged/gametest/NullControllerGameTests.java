@@ -546,12 +546,154 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
         helper.assertTrue(controller.scan().contains(pos), "Everyone lists it");
         helper.assertValueEqual(controller.link(pos), LinkResult.LINKED, "And links it");
         dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.OWNER);
-        helper.assertValueEqual(controller.stateOf(controller.member(pos).orElseThrow()), NullControllerBlockEntity.MemberState.NO_ACCESS,
-                "Taking access back shows No access");
+        helper.assertTrue(controller.member(pos).isEmpty(), "Taking access back unlinks it");
         helper.assertTrue(controller.activeDocks().isEmpty(), "And the dock drops out of the network");
         controller.setOwner(mine);
+        helper.assertValueEqual(controller.link(pos), LinkResult.LINKED, "The owner's own controller can link it");
         helper.assertValueEqual(controller.stateOf(controller.member(pos).orElseThrow()), NullControllerBlockEntity.MemberState.ACTIVE,
                 "The owner's own controller always sees it");
+        helper.succeed();
+    }
+
+    /** Gives the dock an owner who isn't {@code player}. */
+    private static DeepNullDockBlockEntity someoneElsesDock(GameTestHelper helper) {
+        var dock = dock(helper, new BlockPos(3, 1, 1), true);
+        dock.setOwner(java.util.UUID.randomUUID());
+        return dock;
+    }
+
+    private static void click(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player, BlockPos at, boolean crouch, ItemStack held) {
+        player.setShiftKeyDown(crouch);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, held);
+        var hit = new net.minecraft.world.phys.BlockHitResult(at.getCenter(), net.minecraft.core.Direction.UP, at, false);
+        player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+        player.setShiftKeyDown(false);
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void only_me_keeps_other_players_off_the_docked_null(GameTestHelper helper) {
+        var dock = someoneElsesDock(helper);
+        BlockPos at = dock.getBlockPos();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(at.getCenter().add(0, 1, 0));
+        for (var access : java.util.List.of(dev.deepdaddyttv.deepnullreforged.block.DockAccess.OWNER, dev.deepdaddyttv.deepnullreforged.block.DockAccess.TEAM)) {
+            dock.setAccess(access);
+            click(helper, player, at, false, ItemStack.EMPTY);
+            helper.assertTrue(player.containerMenu == player.inventoryMenu, access + ": the screen stays shut");
+            click(helper, player, at, false, new ItemStack(Items.STICK));
+            helper.assertTrue(player.containerMenu == player.inventoryMenu, access + ": also with an item in hand");
+            click(helper, player, at, true, ItemStack.EMPTY);
+            helper.assertTrue(dock.hasStoredDeepNull(), access + ": crouching doesn't take the Null");
+            click(helper, player, at, true, new ItemStack(Items.STICK));
+            helper.assertTrue(dock.hasStoredDeepNull(), access + ": nor with an item in hand");
+            click(helper, player, at, true, new ItemStack(ModItems.ENDER_UPGRADE.get()));
+            helper.assertTrue(dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.getChannel(player.getMainHandItem()) == null,
+                    access + ": an Ender Upgrade doesn't link it");
+            ItemStack fuzzy = new ItemStack(ModItems.FUZZY_UPGRADE.get());
+            click(helper, player, at, true, fuzzy);
+            helper.assertValueEqual(player.getMainHandItem().getCount(), 1, access + ": an upgrade isn't installed");
+            ItemStack sync = new ItemStack(ModItems.SYNCHRONIZER.get());
+            dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem.storeDockSides(sync, dock.packSideModes(), 7, 70);
+            click(helper, player, at, false, sync);
+            helper.assertTrue(dock.getTransferLimit() != 7, access + ": a Synchronizer doesn't paste");
+        }
+        dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.EVERYONE);
+        click(helper, player, at, true, new ItemStack(ModItems.FUZZY_UPGRADE.get()));
+        helper.assertTrue(player.getMainHandItem().isEmpty(), "Everyone can install an upgrade");
+        ItemStack paste = new ItemStack(ModItems.SYNCHRONIZER.get());
+        dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem.storeDockSides(paste, dock.packSideModes(), 7, 70);
+        click(helper, player, at, false, paste);
+        helper.assertValueEqual(dock.getTransferLimit(), 7, "And paste with a Synchronizer");
+        var menu = dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenu.forDock(1, player.getInventory(), dock);
+        helper.assertTrue(menu.stillValid(player), "Everyone may keep the screen open");
+        dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.OWNER);
+        helper.assertFalse(menu.stillValid(player), "It closes when the owner takes the access back");
+        dock.setOwner(player.getUUID());
+        click(helper, player, at, true, ItemStack.EMPTY);
+        helper.assertFalse(dock.hasStoredDeepNull(), "The owner takes the Null out");
+        dock.setOwner(java.util.UUID.randomUUID());
+        click(helper, player, at, false, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        helper.assertFalse(dock.hasStoredDeepNull(), "Another player can't dock a Null here, where they couldn't get it back");
+        dock.setOwner(null);
+        click(helper, player, at, false, player.getMainHandItem());
+        helper.assertTrue(dock.hasStoredDeepNull(), "A dock with no owner takes anyone's");
+        click(helper, player, at, true, ItemStack.EMPTY);
+        helper.assertFalse(dock.hasStoredDeepNull(), "And gives it to anyone");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void only_the_players_a_dock_allows_can_break_it(GameTestHelper helper) {
+        var dock = someoneElsesDock(helper);
+        BlockPos at = dock.getBlockPos();
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setPos(at.getCenter().add(0, 1, 0));
+        for (var mode : java.util.List.of(net.minecraft.world.level.GameType.SURVIVAL, net.minecraft.world.level.GameType.CREATIVE)) {
+            player.setGameMode(mode);
+            boolean operator = player.canUseGameMasterBlocks();
+            if (operator) {
+                continue; // an operator in Creative may clear any dock
+            }
+            helper.assertValueEqual(helper.getLevel().getBlockState(at).getDestroyProgress(player, helper.getLevel(), at), 0.0F, mode + ": no progress");
+            helper.assertFalse(player.gameMode.destroyBlock(at), mode + ": the dock stays");
+            for (var action : java.util.List.of(net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
+                    net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK)) {
+                player.gameMode.handleBlockBreakAction(at, action, net.minecraft.core.Direction.UP, helper.getLevel().getMaxBuildHeight(), 0);
+            }
+            helper.assertTrue(helper.getLevel().getBlockEntity(at) == dock && dock.hasStoredDeepNull(), mode + ": with its Null");
+        }
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.EVERYONE);
+        helper.assertTrue(helper.getLevel().getBlockState(at).getDestroyProgress(player, helper.getLevel(), at) > 0.0F, "Everyone can mine it");
+        helper.assertTrue(player.gameMode.destroyBlock(at), "And break it");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void hoppers_ignore_dock_access(GameTestHelper helper) {
+        var dock = someoneElsesDock(helper);
+        var storage = ItemStorage.SIDED.find(helper.getLevel(), dock.getBlockPos(), net.minecraft.core.Direction.UP);
+        helper.assertTrue(storage != null, "The dock still offers its storage");
+        try (Transaction tx = Transaction.openOuter()) {
+            helper.assertValueEqual(storage.insert(ItemVariant.of(Items.COBBLESTONE), 5, tx), 5L, "An Only me dock still takes items from pipes");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void taking_access_back_frees_the_dock_for_its_owners_controller(GameTestHelper helper) {
+        var theirs = controller(helper);
+        var dock = dock(helper, new BlockPos(3, 1, 1), true);
+        BlockPos minePos = new BlockPos(1, 1, 4);
+        helper.setBlock(minePos, ModBlocks.NULL_CONTROLLER.get().defaultBlockState());
+        var mine = (NullControllerBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(minePos));
+        java.util.UUID owner = java.util.UUID.randomUUID();
+        dock.setOwner(owner);
+        mine.setOwner(owner);
+        theirs.setOwner(java.util.UUID.randomUUID());
+        dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.EVERYONE);
+        var pos = mine.here(dock.getBlockPos());
+        helper.assertValueEqual(theirs.link(pos), LinkResult.LINKED, "A shared dock joins another player's controller");
+        helper.assertValueEqual(mine.link(pos), LinkResult.LINKED_ELSEWHERE, "Which holds it");
+        dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.OWNER);
+        helper.assertTrue(theirs.member(pos).isEmpty(), "Taking access back unlinks it there");
+        helper.assertTrue(dock.getControllerLink() == null, "And the dock forgets that controller");
+        mine.scan();
+        helper.assertTrue(dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu.views(mine).stream().anyMatch(row -> row.dock().equals(pos)),
+                "The owner's controller lists it again");
+        helper.assertValueEqual(mine.link(pos), LinkResult.LINKED, "And links it");
+        dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.EVERYONE);
+        dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.OWNER);
+        helper.assertTrue(mine.member(pos).isPresent(), "The owner's own controller keeps it through every change");
+        // The same when the other controller loses access without the setting changing, as when its owner leaves the team.
+        mine.unlink(pos);
+        theirs.setOwner(owner);
+        helper.assertValueEqual(theirs.link(pos), LinkResult.LINKED, "Linked while it has access");
+        theirs.setOwner(java.util.UUID.randomUUID());
+        helper.assertValueEqual(theirs.stateOf(theirs.member(pos).orElseThrow()), NullControllerBlockEntity.MemberState.NO_ACCESS, "That shows No access");
+        helper.assertValueEqual(mine.link(pos), LinkResult.LINKED, "And the owner's controller can take it over");
+        helper.assertTrue(theirs.member(pos).isEmpty(), "Out of the other one");
         helper.succeed();
     }
 

@@ -7,6 +7,7 @@
     "PlayerAdvancementsMixin",
     "ResultSlotMixin",
     "PlayerMixin",
+    "ServerPlayerGameModeMixin",
     "IngredientMixin",
     "ShapedRecipeMixin",
     "ShapelessRecipeMixin"
