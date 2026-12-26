@@ -3718,6 +3718,11 @@ public class DeepNullInventory extends ItemStackHandler {
         return enderCutOff && hasMatchingEnderCard();
     }
 
+    /** For the client's copy in an open menu: the server decides whether the card works. */
+    public void setSyncedEnderCutOff(boolean cutOff) {
+        enderCutOff = cutOff;
+    }
+
     private boolean hasMatchingEnderCard() {
         return EnderUpgradeItem.matchesNull(getEnderUpgradeStack(), tier, fluidOnly);
     }
