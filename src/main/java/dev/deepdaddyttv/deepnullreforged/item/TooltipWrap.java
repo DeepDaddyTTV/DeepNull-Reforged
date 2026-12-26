@@ -5,8 +5,8 @@ import java.util.List;
 
 /** Breaks tooltip text between words. Kept free of game classes so it can be unit tested. */
 public final class TooltipWrap {
-    /** Longest tooltip line, in characters, before it wraps. Unwrapped descriptions ran off narrow screens. */
-    public static final int WIDTH = 40;
+    /** Longest tooltip line, in characters. Minecraft 26.4 wraps slot tooltips at 170 pixels itself; longer lines broke twice. */
+    public static final int WIDTH = 28;
 
     private TooltipWrap() {
     }
