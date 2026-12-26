@@ -36,7 +36,7 @@ Right-click a Docking Station that holds a Null to open the Null's own screen. S
 
 1. **Storage.** The docked Null's slots, the same as when you hold it.
 2. **Dock Sides.** Sets what each face of the dock does (below).
-3. **Dock Access.** Sets which Null Controllers can use this dock (below).
+3. **Dock Access.** Sets who can use this dock and its Null (below).
 
 ![A slot on Keep 1 with 64 Cobblestone gives 63 to a hopper, and AE2 shows 63](images/ui/keep-rules.png)
 
@@ -69,7 +69,9 @@ A Synchronizer copies Dock Sides: crouch right-click a dock to copy its faces (t
 
 ## Dock Access (from 5.0.0)
 
-The Dock Access tab on a docked Null's screen sets which Null Controllers can list the dock: Only me (default), My team (FTB Teams) or Everyone. It also shows the owner and the linked controller, with Unlink. See [Null Controller](Null-Controller).
+The Dock Access tab on a docked Null's screen sets who can use the docked Null, by hand or through a Null Controller: Only me (default), My team (FTB Teams) or Everyone. Only the owner can change it. It also shows the owner and the linked controller, with Unlink. See [Null Controller](Null-Controller).
+
+A player you haven't shared the dock with can't open the Null's screen, take the Null out, install an upgrade, paste Dock Sides or break the dock. Hoppers, pipes and Dock Sides still work for everyone. An operator in Creative can always break a dock. Docks placed before 5.0.0 have no owner and stay open to everyone until someone sets their access.
 
 
 ![Dock Access panel open beside a docked Null](images/ui/ui-dock-access.png)
