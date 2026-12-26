@@ -47,8 +47,18 @@ public final class ChemicalFilterGameTests {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
-    public static void pull_sides_and_controllers_never_destroy_a_discarded_chemical(GameTestHelper helper) {
+    public static void pull_sides_and_controllers_destroy_discarded_chemicals(GameTestHelper helper) {
         withMekanism(helper, () -> ChemicalFilterTestSupport::pullSidesAndController);
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 200)
+    public static void a_controller_destroys_a_chemical_only_when_no_dampnull_stores_it(GameTestHelper helper) {
+        withMekanism(helper, () -> ChemicalFilterTestSupport::controllerOrder);
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void pull_sides_leave_a_chemical_without_room_in_its_tank(GameTestHelper helper) {
+        withMekanism(helper, () -> ChemicalFilterTestSupport::pullWithoutRoom);
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)

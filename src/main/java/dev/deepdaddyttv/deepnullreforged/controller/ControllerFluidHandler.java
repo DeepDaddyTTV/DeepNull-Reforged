@@ -4,11 +4,12 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
-/** One fluid handler over every active member's own dock fluid handler, tanks in member priority order. */
+/** One fluid handler over every active member's own dock fluid handler, tanks in member priority order. The parts refuse what their filter discards. */
 final class ControllerFluidHandler implements IFluidHandler {
-    record Part(IFluidHandler handler, boolean mayExtract) {
+    record Part(IFluidHandler handler, boolean mayExtract, Predicate<FluidStack> discards) {
     }
 
     private final Supplier<List<Part>> parts;
@@ -56,10 +57,13 @@ final class ControllerFluidHandler implements IFluidHandler {
     @Override
     public boolean isFluidValid(int tank, FluidStack stack) {
         Located at = locate(tank);
-        return at != null && at.part().handler().isFluidValid(at.tank(), stack);
+        return at != null && (at.part().handler().isFluidValid(at.tank(), stack) || at.part().discards().test(stack));
     }
 
-    /** Members already holding the fluid first, then the rest, each in priority order. */
+    /**
+     * Members already holding the fluid first, then the rest, each in priority order. What none of them stores is
+     * destroyed if a member's filter discards it, and refused otherwise.
+     */
     @Override
     public int fill(FluidStack resource, FluidAction action) {
         if (resource.isEmpty()) {
@@ -77,6 +81,9 @@ final class ControllerFluidHandler implements IFluidHandler {
                     break;
                 }
             }
+        }
+        if (filled < resource.getAmount() && members.stream().anyMatch(part -> part.discards().test(resource))) {
+            return resource.getAmount();
         }
         return filled;
     }

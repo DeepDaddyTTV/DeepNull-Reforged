@@ -33,7 +33,7 @@ public final class DeepNullChemicalHandler implements IChemicalHandler {
         this.swallowsDiscarded = swallowsDiscarded;
     }
 
-    /** For tubes aimed at a docked DampNull: destroys what its filter discards. Every other handler only refuses it. */
+    /** For tubes aimed at a docked DampNull and the dock's own Pull faces: destroys what its filter discards. Every other handler only refuses it. */
     static DeepNullChemicalHandler docked(Supplier<@Nullable DeepNullInventory> inventorySupplier) {
         return new DeepNullChemicalHandler(inventorySupplier, -1, true);
     }

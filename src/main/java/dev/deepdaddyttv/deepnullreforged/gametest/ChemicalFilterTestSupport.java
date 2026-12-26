@@ -246,11 +246,82 @@ final class ChemicalFilterTestSupport {
         return ((TileEntityPressurizedTube) tube).getTransmitter().getBufferWithFallback().getAmount();
     }
 
-    /** A Pull side next to a full tank, and a Null Controller next to another. */
+    /** One DampNull discards chlorine, a lower one stores it: it is stored while there is room, then destroyed. */
+    static void controllerOrder(GameTestHelper helper) {
+        var discarding = dock(helper, DOCK, dampNull(helper, ChemicalFilterTestSupport::threeLists));
+        var storing = dock(helper, DOCK.south(2), dampNull(helper, inventory -> {
+            inventory.setFilterEntry(FilterList.ALLOWED, 0, entry(chlorine(1)));
+            inventory.setFilterOthersAllowed(false);
+        }));
+        BlockPos controllerPos = DOCK.west();
+        helper.setBlock(controllerPos, ModBlocks.NULL_CONTROLLER.get());
+        var controller = (NullControllerBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(controllerPos));
+        controller.link(discarding.getBlockPos());
+        controller.link(storing.getBlockPos());
+        controller.setPriority(discarding.getBlockPos(), 5);
+
+        IChemicalHandler shared = chemicals(helper, controllerPos, Direction.WEST);
+        helper.assertTrue(shared.insertChemical(chlorine(500), Action.SIMULATE).isEmpty(), "A simulated insert takes chlorine");
+        helper.assertValueEqual(stored(storing, MekanismChemicals.CHLORINE), 0L, "and changes nothing");
+        helper.assertTrue(shared.insertChemical(chlorine(500), Action.EXECUTE).isEmpty(), "A real one takes it too");
+        helper.assertTrue(shared.insertChemical(0, chlorine(500), Action.EXECUTE).isEmpty(), "also when aimed at the discarding DampNull's tank");
+        helper.assertValueEqual(stored(storing, MekanismChemicals.CHLORINE), 1_000L, "All of it is stored");
+        helper.assertTrue(shared.isValid(0, chlorine(1)), "Tubes are told chlorine fits");
+        for (Action action : Action.values()) {
+            helper.assertValueEqual(shared.insertChemical(oxygen(500), action).getAmount(), 500L, "Blocked oxygen is refused");
+            helper.assertValueEqual(shared.insertChemical(0, oxygen(500), action).getAmount(), 500L, "also when aimed at a tank");
+        }
+
+        long capacity = storing.createInventory().getFluidCapacity();
+        for (int slot = 0; slot < storing.createInventory().getFluidSlotCount(); slot++) {
+            storing.createInventory().setChemicalInSlot(slot, MekanismCompat.fromChemicalStack(chlorine(capacity)));
+        }
+        for (Action action : new Action[] {Action.SIMULATE, Action.EXECUTE}) {
+            helper.assertTrue(shared.insertChemical(chlorine(500), action).isEmpty(), "With no room left it is destroyed");
+        }
+        assertOnlyHydrogen(helper, discarding, 0L);
+        helper.assertValueEqual(shared.extractChemical(chlorine(700), Action.EXECUTE).getAmount(), 700L, "Stored chlorine comes out again");
+        controller.setMayExtract(storing.getBlockPos(), false);
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(shared.extractChemical(chlorine(700), Action.EXECUTE).isEmpty(), "but not from a Null it may only fill");
+            controller.unlink(discarding.getBlockPos());
+            helper.runAfterDelay(2, () -> {
+                helper.assertValueEqual(shared.insertChemical(chlorine(1_000), Action.SIMULATE).getAmount(), 300L, "Without the discarding DampNull only the free 700 fit");
+                helper.assertValueEqual(shared.insertChemical(chlorine(1_000), Action.EXECUTE).getAmount(), 300L, "really too");
+                helper.succeed();
+            });
+        });
+    }
+
+    /** A full DampNull drains nothing, one with a little room takes just that, and a Transfer Rate holds. */
+    static void pullWithoutRoom(GameTestHelper helper) {
+        var dock = dock(helper, DOCK, dampNull(helper, unused -> { }));
+        var tank = tank(helper, DOCK.west(), hydrogen(4_000));
+        dock.setSideMode(Direction.WEST, DockSideMode.PULL);
+        BlockPos at = dock.getBlockPos();
+        DeepNullInventory inventory = dock.createInventory();
+        int capacity = inventory.getFluidCapacity();
+        for (int slot = 0; slot < inventory.getFluidSlotCount(); slot++) {
+            inventory.fillChemical(slot, MekanismCompat.fromChemicalStack(oxygen(capacity)), false);
+        }
+        helper.assertValueEqual(dock.pullChemicals(helper.getLevel(), at), 0L, "No tank has room for hydrogen");
+        helper.assertValueEqual(tank.getChemicalTank().getStored(), 4_000L, "so it stays");
+        inventory = dock.createInventory();
+        inventory.setChemicalInSlot(0, MekanismCompat.fromChemicalStack(hydrogen(capacity - 300)));
+        helper.assertValueEqual(dock.pullChemicals(helper.getLevel(), at), 300L, "There is room for 300");
+        helper.assertValueEqual(tank.getChemicalTank().getStored(), 3_700L, "and only those left the tank");
+        helper.succeed();
+    }
+
+    /** Pull sides next to tanks of an allowed, a blocked and a discarded chemical, and a Null Controller next to another. */
     static void pullSidesAndController(GameTestHelper helper) {
         var dock = dock(helper, DOCK, dampNull(helper, ChemicalFilterTestSupport::threeLists));
         var chlorineTank = tank(helper, DOCK.west(), chlorine(4_000));
-        dock.setSideMode(Direction.WEST, DockSideMode.PULL);
+        var hydrogenTank = tank(helper, DOCK.north(), hydrogen(4_000));
+        var oxygenTank = tank(helper, DOCK.south(), oxygen(4_000));
+        for (Direction side : new Direction[] {Direction.WEST, Direction.NORTH, Direction.SOUTH}) {
+            dock.setSideMode(side, DockSideMode.PULL);
+        }
 
         BlockPos controllerPos = DOCK.east(2);
         helper.setBlock(controllerPos, ModBlocks.NULL_CONTROLLER.get());
@@ -259,14 +330,12 @@ final class ChemicalFilterTestSupport {
         helper.assertTrue(controller.activeDocks().contains(dock), "The dock is on the controller");
         var controllerTank = tank(helper, controllerPos.south(), chlorine(4_000));
         controllerTank.getConfig().getConfig(TransmissionType.CHEMICAL).setEjecting(true);
-        for (Direction side : Direction.values()) {
-            IChemicalHandler shared = chemicals(helper, controllerPos, side);
-            helper.assertTrue(shared == null || shared.insertChemical(chlorine(500), Action.EXECUTE).getAmount() == 500L,
-                    "The controller never takes a chemical only to destroy it");
-        }
         helper.runAfterDelay(40, () -> {
-            helper.assertValueEqual(chlorineTank.getChemicalTank().getStored(), 4_000L, "The Pull side leaves the chlorine in its tank");
-            helper.assertValueEqual(controllerTank.getChemicalTank().getStored(), 4_000L, "So does the controller");
+            helper.assertTrue(chlorineTank.getChemicalTank().isEmpty(), "The Pull side empties the tank of chlorine");
+            helper.assertTrue(hydrogenTank.getChemicalTank().isEmpty(), "and the one of hydrogen");
+            helper.assertValueEqual(oxygenTank.getChemicalTank().getStored(), 4_000L, "Blocked oxygen stays in its tank");
+            assertOnlyHydrogen(helper, dock, 4_000L);
+            helper.assertTrue(controllerTank.getChemicalTank().isEmpty(), "The controller takes the chlorine a tank pushes into it");
             helper.succeed();
         });
     }
