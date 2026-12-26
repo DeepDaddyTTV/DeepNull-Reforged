@@ -461,7 +461,7 @@ public final class NullFilterGameTests {
         stacks.set(1, new ItemStack(Items.DIRT, 5));
         DeepNullInventory.setChannelItems(registries, channel, stacks);
         ItemStack card = new ItemStack(ModItems.ENDER_UPGRADE.get());
-        EnderUpgradeItem.setChannel(card, channel.id(), false, TIER);
+        EnderUpgradeItem.setChannel(card, channel.id(), false, TIER, null);
         controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.CARD_SLOT, card);
 
         int moved = ControllerCards.moveInto(controller, GlobalPos.of(helper.getLevel().dimension(), dock.getBlockPos()));

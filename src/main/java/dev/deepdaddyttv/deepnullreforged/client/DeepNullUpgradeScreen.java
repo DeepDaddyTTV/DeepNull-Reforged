@@ -1,5 +1,7 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import net.minecraft.world.item.ItemStack;
+import dev.deepdaddyttv.deepnullreforged.item.TooltipWrap;
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullUpgradeType;
 import dev.deepdaddyttv.deepnullreforged.inventory.DisabledItems;
@@ -309,6 +311,19 @@ public class DeepNullUpgradeScreen extends AbstractContainerScreen<DeepNullMenu>
         }
         button.setMessage(label);
         button.setTooltip(shared ? net.minecraft.client.gui.components.Tooltip.create(full) : null);
+    }
+
+    /** Says on the installed Ender Upgrade why its storage doesn't show. */
+    @Override
+    protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
+        List<Component> tooltip = new ArrayList<>(super.getTooltipFromContainerItem(stack));
+        if (hoveredSlot instanceof DeepNullMenu.UpgradeSlot slot && slot.getUpgradeType() == DeepNullUpgradeType.ENDER
+                && menu.getDankInventory().isEnderCutOff()) {
+            for (String line : TooltipWrap.wrapWords(Component.translatable("upgrade.ender_upgrade.not_shared.desc").getString(), TooltipWrap.WIDTH)) {
+                tooltip.add(Component.literal(line).withStyle(ChatFormatting.GOLD));
+            }
+        }
+        return tooltip;
     }
 
     private void renderUpgradeTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {

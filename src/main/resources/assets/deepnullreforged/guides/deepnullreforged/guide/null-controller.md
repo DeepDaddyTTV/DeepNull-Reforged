@@ -83,7 +83,7 @@ Every docked Null has a **Dock Access** tab under Dock Sides. It decides which c
 - **My team**: you, your FTB Teams team and all your controllers
 - **Everyone**: any player, and any player's controller in range
 
-The tab also shows the dock's owner (the player who placed it) and the controller it is linked to, with **Unlink**. Only the owner can change it. When you stop sharing a dock, it unlinks itself from a controller that may no longer use it, so your own controller can find it again. Docks placed before 5.0.0 have no owner and are open to everyone until someone sets their access, which makes that player the owner.
+The tab also shows the dock's owner (the player who placed it) and the controller it is linked to, with **Unlink**. Only the owner can change it. When you stop sharing a dock, it unlinks itself from a controller that may no longer use it, so your own controller can find it again. [Ender Upgrades](ender-upgrade.md) that other players linked at the dock stop working too, until you share it with them again. Docks placed before 5.0.0 have no owner and are open to everyone until someone sets their access, which makes that player the owner.
 
 ## Crafting
 
