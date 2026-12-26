@@ -562,6 +562,39 @@ public final class EnderChannelGameTests implements ChunkLoadedGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void an_open_screen_keeps_what_the_server_sends_after_a_card_is_cut_off(GameTestHelper helper) {
+        var dock = ownedDock(helper, DOCK, OWNER, DockAccess.EVERYONE, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+        ItemStack clientStack = nullWith(helper, cardLinkedBy(dock, GUEST)).copy();
+        int[] seen = new int[4];
+        Thread client = new Thread(() -> {
+            DeepNullInventory view = open(helper, clientStack, DeepNullTier.IRON);
+            seen[0] = cobble(view);
+            view.setStackInSlot(0, ItemStack.EMPTY);
+            view.setSyncedEnderCutOff(true);
+            view.setStackInSlot(4, new ItemStack(Items.DIRT, 6));
+            view.setStackInSlot(5, new ItemStack(Items.SAND, 2));
+            seen[1] = DeepNullGameTestSupport.storedItemCount(view, Items.DIRT);
+            seen[2] = view.isEnderCutOff() ? cobble(view) : -1;
+            view.setSyncedEnderCutOff(false);
+            view.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 40));
+            seen[3] = view.isEnderCutOff() ? -1 : cobble(view);
+        }, "deepnull-client-view-test");
+        client.start();
+        try {
+            client.join();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            helper.fail("Interrupted");
+        }
+        helper.assertValueEqual(seen[0], 40, "The client shows the shared storage at first");
+        helper.assertValueEqual(seen[1], 6, "An item stored after the card is cut off shows");
+        helper.assertValueEqual(seen[2], 0, "And the shared storage doesn't");
+        helper.assertValueEqual(seen[3], 40, "Until it is shared again");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void cards_from_before_dock_access_keep_working(GameTestHelper helper) {
         var dock = ownedDock(helper, DOCK, OWNER, DockAccess.OWNER, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 12));
