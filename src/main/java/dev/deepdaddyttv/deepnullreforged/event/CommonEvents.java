@@ -72,6 +72,12 @@ public final class CommonEvents {
             dock.refuse(event.getEntity());
             if (event.getEntity().getAbilities().instabuild) {
                 event.setCanceled(true);
+            } else if (event.getAction() == PlayerInteractEvent.LeftClickBlock.Action.STOP
+                    && event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+                // Minecraft would keep checking this dig, and break the dock from afar once its owner shares it.
+                event.setCanceled(true);
+                player.gameMode.handleBlockBreakAction(event.getPos(), net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK,
+                        event.getFace(), player.level().getMaxBuildHeight(), 0);
             }
         }
     }

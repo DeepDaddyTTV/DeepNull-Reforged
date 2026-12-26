@@ -638,6 +638,32 @@ public final class NullControllerGameTests {
         helper.succeed();
     }
 
+    /** Minecraft keeps checking a dig that ended too early, so a refused one must not finish later, from anywhere. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
+    public static void a_refused_dig_does_not_finish_once_the_dock_is_shared(GameTestHelper helper) {
+        var dock = someoneElsesDock(helper);
+        dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.TEAM);
+        BlockPos at = dock.getBlockPos();
+        var player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(at.getCenter().add(0, 1, 0));
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
+        try {
+            for (var action : java.util.List.of(net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
+                    net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK)) {
+                player.gameMode.handleBlockBreakAction(at, action, net.minecraft.core.Direction.UP, helper.getLevel().getMaxBuildHeight(), 0);
+            }
+            dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.EVERYONE);
+            for (int tick = 0; tick < 400; tick++) {
+                player.gameMode.tick();
+            }
+            helper.assertTrue(helper.getLevel().getBlockEntity(at) == dock && dock.hasStoredDeepNull(), "The dock is still there with its Null");
+        } finally {
+            DeepNullGameTestSupport.leave(helper, player);
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
     public static void hoppers_ignore_dock_access(GameTestHelper helper) {
         var dock = someoneElsesDock(helper);
