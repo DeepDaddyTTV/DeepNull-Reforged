@@ -28,8 +28,9 @@ import team.reborn.energy.api.EnergyStorage;
 public final class DockTransferStorages {
     private final DeepNullDockBlockEntity dock;
     private final Journal journal = new Journal();
-    private final ItemStorage items = new ItemStorage(true);
-    private final ItemStorage storingItems = new ItemStorage(false);
+    private final ItemStorage items = new ItemStorage(DeepNullDockBlockEntity.Intake.PUSHED);
+    private final ItemStorage pullingItems = new ItemStorage(DeepNullDockBlockEntity.Intake.PULLED);
+    private final ItemStorage storingItems = new ItemStorage(DeepNullDockBlockEntity.Intake.STORED);
     private final FluidStorage fluids = new FluidStorage(true);
     private final FluidStorage storingFluids = new FluidStorage(false);
     private final EnergyView energy = new EnergyView();
@@ -47,8 +48,9 @@ public final class DockTransferStorages {
         return storingItems;
     }
 
-    private IItemHandler itemHandler(boolean discards) {
-        return discards ? dock.getAutomationHandler(null) : dock.getStoringAutomationHandler();
+    /** What the Pull faces fill: they destroy what the filter discards, but stop at a slot's void limit. */
+    public SlottedStorage<ItemVariant> pullingItems() {
+        return pullingItems;
     }
 
     public @Nullable SlottedStorage<FluidVariant> fluids() {
@@ -221,14 +223,14 @@ public final class DockTransferStorages {
     }
 
     private final class ItemStorage implements SlottedStorage<ItemVariant> {
-        private final boolean discards;
+        private final DeepNullDockBlockEntity.Intake intake;
 
-        private ItemStorage(boolean discards) {
-            this.discards = discards;
+        private ItemStorage(DeepNullDockBlockEntity.Intake intake) {
+            this.intake = intake;
         }
 
         private IItemHandler handler() {
-            return itemHandler(discards);
+            return dock.automationSlots(intake);
         }
 
         @Override
@@ -238,7 +240,7 @@ public final class DockTransferStorages {
 
         @Override
         public SingleSlotStorage<ItemVariant> getSlot(int slot) {
-            return new ItemSlot(slot, discards);
+            return new ItemSlot(slot, intake);
         }
 
         @Override
@@ -248,19 +250,19 @@ public final class DockTransferStorages {
                 return 0;
             }
             ItemStack offered = resource.toStack(clampInt(maxAmount));
-            int accepted = offered.getCount() - dock.insertForAutomation(offered.copy(), true, discards).getCount();
+            int accepted = offered.getCount() - dock.insertForAutomation(offered.copy(), true, intake).getCount();
             if (accepted <= 0) {
                 return 0;
             }
             snapshot(transaction);
-            return accepted - dock.insertForAutomation(offered.copyWithCount(accepted), false, discards).getCount();
+            return accepted - dock.insertForAutomation(offered.copyWithCount(accepted), false, intake).getCount();
         }
 
         @Override
         public long extract(ItemVariant resource, long maxAmount, TransactionContext transaction) {
             long extracted = 0;
             for (int slot = 0; slot < getSlotCount() && extracted < maxAmount; slot++) {
-                extracted += new ItemSlot(slot, discards).extract(resource, maxAmount - extracted, transaction);
+                extracted += new ItemSlot(slot, intake).extract(resource, maxAmount - extracted, transaction);
             }
             return extracted;
         }
@@ -269,7 +271,7 @@ public final class DockTransferStorages {
         public Iterator<StorageView<ItemVariant>> iterator() {
             List<StorageView<ItemVariant>> views = new ArrayList<>();
             for (int slot = 0; slot < getSlotCount(); slot++) {
-                views.add(new ItemSlot(slot, discards));
+                views.add(new ItemSlot(slot, intake));
             }
             return views.iterator();
         }
@@ -277,15 +279,15 @@ public final class DockTransferStorages {
 
     private final class ItemSlot implements SingleSlotStorage<ItemVariant> {
         private final int slot;
-        private final boolean discards;
+        private final DeepNullDockBlockEntity.Intake intake;
 
-        private ItemSlot(int slot, boolean discards) {
+        private ItemSlot(int slot, DeepNullDockBlockEntity.Intake intake) {
             this.slot = slot;
-            this.discards = discards;
+            this.intake = intake;
         }
 
         private IItemHandler handler() {
-            return itemHandler(discards);
+            return dock.automationSlots(intake);
         }
 
         private boolean valid() {
