@@ -357,7 +357,5 @@ td[data-tier]::before { content: ""; display: inline-block; width: 10px; height:
   text-shadow: -1px -1px 0 #1a1a1a, 1px -1px 0 #1a1a1a, -1px 1px 0 #1a1a1a, 1px 1px 0 #1a1a1a, 2px 2px 0 #1a1a1a; }
 .rtext { flex: 1 1 200px; min-width: 0; align-self: center; font-size: 15px; }
 .doc .rtext p { margin: 0 0 6px; }
-.doc .rdiff { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
-.doc .rdiff li { margin: 0; }
-.doc .rdiff .less { color: #7cf2a8; } .doc .rdiff .more { color: #ffb27a; } .doc .rdiff .same, .doc .rtext .rnote { color: var(--mute); }
+.doc .rtext .rnote { color: var(--mute); }
 .doc .rtext .rnote { margin: 6px 0 0; }
