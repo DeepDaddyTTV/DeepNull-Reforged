@@ -91,7 +91,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private dev.deepdaddyttv.deepnullreforged.block.DockAccess access = dev.deepdaddyttv.deepnullreforged.block.DockAccess.OWNER;
     private final RootCommitJournal syncContents = new RootCommitJournal(() -> syncImmediately(false));
     private final RootCommitJournal syncCapabilities = new RootCommitJournal(() -> syncImmediately(true));
-    private final IItemHandler automationHandler = new DockAutomationHandler(this, true);
+    private final IItemHandler automationHandler = new DockAutomationHandler(this, true, true);
     private ItemStack cachedStack;
     private CustomData cachedData;
     private DeepNullInventory cachedInventory;
@@ -123,7 +123,10 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private final ResourceHandler<ItemResource> transferItemHandler = TransferCapabilityAdapters.item(
             (IItemHandlerModifiable) automationHandler, this::snapshotItems);
     private final ResourceHandler<ItemResource> storingItemHandler = TransferCapabilityAdapters.item(
-            new DockAutomationHandler(this, false), this::snapshotItems);
+            new DockAutomationHandler(this, false, false), this::snapshotItems);
+    /** What the Pull faces fill: they destroy what the filter discards, but stop at a slot's void limit. */
+    private final ResourceHandler<ItemResource> pullingItemHandler = TransferCapabilityAdapters.item(
+            new DockAutomationHandler(this, true, false), this::snapshotItems);
     private final ResourceHandler<FluidResource> transferFluidHandler = TransferCapabilityAdapters.fluid(
             this::createInventory,
             this::snapshotState,
@@ -251,8 +254,8 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     /**
-     * The docked Null's slots, refusing the items its filter discards. A hopper or pipe aimed at the dock may throw those
-     * away, but the dock's own Pull faces and a Null Controller must not empty a chest only to destroy what was in it.
+     * The docked Null's slots, refusing the items its filter discards. Hoppers, pipes and the dock's own Pull faces throw
+     * those away, but a Null Controller must not: another linked Null may store them.
      */
     public ResourceHandler<ItemResource> getStoringItemHandler() {
         return storingItemHandler;
@@ -979,7 +982,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     /**
      * Pull faces for items: pulls items from the inventories on Pull and Push/Pull faces into the docked Null, up to
      * {@link #ITEM_PUSH_PER_SIDE} per face. Items go in the way any automation insert does, so filters, Fuzzy and
-     * matching slots all apply. Items the filter discards are never pulled. Other docks are skipped.
+     * matching slots all apply. Items the filter discards are pulled and destroyed. Other docks are skipped.
      *
      * @return the items moved
      */
@@ -994,7 +997,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 continue;
             }
             try (Transaction transfer = Transaction.openRoot()) {
-                int got = net.neoforged.neoforge.transfer.ResourceHandlerUtil.move(source, storingItemHandler, resource -> true, transferLimit, transfer);
+                int got = net.neoforged.neoforge.transfer.ResourceHandlerUtil.move(source, pullingItemHandler, resource -> true, transferLimit, transfer);
                 transfer.commit();
                 moved += got;
             }
@@ -1007,7 +1010,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     /**
      * Pull and Push faces for a docked DampNull: pulls fluid from tanks on Pull faces and pushes it into tanks on Push
-     * faces, up to {@link #FLUID_PER_SIDE} mB per face. Fluids the filter discards are never pulled. Other docks are skipped.
+     * faces, up to {@link #FLUID_PER_SIDE} mB per face. Fluids the filter discards are pulled and destroyed. Other docks are skipped.
      *
      * @return the millibuckets moved
      */
@@ -1024,7 +1027,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
             if (mode.pulls()) {
                 try (Transaction transfer = Transaction.openRoot()) {
-                    moved += net.neoforged.neoforge.transfer.ResourceHandlerUtil.move(other, storingFluidHandler, resource -> true, fluidTransferLimit(), transfer);
+                    moved += net.neoforged.neoforge.transfer.ResourceHandlerUtil.move(other, transferFluidHandler, resource -> true, fluidTransferLimit(), transfer);
                     transfer.commit();
                 }
             }
@@ -1291,12 +1294,15 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     private static final class DockAutomationHandler implements IItemHandlerModifiable, TransferCapabilityAdapters.PreferredItemInsert {
         private final DeepNullDockBlockEntity dock;
-        /** Whether items on the filter's Discarded list or above a slot's void limit are taken and destroyed, or refused. */
+        /** Whether items on the filter's Discarded list are taken and destroyed, or refused. */
         private final boolean discards;
+        /** Whether items above a slot's void limit are taken and destroyed, or refused. */
+        private final boolean voidsAboveLimit;
 
-        private DockAutomationHandler(DeepNullDockBlockEntity dock, boolean discards) {
+        private DockAutomationHandler(DeepNullDockBlockEntity dock, boolean discards, boolean voidsAboveLimit) {
             this.dock = dock;
             this.discards = discards;
+            this.voidsAboveLimit = voidsAboveLimit;
         }
 
         @Override
@@ -1371,7 +1377,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 return remaining;
             }
             // Auto-Smelting or Compression may still turn a discarded item into one the Null stores.
-            ItemStack remaining = discards ? inventory.insertForAutomationVoiding(stack, simulate) : inventory.insertForAutomation(stack, simulate);
+            ItemStack remaining = voidsAboveLimit ? inventory.insertForAutomationVoiding(stack, simulate) : inventory.insertForAutomation(stack, simulate);
             return discards && inventory.discardsItem(remaining) ? ItemStack.EMPTY : remaining;
         }
 
