@@ -56,6 +56,10 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
         if (!(context.getLevel().getBlockEntity(context.getClickedPos()) instanceof DeepNullDockBlockEntity dock) || !dock.hasStoredDeepNull()) {
             return InteractionResult.PASS;
         }
+        if (!dock.allowsPlayer(context.getPlayer())) {
+            dock.refuse(context.getPlayer());
+            return InteractionResult.FAIL;
+        }
         if (!(dock.getStoredDeepNull().getItem() instanceof DeepNullItem storedNullItem)) {
             return InteractionResult.PASS;
         }
