@@ -80,6 +80,8 @@ public class DeepNullInventory extends ItemStackHandler {
     private static final String ENDER_MIRROR_CHEMICALS_TAG = "EnderMirrorChemicals";
     // Set on a Null that started an Ender channel from a Docking Station: it stays on that channel without a card.
     private static final String ENDER_CHANNEL_TAG = "EnderChannel";
+    // Set while the installed Ender card doesn't work because its channel is no longer shared with who linked it.
+    private static final String ENDER_CUT_OFF_TAG = "EnderCutOff";
     private static final String ENERGY_TAG = "Energy";
     private static final String CHARGING_TAG = "Charging";
     private static final String TRANSFER_LOCKED_TAG = "TransferLocked";
@@ -170,6 +172,10 @@ public class DeepNullInventory extends ItemStackHandler {
     private @Nullable UUID originChannel;
     // True while the storage lists hold a channel's contents instead of this Null's own.
     private boolean showingLinkedStorage;
+    // The channel the lists hold. Whether its card may use it is only checked when it is read, so what was taken
+    // from the lists is always written back to it.
+    private @Nullable UUID shownChannel;
+    private boolean enderCutOff;
 
     public DeepNullInventory(DeepNullTier tier, ItemStack backingStack, @Nullable HolderLookup.Provider registries, @Nullable Runnable changeListener) {
         this(tier, backingStack, () -> registries, changeListener);
@@ -461,7 +467,7 @@ public class DeepNullInventory extends ItemStackHandler {
 
     private static boolean isEnderMirrorLinked(CompoundTag root, HolderLookup.Provider registries) {
         return root.contains(ENDER_CHANNEL_TAG, Tag.TAG_STRING)
-                || EnderUpgradeItem.isLinked(peekUpgradeStack(root, DeepNullUpgradeType.ENDER, registries));
+                || !root.getBoolean(ENDER_CUT_OFF_TAG) && EnderUpgradeItem.isLinked(peekUpgradeStack(root, DeepNullUpgradeType.ENDER, registries));
     }
 
     private static ItemStack peekStoredItemEntry(
@@ -3355,6 +3361,8 @@ public class DeepNullInventory extends ItemStackHandler {
         }
         CompoundTag root = tag.getCompound(ROOT_TAG);
         originChannel = EnderChannels.parseUuid(root.getString(ENDER_CHANNEL_TAG));
+        boolean wasCutOff = root.getBoolean(ENDER_CUT_OFF_TAG);
+        enderCutOff = wasCutOff;
         readPrimaryStorageFromRoot(registries, root);
         if (root.contains(UPGRADES_TAG, Tag.TAG_COMPOUND)) {
             upgradeHandler.deserializeNBT(registries, root.getCompound(UPGRADES_TAG));
@@ -3416,6 +3424,9 @@ public class DeepNullInventory extends ItemStackHandler {
                 : sanitizeStyleColor((root.contains(TRIM_COLOR_TAG, Tag.TAG_ANY_NUMERIC) ? root.getInt(TRIM_COLOR_TAG) : NullTrimPattern.DEFAULT_COLOR));
 
         EnderChannels.Channel channel = resolveChannel(true);
+        if (enderCutOff != wasCutOff) {
+            storeEnderCutOff();
+        }
         if (channel != null) {
             overlayChannelStorage(registries, channel);
             cacheLinkedStorageLocallyIfChanged(registries);
@@ -3454,6 +3465,11 @@ public class DeepNullInventory extends ItemStackHandler {
         } else {
             root.remove(ENDER_CHANNEL_TAG);
         }
+        if (enderCutOff) {
+            root.putBoolean(ENDER_CUT_OFF_TAG, true);
+        } else {
+            root.remove(ENDER_CUT_OFF_TAG);
+        }
         if (channel != null) {
             writeMirrorStorageToRoot(root, registries);
             CustomData.update(DataComponents.CUSTOM_DATA, backingStack, customTag -> customTag.put(ROOT_TAG, root));
@@ -3484,6 +3500,7 @@ public class DeepNullInventory extends ItemStackHandler {
 
     private void readPrimaryStorageFromRoot(HolderLookup.Provider registries, CompoundTag root) {
         showingLinkedStorage = false;
+        shownChannel = null;
         clearStorageContents();
         if (!fluidOnly) {
             if (root.contains(ITEMS_TAG, Tag.TAG_LIST)) {
@@ -3509,6 +3526,7 @@ public class DeepNullInventory extends ItemStackHandler {
 
     private void overlayChannelStorage(HolderLookup.Provider registries, EnderChannels.Channel channel) {
         showingLinkedStorage = true;
+        shownChannel = channel.id();
         readStorageFromRoot(registries, channel.storage(), ITEMS_TAG, FLUIDS_TAG, CHEMICALS_TAG);
     }
 
@@ -3722,6 +3740,23 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
+    // The installed card stopped or started working. The copy of the channel's contents kept for clients goes with it.
+    private void storeEnderCutOff() {
+        CustomData.update(DataComponents.CUSTOM_DATA, backingStack, tag -> {
+            CompoundTag root = tag.getCompound(ROOT_TAG);
+            if (enderCutOff) {
+                root.putBoolean(ENDER_CUT_OFF_TAG, true);
+                clearMirrorStorage(root);
+            } else {
+                root.remove(ENDER_CUT_OFF_TAG);
+            }
+            tag.put(ROOT_TAG, root);
+        });
+        if (changeListener != null) {
+            changeListener.run();
+        }
+    }
+
     private void clearStorageContents() {
         for (int slot = 0; slot < stacks.size(); slot++) {
             stacks.set(slot, ItemStack.EMPTY);
@@ -3756,7 +3791,24 @@ public class DeepNullInventory extends ItemStackHandler {
 
     /** True when this Null is on an Ender channel, through a linked card or as the Null the channel started from. */
     public boolean isOnEnderChannel() {
-        return originChannel != null || EnderUpgradeItem.matchesNull(getEnderUpgradeStack(), tier, fluidOnly);
+        return originChannel != null || !enderCutOff && hasMatchingEnderCard();
+    }
+
+    /** True when this Null's contents can change without the Null itself changing: a card that is cut off may work again. */
+    public boolean dependsOnEnderChannel() {
+        return originChannel != null || hasMatchingEnderCard();
+    }
+
+    /**
+     * True when the installed Ender card doesn't work because the storage is no longer shared with who linked it. The
+     * Null then shows its own contents, as if the card weren't there.
+     */
+    public boolean isEnderCutOff() {
+        return enderCutOff && hasMatchingEnderCard();
+    }
+
+    private boolean hasMatchingEnderCard() {
+        return EnderUpgradeItem.matchesNull(getEnderUpgradeStack(), tier, fluidOnly);
     }
 
     /** The channel this Null shows, or null when it has none, it cannot be reached, or this is not the server thread. */
@@ -3770,6 +3822,7 @@ public class DeepNullInventory extends ItemStackHandler {
         if (channels == null) {
             return null;
         }
+        enderCutOff = false;
         ItemStack card = getEnderUpgradeStack();
         UUID id = null;
         if (!card.isEmpty() && EnderUpgradeItem.isLinked(card)) {
@@ -3782,6 +3835,10 @@ public class DeepNullInventory extends ItemStackHandler {
                     return null;
                 }
                 id = migrateLegacyLink(channels, card);
+            }
+            if (id != null && !id.equals(shownChannel) && !mayUse(channels.channel(id), card)) {
+                enderCutOff = true;
+                id = null;
             }
         }
         if (id == null) {
@@ -3807,6 +3864,28 @@ public class DeepNullInventory extends ItemStackHandler {
         return null;
     }
 
+    private static boolean mayUse(EnderChannels.@Nullable Channel channel, ItemStack card) {
+        return channel == null || channel.allows(EnderUpgradeItem.linkedBy(card));
+    }
+
+    /** How a Null is on an Ender channel, or null when it isn't. */
+    public static EnderChannels.@Nullable NullLink enderLinkOf(ItemStack nullStack) {
+        CompoundTag root = getRootTagView(nullStack);
+        EnderChannels channels = EnderChannels.get();
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (root == null || channels == null || server == null || !(nullStack.getItem() instanceof DeepNullItem nullItem)) {
+            return null;
+        }
+        UUID origin = EnderChannels.parseUuid(root.getString(ENDER_CHANNEL_TAG));
+        ItemStack card = peekUpgradeStack(root, DeepNullUpgradeType.ENDER, server.registryAccess());
+        UUID channel = EnderUpgradeItem.matchesNull(card, nullItem.tier(), nullItem instanceof DampNullItem)
+                ? EnderUpgradeItem.getChannel(card) : null;
+        if (channel != null && !channel.equals(origin) && (origin == null || mayUse(channels.channel(channel), card))) {
+            return new EnderChannels.NullLink(channel, EnderUpgradeItem.linkedBy(card), false);
+        }
+        return origin == null ? null : new EnderChannels.NullLink(origin, null, true);
+    }
+
     // Converts a card that still holds an old dock-position link. The docked Null becomes the channel's
     // original Null, and every old card pointing at that dock ends up on the same channel.
     private @Nullable UUID migrateLegacyLink(EnderChannels channels, ItemStack card) {
@@ -3817,7 +3896,7 @@ public class DeepNullInventory extends ItemStackHandler {
         pendingLinkCleanup = true;
         UUID existing = channels.legacyChannel(link.dimension(), link.pos());
         if (existing != null) {
-            EnderUpgradeItem.setChannel(card, existing, link.fluidOnly(), link.tier());
+            EnderUpgradeItem.setChannel(card, existing, link.fluidOnly(), link.tier(), null);
             return existing;
         }
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
@@ -3830,7 +3909,7 @@ public class DeepNullInventory extends ItemStackHandler {
             return null;
         }
         channels.rememberLegacyChannel(link.dimension(), link.pos(), created);
-        EnderUpgradeItem.setChannel(card, created, link.fluidOnly(), link.tier());
+        EnderUpgradeItem.setChannel(card, created, link.fluidOnly(), link.tier(), null);
         return created;
     }
 
@@ -3838,24 +3917,27 @@ public class DeepNullInventory extends ItemStackHandler {
      * Links a card to the Null docked at {@code dock}. If that Null is not on a channel yet, a new channel is
      * made, the Null's items move into it, and the Null becomes the channel's original Null.
      *
+     * @param linkedBy who links it. The card works while the dock is shared with them; with null it always works.
      * @return the channel the card now points at, or null when nothing was linked
      */
-    public static @Nullable UUID linkDockedNull(DeepNullDockBlockEntity dock, ItemStack card) {
+    public static @Nullable UUID linkDockedNull(DeepNullDockBlockEntity dock, ItemStack card, @Nullable UUID linkedBy) {
         EnderChannels channels = EnderChannels.get();
         if (channels == null || !(dock.getStoredDeepNull().getItem() instanceof DeepNullItem nullItem)) {
             return null;
         }
         UUID previous = EnderUpgradeItem.getChannel(card);
+        UUID previouslyLinkedBy = EnderUpgradeItem.linkedBy(card);
         UUID id = startChannelFromDock(channels, dock);
         if (id == null) {
             return null;
         }
-        EnderUpgradeItem.setChannel(card, id, nullItem instanceof DampNullItem, nullItem.tier());
+        EnderUpgradeItem.setChannel(card, id, nullItem instanceof DampNullItem, nullItem.tier(), linkedBy);
+        dock.updateEnderShare();
         // A relinked card leaves its old channel behind. Delete it when it holds nothing, so empty channels
         // do not pile up in the save; one that still holds anything stays for its other cards.
         if (previous != null && !previous.equals(id)) {
             EnderChannels.Channel old = channels.channel(previous);
-            if (old != null && isStorageEmpty(old.storage())) {
+            if (old != null && old.allows(previouslyLinkedBy) && isStorageEmpty(old.storage())) {
                 channels.remove(previous);
             }
         }
@@ -3881,7 +3963,7 @@ public class DeepNullInventory extends ItemStackHandler {
         // Already on a channel: through its own card, or as an original Null. Share that channel.
         ItemStack installedCard = peekUpgradeStack(root, DeepNullUpgradeType.ENDER, level.registryAccess());
         UUID existing = EnderUpgradeItem.getChannel(installedCard);
-        if (existing == null) {
+        if (existing == null || !mayUse(channels.channel(existing), installedCard)) {
             existing = EnderChannels.parseUuid(root.getString(ENDER_CHANNEL_TAG));
         }
         if (existing != null && channels.channel(existing) != null) {
