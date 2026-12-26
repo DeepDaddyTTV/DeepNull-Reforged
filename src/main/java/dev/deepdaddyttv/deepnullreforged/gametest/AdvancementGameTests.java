@@ -144,7 +144,7 @@ public final class AdvancementGameTests {
             helper.setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get());
             var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(pos));
             dock.setStoredDeepNull(nullStack);
-            helper.assertTrue(DeepNullInventory.linkDockedNull(dock, DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER)) != null,
+            helper.assertTrue(DeepNullInventory.linkDockedNull(dock, DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER), null) != null,
                     "The docked MK VI should link to an Ender card");
             DeepNullInventory inventory = dock.createInventory();
             for (DeepNullUpgradeType type : DeepNullUpgradeType.values()) {
