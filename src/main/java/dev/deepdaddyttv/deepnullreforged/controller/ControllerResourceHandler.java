@@ -4,21 +4,27 @@ import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
 import net.fabricmc.fabric.api.transfer.v1.storage.TransferVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
  * One storage over every active member's own dock storage. Slots run through the members in priority order. The
  * controller keeps nothing itself: every insert and extract is the member dock's own, so Keep amounts, extraction
- * modes, filters and the matching-slot-first insert all hold, and each dock snapshots its Ender channel.
+ * modes, filters and the matching-slot-first insert all hold, and each dock snapshots its Ender channel. What a member's
+ * filter discards is destroyed only when no member stores it.
  */
 final class ControllerResourceHandler<T extends TransferVariant<?>> implements SlottedStorage<T> {
-    /** A member's storage and whether the controller may take from it. */
-    record Part<T extends TransferVariant<?>>(SlottedStorage<T> handler, boolean mayExtract) {
+    /**
+     * A member's storage, whether the controller may take from it, the smallest amount it stores (tanks hold whole
+     * millibuckets), and what its filter discards. The storage itself refuses those.
+     */
+    record Part<T extends TransferVariant<?>>(SlottedStorage<T> handler, boolean mayExtract, long unit, Predicate<T> discards) {
     }
 
     private final Supplier<List<Part<T>>> parts;
@@ -42,15 +48,17 @@ final class ControllerResourceHandler<T extends TransferVariant<?>> implements S
         for (Part<T> part : parts.get()) {
             int size = part.handler().getSlotCount();
             if (offset < size) {
-                SingleSlotStorage<T> slot = part.handler().getSlot(offset);
-                return part.mayExtract() ? slot : new InsertOnlySlot<>(slot);
+                return new MemberSlot(part.handler().getSlot(offset), part);
             }
             offset -= size;
         }
         throw new IndexOutOfBoundsException(index);
     }
 
-    /** Members already holding the resource first, then the rest, each in priority order. */
+    /**
+     * Members already holding the resource first, then the rest, each in priority order. What none of them stores is
+     * destroyed if a member's filter discards it, and refused otherwise.
+     */
     @Override
     public long insert(T resource, long maxAmount, TransactionContext transaction) {
         if (resource.isBlank() || maxAmount <= 0) {
@@ -69,7 +77,25 @@ final class ControllerResourceHandler<T extends TransferVariant<?>> implements S
                 }
             }
         }
+        if (inserted < maxAmount && members.stream().anyMatch(part -> part.discards().test(resource))
+                && !storesMore(members, resource, maxAmount - inserted, transaction)) {
+            return maxAmount;
+        }
         return inserted;
+    }
+
+    /** Whether a member refused the rest only because it is less than the smallest amount it stores. */
+    private static <T extends TransferVariant<?>> boolean storesMore(List<Part<T>> members, T resource, long rest, TransactionContext transaction) {
+        for (Part<T> part : members) {
+            if (rest < part.unit()) {
+                try (Transaction attempt = transaction.openNested()) {
+                    if (part.handler().insert(resource, part.unit(), attempt) > 0) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     @Override
@@ -110,21 +136,32 @@ final class ControllerResourceHandler<T extends TransferVariant<?>> implements S
         return false;
     }
 
-    /** A member slot the controller may fill but not take from. */
-    private record InsertOnlySlot<T>(SingleSlotStorage<T> delegate) implements SingleSlotStorage<T> {
+    /** A member's slot, which the controller may be allowed to fill but not take from. */
+    private final class MemberSlot implements SingleSlotStorage<T> {
+        private final SingleSlotStorage<T> delegate;
+        private final Part<T> part;
+
+        private MemberSlot(SingleSlotStorage<T> delegate, Part<T> part) {
+            this.delegate = delegate;
+            this.part = part;
+        }
+
         @Override
         public long insert(T resource, long maxAmount, TransactionContext transaction) {
-            return delegate.insert(resource, maxAmount, transaction);
+            // Aimed at a Null that discards the resource: another member may still want to store it.
+            return part.discards().test(resource)
+                    ? ControllerResourceHandler.this.insert(resource, maxAmount, transaction)
+                    : delegate.insert(resource, maxAmount, transaction);
         }
 
         @Override
         public long extract(T resource, long maxAmount, TransactionContext transaction) {
-            return 0;
+            return part.mayExtract() ? delegate.extract(resource, maxAmount, transaction) : 0;
         }
 
         @Override
         public boolean supportsExtraction() {
-            return false;
+            return part.mayExtract() && delegate.supportsExtraction();
         }
 
         @Override
