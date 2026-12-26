@@ -1,7 +1,9 @@
 package dev.deepdaddyttv.deepnullreforged.inventory;
 
 import dev.deepdaddyttv.deepnullreforged.DeepNullReforged;
+import dev.deepdaddyttv.deepnullreforged.block.DockAccess;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -17,7 +19,9 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -35,6 +39,15 @@ public final class EnderChannels extends SavedData {
     private static final String ORIGIN_DIMENSION_TAG = "OriginDimension";
     private static final String ORIGIN_POS_TAG = "OriginPos";
     private static final String DOCK_TAG = "Dock";
+    private static final String FOUNDER_TAG = "Founder";
+    private static final String SHARES_TAG = "Shares";
+    private static final String DIMENSION_TAG = "Dimension";
+    private static final String POS_TAG = "Pos";
+    private static final String OWNER_TAG = "Owner";
+    private static final String ACCESS_TAG = "Access";
+    private static final String LINKED_BY_TAG = "LinkedBy";
+    private static final String ORIGINAL_TAG = "Original";
+    private static final String DOCKED_TAG = "Docked";
 
     public static final SavedDataType<EnderChannels> TYPE = new SavedDataType<>(
             Identifier.fromNamespaceAndPath(DeepNullReforged.MODID, "ender_channels"),
@@ -93,6 +106,25 @@ public final class EnderChannels extends SavedData {
         setDirty();
     }
 
+    /**
+     * Records who a dock is shared with, for the channel of the Null docked there. Docks call this when their owner,
+     * Dock Access or docked Null changes, and when a card is linked at them.
+     */
+    public void dockChanged(GlobalPos dock, @Nullable UUID owner, DockAccess access, @Nullable NullLink docked) {
+        for (Channel channel : channels.values()) {
+            if (docked != null && channel.id.equals(docked.channel())) {
+                channel.dock(dock, new Share(owner, access, docked.linkedBy(), docked.original(), true));
+                continue;
+            }
+            // The Null left this dock. The channel stays shared as it was until its Null is docked again.
+            Share share = channel.shares.get(dock);
+            if (share != null && share.docked()) {
+                channel.shares.put(dock, new Share(owner, access, share.linkedBy(), share.original(), false));
+                setDirty();
+            }
+        }
+    }
+
     public int size() {
         return channels.size();
     }
@@ -117,14 +149,17 @@ public final class EnderChannels extends SavedData {
                 originDimension = ResourceKey.create(Registries.DIMENSION, dimensionId);
                 originPos = BlockPos.of(entry.getLongOr(ORIGIN_POS_TAG, 0L));
             }
-            data.channels.put(id, data.new Channel(
+            Channel channel = data.new Channel(
                     id,
                     entry.getBooleanOr(FLUID_ONLY_TAG, false),
                     DeepNullTier.byId(entry.getIntOr(TIER_TAG, 0)),
                     entry.getCompoundOrEmpty(STORAGE_TAG).copy(),
                     originDimension,
                     originPos
-            ));
+            );
+            channel.founder = parseUuid(entry.getStringOr(FOUNDER_TAG, ""));
+            channel.loadShares(entry.getListOrEmpty(SHARES_TAG));
+            data.channels.put(id, channel);
         }
         ListTag docks = tag.getListOrEmpty(LEGACY_DOCKS_TAG);
         for (int index = 0; index < docks.size(); index++) {
@@ -150,6 +185,12 @@ public final class EnderChannels extends SavedData {
             if (channel.originDimension != null && channel.originPos != null) {
                 entry.putString(ORIGIN_DIMENSION_TAG, channel.originDimension.identifier().toString());
                 entry.putLong(ORIGIN_POS_TAG, channel.originPos.asLong());
+            }
+            if (channel.founder != null) {
+                entry.putString(FOUNDER_TAG, channel.founder.toString());
+            }
+            if (!channel.shares.isEmpty()) {
+                entry.put(SHARES_TAG, channel.saveShares());
             }
             list.add(entry);
         }
@@ -180,6 +221,21 @@ public final class EnderChannels extends SavedData {
         }
     }
 
+    /**
+     * How a Null is on a channel: through a card, with the player who linked it, or as the original Null.
+     */
+    public record NullLink(UUID channel, @Nullable UUID linkedBy, boolean original) {
+    }
+
+    /**
+     * One dock that shows a channel to the players it is shared with.
+     *
+     * @param linkedBy who linked the docked Null's card, null when not known or for the original Null
+     * @param docked   false once the Null was taken out
+     */
+    private record Share(@Nullable UUID owner, DockAccess access, @Nullable UUID linkedBy, boolean original, boolean docked) {
+    }
+
     public final class Channel {
         private final UUID id;
         private final boolean fluidOnly;
@@ -187,6 +243,9 @@ public final class EnderChannels extends SavedData {
         private CompoundTag storage;
         private @Nullable ResourceKey<Level> originDimension;
         private @Nullable BlockPos originPos;
+        /** The owner of the dock the channel started at. Cards this player links always work. */
+        private @Nullable UUID founder;
+        private final Map<GlobalPos, Share> shares = new HashMap<>();
         private final SnapshotParticipant<CompoundTag> journal = new SnapshotParticipant<>() {
             @Override
             protected CompoundTag createSnapshot() {
@@ -228,6 +287,77 @@ public final class EnderChannels extends SavedData {
 
         public boolean matches(DeepNullTier tier, boolean fluidOnly) {
             return this.tier == tier && this.fluidOnly == fluidOnly;
+        }
+
+        /**
+         * Whether cards linked by {@code player} work on this channel: they started it, or a dock showing it is shared
+         * with them. Someone else's card in a dock of their own can't pass on more than that player may use. A null
+         * player is a card from before 5.0.0, which always works.
+         */
+        public boolean allows(@Nullable UUID player) {
+            return allows(player, new HashSet<>());
+        }
+
+        private boolean allows(@Nullable UUID player, Set<GlobalPos> seen) {
+            if (player == null || player.equals(founder)) {
+                return true;
+            }
+            for (Map.Entry<GlobalPos, Share> entry : shares.entrySet()) {
+                Share share = entry.getValue();
+                if (share.access().allows(share.owner(), player) && seen.add(entry.getKey())
+                        && (share.original() || allows(share.linkedBy(), seen))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void dock(GlobalPos dock, Share share) {
+            Map<GlobalPos, Share> before = Map.copyOf(shares);
+            // The dock that holds a Null now decides, not the ones it was taken out of. There is one original Null.
+            shares.values().removeIf(old -> !old.docked() && java.util.Objects.equals(old.owner(), share.owner())
+                    || old.original() && share.original());
+            shares.put(dock, share);
+            if (founder == null && share.original() && share.owner() != null) {
+                founder = share.owner();
+                setDirty();
+            }
+            if (!before.equals(shares)) {
+                setDirty();
+            }
+        }
+
+        private ListTag saveShares() {
+            ListTag list = new ListTag();
+            shares.forEach((dock, share) -> {
+                CompoundTag entry = new CompoundTag();
+                entry.putString(DIMENSION_TAG, dock.dimension().identifier().toString());
+                entry.putLong(POS_TAG, dock.pos().asLong());
+                if (share.owner() != null) {
+                    entry.putString(OWNER_TAG, share.owner().toString());
+                }
+                entry.putInt(ACCESS_TAG, share.access().ordinal());
+                if (share.linkedBy() != null) {
+                    entry.putString(LINKED_BY_TAG, share.linkedBy().toString());
+                }
+                entry.putBoolean(ORIGINAL_TAG, share.original());
+                entry.putBoolean(DOCKED_TAG, share.docked());
+                list.add(entry);
+            });
+            return list;
+        }
+
+        private void loadShares(ListTag list) {
+            for (int index = 0; index < list.size(); index++) {
+                CompoundTag entry = list.getCompoundOrEmpty(index);
+                Identifier dimension = Identifier.tryParse(entry.getStringOr(DIMENSION_TAG, ""));
+                if (dimension != null) {
+                    shares.put(GlobalPos.of(ResourceKey.create(Registries.DIMENSION, dimension), BlockPos.of(entry.getLongOr(POS_TAG, 0L))),
+                            new Share(parseUuid(entry.getStringOr(OWNER_TAG, "")), DockAccess.byId(entry.getIntOr(ACCESS_TAG, 0)),
+                                    parseUuid(entry.getStringOr(LINKED_BY_TAG, "")), entry.getBooleanOr(ORIGINAL_TAG, false),
+                                    entry.getBooleanOr(DOCKED_TAG, false)));
+                }
+            }
         }
 
         /** The stored contents in the same layout as a Null's own storage root. Callers must not mutate it. */

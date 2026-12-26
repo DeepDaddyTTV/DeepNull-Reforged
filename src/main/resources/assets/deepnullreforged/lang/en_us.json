@@ -272,6 +272,8 @@
   "upgrade.ender_upgrade.channel": "Linked to a %s channel",
   "upgrade.ender_upgrade.channel_id": "Channel %s",
   "upgrade.ender_upgrade.relink_warning": "This card moved to a new channel. Its old channel is only reachable from other cards or the original Null still on it.",
+  "upgrade.ender_upgrade.not_shared": "Ender Upgrade off: no longer shared",
+  "upgrade.ender_upgrade.not_shared.desc": "This storage is no longer shared with the player who linked this card. The card works again once the dock is shared with them.",
   "upgrade.ender_upgrade.unlink": "Unlink",
   "upgrade.ender_upgrade.unlink.tooltip": "Move the channel's contents into a Null and clear this channel",
   "upgrade.ender_upgrade.unlinked_to_original": "Unlinked. The channel's contents went back to the original Null.",
