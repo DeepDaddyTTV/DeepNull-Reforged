@@ -7,7 +7,10 @@ navigation:
 
 # Upgrades
 
-![Upgrade Screens](images/upgrades.png)
+![Every upgrade in item frames above a Null Workbench](images/upgrades.png)
+
+- **Top row:** Filter, Bucket, Energy, Deep Energy, Auto-Feeding, Auto-Smelting, Basic Compression, Advanced Compression and Stoneworks.
+- **Bottom row:** Stone Generator, Obsidian Generator, Sponge, Chemical, Ender, Fuzzy, Unlimited Water, Unlimited Lava and Balloon.
 
 Upgrades add the specialized behavior that turns DeepNulls and DampNulls from storage tools into automation and gameplay tools.
 
