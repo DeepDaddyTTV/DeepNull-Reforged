@@ -255,10 +255,22 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     /**
      * The docked Null's slots, refusing the items its filter discards. Hoppers, pipes and the dock's own Pull faces throw
-     * those away, but a Null Controller must not: another linked Null may store them.
+     * those away at once, but a Null Controller first offers them to every linked Null that may store them.
      */
     public ResourceHandler<ItemResource> getStoringItemHandler() {
         return storingItemHandler;
+    }
+
+    /** Whether the docked Null's filter destroys this item when automation puts it in. */
+    public boolean discards(ItemResource resource) {
+        DeepNullInventory inventory = resource.isEmpty() ? null : automationInventory();
+        return inventory != null && inventory.discardsItem(resource.toStack(1));
+    }
+
+    /** Whether the docked DampNull's filter destroys this fluid when automation puts it in. */
+    public boolean discards(FluidResource resource) {
+        DeepNullInventory inventory = resource.isEmpty() ? null : createInventory();
+        return inventory != null && inventory.discardsFluid(resource.toStack(1));
     }
 
     /** The docked Null's tanks, refusing the fluids its filter discards, as {@link #getStoringItemHandler()} does for items. */
@@ -1245,11 +1257,6 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     private final class StoringFluids extends net.neoforged.neoforge.transfer.DelegatingResourceHandler<FluidResource> {
         StoringFluids(ResourceHandler<FluidResource> delegate) {
             super(delegate);
-        }
-
-        private boolean discards(FluidResource resource) {
-            DeepNullInventory inventory = resource.isEmpty() ? null : createInventory();
-            return inventory != null && inventory.discardsFluid(resource.toStack(1));
         }
 
         @Override
