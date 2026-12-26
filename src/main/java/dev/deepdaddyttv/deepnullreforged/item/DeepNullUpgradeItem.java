@@ -51,8 +51,8 @@ public class DeepNullUpgradeItem extends Item {
         };
     }
 
-    /** Longest tooltip line, in characters, before it wraps. Unwrapped descriptions ran off narrow screens. */
-    public static final int TOOLTIP_WRAP = 40;
+    /** Longest tooltip line, in characters. Minecraft 26.4 wraps slot tooltips at 170 pixels itself; longer lines broke twice. */
+    public static final int TOOLTIP_WRAP = 28;
 
     /** Adds a long description as several tooltip lines, broken between words. */
     protected static void acceptWrapped(Consumer<Component> builder, Component text, ChatFormatting style) {
