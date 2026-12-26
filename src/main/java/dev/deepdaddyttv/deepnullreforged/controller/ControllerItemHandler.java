@@ -4,16 +4,18 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
  * One item handler over every active member's own dock handler. Slots run through the members in priority order. The
  * controller keeps nothing itself: every insert and extract is the member dock's own, so Keep amounts, extraction
- * modes, filters and the matching-slot-first insert all hold.
+ * modes, filters and the matching-slot-first insert all hold. What a member's filter discards is destroyed only when no
+ * member stores it.
  */
 final class ControllerItemHandler implements IItemHandler {
-    /** A member's handler and whether the controller may take from it. */
-    record Part(IItemHandler handler, boolean mayExtract) {
+    /** A member's handler, whether the controller may take from it, and what its filter discards. The handler refuses those. */
+    record Part(IItemHandler handler, boolean mayExtract, Predicate<ItemStack> discards) {
     }
 
     private final Supplier<List<Part>> parts;
@@ -55,6 +57,7 @@ final class ControllerItemHandler implements IItemHandler {
     /**
      * Inserting into one slot goes to the members as a whole: members already holding the item first, then the rest,
      * each in priority order. Hoppers and pipes then never start a second stack while a member has room for it.
+     * What none of them stores is destroyed if a member's filter discards it, and refused otherwise.
      */
     @Override
     public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
@@ -74,7 +77,11 @@ final class ControllerItemHandler implements IItemHandler {
                 }
             }
         }
-        return remaining;
+        return isDiscarded(remaining) ? ItemStack.EMPTY : remaining;
+    }
+
+    private boolean isDiscarded(ItemStack stack) {
+        return !stack.isEmpty() && parts.get().stream().anyMatch(part -> part.discards().test(stack));
     }
 
     private static ItemStack insertInto(IItemHandler handler, ItemStack stack, boolean simulate) {
@@ -100,7 +107,7 @@ final class ControllerItemHandler implements IItemHandler {
     @Override
     public boolean isItemValid(int slot, ItemStack stack) {
         Located at = locate(slot);
-        return at != null && at.part().handler().isItemValid(at.slot(), stack);
+        return at != null && (at.part().handler().isItemValid(at.slot(), stack) || at.part().discards().test(stack));
     }
 
     private static boolean holds(IItemHandler handler, ItemStack stack) {

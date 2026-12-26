@@ -51,4 +51,26 @@ public final class TestChest {
         helper.setBlock(pos, BLOCK);
         return chest;
     }
+
+    /** A chest that shows {@code gives} as {@code promised} until it is really taken. */
+    static ItemStackHandler promising(GameTestHelper helper, BlockPos pos, ItemStack promised, ItemStack gives, boolean takesBack) {
+        ItemStackHandler chest = new ItemStackHandler(1) {
+            @Override
+            public ItemStack extractItem(int slot, int amount, boolean simulate) {
+                if (getStackInSlot(0).isEmpty()) {
+                    return ItemStack.EMPTY;
+                }
+                return simulate ? promised.copyWithCount(Math.min(amount, promised.getCount())) : super.extractItem(slot, amount, false);
+            }
+
+            @Override
+            public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+                return takesBack ? super.insertItem(slot, stack, simulate) : stack;
+            }
+        };
+        chest.setStackInSlot(0, gives.copy());
+        CHESTS.put(helper.absolutePos(pos).immutable(), chest);
+        helper.setBlock(pos, BLOCK);
+        return chest;
+    }
 }

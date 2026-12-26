@@ -99,6 +99,7 @@ public class NullControllerBlockEntity extends BlockEntity {
     };
 
     private long partsTick = Long.MIN_VALUE;
+    private List<SharedDock> sharedDocks = List.of();
     private List<ControllerItemHandler.Part> itemParts = List.of();
     private List<ControllerFluidHandler.Part> fluidParts = List.of();
     private final ControllerItemHandler itemHandler = new ControllerItemHandler(() -> { refreshParts(); return itemParts; });
@@ -485,6 +486,7 @@ public class NullControllerBlockEntity extends BlockEntity {
             return;
         }
         partsTick = now;
+        List<SharedDock> shared = new ArrayList<>();
         List<ControllerItemHandler.Part> items = new ArrayList<>();
         List<ControllerFluidHandler.Part> fluids = new ArrayList<>();
         List<ControllerEnergyHandler.Part> energy = new ArrayList<>();
@@ -493,19 +495,31 @@ public class NullControllerBlockEntity extends BlockEntity {
                 continue; // an add-on's Null has no storage to share
             }
             boolean mayExtract = member(GlobalPos.of(dock.getLevel().dimension(), dock.getBlockPos())).map(Member::mayExtract).orElse(false);
-            items.add(new ControllerItemHandler.Part(dock.getStoringItemHandler(), mayExtract));
+            shared.add(new SharedDock(dock, mayExtract));
+            items.add(new ControllerItemHandler.Part(dock.getStoringItemHandler(), mayExtract, dock::discards));
             net.neoforged.neoforge.fluids.capability.IFluidHandler fluid = dock.getStoringFluidHandler();
             if (fluid != null) {
-                fluids.add(new ControllerFluidHandler.Part(fluid, mayExtract));
+                fluids.add(new ControllerFluidHandler.Part(fluid, mayExtract, dock::discards));
             }
             var dockEnergy = dock.getEnergyStorage(null);
             if (dockEnergy != null) {
                 energy.add(new ControllerEnergyHandler.Part(dockEnergy, mayExtract));
             }
         }
+        sharedDocks = shared;
         itemParts = items;
         fluidParts = fluids;
         energyParts = energy;
+    }
+
+    /** An active member with a DeepNull or DampNull, and whether the controller may take from it. */
+    public record SharedDock(DeepNullDockBlockEntity dock, boolean mayExtract) {
+    }
+
+    /** The members whose storage the controller shares, in priority order. */
+    public List<SharedDock> getSharedDocks() {
+        refreshParts();
+        return sharedDocks;
     }
 
     public net.neoforged.neoforge.items.IItemHandler getItemHandler() { return itemHandler; }

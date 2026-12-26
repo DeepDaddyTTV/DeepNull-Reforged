@@ -177,11 +177,23 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     /**
-     * The docked Null's slots, refusing the items its filter discards. A hopper or pipe aimed at the dock may throw those
-     * away, but the dock's own Pull faces and a Null Controller must not empty a chest only to destroy what was in it.
+     * The docked Null's slots, refusing the items its filter discards. Hoppers, pipes and the dock's own Pull faces throw
+     * those away at once, but a Null Controller first offers them to every linked Null that may store them.
      */
     public IItemHandler getStoringItemHandler() {
         return storingItemHandler;
+    }
+
+    /** Whether the docked Null's filter destroys this item when automation puts it in. */
+    public boolean discards(ItemStack stack) {
+        DeepNullInventory inventory = stack.isEmpty() ? null : automationInventory();
+        return inventory != null && inventory.discardsItem(stack);
+    }
+
+    /** Whether the docked DampNull's filter destroys this fluid when automation puts it in. */
+    public boolean discards(FluidStack stack) {
+        DeepNullInventory inventory = stack.isEmpty() ? null : createInventory();
+        return inventory != null && inventory.discardsFluid(stack);
     }
 
     /** The docked Null's tanks, refusing the fluids its filter discards, as {@link #getStoringItemHandler()} does for items. */
@@ -506,6 +518,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         if (automating) {
             if (fluidOnly) {
                 dock.moveFluids(level, pos);
+                dock.pullChemicals(level, pos);
             } else {
                 dock.pullItems(level, pos);
                 dock.pushItems(level, pos);
@@ -1015,7 +1028,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     /**
      * Pull faces for items: pulls items from the inventories on Pull and Push/Pull faces into the docked Null, up to the
      * Transfer Rate per face. Items go in the way any automation insert does, so filters, Fuzzy and matching slots all
-     * apply. Items the filter discards are never pulled. Other docks are skipped.
+     * apply. Items the filter discards are pulled and destroyed. Other docks are skipped.
      *
      * @return the items moved
      */
@@ -1039,15 +1052,15 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 if (available.isEmpty()) {
                     continue;
                 }
-                ItemStack left = inventory.insertForAutomation(available.copy(), true);
+                ItemStack left = insertPulled(inventory, available.copy(), true);
                 int accepted = available.getCount() - left.getCount();
                 if (accepted <= 0) {
                     continue;
                 }
                 ItemStack taken = source.extractItem(slot, accepted, false);
-                ItemStack refused = inventory.insertForAutomation(taken, false);
+                ItemStack refused = insertPulled(inventory, taken, false);
                 if (!refused.isEmpty()) {
-                    source.insertItem(slot, refused, false);
+                    returnPulled(level, pos, inventory, source, slot, refused);
                 }
                 int got = taken.getCount() - refused.getCount();
                 budget -= got;
@@ -1057,17 +1070,35 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         return moved;
     }
 
+    /** What the Null doesn't take of a pulled stack. What its filter discards is taken and destroyed. */
+    private static ItemStack insertPulled(DeepNullInventory inventory, ItemStack stack, boolean simulate) {
+        return inventory.discardsItem(stack) ? ItemStack.EMPTY : inventory.insertForAutomation(stack, simulate);
+    }
+
+    /**
+     * The source handed over something other than it promised, and the Null has no place for it: put it back, or keep it
+     * in the Null whatever the filter says, or drop it.
+     */
+    private static void returnPulled(Level level, BlockPos pos, DeepNullInventory inventory, IItemHandler source, int slot, ItemStack refused) {
+        ItemStack left = ItemHandlerHelper.insertItemStacked(source, source.insertItem(slot, refused.copy(), false), false);
+        left = inventory.insertReturnedCraftingStack(left, false);
+        if (!left.isEmpty()) {
+            net.minecraft.world.Containers.dropItemStack(level, pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D, left);
+        }
+    }
+
     /**
      * Pull and Push faces for a docked DampNull: pulls fluid from tanks on Pull faces and pushes it into tanks on Push
-     * faces, up to the fluid Transfer Rate per face. Fluids the filter discards are never pulled. Other docks are skipped.
+     * faces, up to the fluid Transfer Rate per face. Fluids the filter discards are pulled and destroyed. Other docks are skipped.
      *
      * @return the millibuckets moved
      */
     public int moveFluids(Level level, BlockPos pos) {
-        IFluidHandler own = getStoringFluidHandler();
-        if (own == null) {
+        DeepNullFluidHandler storing = storingFluidHandler();
+        if (storing == null) {
             return 0;
         }
+        IFluidHandler own = storing.swallowingDiscarded();
         int moved = 0;
         for (Direction direction : Direction.values()) {
             DockSideMode mode = getSideMode(direction);
@@ -1083,6 +1114,30 @@ public class DeepNullDockBlockEntity extends BlockEntity {
             }
             if (mode.pushes()) {
                 moved += FluidUtil.tryFluidTransfer(other, own, fluidTransferLimit, true).getAmount();
+            }
+        }
+        return moved;
+    }
+
+    /**
+     * Pull faces for the Mekanism chemicals of a docked DampNull with the Chemical Upgrade, up to the fluid Transfer Rate
+     * per face. Chemicals the filter discards are pulled and destroyed. Other docks are skipped.
+     *
+     * @return the millibuckets moved
+     */
+    public long pullChemicals(Level level, BlockPos pos) {
+        if (!net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
+            return 0L;
+        }
+        DeepNullInventory inventory = createInventory();
+        if (inventory == null || !inventory.supportsChemicalStorage()) {
+            return 0L;
+        }
+        long moved = 0L;
+        for (Direction direction : Direction.values()) {
+            if (getSideMode(direction).pulls() && !(level.getBlockEntity(pos.relative(direction)) instanceof DeepNullDockBlockEntity)) {
+                moved += dev.deepdaddyttv.deepnullreforged.integration.mekanism.MekanismTransferCompat.pullIntoDock(
+                        this, level, pos.relative(direction), direction.getOpposite(), fluidTransferLimit);
             }
         }
         return moved;
@@ -1195,7 +1250,11 @@ public class DeepNullDockBlockEntity extends BlockEntity {
                 return ItemStack.EMPTY;
             }
             if (inventory.hasVoidLimitFor(stack)) {
-                return discards ? inventory.insertForAutomationVoiding(stack, simulate) : inventory.insertForAutomation(stack, simulate);
+                if (discards) {
+                    return inventory.insertForAutomationVoiding(stack, simulate);
+                }
+                // This asks every slot at once. Asked again for the next slot, a simulated insert would count the same room twice.
+                return slot == 0 ? inventory.insertForAutomation(stack, simulate) : stack;
             }
             // Keep an item in the slot that already holds it: an empty slot only takes it once those slots are full.
             if (slot >= 0 && slot < inventory.getSlots() && inventory.getStackInSlot(slot).isEmpty()

@@ -49,6 +49,11 @@ public final class MekanismCompat {
                 ModBlockEntities.DEEP_NULL_DOCK.get(),
                 MekanismCompat::createDockEntityChemicalHandler
         );
+        event.registerBlockEntity(
+                Capabilities.CHEMICAL.block(),
+                ModBlockEntities.NULL_CONTROLLER.get(),
+                (controller, side) -> new ControllerChemicalHandler(controller)
+        );
         event.registerBlock(
                 Capabilities.CHEMICAL.block(),
                 MekanismCompat::createDockChemicalHandler,

@@ -78,7 +78,7 @@ public final class DeepNullFluidHandler implements IFluidHandlerItem {
 
     /**
      * This handler, but destroying what the filter discards instead of refusing it. For pipes aimed at a docked
-     * DampNull only: anything that takes fluid out of a tank itself must not do so just to destroy it.
+     * DampNull and the dock's own Pull faces only: a player emptying a tank by hand must not lose the fluid.
      */
     public DeepNullFluidHandler swallowingDiscarded() {
         return new DeepNullFluidHandler(inventorySupplier, containerSupplier, fixedTank, singleSelectedTankView, canExtract, true);

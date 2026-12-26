@@ -38,7 +38,7 @@ The Null Controller links Docking Stations around it and works them as one stora
 
 ## Storage
 
-- Items, fluids and energy (from Nulls with an Energy Upgrade) go through the controller as if it were one big Null
+- Items, fluids, energy (from Nulls with an Energy Upgrade) and Mekanism chemicals (from DampNulls with a Chemical Upgrade) go through the controller as if it were one big Null
 - New items go first to a Null that already holds them. After that they go by priority, then to the nearest dock. Change a dock's priority with **-** and **+** (Shift changes it by 10)
 - Taking items out follows each slot's extraction setting, the same as at the dock. The arrow button on each row stops the controller from taking anything out of that Null, so it only fills it
 - Two docks on the same Ender channel count once

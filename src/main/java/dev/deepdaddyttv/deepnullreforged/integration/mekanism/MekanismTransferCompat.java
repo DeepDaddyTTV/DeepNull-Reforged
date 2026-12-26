@@ -1,12 +1,17 @@
 package dev.deepdaddyttv.deepnullreforged.integration.mekanism;
 
+import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.StoredChemical;
 import mekanism.api.Action;
 import mekanism.api.chemical.ChemicalStack;
 import mekanism.api.chemical.IChemicalHandler;
+import mekanism.common.capabilities.Capabilities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 public final class MekanismTransferCompat {
@@ -153,5 +158,40 @@ public final class MekanismTransferCompat {
             }
         } while (progressed);
         return movedAny;
+    }
+
+    /**
+     * Takes chemicals from the block at {@code source} into the docked DampNull, up to {@code limit} millibuckets. What
+     * the filter discards is destroyed; what it blocks and what has no room stays in the block.
+     *
+     * @return the millibuckets taken
+     */
+    public static long pullIntoDock(DeepNullDockBlockEntity dock, Level level, BlockPos source, Direction side, long limit) {
+        IChemicalHandler other = level.getCapability(Capabilities.CHEMICAL.block(), source, side);
+        if (other == null) {
+            return 0L;
+        }
+        IChemicalHandler own = DeepNullChemicalHandler.docked(dock::createInventory);
+        long budget = limit;
+        for (int tank = 0; tank < other.getChemicalTanks() && budget > 0L; tank++) {
+            ChemicalStack available = other.extractChemical(tank, budget, Action.SIMULATE);
+            if (available.isEmpty()) {
+                continue;
+            }
+            long accepted = available.getAmount() - own.insertChemical(available.copy(), Action.SIMULATE).getAmount();
+            if (accepted <= 0L) {
+                continue;
+            }
+            ChemicalStack taken = other.extractChemical(tank, accepted, Action.EXECUTE);
+            if (taken.isEmpty()) {
+                continue;
+            }
+            ChemicalStack refused = own.insertChemical(taken.copy(), Action.EXECUTE);
+            if (!refused.isEmpty()) {
+                other.insertChemical(refused, Action.EXECUTE);
+            }
+            budget -= taken.getAmount() - refused.getAmount();
+        }
+        return limit - budget;
     }
 }
