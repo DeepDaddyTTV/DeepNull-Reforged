@@ -23,7 +23,7 @@ import java.util.UUID;
  * anyone on a dock placed before 5.0.0 (no owner), can change it.
  */
 public final class DockAccessPanel {
-    private static final int BUTTON_H = 15;
+    static final int BUTTON_H = 15;
 
     private static @Nullable DeepNullDockBlockEntity dock(@Nullable BlockPos dockPos) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -40,10 +40,10 @@ public final class DockAccessPanel {
     }
 
     private static int linkY(int panelY) {
-        return optionY(panelY, 3) + 20;
+        return optionY(panelY, 3) + 13;
     }
 
-    private static int unlinkY(int panelY) {
+    static int unlinkY(int panelY) {
         return linkY(panelY) + 24;
     }
 
