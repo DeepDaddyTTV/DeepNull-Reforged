@@ -406,7 +406,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTests {
         stacks.set(1, new ItemStack(Items.DIRT, 30));
         DeepNullInventory.setChannelItems(helper.getLevel().registryAccess(), channel, stacks);
         ItemStack card = new ItemStack(ModItems.ENDER_UPGRADE.get());
-        dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.setChannel(card, channel.id(), false, DeepNullTier.GOLD);
+        dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.setChannel(card, channel.id(), false, DeepNullTier.GOLD, null);
         helper.assertTrue(controller.getUpgrades().isItemValid(NullControllerBlockEntity.CARD_SLOT, card), "A linked card goes in the Card slot");
         controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.CARD_SLOT, card);
 
@@ -440,7 +440,7 @@ public final class NullControllerGameTests implements ChunkLoadedGameTests {
         controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.RANGE_SLOT, range.copy());
         ItemStack card = new ItemStack(ModItems.ENDER_UPGRADE.get());
         dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem.setChannel(card, java.util.UUID.randomUUID(), false,
-                dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.GOLD);
+                dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier.GOLD, null);
         controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.CARD_SLOT, card.copy());
         var level = helper.getLevel();
         var pos = helper.absolutePos(CONTROLLER);
