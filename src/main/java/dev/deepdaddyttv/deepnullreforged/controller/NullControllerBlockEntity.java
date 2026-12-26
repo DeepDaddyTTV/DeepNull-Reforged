@@ -347,11 +347,15 @@ public class NullControllerBlockEntity extends BlockEntity {
             return LinkResult.NO_ACCESS;
         }
         GlobalPos linkedTo = dock.getControllerLink();
-        if (linkedTo != null && !linkedTo.equals(globalPos()) && stillClaims(linkedTo, dockPos)) {
+        if (!freeToLink(dock, dockPos)) {
             return LinkResult.LINKED_ELSEWHERE;
         }
         if (members.size() >= DeepNullConfig.controllerMemberCap()) {
             return LinkResult.FULL;
+        }
+        if (linkedTo != null && !linkedTo.equals(globalPos()) && levelOf(linkedTo) instanceof Level otherLevel
+                && otherLevel.isLoaded(linkedTo.pos()) && otherLevel.getBlockEntity(linkedTo.pos()) instanceof NullControllerBlockEntity other) {
+            other.unlink(dockPos);
         }
         members.add(new Member(dockPos, "", 0, true));
         dock.setControllerLink(globalPos());
@@ -360,13 +364,23 @@ public class NullControllerBlockEntity extends BlockEntity {
         return LinkResult.LINKED;
     }
 
-    /** Whether the controller at {@code controllerPos} still lists {@code dockPos}; a dead link can be taken over. */
+    /** Whether no other controller holds this dock. */
+    public boolean freeToLink(DeepNullDockBlockEntity dock, GlobalPos dockPos) {
+        GlobalPos linkedTo = dock.getControllerLink();
+        return linkedTo == null || linkedTo.equals(globalPos()) || !stillClaims(linkedTo, dockPos);
+    }
+
+    /**
+     * Whether the controller at {@code controllerPos} still lists {@code dockPos} and may use it. A dead link, or one
+     * whose owner left the dock owner's team, can be taken over.
+     */
     private boolean stillClaims(GlobalPos controllerPos, GlobalPos dockPos) {
         Level controllerLevel = levelOf(controllerPos);
         if (controllerLevel == null || !controllerLevel.isLoaded(controllerPos.pos())) {
             return true; // can't tell; don't steal from an unloaded controller
         }
-        return controllerLevel.getBlockEntity(controllerPos.pos()) instanceof NullControllerBlockEntity other && other.member(dockPos).isPresent();
+        return controllerLevel.getBlockEntity(controllerPos.pos()) instanceof NullControllerBlockEntity other
+                && other.member(dockPos).isPresent() && dockAt(dockPos) instanceof DeepNullDockBlockEntity dock && other.dockAllows(dock);
     }
 
     public boolean unlink(BlockPos dockPos) {
