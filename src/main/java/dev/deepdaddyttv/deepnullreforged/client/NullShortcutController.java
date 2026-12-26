@@ -28,6 +28,8 @@ final class NullShortcutController {
     static final int EDGE_GAP = 11;
     /** Room a rail on the left side needs beside the screen. */
     static final int LEFT_RAIL_WIDTH = CHIP_WIDTH + EDGE_GAP;
+    /** Extra room Right and Gap chips leave on both Null screens, to stay clear of the side tabs. */
+    static final int RIGHT_TAB_CLEARANCE = 8;
     static final int HEADER_TITLE_GAP = 4;
     private static final int ARROW_SIZE = 7;
     private static final int[][] LEFT_ARROW_PIXELS = {
@@ -50,12 +52,10 @@ final class NullShortcutController {
     private Anchor nextAnchor = anchor.next();
     private boolean clickConsumed;
 
-    private final int rightTabClearance;
     /** Width of a side tab column on the panel's left (tabs that overflow a short screen), kept clear by Left chips. */
     private int leftTabClearance;
 
-    NullShortcutController(int rightTabClearance) {
-        this.rightTabClearance = rightTabClearance;
+    NullShortcutController() {
         for (Action action : Action.values()) {
             states.put(action, new NullShortcutLegendState());
         }
@@ -287,7 +287,7 @@ final class NullShortcutController {
 
     private void layout(int left, int top, int screenWidth, int screenHeight, List<Action> actions) {
         for (int i = 0; i < actions.size(); i++) {
-            bounds.put(actions.get(i), chipBounds(displayedAnchor, left, top, screenWidth, screenHeight, actions.size(), i, rightTabClearance, leftTabClearance));
+            bounds.put(actions.get(i), chipBounds(displayedAnchor, left, top, screenWidth, screenHeight, actions.size(), i, RIGHT_TAB_CLEARANCE, leftTabClearance));
         }
     }
 
@@ -362,7 +362,7 @@ final class NullShortcutController {
     }
 
     private Anchor visibleAnchor(Anchor anchor, int left, int top, int width, int height, List<Action> actions, @Nullable Rect2i panel) {
-        return visibleAnchor(anchor, left, top, width, height, actions.size(), rightTabClearance, panel);
+        return visibleAnchor(anchor, left, top, width, height, actions.size(), RIGHT_TAB_CLEARANCE, panel);
     }
 
     /**
@@ -401,7 +401,7 @@ final class NullShortcutController {
     }
 
     Rect2i railArea(int left, int top, int width, int height, List<Action> actions, @Nullable Rect2i panel) {
-        return railArea(visibleAnchor(anchor, left, top, width, height, actions, panel), left, top, width, height, actions.size(), rightTabClearance, leftTabClearance);
+        return railArea(visibleAnchor(anchor, left, top, width, height, actions, panel), left, top, width, height, actions.size(), RIGHT_TAB_CLEARANCE, leftTabClearance);
     }
 
     static Rect2i railArea(Anchor anchor, int left, int top, int width, int height, int count, int rightTabClearance) {
