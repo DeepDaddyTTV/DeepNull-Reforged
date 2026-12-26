@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.Optional;
 
 public final class DeepNullItemModel implements ItemModel {
+    private static final Identifier ENDER_FRAME_MODEL = model("deep_null_ender_frame_styled_display");
     private static final List<Identifier> MODEL_DEPENDENCIES = createModelDependencies();
     /** Colours by tint index, for the styled models and the trims. */
     static final List<ItemTintSource> TINTS = List.of(new StyleTintSource(0), new StyleTintSource(1), new StyleTintSource(2),
@@ -118,6 +119,7 @@ public final class DeepNullItemModel implements ItemModel {
                 models.add(deepNullStyleModel(variant));
             }
         }
+        models.add(ENDER_FRAME_MODEL);
         models.add(model("damp_null_styled_display"));
         models.add(model("damp_null_fish_styled_display"));
         models.add(model("damp_null_fishing_rod_styled_display"));
@@ -207,6 +209,9 @@ public final class DeepNullItemModel implements ItemModel {
                     deepNullStyles.put(variant, bakeModel(context, transformation, deepNullStyleModel(variant), tints));
                 }
             }
+
+            deepNullStyles.computeIfPresent(StyleGlassVariant.ENDER, (variant, still) -> EnderGlassItemModel.bake(still,
+                    bakeModel(context, transformation, ENDER_FRAME_MODEL, tints), ENDER_FRAME_MODEL, context, transformation));
 
             Map<StyleGlassVariant, ItemModel> dampNullStyles = new EnumMap<>(StyleGlassVariant.class);
             dampNullStyles.put(StyleGlassVariant.DEFAULT, bakeModel(context, transformation, model("damp_null_styled_display"), tints));
