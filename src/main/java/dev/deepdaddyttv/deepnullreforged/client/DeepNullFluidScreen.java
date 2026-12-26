@@ -103,7 +103,7 @@ public class DeepNullFluidScreen extends dev.deepdaddyttv.deepnullreforged.clien
     private static final ResourceLocation DOCK_SIDES_BUTTON_TEXTURE = DeepNullReforged.id("textures/gui/widgets/deepnull_dock_sides_button.png");
     private boolean stonePanelOpen;
     private int hoveredTankIndex = -1;
-    private final NullShortcutController shortcutController = new NullShortcutController(0);
+    private final NullShortcutController shortcutController = new NullShortcutController();
     private float infoTextScale = 1F;
     private final InfoPanelScroll infoScroll = new InfoPanelScroll();
     private final NullShortcutActionAnimations shortcutAnimations = new NullShortcutActionAnimations();
