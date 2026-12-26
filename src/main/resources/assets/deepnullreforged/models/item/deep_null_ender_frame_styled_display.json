@@ -1,0 +1,6 @@
+{
+  "parent": "deepnullreforged:item/deep_null_ender_styled_display",
+  "textures": {
+    "1": "deepnullreforged:block/null_style/no_glass"
+  }
+}
