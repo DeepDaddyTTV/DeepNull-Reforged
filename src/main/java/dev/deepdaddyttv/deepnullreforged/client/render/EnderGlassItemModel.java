@@ -5,6 +5,7 @@ import dev.deepdaddyttv.deepnullreforged.integration.iris.IrisCompat;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.FaceInfo;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.blockentity.AbstractEndPortalRenderer;
 import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
@@ -86,6 +87,14 @@ final class EnderGlassItemModel implements ItemModel {
                     buffer.addVertex(pose, vertex);
                 }
             });
+            if (outlineColor != 0) {
+                // The portal effect has no outline of its own: a glowing Null would be outlined round the holes in its frame.
+                collector.submitCustomGeometry(poseStack, RenderTypes.outline(AbstractEndPortalRenderer.END_SKY_LOCATION), (pose, buffer) -> {
+                    for (Vector3fc vertex : VERTICES) {
+                        buffer.addVertex(pose, vertex).setUv(0.0F, 0.0F).setColor(outlineColor);
+                    }
+                });
+            }
         }
 
         @Override
