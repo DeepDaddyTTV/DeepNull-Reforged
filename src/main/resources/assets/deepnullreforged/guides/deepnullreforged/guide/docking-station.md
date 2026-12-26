@@ -59,7 +59,9 @@ Open a docked Null and click the Dock Sides tab on its side rail. The panel show
 
 ![Diagram of the five Dock Sides modes around a Docking Station](images/ui/dock-sides.png)
 
-![Dock Sides panel open beside a docked Null](images/ui/ui-dock-sides.png)
+![Dock Sides panel open beside a docked Diamond DeepNull, with all five modes in use](images/ui/ui-dock-sides.png)
+
+In this example, Front pushes, Top pulls and Right does both. Left and Bottom are Neutral, and Back is Blocked.
 
 Left-click a face to step forward through the modes, right-click to step back:
 
