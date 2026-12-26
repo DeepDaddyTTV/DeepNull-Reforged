@@ -2579,7 +2579,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     public ItemStack insertIntoMatchingSlots(ItemStack stack, boolean simulate) {
-        ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, false, DeepNullInventory::insertIntoExistingSlotsOnly);
+        ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, false, DeepNullInventory::insertRawPickup, DeepNullInventory::insertIntoExistingSlotsOnly);
         if (transformedRemainder != null) {
             return transformedRemainder;
         }
@@ -2587,7 +2587,8 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     public ItemStack insertIntoFirstAvailableSlot(ItemStack stack, boolean simulate) {
-        ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, false, DeepNullInventory::insertPreparedIntoFirstAvailableSlot);
+        ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, false,
+                DeepNullInventory::insertPreparedIntoFirstAvailableSlot, DeepNullInventory::insertPreparedIntoFirstAvailableSlot);
         if (transformedRemainder != null) {
             return transformedRemainder;
         }
@@ -2610,7 +2611,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     public ItemStack insertPickedUpIntoMatchingSlots(ItemStack stack, boolean simulate) {
-        ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, true, DeepNullInventory::insertIntoExistingSlotsOnly);
+        ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, true, DeepNullInventory::insertRawPickup, DeepNullInventory::insertIntoExistingSlotsOnly);
         if (transformedRemainder != null) {
             return transformedRemainder;
         }
@@ -2658,7 +2659,7 @@ public class DeepNullInventory extends ItemStackHandler {
     }
 
     public ItemStack insertPickedUpIntoFirstAvailableSlot(ItemStack stack, boolean simulate) {
-        ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, true, DeepNullInventory::insertRawPickup);
+        ItemStack transformedRemainder = tryInsertAutoTransformed(stack, simulate, true, DeepNullInventory::insertRawPickup, DeepNullInventory::insertRawPickup);
         if (transformedRemainder != null) {
             return transformedRemainder;
         }
@@ -2985,7 +2986,7 @@ public class DeepNullInventory extends ItemStackHandler {
 
         DeepNullInventory simulationInventory = simulationCopy();
         ItemStack convertedStack = conversion.outputForInputs(stack.getCount());
-        ItemStack convertedRemainder = simulationInventory.insertPreparedIntoFirstAvailableSlot(convertedStack, false);
+        ItemStack convertedRemainder = simulationInventory.insertRawPickup(convertedStack, false);
         int insertedOutput = convertedStack.getCount() - convertedRemainder.getCount();
         int consumedInputs = insertedOutput / conversion.outputPerInput();
         if (consumedInputs <= 0) {
@@ -2993,12 +2994,12 @@ public class DeepNullInventory extends ItemStackHandler {
             return null;
         }
 
-        insertPreparedIntoFirstAvailableSlot(conversion.outputForInputs(consumedInputs), false);
+        insertRawPickup(conversion.outputForInputs(consumedInputs), false);
         fireConversionAdvancement(dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.AUTO_SMELT);
         return remainder(stack, consumedInputs);
     }
 
-    /** Stores items as they are, by the rules of the insert that asked for the conversion. */
+    /** Stores items without converting them, by the rules of the insert that asked for the conversion. */
     @FunctionalInterface
     private interface RawInsert {
         ItemStack insert(DeepNullInventory inventory, ItemStack stack, boolean simulate);
@@ -3016,8 +3017,11 @@ public class DeepNullInventory extends ItemStackHandler {
         }
     }
 
-    /** @param rawInsert where the raw items that aren't converted go */
-    private @Nullable ItemStack tryInsertAutoCompressed(ItemStack stack, RawInsert rawInsert) {
+    /**
+     * @param outputInsert where the converted items go
+     * @param rawInsert where the raw items that aren't converted go
+     */
+    private @Nullable ItemStack tryInsertAutoCompressed(ItemStack stack, RawInsert outputInsert, RawInsert rawInsert) {
         CompressionConversion conversion = resolveCompression(stack);
         if (conversion == null || !passesFilter(conversion.outputSample())) {
             return null;
@@ -3025,7 +3029,7 @@ public class DeepNullInventory extends ItemStackHandler {
 
         DeepNullInventory simulationInventory = simulationCopy();
         ItemStack convertedStack = conversion.outputForInputs(stack.getCount());
-        ItemStack convertedRemainder = simulationInventory.insertPreparedIntoFirstAvailableSlot(convertedStack, false);
+        ItemStack convertedRemainder = outputInsert.insert(simulationInventory, convertedStack, false);
         int insertedOutput = convertedStack.getCount() - convertedRemainder.getCount();
         int consumedInputs = conversion.inputCountForProduced(insertedOutput);
         if (consumedInputs <= 0) {
@@ -3033,7 +3037,7 @@ public class DeepNullInventory extends ItemStackHandler {
             return null;
         }
 
-        insertPreparedIntoFirstAvailableSlot(conversion.outputForInputs(consumedInputs), false);
+        outputInsert.insert(this, conversion.outputForInputs(consumedInputs), false);
         fireConversionAdvancement(dev.deepdaddyttv.deepnullreforged.advancement.NullAdvancements.COMPRESS);
         ItemStack leftover = remainder(stack, consumedInputs);
         // Items short of a whole craft, or whose output has no room, are stored raw.
@@ -3042,26 +3046,29 @@ public class DeepNullInventory extends ItemStackHandler {
 
     /**
      * Smelts, then compresses, as the installed upgrades allow. Whatever has no room once converted is stored raw.
+     * What a pickup makes follows the pickup rule too: an item that has a slot never starts a second one.
      *
+     * @param outputInsert where the compressed items go
+     * @param rawInsert where the raw items that aren't converted go
      * @return what is left over, or null when nothing was converted
      */
-    private @Nullable ItemStack tryInsertAutoTransformed(ItemStack stack, boolean simulate, boolean allowAutoSmelt, RawInsert rawInsert) {
+    private @Nullable ItemStack tryInsertAutoTransformed(ItemStack stack, boolean simulate, boolean allowAutoSmelt, RawInsert outputInsert, RawInsert rawInsert) {
         if (!(allowAutoSmelt && resolveAutoSmelt(stack) != null) && resolveCompression(stack) == null) {
             return null;
         }
         if (simulate) {
             // Each step takes up room the next one can't use, so run the real insert on a copy.
-            return simulationCopy().tryInsertAutoTransformed(stack, false, allowAutoSmelt, rawInsert);
+            return simulationCopy().tryInsertAutoTransformed(stack, false, allowAutoSmelt, outputInsert, rawInsert);
         }
 
         ItemStack smeltedRemainder = allowAutoSmelt ? tryInsertAutoSmelted(stack) : null;
         if (smeltedRemainder == null) {
-            return tryInsertAutoCompressed(stack, rawInsert);
+            return tryInsertAutoCompressed(stack, outputInsert, rawInsert);
         }
         if (smeltedRemainder.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        ItemStack compressedRemainder = tryInsertAutoCompressed(smeltedRemainder, rawInsert);
+        ItemStack compressedRemainder = tryInsertAutoCompressed(smeltedRemainder, outputInsert, rawInsert);
         return compressedRemainder != null ? compressedRemainder : rawInsert.insert(this, smeltedRemainder, false);
     }
 
