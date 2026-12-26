@@ -26,6 +26,8 @@ import net.neoforged.neoforge.items.IItemHandler;
 @PrefixGameTestTemplate(false)
 public final class NullControllerGameTests {
     private static final BlockPos CONTROLLER = new BlockPos(1, 1, 1);
+    /** Out of a controller's base range, straight up: other tests stand every few blocks to the side, so a far dock there would land in one. */
+    private static final BlockPos FAR_DOCK = CONTROLLER.above(11);
 
     private NullControllerGameTests() {
     }
@@ -121,7 +123,7 @@ public final class NullControllerGameTests {
         var controller = (NullControllerBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(CONTROLLER));
         helper.assertTrue(controller != null && player.getUUID().equals(controller.getOwner()), "The placer owns the controller");
         BlockPos near = new BlockPos(3, 1, 3);
-        BlockPos far = new BlockPos(1, 1, 12);
+        BlockPos far = FAR_DOCK;
         placeAsPlayer(helper, player, near, ModBlocks.DEEP_NULL_DOCK.get().asItem());
         placeAsPlayer(helper, player, far, ModBlocks.DEEP_NULL_DOCK.get().asItem());
         var menu = new dev.deepdaddyttv.deepnullreforged.controller.ControllerMenu(1, player.getInventory(), controller.getBlockPos(), controller);
@@ -236,7 +238,7 @@ public final class NullControllerGameTests {
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = 400)
     public static void a_dock_belongs_to_one_controller_and_range_upgrades_reach_further(GameTestHelper helper) {
         var controller = controller(helper);
-        BlockPos farPos = new BlockPos(1, 1, 12);
+        BlockPos farPos = FAR_DOCK;
         var far = dock(helper, farPos, true);
         helper.assertValueEqual(controller.getRange(), 8, "Base range is 8");
         helper.assertValueEqual(controller.link(helper.absolutePos(farPos)), LinkResult.OUT_OF_RANGE, "11 blocks away is out of base range");
@@ -245,7 +247,7 @@ public final class NullControllerGameTests {
         helper.assertValueEqual(controller.link(helper.absolutePos(farPos)), LinkResult.LINKED, "Now it links");
         helper.assertValueEqual(far.getControllerPos(), helper.absolutePos(CONTROLLER), "The dock remembers its controller");
 
-        BlockPos otherPos = new BlockPos(3, 1, 12);
+        BlockPos otherPos = FAR_DOCK.east(2);
         helper.setBlock(otherPos, ModBlocks.NULL_CONTROLLER.get());
         var other = (NullControllerBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(otherPos));
         helper.assertValueEqual(other.link(helper.absolutePos(farPos)), LinkResult.LINKED_ELSEWHERE, "A second controller can't take a linked dock");
@@ -358,7 +360,7 @@ public final class NullControllerGameTests {
     public static void a_null_opened_through_the_controller_stays_open_away_from_the_dock(GameTestHelper helper) {
         var controller = controller(helper);
         controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.RANGE_SLOT, new ItemStack(ModItems.CONTROLLER_RANGE_UPGRADES.get(0).get()));
-        BlockPos farPos = new BlockPos(1, 1, 14);
+        BlockPos farPos = FAR_DOCK.above(2);
         var far = dock(helper, farPos, true);
         controller.link(far.getBlockPos());
         var player = DeepNullGameTestSupport.fakePlayer(helper);
