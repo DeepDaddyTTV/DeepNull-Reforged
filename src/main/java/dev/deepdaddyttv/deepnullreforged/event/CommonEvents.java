@@ -69,8 +69,8 @@ public final class CommonEvents {
 
     /**
      * Says why a dock doesn't crack when a player it refuses mines it, at the start and again at the end: a client that
-     * can't tell it is refused has broken the dock by then. Only Creative needs the cancel: in Survival the dig makes no
-     * progress, and a cancel would start it again every tick.
+     * can't tell it is refused has broken the dock by then. Only Creative needs the start cancelled: in Survival the dig
+     * makes no progress, and a cancel would start it again every tick.
      */
     @SubscribeEvent
     public void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
@@ -80,6 +80,13 @@ public final class CommonEvents {
             dock.refuse(event.getEntity());
             if (event.getEntity().getAbilities().instabuild) {
                 event.setCanceled(true);
+            } else if (event.getAction() == PlayerInteractEvent.LeftClickBlock.Action.STOP
+                    && event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+                // Minecraft would keep this dig waiting and finish it by itself once the dock is shared, so drop it.
+                event.setCanceled(true);
+                player.gameMode.handleBlockBreakAction(event.getPos(),
+                        net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK,
+                        net.minecraft.core.Direction.UP, player.level().getMaxY(), 0);
             }
         }
     }
