@@ -5,16 +5,18 @@ import net.neoforged.neoforge.transfer.resource.Resource;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
  * One handler over every active member's own dock handler. Indexes run through the members in priority order. The
  * controller keeps nothing itself: every insert and extract is the member dock's own, so Keep amounts, extraction
- * modes, filters and the matching-slot-first insert all hold, and each dock snapshots its Ender channel.
+ * modes, filters and the matching-slot-first insert all hold, and each dock snapshots its Ender channel. What a member's
+ * filter discards is destroyed only when no member stores it.
  */
 final class ControllerResourceHandler<T extends Resource> implements ResourceHandler<T> {
-    /** A member's handler and whether the controller may take from it. */
-    record Part<T extends Resource>(ResourceHandler<T> handler, boolean mayExtract) {
+    /** A member's handler, whether the controller may take from it, and what its filter discards. The handler refuses those. */
+    record Part<T extends Resource>(ResourceHandler<T> handler, boolean mayExtract, Predicate<T> discards) {
     }
 
     private final Supplier<List<Part<T>>> parts;
@@ -71,13 +73,19 @@ final class ControllerResourceHandler<T extends Resource> implements ResourceHan
     @Override
     public boolean isValid(int index, T resource) {
         Located<T> at = locate(index);
-        return at != null && at.part().handler().isValid(at.index(), resource);
+        return at != null && (at.part().handler().isValid(at.index(), resource) || at.part().discards().test(resource));
     }
 
     @Override
     public int insert(int index, T resource, int amount, TransactionContext transaction) {
         Located<T> at = locate(index);
-        return at == null ? 0 : at.part().handler().insert(at.index(), resource, amount, transaction);
+        if (at == null) {
+            return 0;
+        }
+        // Aimed at a Null that discards the resource: another member may still want to store it.
+        return at.part().discards().test(resource)
+                ? insert(resource, amount, transaction)
+                : at.part().handler().insert(at.index(), resource, amount, transaction);
     }
 
     @Override
@@ -86,7 +94,10 @@ final class ControllerResourceHandler<T extends Resource> implements ResourceHan
         return at == null || !at.part().mayExtract() ? 0 : at.part().handler().extract(at.index(), resource, amount, transaction);
     }
 
-    /** Members already holding the resource first, then the rest, each in priority order. */
+    /**
+     * Members already holding the resource first, then the rest, each in priority order. What none of them stores is
+     * destroyed if a member's filter discards it, and refused otherwise.
+     */
     @Override
     public int insert(T resource, int amount, TransactionContext transaction) {
         if (resource.isEmpty() || amount <= 0) {
@@ -104,6 +115,9 @@ final class ControllerResourceHandler<T extends Resource> implements ResourceHan
                     break;
                 }
             }
+        }
+        if (inserted < amount && members.stream().anyMatch(part -> part.discards().test(resource))) {
+            return amount;
         }
         return inserted;
     }
