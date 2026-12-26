@@ -4,7 +4,6 @@ Every DeepNull Reforged recipe, with the crafting table on the left and the [Nul
 
 - The Workbench has four slots. Items that don't stack, such as filled buckets and upgrades, take a slot each.
 - Filled buckets come back empty.
-- The coloured lines show what the Workbench recipe saves (green) or adds (orange) for the same number of items. A pickaxe counts as the diamonds and netherite in it, and a Filter as what it's made of.
 - Creative Nulls have no recipe.
 
 Modpacks and servers can change or remove any of these, so your game may differ. See [Modpacks](Modpacks), or look in a recipe viewer such as JEI.
@@ -17,13 +16,13 @@ Panels are what every Null is made of. The Workbench makes five at a time.
 
 ## DeepNulls
 
-Make any tier directly, or raise the one you have and keep what's in it. For the comparison, the panels count as what they are made of.
+Make any tier directly, or raise the one you have and keep what's in it.
 
 <!-- recipes: deep_null_0 deep_null_1 deep_null_2 deep_null_3 deep_null_4 deep_null_5 -->
 
 ## DampNulls
 
-Upgrading from the tier below keeps the contents. The Workbench turns an empty DeepNull of the same tier into a DampNull. For the comparison, that DeepNull counts as its five panels.
+Upgrading from the tier below keeps the contents. The Workbench turns an empty DeepNull of the same tier into a DampNull.
 
 <!-- recipes: damp_null_0 damp_null_1 damp_null_2 damp_null_3 damp_null_4 damp_null_5 -->
 
