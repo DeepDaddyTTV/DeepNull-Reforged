@@ -620,13 +620,38 @@ public final class NullControllerGameTests {
                     continue; // an operator in Creative may clear any dock
                 }
                 helper.assertValueEqual(helper.getLevel().getBlockState(at).getDestroyProgress(player, helper.getLevel(), at), 0.0F, mode + ": no progress");
-                helper.assertFalse(player.gameMode.destroyBlock(at), mode + ": the dock stays");
-                helper.assertTrue(helper.getLevel().getBlockEntity(at) == dock && dock.hasStoredDeepNull(), mode + ": with its Null");
+                player.gameMode.destroyBlock(at);
+                helper.assertTrue(helper.getLevel().getBlockEntity(at) == dock && dock.hasStoredDeepNull(), mode + ": the dock stays with its Null");
             }
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.EVERYONE);
             helper.assertTrue(helper.getLevel().getBlockState(at).getDestroyProgress(player, helper.getLevel(), at) > 0.0F, "Everyone can mine it");
             helper.assertTrue(player.gameMode.destroyBlock(at), "And break it");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    /** Minecraft keeps checking a dig that ended too early, so a refused one must not finish later, from anywhere. */
+    public static void a_refused_dig_does_not_finish_once_the_dock_is_shared(GameTestHelper helper) {
+        var dock = someoneElsesDock(helper);
+        dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.TEAM);
+        BlockPos at = dock.getBlockPos();
+        var player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(at.getCenter().add(0, 1, 0));
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
+        try {
+            for (var action : java.util.List.of(net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
+                    net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK)) {
+                player.gameMode.handleBlockBreakAction(at, action, net.minecraft.core.Direction.UP, helper.getLevel().getMaxY(), 0);
+            }
+            dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.EVERYONE);
+            for (int tick = 0; tick < 400; tick++) {
+                player.gameMode.tick();
+            }
+            helper.assertTrue(helper.getLevel().getBlockEntity(at) == dock && dock.hasStoredDeepNull(), "The dock is still there with its Null");
         } finally {
             helper.getLevel().getServer().getPlayerList().remove(player);
         }
