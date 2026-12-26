@@ -1,6 +1,6 @@
 # Upgrades
 
-![Upgrade Screens](images/upgrades.png)
+![Upgrade Screens](images/deepnull-and-tiers.png)
 
 Upgrades add the specialized behavior that turns DeepNulls and DampNulls from storage tools into automation and gameplay tools.
 
