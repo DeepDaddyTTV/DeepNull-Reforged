@@ -413,6 +413,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        slideForSidePanel();
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         if (clearConfirm.isOpen()) {
             return;
@@ -1407,6 +1408,19 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
             return true;
         }
         return false;
+    }
+
+    /** Makes room for an open side panel in a narrow window. */
+    private void slideForSidePanel() {
+        int target = SidePanelSlide.leftPos(width, baseImageWidth, getInfoPanelArea() != null, railReach(), leftTabReach(), NullShortcutController.LEFT_RAIL_WIDTH);
+        int distance = target - leftPos;
+        if (distance != 0) {
+            leftPos = target;
+            SidePanelSlide.moveButtons(children(), distance);
+            customExtractionAnchorX += distance;
+            updateStoneworksAmountBox();
+            updateCustomExtractionBox();
+        }
     }
 
     private int infoPanelX() {
