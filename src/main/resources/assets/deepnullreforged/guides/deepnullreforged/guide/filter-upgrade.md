@@ -70,7 +70,7 @@ A single item on a list beats a preset. With Plain Stones on Discarded and Cobbl
 ## What Gets Destroyed
 
 - Discarded items are destroyed when you pick them up off the ground, when a hopper, pipe or storage network pushes them into a docked DeepNull, and when a dock's own Pull side takes them from a chest.
-- A Null Controller refuses discarded items, unless another linked Null stores them.
+- A Null Controller gives an item to a linked Null that stores it first. If none has room and one of them discards the item, it is destroyed. It is refused only when no linked Null takes it either way.
 - When you carry several Nulls, one that stores the item goes before one that discards it.
 - Nothing is destroyed while Transfer Lock is on. With auto-pickup off, nothing you pick up is destroyed.
 - Nulls are never destroyed.
@@ -79,7 +79,7 @@ A single item on a list beats a preset. With Plain Stones on Discarded and Cobbl
 
 On a DampNull the lists hold fluids. Click a space with a filled bucket to add its fluid.
 
-- A discarded fluid is destroyed when the DampNull picks it up from the world, when a pipe pushes it into a docked DampNull, and when a dock's own Pull side drains it from a tank. The Null Controller refuses it, as with items.
+- A discarded fluid is destroyed when the DampNull picks it up from the world, when a pipe pushes it into a docked DampNull, and when a dock's own Pull side drains it from a tank. The Null Controller treats it as it does items.
 - A tank you empty into a held DampNull by hand keeps a discarded fluid.
 
 ## Filters From Older Versions
