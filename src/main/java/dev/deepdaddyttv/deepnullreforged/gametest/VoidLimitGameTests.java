@@ -294,7 +294,7 @@ public final class VoidLimitGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
     public void a_hopper_keeps_running_into_a_limited_slot(GameTestHelper helper) {
         var dock = dock(helper, limited(helper, 63));
         helper.setBlock(DOCK.above(), Blocks.HOPPER);

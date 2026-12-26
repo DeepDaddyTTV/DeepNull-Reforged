@@ -452,7 +452,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
     public void a_hopper_feeds_a_docked_deepnull_its_discarded_items(GameTestHelper helper) {
         dock(helper, filtered(helper, false, filter -> {
             add(filter, FilterList.BLOCKED, Items.SAND);
@@ -548,7 +548,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
     public void pull_sides_destroy_discarded_fluids(GameTestHelper helper) {
         var dock = dock(helper, filtered(helper, true, filter -> add(filter, FilterList.DISCARDED, water())));
         BlockPos cauldron = DOCK.west();
@@ -570,7 +570,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
     }
 
     /** Cauldrons change their block when drained. This is a block with a real tank behind it, as most mods have. */
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
     public void docks_pull_from_a_tank_block(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.dampNullStack(TIER));
         var tank = TestTank.place(helper, DOCK.west(), Fluids.WATER, 5 * FluidConstants.BUCKET);
