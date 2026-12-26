@@ -940,7 +940,8 @@ public class DeepNullMenu extends AbstractContainerMenu {
                     && dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity.reaches(player, controllerPos,
                     net.minecraft.core.GlobalPos.of(dock.getLevel().dimension(), dockPos));
         }
-        return player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(dockPos)) <= 64.0D && dock.hasStoredDeepNull();
+        return player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(dockPos)) <= 64.0D && dock.hasStoredDeepNull()
+                && dock.allowsPlayer(player);
     }
 
     @Override
