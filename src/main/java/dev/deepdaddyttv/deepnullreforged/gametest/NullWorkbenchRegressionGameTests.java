@@ -483,7 +483,7 @@ public final class NullWorkbenchRegressionGameTests {
         var dock = (dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
         dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         ItemStack card = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
-        java.util.UUID channel = DeepNullInventory.linkDockedNull(dock, card);
+        java.util.UUID channel = DeepNullInventory.linkDockedNull(dock, card, null);
         helper.assertTrue(channel != null, "The card is linked to an item channel");
 
         ItemStack source = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
