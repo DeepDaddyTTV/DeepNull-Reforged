@@ -189,18 +189,19 @@ public final class DeepNullItemRendering {
             int packedLight,
             int packedOverlay,
             PoseStack poseStack,
-            VertexConsumer buffer
+            VertexConsumer buffer,
+            boolean withoutPanes
     ) {
         RandomSource randomSource = RandomSource.create();
         ItemColors itemColors = resolveItemColors(itemRenderer);
 
         for (Direction direction : Direction.values()) {
             randomSource.setSeed(42L);
-            renderQuadList(itemColors, poseStack, buffer, model.getQuads(null, direction, randomSource), stack, packedLight, packedOverlay);
+            renderQuadList(itemColors, poseStack, buffer, model.getQuads(null, direction, randomSource), stack, packedLight, packedOverlay, withoutPanes);
         }
 
         randomSource.setSeed(42L);
-        renderQuadList(itemColors, poseStack, buffer, model.getQuads(null, null, randomSource), stack, packedLight, packedOverlay);
+        renderQuadList(itemColors, poseStack, buffer, model.getQuads(null, null, randomSource), stack, packedLight, packedOverlay, withoutPanes);
     }
 
     private static void renderQuadList(
@@ -210,12 +211,16 @@ public final class DeepNullItemRendering {
             List<BakedQuad> quads,
             ItemStack itemStack,
             int packedLight,
-            int packedOverlay
+            int packedOverlay,
+            boolean withoutPanes
     ) {
         boolean hasItemStack = !itemStack.isEmpty();
         PoseStack.Pose pose = poseStack.last();
 
         for (BakedQuad bakedQuad : quads) {
+            if (withoutPanes && EnderGlassRendering.isPane(bakedQuad)) {
+                continue;
+            }
             int color = -1;
             if (hasItemStack && bakedQuad.isTinted() && itemColors != null) {
                 color = itemColors.getColor(itemStack, bakedQuad.getTintIndex());
@@ -319,16 +324,22 @@ public final class DeepNullItemRendering {
                     true,
                     stack.hasFoil()
             );
-            renderModelLists(itemRenderer, baseModel, stack, packedLight, packedOverlay, poseStack, vertexConsumer);
+            boolean portalPanes = stack.getItem() instanceof DeepNullItem
+                    && EnderGlassRendering.replacesPanes(DeepNullInventory.getStyleVariant(stack));
+            renderModelLists(itemRenderer, baseModel, stack, packedLight, packedOverlay, poseStack, vertexConsumer, portalPanes);
             // The trim is a second, slightly larger cube drawn over the frame ring.
             if (stack.getItem() instanceof DeepNullItem) {
                 NullTrimPattern trim = DeepNullInventory.getTrimPattern(stack);
                 if (trim != NullTrimPattern.NONE) {
                     BakedModel trimModel = loadAdditionalModel(trimModelLocation(trim));
                     if (trimModel != Minecraft.getInstance().getModelManager().getMissingModel()) {
-                        renderModelLists(itemRenderer, trimModel, stack, packedLight, packedOverlay, poseStack, vertexConsumer);
+                        renderModelLists(itemRenderer, trimModel, stack, packedLight, packedOverlay, poseStack, vertexConsumer, false);
                     }
                 }
+            }
+            // Last, because asking for another buffer can end the one above.
+            if (portalPanes) {
+                EnderGlassRendering.renderPanes(baseModel, poseStack, buffer);
             }
         }
 
@@ -362,7 +373,7 @@ public final class DeepNullItemRendering {
                     true,
                     renderStack.hasFoil()
             );
-            renderModelLists(itemRenderer, selectedModel, renderStack, packedLight, packedOverlay, poseStack, vertexConsumer);
+            renderModelLists(itemRenderer, selectedModel, renderStack, packedLight, packedOverlay, poseStack, vertexConsumer, false);
         }
 
         private static void applyContainedItemTransform(
