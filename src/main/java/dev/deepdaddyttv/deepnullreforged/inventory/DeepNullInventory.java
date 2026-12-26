@@ -3761,6 +3761,17 @@ public class DeepNullInventory extends ItemStackHandler {
         return enderCutOff && hasMatchingEnderCard();
     }
 
+    /**
+     * For the client's copy in an open menu: the server decides whether the card works. The menu's slots already hold
+     * what the server shows, so they now count as this Null's own contents, or as the channel's.
+     */
+    public void setSyncedEnderCutOff(boolean cutOff) {
+        if (enderCutOff != cutOff) {
+            enderCutOff = cutOff;
+            showingLinkedStorage = isOnEnderChannel();
+        }
+    }
+
     private boolean hasMatchingEnderCard() {
         return EnderUpgradeItem.matchesNull(getEnderUpgradeStack(), tier, fluidOnly);
     }
