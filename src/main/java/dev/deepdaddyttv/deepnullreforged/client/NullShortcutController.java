@@ -26,6 +26,8 @@ final class NullShortcutController {
     private static boolean wideChips;
     static final int CHIP_GAP = 3;
     static final int EDGE_GAP = 11;
+    /** Room a rail on the left side needs beside the screen. */
+    static final int LEFT_RAIL_WIDTH = CHIP_WIDTH + EDGE_GAP;
     static final int HEADER_TITLE_GAP = 4;
     private static final int ARROW_SIZE = 7;
     private static final int[][] LEFT_ARROW_PIXELS = {
@@ -374,7 +376,17 @@ final class NullShortcutController {
         // which draws over it while it is open (hidden by a dialogue is fine, hidden behind the screen
         // is not). Only a screen with room above it trades a covered rail for the Top row.
         boolean cramped = usesHeaderRail(top);
-        if (anchor == Anchor.TOP && cramped && left >= CHIP_WIDTH + EDGE_GAP) {
+        boolean roomOnLeft = left >= LEFT_RAIL_WIDTH;
+        if (anchor == Anchor.TOP && cramped && roomOnLeft) {
+            return Anchor.LEFT;
+        }
+        // A screen that moved left for its side panel can leave no room for a rail on the left, and puts the panel
+        // where a rail on the right would be.
+        if (anchor == Anchor.LEFT && !roomOnLeft) {
+            return Anchor.TOP;
+        }
+        if ((anchor == Anchor.RIGHT || anchor == Anchor.GAP) && cramped && roomOnLeft
+                && overlaps(railArea(anchor, left, top, width, height, count, rightTabClearance), panel)) {
             return Anchor.LEFT;
         }
         if (!cramped && overlaps(railArea(anchor, left, top, width, height, count, rightTabClearance), panel)) {
