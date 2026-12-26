@@ -496,10 +496,10 @@ public class NullControllerBlockEntity extends BlockEntity {
                 continue; // an add-on's Null has no storage to share
             }
             boolean mayExtract = member(GlobalPos.of(dock.getLevel().dimension(), dock.getBlockPos())).map(Member::mayExtract).orElse(false);
-            items.add(new ControllerResourceHandler.Part<>(dock.getStoringItemHandler(), mayExtract));
+            items.add(new ControllerResourceHandler.Part<>(dock.getStoringItemHandler(), mayExtract, dock::discardedAmount));
             SlottedStorage<FluidVariant> fluid = dock.getStoringFluidHandler();
             if (fluid != null) {
-                fluids.add(new ControllerResourceHandler.Part<>(fluid, mayExtract));
+                fluids.add(new ControllerResourceHandler.Part<>(fluid, mayExtract, dock::discardedAmount));
             }
             var dockEnergy = dock.getTransferEnergyHandler(null);
             if (dockEnergy != null) {

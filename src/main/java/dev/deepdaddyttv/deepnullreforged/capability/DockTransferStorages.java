@@ -5,6 +5,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
@@ -28,8 +29,9 @@ import team.reborn.energy.api.EnergyStorage;
 public final class DockTransferStorages {
     private final DeepNullDockBlockEntity dock;
     private final Journal journal = new Journal();
-    private final ItemStorage items = new ItemStorage(true);
-    private final ItemStorage storingItems = new ItemStorage(false);
+    private final ItemStorage items = new ItemStorage(() -> itemHandler(true));
+    private final ItemStorage storingItems = new ItemStorage(() -> itemHandler(false));
+    private final ItemStorage pullingItems = new ItemStorage(this::pullingHandler);
     private final FluidStorage fluids = new FluidStorage(true);
     private final FluidStorage storingFluids = new FluidStorage(false);
     private final EnergyView energy = new EnergyView();
@@ -43,11 +45,16 @@ public final class DockTransferStorages {
     }
 
     /**
-     * The docked Null's slots, refusing the items its filter discards. A hopper or pipe aimed at the dock may throw those
-     * away, but the dock's own Pull faces and a Null Controller must not empty a chest only to destroy what was in it.
+     * The docked Null's slots, refusing the items its filter discards. Hoppers, pipes and the dock's own Pull faces throw
+     * those away at once, but a Null Controller first offers them to every linked Null that may store them.
      */
     public SlottedStorage<ItemVariant> storingItems() {
         return storingItems;
+    }
+
+    /** What the dock's own Pull faces fill: they destroy what the filter discards, but stop at a slot's void limit. */
+    public SlottedStorage<ItemVariant> pullingItems() {
+        return pullingItems;
     }
 
     public @Nullable SlottedStorage<FluidVariant> fluids() {
@@ -56,8 +63,8 @@ public final class DockTransferStorages {
     }
 
     /**
-     * The docked Null's tanks, refusing the fluids its filter discards. A pipe aimed at the dock may pour those away, but
-     * the dock's own Pull faces and a Null Controller must not drain a tank only to destroy what was in it.
+     * The docked Null's tanks, refusing the fluids its filter discards. Pipes and the dock's own Pull faces pour those
+     * away at once, but a Null Controller first offers them to every linked Null that may store them.
      */
     public @Nullable SlottedStorage<FluidVariant> storingFluids() {
         return fluids() == null ? null : storingFluids;
@@ -217,20 +224,24 @@ public final class DockTransferStorages {
         }
     }
 
+    private IItemHandler pullingHandler() {
+        return dock.getPullingAutomationHandler();
+    }
+
     private IItemHandler itemHandler(boolean discards) {
         return discards ? dock.getAutomationHandler(null) : dock.getStoringAutomationHandler();
     }
 
     private final class ItemStorage implements SlottedStorage<ItemVariant> {
-        /** Whether items the filter discards are taken and destroyed; otherwise they are refused. */
-        private final boolean discards;
+        /** The dock's handler to fill and empty. They differ in what they destroy and what they refuse. */
+        private final Supplier<IItemHandler> source;
 
-        private ItemStorage(boolean discards) {
-            this.discards = discards;
+        private ItemStorage(Supplier<IItemHandler> source) {
+            this.source = source;
         }
 
         private IItemHandler handler() {
-            return itemHandler(discards);
+            return source.get();
         }
 
         @Override
@@ -240,7 +251,7 @@ public final class DockTransferStorages {
 
         @Override
         public SingleSlotStorage<ItemVariant> getSlot(int slot) {
-            return new ItemSlot(slot, discards);
+            return new ItemSlot(slot, source);
         }
 
         @Override
@@ -260,7 +271,7 @@ public final class DockTransferStorages {
             }
             long inserted = 0;
             for (int slot = 0; slot < getSlotCount() && inserted < maxAmount; slot++) {
-                inserted += new ItemSlot(slot, discards).insert(resource, maxAmount - inserted, transaction);
+                inserted += new ItemSlot(slot, source).insert(resource, maxAmount - inserted, transaction);
             }
             return inserted;
         }
@@ -269,7 +280,7 @@ public final class DockTransferStorages {
         public long extract(ItemVariant resource, long maxAmount, TransactionContext transaction) {
             long extracted = 0;
             for (int slot = 0; slot < getSlotCount() && extracted < maxAmount; slot++) {
-                extracted += new ItemSlot(slot, discards).extract(resource, maxAmount - extracted, transaction);
+                extracted += new ItemSlot(slot, source).extract(resource, maxAmount - extracted, transaction);
             }
             return extracted;
         }
@@ -278,7 +289,7 @@ public final class DockTransferStorages {
         public Iterator<StorageView<ItemVariant>> iterator() {
             List<StorageView<ItemVariant>> views = new ArrayList<>();
             for (int slot = 0; slot < getSlotCount(); slot++) {
-                views.add(new ItemSlot(slot, discards));
+                views.add(new ItemSlot(slot, source));
             }
             return views.iterator();
         }
@@ -286,15 +297,15 @@ public final class DockTransferStorages {
 
     private final class ItemSlot implements SingleSlotStorage<ItemVariant> {
         private final int slot;
-        private final boolean discards;
+        private final Supplier<IItemHandler> source;
 
-        private ItemSlot(int slot, boolean discards) {
+        private ItemSlot(int slot, Supplier<IItemHandler> source) {
             this.slot = slot;
-            this.discards = discards;
+            this.source = source;
         }
 
         private IItemHandler handler() {
-            return itemHandler(discards);
+            return source.get();
         }
 
         private boolean valid() {

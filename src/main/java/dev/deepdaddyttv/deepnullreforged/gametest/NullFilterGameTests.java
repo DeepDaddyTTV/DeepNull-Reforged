@@ -59,6 +59,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTest {
     private static final BlockPos DOCK = new BlockPos(1, 1, 1);
     private static final int BUCKET = 1000;
     private static final long DROPLETS = FluidConstants.BUCKET;
+    private static final long DROPLETS_PER_MB = DROPLETS / BUCKET;
 
     public NullFilterGameTests() {
     }
@@ -470,7 +471,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
-    public static void docks_and_controllers_never_fetch_an_item_only_to_destroy_it(GameTestHelper helper) {
+    public static void pull_sides_and_controllers_destroy_discarded_items(GameTestHelper helper) {
         helper.setBlock(DOCK.north(), ModBlocks.NULL_CONTROLLER.get());
         BlockPos controllerPos = helper.absolutePos(DOCK.north());
         var controller = (NullControllerBlockEntity) helper.getLevel().getBlockEntity(controllerPos);
@@ -480,15 +481,24 @@ public final class NullFilterGameTests implements ChunkLoadedGameTest {
         var chest = (ChestBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(DOCK.west()));
         chest.setItem(0, new ItemStack(Items.GRAVEL, 5));
         chest.setItem(1, new ItemStack(Items.DIRT, 5));
+        chest.setItem(2, new ItemStack(Items.SAND, 5));
+        dock.createInventory().setFilterEntry(FilterList.BLOCKED, 0, FilterEntry.of(new ItemStack(Items.SAND)));
         dock.setSideMode(Direction.WEST, DockSideMode.PULL);
         var items = (SlottedStorage<ItemVariant>) ItemStorage.SIDED.find(helper.getLevel(), controllerPos, null);
         try (var tx = Transaction.openOuter()) {
-            helper.assertValueEqual(items.insert(ItemVariant.of(Items.GRAVEL), 3, tx), 0L, "The controller refuses gravel");
-            helper.assertValueEqual(items.getSlot(0).insert(ItemVariant.of(Items.GRAVEL), 3, tx), 0L, "also when aimed at a slot");
+            helper.assertValueEqual(items.insert(ItemVariant.of(Items.GRAVEL), 3, tx), 3L, "The controller takes gravel");
+            helper.assertValueEqual(items.getSlot(0).insert(ItemVariant.of(Items.GRAVEL), 3, tx), 3L, "also when aimed at a slot");
+            helper.assertValueEqual(items.insert(ItemVariant.of(Items.SAND), 3, tx), 0L, "It refuses blocked sand");
+            helper.assertValueEqual(items.getSlot(0).insert(ItemVariant.of(Items.SAND), 3, tx), 0L, "also when aimed at a slot");
+            tx.commit();
         }
         helper.runAfterDelay(DeepNullDockBlockEntity.ITEM_PUSH_INTERVAL * 3, () -> {
-            helper.assertValueEqual(chest.getItem(0).getCount(), 5, "The Pull face leaves gravel in the chest");
-            helper.assertTrue(chest.getItem(1).isEmpty(), "and takes the dirt");
+            helper.assertTrue(chest.getItem(0).isEmpty(), "The Pull face takes the gravel");
+            helper.assertTrue(chest.getItem(1).isEmpty(), "and the dirt");
+            helper.assertValueEqual(chest.getItem(2).getCount(), 5, "Blocked sand stays in the chest");
+            DeepNullInventory inventory = dock.createInventory();
+            helper.assertTrue(inventory.getStackInSlot(0).is(Items.DIRT) && inventory.getStackInSlot(0).getCount() == 5, "The dirt is stored");
+            helper.assertTrue(inventory.getStackInSlot(1).isEmpty(), "The gravel is gone");
             helper.succeed();
         });
     }
@@ -539,7 +549,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
-    public static void docks_never_pull_in_a_fluid_only_to_destroy_it(GameTestHelper helper) {
+    public static void pull_sides_destroy_discarded_fluids(GameTestHelper helper) {
         var dock = dock(helper, filtered(helper, true, filter -> add(filter, FilterList.DISCARDED, water())));
         BlockPos cauldron = DOCK.west();
         BlockPos lavaCauldron = DOCK.east();
@@ -549,11 +559,12 @@ public final class NullFilterGameTests implements ChunkLoadedGameTest {
         dock.setSideMode(Direction.EAST, DockSideMode.PULL);
         var tank = TestTank.place(helper, DOCK.north(), Fluids.WATER, 5 * DROPLETS);
         dock.setSideMode(Direction.NORTH, DockSideMode.PULL);
-        helper.runAfterDelay(DeepNullDockBlockEntity.ITEM_PUSH_INTERVAL * 3, () -> {
-            helper.assertValueEqual(tank.getAmount(), 5 * DROPLETS, "A tank of discarded water stays full");
-            helper.assertBlockPresent(Blocks.WATER_CAULDRON, cauldron);
+        helper.runAfterDelay(20, () -> {
+            helper.assertValueEqual(tank.getAmount(), 0L, "A tank of discarded water is emptied");
+            helper.assertBlockPresent(Blocks.CAULDRON, cauldron);
             helper.assertBlockPresent(Blocks.CAULDRON, lavaCauldron);
             helper.assertValueEqual(dock.createInventory().getFluidInSlot(0).getAmount(), BUCKET, "The lava it does want is pulled in");
+            helper.assertTrue(dock.createInventory().getFluidInSlot(0).getFluid() == Fluids.LAVA && dock.createInventory().getFluidInSlot(1).isEmpty(), "and the water is gone");
             helper.succeed();
         });
     }
@@ -590,11 +601,60 @@ public final class NullFilterGameTests implements ChunkLoadedGameTest {
         var fluids = (SlottedStorage<FluidVariant>) FluidStorage.SIDED.find(helper.getLevel(), controllerPos, null);
         try (var tx = Transaction.openOuter()) {
             helper.assertValueEqual(fluids.insert(FluidVariant.of(Fluids.WATER), DROPLETS, tx), DROPLETS, "Water flows in");
-            helper.assertValueEqual(fluids.getSlot(0).insert(FluidVariant.of(Fluids.WATER), DROPLETS, tx), 0L, "The discarding DampNull's own tank refuses it");
+            helper.assertValueEqual(fluids.getSlot(0).insert(FluidVariant.of(Fluids.WATER), DROPLETS, tx), DROPLETS, "also when aimed at the discarding DampNull's tank");
+            helper.assertValueEqual(fluids.insert(FluidVariant.of(Fluids.WATER), DROPLETS_PER_MB / 2, tx), 0L, "Too few droplets for a tank are refused, not destroyed");
             tx.commit();
         }
-        helper.assertValueEqual(storing.createInventory().getFluidInSlot(0).getAmount(), BUCKET, "The water is stored, not destroyed");
-        helper.succeed();
+        helper.assertValueEqual(storing.createInventory().getFluidInSlot(0).getAmount(), 2 * BUCKET, "The water is stored, not destroyed");
+        controller.unlink(storing.getBlockPos());
+        helper.runAfterDelay(2, () -> {
+            try (var tx = Transaction.openOuter()) {
+                helper.assertValueEqual(fluids.insert(FluidVariant.of(Fluids.WATER), DROPLETS, tx), DROPLETS, "Nothing else stores water now, so it is taken");
+                tx.commit();
+            }
+            helper.assertTrue(discarding.createInventory().getFluidInSlot(0).isEmpty(), "and destroyed");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void a_controller_destroys_an_item_only_when_no_null_stores_it(GameTestHelper helper) {
+        helper.setBlock(DOCK.west(), ModBlocks.NULL_CONTROLLER.get());
+        BlockPos controllerPos = helper.absolutePos(DOCK.west());
+        var controller = (NullControllerBlockEntity) helper.getLevel().getBlockEntity(controllerPos);
+        var discarding = dock(helper, filtered(helper, false, filter -> add(filter, FilterList.DISCARDED, Items.GRAVEL)));
+        BlockPos storingPos = DOCK.south(2);
+        helper.setBlock(storingPos, ModBlocks.DEEP_NULL_DOCK.get());
+        var storing = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(storingPos));
+        storing.setStoredDeepNull(filtered(helper, false, filter -> {
+            add(filter, FilterList.ALLOWED, Items.GRAVEL);
+            filter.setFilterOthersAllowed(false);
+        }));
+        controller.link(discarding.getBlockPos());
+        controller.link(storing.getBlockPos());
+        controller.setPriority(discarding.getBlockPos(), 5);
+        helper.setBlock(DOCK.west().above(), Blocks.HOPPER);
+        var hopper = (HopperBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(DOCK.west().above()));
+        hopper.setItem(0, new ItemStack(Items.GRAVEL, 2));
+
+        var items = (SlottedStorage<ItemVariant>) ItemStorage.SIDED.find(helper.getLevel(), controllerPos, null);
+        helper.runAfterDelay(30, () -> {
+            helper.assertTrue(hopper.isEmpty(), "The hopper is emptied");
+            helper.assertValueEqual(storing.createInventory().getStackInSlot(0).getCount(), 2, "into the Null that stores gravel");
+            long full = storing.createInventory().getSlotLimit(0);
+            try (var tx = Transaction.openOuter()) {
+                helper.assertValueEqual(items.insert(ItemVariant.of(Items.GRAVEL), full, tx), full, "Gravel it has no room for is taken too");
+            }
+            helper.assertValueEqual(storing.createInventory().getStackInSlot(0).getCount(), 2, "A simulated insert changes nothing");
+            controller.unlink(storing.getBlockPos());
+            hopper.setItem(0, new ItemStack(Items.GRAVEL, 2));
+        });
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(hopper.isEmpty(), "With only the discarding Null left, the hopper still empties");
+            helper.assertTrue(discarding.createInventory().getStackInSlot(0).isEmpty(), "and the gravel is gone");
+            helper.assertValueEqual(storing.createInventory().getStackInSlot(0).getCount(), 2, "The unlinked Null got nothing");
+            helper.succeed();
+        });
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
