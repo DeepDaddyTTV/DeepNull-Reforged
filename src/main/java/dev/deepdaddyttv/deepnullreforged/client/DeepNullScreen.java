@@ -123,7 +123,7 @@ public class DeepNullScreen extends AbstractContainerScreen<DeepNullMenu> implem
     private final int baseImageWidth;
     private final boolean integratedEnergyGui;
     private int latchedReorderSlot = -1;
-    private final NullShortcutController shortcutController = new NullShortcutController(8);
+    private final NullShortcutController shortcutController = new NullShortcutController();
     private final InfoPanelScroll infoScroll = new InfoPanelScroll();
     private final NullShortcutActionAnimations shortcutAnimations = new NullShortcutActionAnimations();
     private final Map<Long, PendingStorageAction> pendingStorageActions = new HashMap<>();
