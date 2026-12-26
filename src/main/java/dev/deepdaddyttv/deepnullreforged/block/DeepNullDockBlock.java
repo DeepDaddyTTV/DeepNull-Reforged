@@ -159,6 +159,9 @@ public class DeepNullDockBlock extends BaseEntityBlock {
 
     @Override
     protected float getDestroyProgress(BlockState state, net.minecraft.world.entity.player.Player player, BlockGetter level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock && !mayBreak(player, dock)) {
+            return 0.0F;
+        }
         float hardness = state.getDestroySpeed(level, pos);
         if (hardness == -1.0F) {
             return 0.0F;
@@ -171,6 +174,14 @@ public class DeepNullDockBlock extends BaseEntityBlock {
         return super.getDestroyProgress(state, player, level, pos);
     }
 
+    /**
+     * Breaking a dock drops its Null, so it follows Dock Access too. An operator in Creative can always break one, to
+     * clear a dock whose owner is gone.
+     */
+    public static boolean mayBreak(Player player, DeepNullDockBlockEntity dock) {
+        return dock.allowsPlayer(player) || player.canUseGameMasterBlocks();
+    }
+
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
         // Minecraft calls this even for an empty stack; PASS skips useWithoutItem.
@@ -179,6 +190,12 @@ public class DeepNullDockBlock extends BaseEntityBlock {
         }
         if (!(level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock)) {
             return InteractionResult.PASS;
+        }
+
+        if (!dock.allowsPlayer(player) && (dock.hasDockedNull() || dock.canAcceptDeepNull(stack)
+                || stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.SynchronizerItem)) {
+            dock.refuse(player);
+            return InteractionResult.CONSUME;
         }
 
         if (dock.getStoredDeepNull().getItem() instanceof DockableNull addOn) {
@@ -306,6 +323,11 @@ public class DeepNullDockBlock extends BaseEntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (!(level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock)) {
             return InteractionResult.PASS;
+        }
+
+        if (dock.hasDockedNull() && !dock.allowsPlayer(player)) {
+            dock.refuse(player);
+            return InteractionResult.CONSUME;
         }
 
         if (player.isShiftKeyDown()) {

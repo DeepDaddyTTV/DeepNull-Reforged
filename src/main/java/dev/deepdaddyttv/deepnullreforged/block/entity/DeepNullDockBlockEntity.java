@@ -89,6 +89,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     // The player who placed the dock. Docks placed before 5.0.0 have none and stay visible to every Controller.
     private java.util.@Nullable UUID owner;
     private dev.deepdaddyttv.deepnullreforged.block.DockAccess access = dev.deepdaddyttv.deepnullreforged.block.DockAccess.OWNER;
+    private int resendTicks;
     private boolean syncPendingOnCommit;
     private final DockAutomationHandler automationHandler = new DockAutomationHandler(this, true, true);
     private final DockAutomationHandler storingAutomationHandler = new DockAutomationHandler(this, false, false);
@@ -616,6 +617,9 @@ public class DeepNullDockBlockEntity extends BlockEntity {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, DeepNullDockBlockEntity dock) {
+        if (dock.resendTicks > 0 && --dock.resendTicks == 0) {
+            level.sendBlockUpdated(pos, state, state, 3);
+        }
         if (level instanceof ServerLevel serverLevel && dock.storedDeepNull.getItem() instanceof DockableNull addOn) {
             addOn.dockedTick(serverLevel, pos, dock, dock.storedDeepNull);
             return;
@@ -807,7 +811,44 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     public void setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess access) {
         this.access = access;
+        leaveRefusedController();
         setChangedAndSync(false);
+    }
+
+    /** Unlinks this dock from a Controller that may no longer use it, so its owner's own Controller can link it. */
+    private void leaveRefusedController() {
+        net.minecraft.core.GlobalPos link = getControllerLink();
+        if (link == null || level == null || level.getServer() == null) {
+            return;
+        }
+        // This loads the Controller's chunk if needed: it only runs when a player changes the access.
+        ServerLevel controllerLevel = level.getServer().getLevel(link.dimension());
+        if (controllerLevel != null
+                && controllerLevel.getBlockEntity(link.pos()) instanceof dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity controller
+                && !controller.dockAllows(this)) {
+            controller.unlink(net.minecraft.core.GlobalPos.of(level.dimension(), worldPosition));
+            setControllerLink(null);
+        }
+    }
+
+    /**
+     * Whether this player may take the docked Null, open its screen, change the dock or break it. A client can't tell
+     * who is on the owner's FTB team, so there it says yes and the server decides.
+     */
+    public boolean allowsPlayer(net.minecraft.world.entity.player.Player player) {
+        return allows(player.getUUID())
+                || access == dev.deepdaddyttv.deepnullreforged.block.DockAccess.TEAM && player.level().isClientSide();
+    }
+
+    /**
+     * Tells a refused player why, and sends the dock again two ticks later. Their client may have taken the Null out
+     * or broken the dock already, and Minecraft only puts a wrongly broken block back at the end of the tick.
+     */
+    public void refuse(net.minecraft.world.entity.player.Player player) {
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            serverPlayer.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.deepnullreforged.dock.no_access"));
+            resendTicks = 2;
+        }
     }
 
     /**
@@ -815,17 +856,21 @@ public class DeepNullDockBlockEntity extends BlockEntity {
      * (placed before 5.0.0) are open to every Controller.
      */
     public boolean allowsController(java.util.@Nullable UUID controllerOwner) {
+        return allows(controllerOwner);
+    }
+
+    private boolean allows(java.util.@Nullable UUID user) {
         if (owner == null || access == dev.deepdaddyttv.deepnullreforged.block.DockAccess.EVERYONE) {
             return true;
         }
-        if (controllerOwner == null) {
+        if (user == null) {
             return false;
         }
-        if (owner.equals(controllerOwner)) {
+        if (owner.equals(user)) {
             return true;
         }
         return access == dev.deepdaddyttv.deepnullreforged.block.DockAccess.TEAM
-                && dev.deepdaddyttv.deepnullreforged.integration.ftbteams.FtbTeamsCompat.sameTeam(owner, controllerOwner);
+                && dev.deepdaddyttv.deepnullreforged.integration.ftbteams.FtbTeamsCompat.sameTeam(owner, user);
     }
 
     @Override
