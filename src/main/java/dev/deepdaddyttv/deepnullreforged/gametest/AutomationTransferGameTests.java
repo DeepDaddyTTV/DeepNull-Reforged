@@ -175,7 +175,7 @@ public final class AutomationTransferGameTests implements ChunkLoadedGameTest {
         var dock = dock(helper, DeepNullGameTestSupport.dampNullStack(DeepNullTier.IRON));
         dock.createInventory().fillFluid(new FluidStack(Fluids.WATER, BUCKET * 2), false);
         ItemStack card = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
-        helper.assertTrue(DeepNullInventory.linkDockedNull(dock, card) != null, "Linking starts a channel");
+        helper.assertTrue(DeepNullInventory.linkDockedNull(dock, card, null) != null, "Linking starts a channel");
         helper.assertTrue(dock.createInventory().isOnEnderChannel(), "The docked DampNull is on the channel");
         helper.assertValueEqual(water(dock.createInventory()), BUCKET * 2, "The channel holds the water");
 

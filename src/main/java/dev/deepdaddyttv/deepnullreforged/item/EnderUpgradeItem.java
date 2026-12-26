@@ -37,6 +37,7 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
     private static final String LINK_FLUID_ONLY_TAG = "LinkFluidOnly";
     private static final String LINK_TIER_TAG = "LinkTier";
     private static final String CHANNEL_TAG = "Channel";
+    private static final String LINKED_BY_TAG = "LinkedBy";
 
     public EnderUpgradeItem(Properties properties) {
         super(DeepNullUpgradeType.ENDER, properties);
@@ -71,7 +72,7 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
 
         if (!context.getLevel().isClientSide) {
             UUID previous = getChannel(context.getItemInHand());
-            UUID channel = DeepNullInventory.linkDockedNull(dock, context.getItemInHand());
+            UUID channel = DeepNullInventory.linkDockedNull(dock, context.getItemInHand(), context.getPlayer().getUUID());
             if (channel == null) {
                 return InteractionResult.FAIL;
             }
@@ -163,11 +164,22 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
         }
     }
 
-    /** Points the card at a channel. Any old channel or dock link on the card is dropped. */
-    public static void setChannel(ItemStack stack, UUID channel, boolean fluidOnly, DeepNullTier tier) {
+    /** Who linked the card, or null when that isn't known (cards linked before 5.0.0). A copy keeps it. */
+    public static @Nullable UUID linkedBy(ItemStack stack) {
+        return EnderChannels.parseUuidPublic(stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getString(LINKED_BY_TAG));
+    }
+
+    /**
+     * Points the card at a channel. Any old channel or dock link on the card is dropped. The card only works while
+     * {@code linkedBy} may use the channel; with null it always works.
+     */
+    public static void setChannel(ItemStack stack, UUID channel, boolean fluidOnly, DeepNullTier tier, @Nullable UUID linkedBy) {
         clearLink(stack);
         CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         tag.putString(CHANNEL_TAG, channel.toString());
+        if (linkedBy != null) {
+            tag.putString(LINKED_BY_TAG, linkedBy.toString());
+        }
         tag.putBoolean(LINK_FLUID_ONLY_TAG, fluidOnly);
         tag.putInt(LINK_TIER_TAG, tier.ordinalId());
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
@@ -224,6 +236,7 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
     public static void setLink(ItemStack stack, ResourceKey<Level> dimension, BlockPos pos, boolean fluidOnly, DeepNullTier tier) {
         CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         tag.remove(CHANNEL_TAG);
+        tag.remove(LINKED_BY_TAG);
         tag.putString(LINK_DIMENSION_TAG, dimension.location().toString());
         tag.putInt(LINK_X_TAG, pos.getX());
         tag.putInt(LINK_Y_TAG, pos.getY());
@@ -242,6 +255,7 @@ public class EnderUpgradeItem extends DeepNullUpgradeItem {
         tag.remove(LINK_FLUID_ONLY_TAG);
         tag.remove(LINK_TIER_TAG);
         tag.remove(CHANNEL_TAG);
+        tag.remove(LINKED_BY_TAG);
         if (tag.isEmpty()) {
             stack.remove(DataComponents.CUSTOM_DATA);
         } else {

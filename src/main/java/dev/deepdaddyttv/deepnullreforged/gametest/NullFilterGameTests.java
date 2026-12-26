@@ -517,7 +517,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTest {
             stacks.set(1, new ItemStack(Items.DIRT, 5));
             DeepNullInventory.setChannelItems(helper.getLevel().registryAccess(), channel, stacks);
             ItemStack card = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
-            EnderUpgradeItem.setChannel(card, channel.id(), false, TIER);
+            EnderUpgradeItem.setChannel(card, channel.id(), false, TIER, null);
             controller.getUpgrades().setStackInSlot(NullControllerBlockEntity.CARD_SLOT, card);
             helper.assertValueEqual(ControllerCards.moveInto(controller, GlobalPos.of(helper.getLevel().dimension(), dock.getBlockPos())), 5, "Only the dirt moves");
             helper.assertValueEqual(DeepNullInventory.channelItems(helper.getLevel().registryAccess(), channel).get(0).getCount(), 5, "The gravel stays on the card");

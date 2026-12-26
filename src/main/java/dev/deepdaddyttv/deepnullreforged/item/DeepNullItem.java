@@ -278,6 +278,9 @@ public class DeepNullItem extends Item {
                 tooltipComponents.add(Component.translatable("upgrade." + type.itemId() + ".installed").withStyle(ChatFormatting.AQUA));
             }
         }
+        if (inventory.isEnderCutOff()) {
+            tooltipComponents.add(Component.translatable("upgrade.ender_upgrade.not_shared").withStyle(ChatFormatting.GOLD));
+        }
         if (inventory.supportsFiltering()) {
             tooltipComponents.add(inventory.getFilter().summary().copy().withStyle(ChatFormatting.GRAY));
         }

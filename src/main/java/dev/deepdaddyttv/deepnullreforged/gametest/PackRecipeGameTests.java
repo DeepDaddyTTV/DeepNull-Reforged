@@ -266,7 +266,7 @@ public final class PackRecipeGameTests implements ChunkLoadedGameTest {
         helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
         DeepNullDockBlockEntity dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(dockPos));
         dock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
-        helper.assertTrue(DeepNullInventory.linkDockedNull(dock, card) != null, "The card is linked");
+        helper.assertTrue(DeepNullInventory.linkDockedNull(dock, card, null) != null, "The card is linked");
 
         NullWorkbenchRecipe recipe = NullWorkbenchRecipes.byId(helper.getLevel(), DeepNullReforged.id("null_workbench/controller_ender_upgrade"));
         for (ItemStack ender : List.of(blank, card)) {
