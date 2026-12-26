@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.client;
 
+import dev.deepdaddyttv.deepnullreforged.client.theme.NullTheme;
 import dev.deepdaddyttv.deepnullreforged.inventory.ItemExtractionMode;
 import net.minecraft.client.renderer.Rect2i;
 import org.junit.jupiter.api.Test;
@@ -47,7 +48,7 @@ class NullControlsTest {
 
     @Test
     void titleStaysClearOfTheTopRailWhereverItSits() {
-        var controller = new NullShortcutController(8);
+        var controller = new NullShortcutController();
         var actions = java.util.List.of(NullShortcutController.Action.values());
         for (int top = 0; top <= 40; top++) {
             var rail = controller.railArea(69, top, 202, 246, actions, null);
@@ -72,7 +73,7 @@ class NullControlsTest {
         assertEquals(NullShortcutController.Anchor.LEFT, NullShortcutController.visibleAnchor(top, 85, 5, 176, 222, 5, 8, new Rect2i(4, 10, 80, 160)));
         // With room above, a Left rail under an open popup still moves to the top.
         assertEquals(top, NullShortcutController.visibleAnchor(NullShortcutController.Anchor.LEFT, 120, 40, 176, 222, 5, 8, new Rect2i(4, 45, 110, 160)));
-        var controller = new NullShortcutController(8);
+        var controller = new NullShortcutController();
         var actions = java.util.List.of(NullShortcutController.Action.values());
         assertEquals(176 - 7, controller.titleWidthClearOfRail(85, 5, 176, 222, actions, null, 7, 6, 9));
     }
@@ -157,7 +158,7 @@ class NullControlsTest {
     void jeiExclusionIncludesTheAnchorButtonForBothNullFamilies() {
         for (int count : new int[]{4, 5}) {
             for (var anchor : NullShortcutController.Anchor.values()) {
-                int rightTabClearance = count == 5 ? 8 : 0;
+                int rightTabClearance = NullShortcutController.RIGHT_TAB_CLEARANCE;
                 var area = NullShortcutController.railArea(anchor, 150, 80, 202, 180, count, rightTabClearance);
                 if (anchor == NullShortcutController.Anchor.TOP) {
                     assertTrue(area.getX() >= 150 && area.getX() + area.getWidth() <= 352);
@@ -171,6 +172,16 @@ class NullControlsTest {
             }
         }
     }
+
+    @Test
+    void chipsOnTheRightStayClearOfTheSideTabs() {
+        int tabsEnd = 150 + 202 + Math.max(NullTheme.RAIL_WIDTH, NullTheme.LEGACY_RAIL_WIDTH);
+        for (var anchor : new NullShortcutController.Anchor[]{NullShortcutController.Anchor.RIGHT, NullShortcutController.Anchor.GAP}) {
+            var rail = NullShortcutController.railArea(anchor, 150, 80, 202, 180, 4, NullShortcutController.RIGHT_TAB_CLEARANCE);
+            assertTrue(rail.getX() > tabsEnd, anchor + " chips cover the side tabs");
+        }
+    }
+
     @Test
     void shortcutStateKeepsPendingAndArmedActionsVisibleWithoutActivatingPendingInput() {
         NullShortcutLegendState state = new NullShortcutLegendState();
