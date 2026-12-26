@@ -32,7 +32,8 @@ public final class ControllerCards {
         ItemStack card = controller.getUpgrades().getStackInSlot(NullControllerBlockEntity.CARD_SLOT);
         UUID id = EnderUpgradeItem.getChannel(card);
         EnderChannels channels = EnderChannels.get();
-        return id == null || channels == null ? null : channels.channel(id);
+        EnderChannels.Channel channel = id == null || channels == null ? null : channels.channel(id);
+        return channel != null && channel.allows(EnderUpgradeItem.linkedBy(card)) ? channel : null;
     }
 
     public static List<Entry> contents(NullControllerBlockEntity controller) {
