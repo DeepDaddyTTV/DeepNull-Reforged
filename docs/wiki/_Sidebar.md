@@ -30,6 +30,7 @@
   - [Filter Item](Filter-Item)
   - [Upgrade Core](Upgrade-Core)
   - [Ender Upgrade Core](Ender-Upgrade-Core)
+- [Recipes](Recipes)
 - [Controls, JEI, and Automation](Controls-JEI-and-Automation)
 - [Config and Settings](Config-and-Settings)
 - [Modpacks](Modpacks)
