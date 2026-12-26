@@ -30,6 +30,16 @@ From 5.0.0: Open the Sync tab of a Null Workbench. Put the linked card in the Nu
 
 In 4.3.0: Put a linked card and a blank Ender Upgrade, and nothing else, in the Craft grid of a Null Workbench. When the craft finishes, the output is a copy on the same channel. The blank card is used up and the original stays in the grid, so several Nulls can share one channel. Add more blank cards to make more copies.
 
+## Cards And Dock Access (from 5.0.0)
+
+A card works while the player who linked it may use a dock that shows the channel. When that dock's [Dock Access](Null-Controller#dock-access) stops including them, the card and its copies stop working, wherever they are.
+
+- The items stay on the channel. The Null with the card shows only its own contents and says that the Ender Upgrade is off.
+- The card works again when the dock is shared with that player again.
+- Cards linked by the dock's owner always work, so you can give one to a friend on purpose. To take it back, use Unlink, which clears every card on the channel.
+- While the owner carries the original Null, cards keep working as they did. When it is docked again, the new dock's setting counts.
+- Cards linked before 5.0.0 don't record who linked them, so they keep working. Unlink clears those too.
+
 ## Unlinking
 
 Open the upgrade screen of a Null on the channel, right-click the Ender Upgrade slot, and choose **Unlink**. This works from the original Null too, where the slot may be empty.

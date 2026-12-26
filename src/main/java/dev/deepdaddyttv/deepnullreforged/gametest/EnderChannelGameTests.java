@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.gametest;
 
+import dev.deepdaddyttv.deepnullreforged.block.DockAccess;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.block.entity.NullWorkbenchBlockEntity;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
@@ -40,7 +41,7 @@ public final class EnderChannelGameTests {
 
     private static ItemStack linkedCard(GameTestHelper helper, DeepNullDockBlockEntity dock) {
         ItemStack card = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
-        UUID id = DeepNullInventory.linkDockedNull(dock, card);
+        UUID id = DeepNullInventory.linkDockedNull(dock, card, null);
         helper.assertTrue(id != null, "Linking a docked Null should start a channel");
         return card;
     }
@@ -74,7 +75,7 @@ public final class EnderChannelGameTests {
         helper.assertValueEqual(docked.getEnderChannelId(), id, "The docked Null shares the card's channel");
         helper.assertValueEqual(cobble(docked), 10, "The docked Null still shows its items through the channel");
         helper.assertValueEqual(EnderUpgradeItem.shortChannelCode(id).length(), 9, "Channel code is ABCD-1234 shaped");
-        helper.assertValueEqual(DeepNullInventory.linkDockedNull(dock, DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER)), id,
+        helper.assertValueEqual(DeepNullInventory.linkDockedNull(dock, DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER), null), id,
                 "Linking a second card to the same docked Null joins the same channel");
         helper.succeed();
     }
@@ -291,11 +292,11 @@ public final class EnderChannelGameTests {
         otherDock.setStoredDeepNull(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
         otherDock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 5));
 
-        UUID full = DeepNullInventory.linkDockedNull(otherDock, card);
+        UUID full = DeepNullInventory.linkDockedNull(otherDock, card, null);
         helper.assertTrue(EnderChannels.get().channel(empty) == null, "An empty old channel is deleted on relink");
         helper.assertFalse(dock.createInventory().isOnEnderChannel(), "Its original Null drops back to its own storage");
 
-        DeepNullInventory.linkDockedNull(dock, card);
+        DeepNullInventory.linkDockedNull(dock, card, null);
         helper.assertTrue(EnderChannels.get().channel(full) != null, "A channel that holds items is kept on relink");
         helper.assertValueEqual(cobble(otherDock.createInventory()), 5, "Its original Null still reaches the items");
         helper.succeed();
@@ -372,6 +373,193 @@ public final class EnderChannelGameTests {
             }
         }
         helper.assertValueEqual(linkedCards, 2, "The player ends with the original and the copy");
+        helper.succeed();
+    }
+
+    private static final UUID OWNER = new UUID(5, 1);
+    private static final UUID GUEST = new UUID(5, 2);
+    private static final UUID THIRD = new UUID(5, 3);
+
+    private static DeepNullDockBlockEntity ownedDock(GameTestHelper helper, BlockPos pos, UUID owner, DockAccess access, ItemStack nullStack) {
+        helper.setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get());
+        var dock = (DeepNullDockBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+        dock.setOwner(owner);
+        dock.setAccess(access);
+        dock.setStoredDeepNull(nullStack);
+        return dock;
+    }
+
+    private static ItemStack cardLinkedBy(DeepNullDockBlockEntity dock, UUID player) {
+        ItemStack card = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
+        DeepNullInventory.linkDockedNull(dock, card, player);
+        return card;
+    }
+
+    private static ItemStack nullWith(GameTestHelper helper, ItemStack card) {
+        ItemStack stack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        install(open(helper, stack, DeepNullTier.IRON), card.copy());
+        return stack;
+    }
+
+    private static int cobble(GameTestHelper helper, ItemStack nullStack) {
+        return cobble(open(helper, nullStack, DeepNullTier.IRON));
+    }
+
+    public static void a_card_stops_working_while_the_dock_is_not_shared_with_who_linked_it(GameTestHelper helper) {
+        var dock = ownedDock(helper, DOCK, OWNER, DockAccess.EVERYONE, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 100));
+        ItemStack guestCard = cardLinkedBy(dock, GUEST);
+        ItemStack ownersCard = cardLinkedBy(dock, OWNER);
+        ItemStack guestNull = nullWith(helper, guestCard);
+        ItemStack copyNull = nullWith(helper, EnderUpgradeItem.channelCopy(guestCard, DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER)));
+        // The owner may hand out a card of their own on purpose: it isn't tied to the dock.
+        ItemStack giftNull = nullWith(helper, ownersCard);
+        helper.assertValueEqual(cobble(helper, guestNull), 100, "A guest's card works while the dock is shared");
+
+        for (DockAccess closed : new DockAccess[]{DockAccess.OWNER, DockAccess.TEAM}) {
+            dock.setAccess(closed);
+            DeepNullInventory cut = open(helper, guestNull, DeepNullTier.IRON);
+            helper.assertTrue(cut.isEnderCutOff() && !cut.isOnEnderChannel(), closed + " cuts the guest's card off");
+            helper.assertValueEqual(cobble(cut), 0, closed + " hides the owner's items");
+            helper.assertTrue(cut.getEnderChannelId() == null, "The guest's Null can't reach the channel");
+            helper.assertValueEqual(cut.unlinkChannel(null), DeepNullInventory.UnlinkResult.NOT_LINKED, "Nor delete it");
+            helper.assertFalse(DeepNullInventory.isEnderLinked(guestNull), "The Null shows its own contents again");
+            helper.assertValueEqual(cobble(helper, copyNull), 0, "A copy of the guest's card is cut off too");
+            helper.assertValueEqual(cobble(helper, giftNull), 100, "A card the owner linked keeps working");
+            helper.assertValueEqual(cobble(dock.createInventory()), 100, "The stored items stay");
+
+            cut.setStackInSlot(3, new ItemStack(Items.DIRT, 7));
+            helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(open(helper, guestNull, DeepNullTier.IRON), Items.DIRT), 7,
+                    "The Null stores its own items while the card is off");
+            helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(dock.createInventory(), Items.DIRT), 0, "Not in the owner's storage");
+
+            dock.setAccess(DockAccess.EVERYONE);
+            DeepNullInventory back = open(helper, guestNull, DeepNullTier.IRON);
+            helper.assertFalse(back.isEnderCutOff(), "Sharing again turns the card back on");
+            helper.assertValueEqual(cobble(back), 100, "With the owner's items");
+            ItemStack removed = uninstall(back);
+            helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(open(helper, guestNull, DeepNullTier.IRON), Items.DIRT), 7,
+                    "The Null's own items come back with the card out");
+            open(helper, guestNull, DeepNullTier.IRON).setStackInSlot(3, ItemStack.EMPTY);
+            install(open(helper, guestNull, DeepNullTier.IRON), removed);
+        }
+        helper.succeed();
+    }
+
+    public static void cutting_a_card_off_in_an_open_null_copies_nothing(GameTestHelper helper) {
+        var dock = ownedDock(helper, DOCK, OWNER, DockAccess.EVERYONE, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 100));
+        ItemStack guestNull = nullWith(helper, cardLinkedBy(dock, GUEST));
+        DeepNullInventory openScreen = open(helper, guestNull, DeepNullTier.IRON);
+        dock.setAccess(DockAccess.OWNER);
+        ItemStack taken = openScreen.extractItem(0, 10, false);
+        helper.assertValueEqual(cobble(dock.createInventory()) + taken.getCount(), 100, "What a screen already open hands out leaves the channel");
+        openScreen.reloadFromBacking();
+        helper.assertValueEqual(cobble(openScreen), 0, "The screen is cut off on its next refresh");
+        helper.assertTrue(openScreen.extractItem(0, 10, false).isEmpty(), "And hands out nothing more");
+        helper.succeed();
+    }
+
+    public static void a_cut_off_card_installed_later_takes_nothing(GameTestHelper helper) {
+        var dock = ownedDock(helper, DOCK, OWNER, DockAccess.EVERYONE, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        ItemStack card = cardLinkedBy(dock, GUEST);
+        dock.setAccess(DockAccess.OWNER);
+        ItemStack held = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        open(helper, held, DeepNullTier.IRON).setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 20));
+        install(open(helper, held, DeepNullTier.IRON), card.copy());
+        helper.assertValueEqual(cobble(helper, held), 20, "The Null keeps its own items");
+        helper.assertValueEqual(cobble(dock.createInventory()), 0, "None move into the owner's storage");
+
+        // Moving the card to another Null must not delete the owner's empty storage.
+        var second = ownedDock(helper, new BlockPos(3, 1, 1), GUEST, DockAccess.OWNER, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        UUID owners = EnderUpgradeItem.getChannel(card);
+        DeepNullInventory.linkDockedNull(second, card, GUEST);
+        helper.assertTrue(EnderChannels.get().channel(owners) != null, "Relinking a cut-off card leaves its old channel alone");
+        helper.succeed();
+    }
+
+    public static void a_guest_cannot_pass_on_a_channel_through_a_dock_of_their_own(GameTestHelper helper) {
+        var dock = ownedDock(helper, DOCK, OWNER, DockAccess.EVERYONE, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 50));
+        ItemStack guestNull = nullWith(helper, cardLinkedBy(dock, GUEST));
+        var guestDock = ownedDock(helper, new BlockPos(3, 1, 1), GUEST, DockAccess.EVERYONE, guestNull);
+        ItemStack second = nullWith(helper, cardLinkedBy(guestDock, GUEST));
+        ItemStack third = nullWith(helper, cardLinkedBy(guestDock, THIRD));
+        helper.assertValueEqual(cobble(helper, second), 50, "A second card works while the owner shares");
+        helper.assertValueEqual(cobble(helper, third), 50, "Also for a third player");
+        dock.setAccess(DockAccess.OWNER);
+        helper.assertValueEqual(cobble(helper, second), 0, "A second card linked at the guest's own dock is cut off too");
+        helper.assertValueEqual(cobble(helper, third), 0, "And so is the third player's");
+        helper.assertValueEqual(cobble(guestDock.createInventory()), 0, "The guest's docked Null shows nothing of it");
+        dock.setAccess(DockAccess.EVERYONE);
+        helper.assertValueEqual(DeepNullGameTestSupport.storedItemCount(guestDock.createInventory(), Items.COBBLESTONE), 50, "Sharing again brings it back");
+        int throughHopper = 0;
+        var handler = guestDock.getAutomationHandler(net.minecraft.core.Direction.DOWN);
+        for (int slot = 0; slot < handler.getSlots(); slot++) {
+            throughHopper += handler.getStackInSlot(slot).getCount();
+        }
+        helper.assertTrue(throughHopper > 0, "For hoppers at the guest's dock as well");
+        helper.succeed();
+    }
+
+    public static void a_card_follows_every_dock_the_channel_is_shared_at(GameTestHelper helper) {
+        var dock = ownedDock(helper, DOCK, OWNER, DockAccess.EVERYONE, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 30));
+        ItemStack guestNull = nullWith(helper, cardLinkedBy(dock, GUEST));
+        BlockPos secondPos = new BlockPos(3, 1, 1);
+        var second = ownedDock(helper, secondPos, OWNER, DockAccess.EVERYONE, nullWith(helper, cardLinkedBy(dock, OWNER)));
+        dock.setAccess(DockAccess.OWNER);
+        helper.assertValueEqual(cobble(helper, guestNull), 30, "Another dock still shares the same storage");
+        second.setAccess(DockAccess.OWNER);
+        helper.assertValueEqual(cobble(helper, guestNull), 0, "Closing the last one cuts the card off");
+
+        // Taking the Null out of a shared dock changes nothing; docking it again goes by the new dock.
+        dock.setAccess(DockAccess.EVERYONE);
+        ItemStack original = dock.removeStoredDeepNull();
+        helper.assertValueEqual(cobble(helper, guestNull), 30, "The card works while the owner carries the original Null");
+        helper.setBlock(DOCK, net.minecraft.world.level.block.Blocks.AIR);
+        var next = ownedDock(helper, DOCK, THIRD, DockAccess.OWNER, ItemStack.EMPTY);
+        helper.assertValueEqual(cobble(helper, guestNull), 30, "Someone else's new dock in the same place has no say");
+        next.setOwner(OWNER);
+        next.setStoredDeepNull(original);
+        helper.assertValueEqual(cobble(helper, guestNull), 0, "Docked again on Only me, the card is cut off");
+        helper.succeed();
+    }
+
+    public static void crouch_clicking_a_dock_records_who_linked_the_card(GameTestHelper helper) {
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        var dock = ownedDock(helper, DOCK, OWNER, DockAccess.EVERYONE, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        ItemStack card = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, card);
+        player.setShiftKeyDown(true);
+        var hit = new net.minecraft.world.phys.BlockHitResult(helper.absolutePos(DOCK).getCenter(), net.minecraft.core.Direction.UP, helper.absolutePos(DOCK), false);
+        card.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+        helper.assertValueEqual(EnderUpgradeItem.linkedBy(player.getMainHandItem()), player.getUUID(), "The card remembers who linked it");
+        dock.setAccess(DockAccess.OWNER);
+        helper.assertTrue(open(helper, nullWith(helper, player.getMainHandItem()), DeepNullTier.IRON).isEnderCutOff(), "And stops with the sharing");
+        helper.succeed();
+    }
+
+    public static void cards_from_before_dock_access_keep_working(GameTestHelper helper) {
+        var dock = ownedDock(helper, DOCK, OWNER, DockAccess.OWNER, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 12));
+        ItemStack old = linkedCard(helper, dock);
+        helper.assertTrue(EnderUpgradeItem.linkedBy(old) == null, "Cards from older versions don't say who linked them");
+        helper.assertValueEqual(cobble(helper, nullWith(helper, old)), 12, "So they keep working");
+        helper.succeed();
+    }
+
+    public static void who_a_channel_is_shared_with_is_saved(GameTestHelper helper) {
+        var dock = ownedDock(helper, DOCK, OWNER, DockAccess.EVERYONE, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        UUID id = EnderUpgradeItem.getChannel(cardLinkedBy(dock, GUEST));
+        for (DockAccess access : DockAccess.values()) {
+            dock.setAccess(access);
+            var ops = helper.getLevel().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+            var saved = EnderChannels.TYPE.codec().encodeStart(ops, EnderChannels.get()).getOrThrow();
+            var channel = EnderChannels.TYPE.codec().parse(ops, saved).getOrThrow().channel(id);
+            helper.assertTrue(channel.allows(OWNER), "The owner is saved");
+            helper.assertValueEqual(channel.allows(GUEST), access == DockAccess.EVERYONE, "And so is " + access);
+        }
         helper.succeed();
     }
 }
