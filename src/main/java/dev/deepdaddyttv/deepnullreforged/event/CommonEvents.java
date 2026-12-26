@@ -57,16 +57,6 @@ public final class CommonEvents {
         }
     }
 
-    /** Dock Access also covers breaking the dock, which drops its Null. This catches Creative and mining tools that skip the dig time. */
-    @SubscribeEvent
-    public void onBreakBlock(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) {
-        if (event.getLevel().getBlockEntity(event.getPos()) instanceof DeepNullDockBlockEntity dock
-                && !dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock.mayBreak(event.getPlayer(), dock)) {
-            event.setCanceled(true);
-            dock.refuse(event.getPlayer());
-        }
-    }
-
     /**
      * Says why a dock doesn't crack when a player it refuses mines it, at the start and again at the end: a client that
      * can't tell it is refused has broken the dock by then. Only Creative needs the cancel: in Survival the dig makes no
@@ -80,6 +70,12 @@ public final class CommonEvents {
             dock.refuse(event.getEntity());
             if (event.getEntity().getAbilities().instabuild) {
                 event.setCanceled(true);
+            } else if (event.getAction() == PlayerInteractEvent.LeftClickBlock.Action.STOP
+                    && event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+                // Minecraft would keep checking this dig, and break the dock from afar once its owner shares it.
+                event.setCanceled(true);
+                player.gameMode.handleBlockBreakAction(event.getPos(), net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK,
+                        event.getFace(), player.level().getMaxY(), 0);
             }
         }
     }

@@ -194,6 +194,20 @@ public class DeepNullDockBlock extends BaseEntityBlock {
         return dock.allowsPlayer(player) || player.canUseGameMasterBlocks();
     }
 
+    /**
+     * Catches Creative and mining tools that skip the dig time. NeoForge's block break event would too, but it moved to
+     * another class between 26.1 and 26.1.2, and one JAR runs on both.
+     */
+    @Override
+    public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, ItemStack toolStack, boolean willHarvest,
+            net.minecraft.world.level.material.FluidState fluid) {
+        if (level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock && !mayBreak(player, dock)) {
+            dock.refuse(player);
+            return false;
+        }
+        return super.onDestroyedByPlayer(state, level, pos, player, toolStack, willHarvest, fluid);
+    }
+
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
         // Minecraft calls this even for an empty stack; PASS skips useWithoutItem.
