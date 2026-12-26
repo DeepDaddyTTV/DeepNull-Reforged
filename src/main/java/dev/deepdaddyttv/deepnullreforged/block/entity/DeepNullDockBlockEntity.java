@@ -198,7 +198,7 @@ public class DeepNullDockBlockEntity extends BlockEntity {
         PUSHED,
         /** The dock's own Pull faces: items the filter discards are destroyed, but a slot's void limit stops them. */
         PULLED,
-        /** The Null Controller: both are refused. */
+        /** For the Null Controller, which first offers an item to every linked Null: both are refused. */
         STORED
     }
 
@@ -235,10 +235,22 @@ public class DeepNullDockBlockEntity extends BlockEntity {
 
     /**
      * The docked Null's slots, refusing the items its filter discards. Hoppers, pipes and the dock's own Pull faces throw
-     * those away, but a Null Controller must not: another linked Null may store them.
+     * those away at once, but a Null Controller first offers them to every linked Null that may store them.
      */
     public net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage<ItemVariant> getStoringItemHandler() {
         return transferStorages.storingItems();
+    }
+
+    /** Whether the docked Null's filter destroys this item when automation puts it in. */
+    public boolean discards(ItemVariant resource) {
+        DeepNullInventory inventory = resource.isBlank() ? null : automationInventory();
+        return inventory != null && inventory.discardsItem(resource.toStack(1));
+    }
+
+    /** Whether the docked DampNull's filter destroys this fluid when automation puts it in. */
+    public boolean discards(FluidVariant resource) {
+        DeepNullInventory inventory = resource.isBlank() ? null : createInventory();
+        return inventory != null && inventory.discardsFluid(new FluidStack(resource.getFluid(), 1));
     }
 
     /** The docked Null's tanks, refusing the fluids its filter discards, as {@link #getStoringItemHandler()} does for items. */
