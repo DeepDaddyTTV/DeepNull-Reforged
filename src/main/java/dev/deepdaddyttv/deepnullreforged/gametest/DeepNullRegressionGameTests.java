@@ -2417,6 +2417,54 @@ public final class DeepNullRegressionGameTests {
         helper.succeed();
     }
 
+    /** Empty slots free: what no longer fits the output's slot stays raw instead of starting a second output slot. */
+    public static void converted_pickups_never_start_a_second_output_slot(GameTestHelper helper) {
+        for (boolean compress : new boolean[]{false, true}) {
+            var upgrade = compress ? DeepNullUpgradeType.ADVANCED_COMPRESSION : DeepNullUpgradeType.AUTO_SMELTING;
+            var raw = compress ? Items.IRON_INGOT : Items.RAW_IRON;
+            var output = compress ? Items.IRON_BLOCK : Items.IRON_INGOT;
+            for (boolean filter : new boolean[]{false, true}) {
+                for (boolean matching : new boolean[]{false, true}) {
+                    for (boolean rawSlot : new boolean[]{false, true}) {
+                        String label = output + (filter ? ", filter" : "") + (matching ? ", matching" : "") + (rawSlot ? ", raw slot" : "") + ": ";
+                        DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.REDSTONE);
+                        inventory.getUpgradeHandler().setStackInSlot(upgrade.slot(), DeepNullGameTestSupport.upgradeStack(upgrade));
+                        if (filter) {
+                            inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.FILTER.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER));
+                        }
+                        inventory.setAutoSmeltingEnabled(true);
+                        int limit = inventory.getSlotLimit(0);
+                        inventory.setStackInSlot(0, new ItemStack(output, limit - 1));
+                        if (rawSlot) {
+                            inventory.setStackInSlot(1, new ItemStack(raw, 10));
+                        }
+                        int used = compress ? 9 : 1;
+                        ItemStack picked = new ItemStack(raw, 27);
+                        ItemStack simulated = matching ? inventory.insertPickedUpIntoMatchingSlots(picked.copy(), true) : inventory.insertPickedUpIntoFirstAvailableSlot(picked.copy(), true);
+                        ItemStack left = matching ? inventory.insertPickedUpIntoMatchingSlots(picked.copy(), false) : inventory.insertPickedUpIntoFirstAvailableSlot(picked.copy(), false);
+                        helper.assertValueEqual(simulated.getCount(), left.getCount(), label + "the simulation agrees");
+                        helper.assertValueEqual(inventory.getStackInSlot(0).getCount(), limit, label + "the output slot fills up");
+                        boolean stored = rawSlot || !matching;
+                        helper.assertValueEqual(left.getCount(), stored ? 0 : 27 - used, label + "left over");
+                        ItemStack kept = inventory.getStackInSlot(1);
+                        helper.assertValueEqual(kept.getCount(), (rawSlot ? 10 : 0) + (stored ? 27 - used : 0), label + "kept raw");
+                        helper.assertTrue(kept.isEmpty() || kept.is(raw), label + "slot 1 is raw");
+                        helper.assertTrue(inventory.getStackInSlot(2).isEmpty(), label + "no other slot is started");
+                    }
+                }
+            }
+        }
+
+        // Without a slot of their own yet, smelted items still start one. (Compression only runs once its output is stored.)
+        DeepNullInventory fresh = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.REDSTONE);
+        fresh.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.AUTO_SMELTING.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.AUTO_SMELTING));
+        fresh.setAutoSmeltingEnabled(true);
+        fresh.setStackInSlot(0, new ItemStack(Items.RAW_IRON, 10));
+        helper.assertTrue(fresh.insertPickedUpIntoMatchingSlots(new ItemStack(Items.RAW_IRON, 18), false).isEmpty(), "All of it goes in");
+        helper.assertValueEqual(fresh.getStackInSlot(1).getCount(), 18, "The first ingots start a slot");
+        helper.succeed();
+    }
+
     /** A Gold DeepNull with 64 raw items in slot 0 and every other slot full of the output, except {@code room} spaces in slot 1. */
     private static DeepNullInventory nullWithRoomFor(GameTestHelper helper, DeepNullUpgradeType upgrade, net.minecraft.world.item.Item raw, net.minecraft.world.item.Item output, int room) {
         DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.GOLD);
