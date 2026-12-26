@@ -312,6 +312,18 @@ public class DeepNullMenu extends AbstractContainerMenu {
                 DeepNullMenu.this.syncedChargingEnabled = value != 0;
             }
         });
+        // Losing or regaining access changes no item in the menu, so the client's copy of the Null wouldn't notice.
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return DeepNullMenu.this.dankInventory.isEnderCutOff() ? 1 : 0;
+            }
+
+            @Override
+            public void set(int value) {
+                DeepNullMenu.this.dankInventory.setSyncedEnderCutOff(value != 0);
+            }
+        });
     }
 
     public DeepNullTier getTier() {
