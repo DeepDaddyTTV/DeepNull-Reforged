@@ -14,11 +14,18 @@ import java.util.function.Supplier;
 /**
  * One storage over every active member's own dock storage. Slots run through the members in priority order. The
  * controller keeps nothing itself: every insert and extract is the member dock's own, so Keep amounts, extraction
- * modes, filters and the matching-slot-first insert all hold, and each dock snapshots its Ender channel.
+ * modes, filters and the matching-slot-first insert all hold, and each dock snapshots its Ender channel. What a member's
+ * filter discards is destroyed only when no member stores it.
  */
 final class ControllerResourceHandler<T extends TransferVariant<?>> implements SlottedStorage<T> {
-    /** A member's storage and whether the controller may take from it. */
-    record Part<T extends TransferVariant<?>>(SlottedStorage<T> handler, boolean mayExtract) {
+    /** A member's storage, whether the controller may take from it, and what its filter discards. The storage refuses those. */
+    record Part<T extends TransferVariant<?>>(SlottedStorage<T> handler, boolean mayExtract, Discards<T> discards) {
+    }
+
+    /** How much of an amount a member's filter destroys: nothing unless the resource is on its Discarded list. */
+    @FunctionalInterface
+    interface Discards<T> {
+        long amount(T resource, long amount);
     }
 
     private final Supplier<List<Part<T>>> parts;
@@ -42,15 +49,17 @@ final class ControllerResourceHandler<T extends TransferVariant<?>> implements S
         for (Part<T> part : parts.get()) {
             int size = part.handler().getSlotCount();
             if (offset < size) {
-                SingleSlotStorage<T> slot = part.handler().getSlot(offset);
-                return part.mayExtract() ? slot : new InsertOnlySlot<>(slot);
+                return new MemberSlot(part, part.handler().getSlot(offset));
             }
             offset -= size;
         }
         throw new IndexOutOfBoundsException(index);
     }
 
-    /** Members already holding the resource first, then the rest, each in priority order. */
+    /**
+     * Members already holding the resource first, then the rest, each in priority order. What none of them stores is
+     * destroyed if a member's filter discards it, and refused otherwise.
+     */
     @Override
     public long insert(T resource, long maxAmount, TransactionContext transaction) {
         if (resource.isBlank() || maxAmount <= 0) {
@@ -69,7 +78,12 @@ final class ControllerResourceHandler<T extends TransferVariant<?>> implements S
                 }
             }
         }
-        return inserted;
+        long left = maxAmount - inserted;
+        long discarded = 0;
+        for (int member = 0; member < members.size() && left > 0 && discarded == 0; member++) {
+            discarded = members.get(member).discards().amount(resource, left);
+        }
+        return inserted + discarded;
     }
 
     @Override
@@ -110,21 +124,32 @@ final class ControllerResourceHandler<T extends TransferVariant<?>> implements S
         return false;
     }
 
-    /** A member slot the controller may fill but not take from. */
-    private record InsertOnlySlot<T>(SingleSlotStorage<T> delegate) implements SingleSlotStorage<T> {
+    /** One slot of a member. The controller only takes from it when it may extract from that member. */
+    private final class MemberSlot implements SingleSlotStorage<T> {
+        private final Part<T> part;
+        private final SingleSlotStorage<T> delegate;
+
+        private MemberSlot(Part<T> part, SingleSlotStorage<T> delegate) {
+            this.part = part;
+            this.delegate = delegate;
+        }
+
         @Override
         public long insert(T resource, long maxAmount, TransactionContext transaction) {
-            return delegate.insert(resource, maxAmount, transaction);
+            // Aimed at a Null that discards the resource: another member may still want to store it.
+            return !resource.isBlank() && part.discards().amount(resource, maxAmount) > 0
+                    ? ControllerResourceHandler.this.insert(resource, maxAmount, transaction)
+                    : delegate.insert(resource, maxAmount, transaction);
         }
 
         @Override
         public long extract(T resource, long maxAmount, TransactionContext transaction) {
-            return 0;
+            return part.mayExtract() ? delegate.extract(resource, maxAmount, transaction) : 0;
         }
 
         @Override
         public boolean supportsExtraction() {
-            return false;
+            return part.mayExtract() && delegate.supportsExtraction();
         }
 
         @Override
