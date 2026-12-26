@@ -293,6 +293,7 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        slideForSidePanel();
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         if (clearConfirm.isOpen()) {
             return;
@@ -1136,6 +1137,16 @@ public class DeepNullFluidScreen extends AbstractContainerScreen<DeepNullMenu> i
 
     private boolean isDocked() {
         return menu.getDockPos() != null;
+    }
+
+    /** Makes room for an open side panel in a narrow window. */
+    private void slideForSidePanel() {
+        int target = SidePanelSlide.leftPos(width, imageWidth, getInfoPanelArea() != null, railReach(), leftTabReach(), NullShortcutController.LEFT_RAIL_WIDTH);
+        int distance = target - leftPos;
+        if (distance != 0) {
+            leftPos = target;
+            SidePanelSlide.moveButtons(children(), distance);
+        }
     }
 
     private int infoPanelX() {
