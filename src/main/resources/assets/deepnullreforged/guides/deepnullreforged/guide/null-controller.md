@@ -77,13 +77,13 @@ Put a linked Ender Upgrade in the **Card** slot to get at its channel's items, f
 
 ## Dock Access
 
-Every docked Null has a **Dock Access** tab under Dock Sides. It decides which controllers can list and use that dock:
+Every docked Null has a **Dock Access** tab under Dock Sides. It decides which controllers can list and use that dock, and which players can open, take or break its Null at the dock:
 
-- **Only me** (the default): only controllers you own
-- **My team**: your controllers and those of your FTB Teams team
-- **Everyone**: any player's controller in range
+- **Only me** (the default): only you and controllers you own
+- **My team**: you, your FTB Teams team and all your controllers
+- **Everyone**: any player, and any player's controller in range
 
-The tab also shows the dock's owner (the player who placed it) and the controller it is linked to, with **Unlink**. Only the owner can change it. Docks placed before 5.0.0 have no owner and are open to everyone until someone sets their access, which makes that player the owner.
+The tab also shows the dock's owner (the player who placed it) and the controller it is linked to, with **Unlink**. Only the owner can change it. When you stop sharing a dock, it unlinks itself from a controller that may no longer use it, so your own controller can find it again. Docks placed before 5.0.0 have no owner and are open to everyone until someone sets their access, which makes that player the owner.
 
 ## Crafting
 
