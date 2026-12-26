@@ -651,6 +651,28 @@ public final class NullControllerGameTests implements ChunkLoadedGameTest {
     }
 
     @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void a_refused_dig_does_not_finish_once_the_dock_is_shared(GameTestHelper helper) {
+        var dock = someoneElsesDock(helper);
+        BlockPos at = dock.getBlockPos();
+        dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.TEAM);
+        var player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(at.getCenter().add(0, 1, 0));
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
+        // What a client sends that can't tell it isn't on the owner's team: a whole dig.
+        for (var action : java.util.List.of(net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
+                net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK)) {
+            player.gameMode.handleBlockBreakAction(at, action, net.minecraft.core.Direction.UP, helper.getLevel().getMaxBuildHeight(), 0);
+        }
+        dock.setAccess(dev.deepdaddyttv.deepnullreforged.block.DockAccess.EVERYONE);
+        for (int tick = 0; tick < 400; tick++) {
+            player.gameMode.tick();
+        }
+        helper.assertTrue(helper.getLevel().getBlockEntity(at) == dock && dock.hasStoredDeepNull(), "The dock is still there");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
     public static void hoppers_ignore_dock_access(GameTestHelper helper) {
         var dock = someoneElsesDock(helper);
         var storage = ItemStorage.SIDED.find(helper.getLevel(), dock.getBlockPos(), net.minecraft.core.Direction.UP);
