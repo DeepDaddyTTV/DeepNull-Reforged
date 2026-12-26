@@ -9,6 +9,7 @@ import html
 import io
 import json
 import os
+import re
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -114,7 +115,7 @@ class Vanilla:
                 break
             chain.append(pp)
             for k, v in m.get("textures", {}).items():
-                textures.setdefault(k, v)
+                textures.setdefault(k, v["sprite"] if isinstance(v, dict) else v)  # glass has render options too
             parent = m.get("parent")
         def res(v):
             seen = 0
@@ -167,6 +168,8 @@ class Grids:
         self.lang = json.loads((self.res / f"assets/{MOD}/lang/en_us.json").read_text())
         rdir = next(d for d in (self.res / f"data/{MOD}/recipe", self.res / f"data/{MOD}/recipes") if d.exists())
         self.recipes = {p.stem: json.loads(p.read_text()) for p in rdir.glob("*.json")}
+        # Null Workbench recipes, by the name of the crafting table recipe they belong to.
+        self.bench = {p.stem: json.loads(p.read_text()) for p in (rdir / "null_workbench").glob("*.json")}
         for tag in (self.res / f"data/{MOD}/tags/item").glob("*.json"):
             TAG_ITEMS[f"{MOD}:{tag.stem}"] = json.loads(tag.read_text())["values"]
         self.icons = {}
@@ -203,6 +206,12 @@ class Grids:
         for kind, prefix in (("deepnull", "deep_null_"), ("dampnull", "damp_null_")):
             if p.startswith(prefix) and p[len(prefix):].isdigit():
                 t = TIERS[int(p[len(prefix):])]
+                # The Null as it looks in a slot in game, lit up a little since the renders are dark.
+                render = self.site / "media" / "nulls" / f"{kind}-{t}.png"
+                if render.exists():
+                    r, g, b, a = Image.open(render).convert("RGBA").split()
+                    lit = [c.point(lambda x: min(255, int(x * 1.6))) for c in (r, g, b)]
+                    return Image.merge("RGBA", (*lit, a))
                 frame = Image.open(self.tex / f"item/{kind}/frame.png").convert("RGBA")
                 glass = Image.open(self.tex / f"item/{kind}/glass_{t}.png").convert("RGBA")
                 return Image.alpha_composite(frame, glass)
@@ -239,9 +248,10 @@ class Grids:
         for i, item in enumerate(choices):
             path = self.icon(item)
             if path:
-                imgs.append(f'<img src="{rel}{path}" alt="{html.escape(self.name(item))}" loading="lazy"{" hidden" if i else ""}>')
+                smooth = ' class="null3"' if re.search(r"-(deep|damp)_null_\d\.png$", path) else ""
+                imgs.append(f'<img{smooth} src="{rel}{path}" alt="{html.escape(self.name(item))}" loading="lazy"{" hidden" if i else ""}>')
         if not imgs:
-            short = "".join(w[0] for w in (label or self.name(choices[0])).split()[:3])
+            short = " ".join(w[:4] for w in (label or self.name(choices[0])).split()[:3])
             imgs = [f'<b class="txt">{html.escape(short)}</b>']
         cyc = ' data-cycle' if len(imgs) > 1 else ""
         n = f'<i class="n">{count}</i>' if count > 1 else ""
@@ -264,9 +274,9 @@ class Grids:
         return [v], None
 
     def grid(self, rel, cells, result, count=1, caption=None, shapeless=False):
-        """cells: 9 entries of (choices, label)."""
+        """cells: 9 entries of (choices, label). An empty caption means none at all."""
         slots = "".join(self.slot(rel, c, l) for c, l in cells)
-        if shapeless:
+        if shapeless and caption != "":
             caption = f"{caption} (shapeless)" if caption else "Shapeless: any arrangement works"
         cap = f'<figcaption>{html.escape(caption)}</figcaption>' if caption else ""
         tag = ""
@@ -282,7 +292,7 @@ class Grids:
         res = r.get("result", {})
         result = res.get("id") or res.get("item")
         count = res.get("count", 1)
-        if r["type"] == f"{MOD}:keep_null_shaped" and not caption:
+        if r["type"] == f"{MOD}:keep_null_shaped" and caption is None:
             caption = "The DeepNull comes back with everything in it, like a bucket"
         if "pattern" in r:
             pat = r["pattern"]
@@ -302,7 +312,7 @@ class Grids:
             syn = f"{MOD}:synchronizer"
             cells = [([], None)] * 9
             cells[4] = ([syn], "Synchronizer with saved settings")
-            return self.grid(rel, cells, syn, 1, caption or "Clear a Synchronizer's saved settings", shapeless=True)
+            return self.grid(rel, cells, syn, 1, "Clear a Synchronizer's saved settings" if caption is None else caption, shapeless=True)
         return ""
 
     def tier_upgrade(self, rel, kind, n):
