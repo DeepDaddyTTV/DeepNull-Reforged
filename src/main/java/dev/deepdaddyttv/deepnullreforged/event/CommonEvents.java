@@ -6,14 +6,20 @@ import dev.deepdaddyttv.deepnullreforged.item.DeepNullItem;
 import dev.deepdaddyttv.deepnullreforged.player.DeepNullPlayerState;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock;
 import dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity;
+import org.jetbrains.annotations.Nullable;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import dev.deepdaddyttv.deepnullreforged.inventory.UpgradeInstall;
@@ -31,6 +37,8 @@ public final class CommonEvents {
     public static void register() {
         UseBlockCallback.EVENT.register(CommonEvents::onUseBlock);
         UseItemCallback.EVENT.register(CommonEvents::onUseItem);
+        AttackBlockCallback.EVENT.register(CommonEvents::onAttackBlock);
+        PlayerBlockBreakEvents.BEFORE.register(CommonEvents::beforeBlockBreak);
     }
 
     /**
@@ -57,7 +65,40 @@ public final class CommonEvents {
         }
         BlockState state = level.getBlockState(pos);
         ItemInteractionResult result = state.useItemOn(stack, level, player, hand, hit);
-        return result.consumesAction() ? result.result() : InteractionResult.PASS;
+        if (!result.consumesAction()) {
+            return InteractionResult.PASS;
+        }
+        // Fabric only sends the click to the server when the client's answer is SUCCESS.
+        return level.isClientSide ? InteractionResult.SUCCESS : result.result();
+    }
+
+    /** Dock Access also covers breaking the dock, which drops its Null. This catches Creative and mining tools that skip the dig time. */
+    private static boolean beforeBlockBreak(Level level, Player player, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity) {
+        return !refuseBreaking(player, level, pos);
+    }
+
+    /**
+     * Says why a dock doesn't crack when a player it refuses starts to mine it. Only Creative needs the cancel: in
+     * Survival the dig makes no progress, and a cancel would start it again every tick. CONSUME still sends the click
+     * to the server, without the hand swing and particles.
+     */
+    private static InteractionResult onAttackBlock(Player player, Level level, InteractionHand hand, BlockPos pos, Direction direction) {
+        if (player.isSpectator() || !player.canInteractWithBlock(pos, 1.0D) || !refuseBreaking(player, level, pos)) {
+            return InteractionResult.PASS;
+        }
+        return player.getAbilities().instabuild ? InteractionResult.CONSUME : InteractionResult.PASS;
+    }
+
+    /**
+     * Whether a dock at {@code pos} refuses to be broken by this player, who is then told why. Also called at the end of
+     * a dig: a client that can't tell it is refused has broken the dock by then, and needs its contents again.
+     */
+    public static boolean refuseBreaking(Player player, Level level, BlockPos pos) {
+        if (!(level.getBlockEntity(pos) instanceof DeepNullDockBlockEntity dock) || DeepNullDockBlock.mayBreak(player, dock)) {
+            return false;
+        }
+        dock.refuse(player);
+        return true;
     }
 
     private static InteractionResultHolder<ItemStack> onUseItem(Player player, Level level, InteractionHand hand) {
