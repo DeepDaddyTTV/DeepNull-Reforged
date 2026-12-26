@@ -88,6 +88,7 @@ public final class DeepNullItemRendering {
                 event.register(styledVariantModelLocation(false, variant));
             }
         }
+        event.register(EnderGlass.FRAME_MODEL);
         event.register(styledVariantModelLocation(true, StyleGlassVariant.FISH));
         event.register(styledVariantModelLocation(true, StyleGlassVariant.FISHING_ROD));
         for (NullTrimPattern pattern : NullTrimPattern.values()) {
@@ -184,6 +185,9 @@ public final class DeepNullItemRendering {
                 // A network Null whose mod is gone: its model was never loaded, so it shows as a plain styled Null.
                 styleVariant = StyleGlassVariant.DEFAULT;
             }
+            if (styleVariant == StyleGlassVariant.ENDER && EnderGlass.usesPortalEffect()) {
+                return Minecraft.getInstance().getModelManager().getModel(EnderGlass.FRAME_MODEL);
+            }
             if (styleVariant != StyleGlassVariant.DEFAULT) {
                 return Minecraft.getInstance().getModelManager().getModel(
                         style.hasColorOverrides() || !hasTierBaseModel(styleVariant)
@@ -219,6 +223,9 @@ public final class DeepNullItemRendering {
                     VertexConsumer vertexConsumer = ItemRenderer.getFoilBufferDirect(buffer, renderType, true, stack.hasFoil());
                     itemRenderer.renderModelLists(renderPass, stack, packedLight, packedOverlay, poseStack, vertexConsumer);
                 }
+            }
+            if (baseModel == Minecraft.getInstance().getModelManager().getModel(EnderGlass.FRAME_MODEL)) {
+                EnderGlass.render(poseStack, buffer);
             }
             // The trim is a second, slightly larger cube drawn over the frame ring.
             if (stack.getItem() instanceof DeepNullItem) {
