@@ -6,6 +6,7 @@
     "ItemEntityMixin",
     "PlayerAdvancementsMixin",
     "ResultSlotMixin",
+    "ServerPlayerGameModeMixin",
     "ServerPlayerMixin"
   ],
   "client": [

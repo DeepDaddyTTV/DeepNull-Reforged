@@ -18,8 +18,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.UUID;
 
 /**
- * The Dock Access popup on a docked Null's screen: who owns the dock, which Controllers may list it (only the owner's,
- * the owner's FTB team's too, or everyone's), and the Controller it is linked to, with Unlink. Only the owner, or
+ * The Dock Access popup on a docked Null's screen: who owns the dock, who may use it and link it to their Controller (only the
+ * owner, the owner's FTB team too, or everyone), and the Controller it is linked to, with Unlink. Only the owner, or
  * anyone on a dock placed before 5.0.0 (no owner), can change it.
  */
 public final class DockAccessPanel {
@@ -123,14 +123,16 @@ public final class DockAccessPanel {
         }
         int x = panelX + 12;
         int width = panelWidth - 24;
+        if (!mayChange(dock)) {
+            int top = optionY(panelY, 0);
+            return within(mouseX, mouseY, x, top, width, unlinkY(panelY) + BUTTON_H - top)
+                    ? Component.translatable("dn.dock_access.owner_only") : null;
+        }
         DockAccess[] options = DockAccess.values();
         for (int i = 0; i < options.length; i++) {
             if (within(mouseX, mouseY, x, optionY(panelY, i), width, BUTTON_H)) {
                 return Component.translatable(key(options[i]) + ".tooltip");
             }
-        }
-        if (!mayChange(dock) && within(mouseX, mouseY, x, optionY(panelY, 0), width, unlinkY(panelY) + BUTTON_H - optionY(panelY, 0))) {
-            return Component.translatable("dn.dock_access.owner_only");
         }
         return null;
     }
