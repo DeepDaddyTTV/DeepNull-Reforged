@@ -10,6 +10,7 @@ import dev.deepdaddyttv.deepnullreforged.inventory.EnderChannels;
 import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -582,6 +583,46 @@ public final class EnderChannelGameTests implements ChunkLoadedGameTest {
             helper.assertTrue(channel.allows(OWNER), "The owner is saved");
             helper.assertValueEqual(channel.allows(GUEST), access == DockAccess.EVERYONE, "And so is " + access);
         }
+        helper.succeed();
+    }
+
+    /** A Null docked inside a transfer counts once the transfer is committed, also when the dock changed before that. */
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void docking_inside_a_transfer_counts_once_it_is_committed(GameTestHelper helper) {
+        var dock = ownedDock(helper, DOCK, OWNER, DockAccess.EVERYONE, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 30));
+        ItemStack guestNull = nullWith(helper, cardLinkedBy(dock, GUEST));
+        ItemStack original = dock.removeStoredDeepNull();
+        var closed = ownedDock(helper, new BlockPos(3, 1, 1), OWNER, DockAccess.OWNER, ItemStack.EMPTY);
+        for (boolean commit : new boolean[]{false, true}) {
+            try (Transaction transaction = Transaction.openOuter()) {
+                var before = closed.snapshotState();
+                closed.markStoredDeepNullChanged();
+                closed.setStoredDeepNull(original);
+                if (commit) {
+                    transaction.commit();
+                } else {
+                    closed.restoreState(before);
+                }
+            }
+            helper.assertValueEqual(cobble(helper, guestNull), commit ? 0 : 30, commit ? "Docked on Only me" : "Only tried out");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE, timeoutTicks = DeepNullGameTestSupport.TIMEOUT_TICKS)
+    public static void hoppers_at_the_original_null_see_what_a_card_took(GameTestHelper helper) {
+        var dock = ownedDock(helper, DOCK, OWNER, DockAccess.EVERYONE, DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON));
+        dock.createInventory().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 100));
+        ItemStack held = nullWith(helper, cardLinkedBy(dock, OWNER));
+        var hopper = dock.getAutomationHandler(net.minecraft.core.Direction.DOWN);
+        helper.assertTrue(!hopper.extractItem(0, 1, true).isEmpty(), "A hopper reads the docked Null first");
+        ItemStack taken = open(helper, held, DeepNullTier.IRON).extractItem(0, 99, false);
+        int pulled = 0;
+        for (int i = 0; i < 100; i++) {
+            pulled += hopper.extractItem(0, 1, false).getCount();
+        }
+        helper.assertValueEqual(taken.getCount() + pulled + cobble(dock.createInventory()), 100, "Nothing is copied");
         helper.succeed();
     }
 }
