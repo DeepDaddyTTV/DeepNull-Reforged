@@ -26,6 +26,32 @@ public final class CommonEvents {
                 hand == net.minecraft.world.InteractionHand.MAIN_HAND && !player.isSpectator() && installOffhandUpgrade(player)
                         ? net.minecraft.world.InteractionResult.SUCCESS
                         : net.minecraft.world.InteractionResult.PASS);
+        net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register(CommonEvents::onAttackBlock);
+        // This catches Creative and mining tools that skip the dig time.
+        net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) ->
+                !refusesBreak(player, level, pos));
+    }
+
+    /** Dock Access also covers breaking the dock, which drops its Null. Tells the player if it refuses them. */
+    public static boolean refusesBreak(Player player, net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock
+                && !dev.deepdaddyttv.deepnullreforged.block.DeepNullDockBlock.mayBreak(player, dock)) {
+            dock.refuse(player);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Says why a dock doesn't crack when a player it refuses starts mining it. Only Creative needs the click stopped: in
+     * Survival the dig makes no progress. On the client, SUCCESS sends the click to the server without breaking the dock.
+     */
+    static net.minecraft.world.InteractionResult onAttackBlock(Player player, net.minecraft.world.level.Level level,
+            net.minecraft.world.InteractionHand hand, net.minecraft.core.BlockPos pos, net.minecraft.core.Direction direction) {
+        if (player.isSpectator() || !refusesBreak(player, level, pos) || !player.getAbilities().instabuild) {
+            return net.minecraft.world.InteractionResult.PASS;
+        }
+        return level.isClientSide() ? net.minecraft.world.InteractionResult.SUCCESS : net.minecraft.world.InteractionResult.FAIL;
     }
 
     /**

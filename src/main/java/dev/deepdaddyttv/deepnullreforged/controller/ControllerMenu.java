@@ -187,8 +187,7 @@ public class ControllerMenu extends AbstractContainerMenu {
                 continue;
             }
             DeepNullDockBlockEntity dock = controller.dockAt(pos);
-            if (dock != null && controller.dockAllows(dock)
-                    && (dock.getControllerLink() == null || dock.isLinkedTo(controller.globalPos()))) {
+            if (dock != null && controller.dockAllows(dock) && controller.freeToLink(dock, pos)) {
                 rows.add(new ControllerMemberView(pos, "", ControllerMemberView.UNLINKED, 0, true, dock.getStoredDeepNull().copyWithCount(1)));
             }
         }
