@@ -25,7 +25,7 @@ More tabs join the rail when they apply: Charging (Energy Upgrade), Stoneworks, 
 
 ![Info panel open beside the DeepNull screen](images/ui/ui-deepnull-info.png)
 
-The Info panel opens on the left and lists the clicks and keys this screen understands.
+The Info panel opens beside the screen and lists the clicks and keys this screen understands.
 
 ## Core Capabilities
 
