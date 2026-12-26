@@ -63,11 +63,6 @@ public final class DockTransferStorages {
         return fluids() == null ? null : storingFluids;
     }
 
-    private boolean discards(FluidVariant resource) {
-        DeepNullInventory inventory = resource.isBlank() ? null : dock.createInventory();
-        return inventory != null && inventory.discardsFluid(new FluidStack(resource.getFluid(), 1));
-    }
-
     public @Nullable EnergyStorage energy() {
         DeepNullInventory inventory = dock.createInventory();
         return inventory != null && inventory.hasEnergyUpgrade() ? energy : null;
@@ -365,7 +360,7 @@ public final class DockTransferStorages {
 
         @Override
         public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
-            if (discards(resource)) {
+            if (dock.discards(resource)) {
                 return swallowsDiscarded ? maxAmount : 0;
             }
             // Pumps and pipes do not aim at a tank: the per-tank checks keep a fluid in the tank already holding it.
@@ -425,7 +420,7 @@ public final class DockTransferStorages {
         public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
             DeepNullInventory inventory = inventory();
             int millibuckets = clampInt(maxAmount / DROPLETS_PER_MB);
-            if (inventory != null && discards(resource)) {
+            if (inventory != null && dock.discards(resource)) {
                 return swallowsDiscarded ? maxAmount : 0;
             }
             if (inventory == null || millibuckets <= 0 || !representable(resource)) {
