@@ -1,6 +1,8 @@
 # DeepNulls
 
-![DeepNull GUI](images/deepnull-and-tiers.png)
+![DeepNulls on Docking Stations in many colours, glass designs and trims](images/deepnulls.png)
+
+DeepNulls in their tier colours, and restyled with the Style tab of the [Null Workbench](Null-Workbench).
 
 DeepNulls are the item-storage half of DeepNull Reforged. Each slot locks to one item type and can hold far more than a normal stack, while the selected slot can be placed or used directly from the item in your hand.
 
