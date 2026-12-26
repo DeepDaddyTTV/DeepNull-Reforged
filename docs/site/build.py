@@ -21,6 +21,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from changelogs import Changelogs  # noqa: E402
+from recipebook import RecipeBook
 from recipes import Grids  # noqa: E402
 
 SITE = Path(__file__).resolve().parent
@@ -132,6 +133,7 @@ ICONS = {
     "Null-Controller": "block:null_controller",
     "Versions-and-Loaders": "null:deepnull:diamond",
     "Modpacks": "null:deepnull:iron",
+    "Recipes": "null:deepnull:gold",
     "Changelogs": "synchronizer",
     "Upcoming": "null:deepnull:creative",
 }
@@ -408,6 +410,7 @@ def build(ctx):
         icons.update({s: icon_file(spec, version) for s, spec in logs.icons().items()})
     icons = {k: v for k, v in icons.items() if v}
     grids = Grids(ROOT, OUT, mc, block_dirs(version))
+    book = RecipeBook(grids)
     stage_models(grids.vanilla)
     index = []
 
@@ -450,6 +453,7 @@ def build(ctx):
                 body, n = re.subn(r'(<h2 id="crafting">.*?</h2>)', lambda m: m.group(1) + crafts, body, count=1, flags=re.S)
                 if not n:
                     body += '<h2 id="crafting">Crafting</h2>' + crafts
+            body = book.fill(body, rel)
             body = body.replace("<table>", '<div class="tbl"><table>').replace("</table>", "</table></div>")
             for name, _, colour in TIER_INFO:
                 body = body.replace(f"<td>{name}</td>", f'<td data-tier style="--tc:{colour}">{name}</td>')

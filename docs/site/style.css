@@ -206,7 +206,8 @@ td[data-tier]::before { content: ""; display: inline-block; width: 10px; height:
 .doc .craft .slot img[hidden] { display: none; }
 .craft .slot.out { width: 52px; height: 52px; }
 .doc .craft .slot.out img { width: 40px; height: 40px; }
-.craft .slot .txt { font: 700 11px/1 Inter, sans-serif; color: #fff; text-shadow: 1px 1px 0 #3f3f3f; }
+.craft .slot .txt, .rbench .txt { font: 700 10px/1 Inter, sans-serif; color: #fff; text-align: center; text-shadow: 1px 1px 0 #3f3f3f; }
+.doc .slot img.null3 { image-rendering: auto; }
 .craft .slot .n { position: absolute; right: 3px; bottom: 1px; font: 700 15px/1 "Pixelify Sans", sans-serif; font-style: normal; color: #fff; text-shadow: 2px 2px 0 #3f3f3f; }
 .craft .slot:hover { background: #a8a8a8; }
 .craft .arrow { width: 30px; height: 22px; background: #8b8b8b; clip-path: polygon(0 32%, 60% 32%, 60% 0, 100% 50%, 60% 100%, 60% 68%, 0 68%); }
@@ -330,3 +331,33 @@ td[data-tier]::before { content: ""; display: inline-block; width: 10px; height:
   .cl-pick { position: relative; }
   .cl-menu { left: 0; right: 0; top: calc(100% + 8px); grid-template-columns: 1fr; max-height: min(66vh, 520px); overflow-y: auto; overscroll-behavior: contain; }
 }
+
+/* Recipes page: one card per item, with its crafting table and Null Workbench recipes side by side */
+.rbook { display: grid; gap: 16px; margin: 16px 0 20px; }
+.rcard { min-width: 0; background: var(--slot); border: 2px solid var(--line); border-radius: 8px; padding: 12px 14px 14px; scroll-margin-top: 84px; }
+.rcard:target { border-color: var(--mag); }
+.doc .rcard h3 { margin: 0 0 10px; font-size: 22px; line-height: 1.1; }
+.doc .rcard h3 a { color: var(--gold); text-decoration: none; }
+.doc .rcard h3 small { font: 500 14px Inter, sans-serif; color: var(--mute); margin-left: 4px; }
+.doc .rcard h3 a:hover { text-decoration: underline; }
+.rfigs { display: flex; flex-wrap: wrap; gap: 12px 10px; }
+.rfig { margin: 0; min-width: 0; max-width: 100%; }
+.rfig > figcaption { font-size: 14px; color: var(--mute); margin-bottom: 5px; }
+.rcard .craft { box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #555; padding: 8px; }
+.rcard .craft-row { gap: 6px; }
+.rcard .craft .arrow { width: 16px; height: 18px; }
+.rcard .craft .slot.out { width: 46px; height: 46px; }
+.doc .rcard .craft .slot.out img { width: 32px; height: 32px; }
+.rbench { position: relative; width: 324px; max-width: 100%; height: 124px; background: #4b4b4b 0 4px / 100% auto no-repeat; border: 2px solid #2a2a2a; image-rendering: pixelated; }
+.rbench .at { position: absolute; top: 18px; width: 10%; aspect-ratio: 1; }
+.rbench .slot { display: grid; width: 100%; height: 100%; place-items: center; position: relative; }
+.doc .rbench img { grid-area: 1 / 1; width: 100%; height: 100%; max-width: none; image-rendering: pixelated; border: 0; border-radius: 0; display: block; }
+.doc .rbench img[hidden] { display: none; }
+.rcard .slot .n { position: absolute; right: 0; bottom: -2px; font: 800 16px/1 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff;
+  text-shadow: -1px -1px 0 #1a1a1a, 1px -1px 0 #1a1a1a, -1px 1px 0 #1a1a1a, 1px 1px 0 #1a1a1a, 2px 2px 0 #1a1a1a; }
+.rtext { flex: 1 1 200px; min-width: 0; align-self: center; font-size: 15px; }
+.doc .rtext p { margin: 0 0 6px; }
+.doc .rdiff { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.doc .rdiff li { margin: 0; }
+.doc .rdiff .less { color: #7cf2a8; } .doc .rdiff .more { color: #ffb27a; } .doc .rdiff .same, .doc .rtext .rnote { color: var(--mute); }
+.doc .rtext .rnote { margin: 6px 0 0; }
