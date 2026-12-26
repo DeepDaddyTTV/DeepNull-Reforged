@@ -217,12 +217,27 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
                 theme.railWidth(), theme.railHeight()) : null;
     }
 
+    /** How far the side tab reaches past the panel's right edge. */
+    private int railReach() {
+        return theme.railX(leftPos, imageWidth) + theme.railWidth() + 1 - leftPos - imageWidth;
+    }
+
+    /** Makes room for an open side panel in a narrow window. */
+    private void slideForSidePanel() {
+        int target = SidePanelSlide.leftPos(width, imageWidth, presetsOpen && hasPresets(), railReach(), 0, 0);
+        int distance = target - leftPos;
+        if (distance != 0) {
+            leftPos = target;
+            updateScreenPositions(); // moves the slot widgets
+            SidePanelSlide.moveButtons(children(), distance);
+        }
+    }
+
     public @Nullable Rect2i getPresetsPanelArea() {
         if (!presetsOpen || !hasPresets()) {
             return null;
         }
-        int reach = theme.railX(leftPos, imageWidth) + theme.railWidth() + 1 - leftPos - imageWidth;
-        int right = leftPos + imageWidth + reach + 4;
+        int right = leftPos + imageWidth + railReach() + 4;
         int x = right + ThemedParts.SIDE_PANEL_WIDTH <= width - 4 ? right
                 : Math.max(4, leftPos - ThemedParts.SIDE_PANEL_WIDTH - 4);
         return new Rect2i(x, topPos + 4, ThemedParts.SIDE_PANEL_WIDTH, ThemedParts.SIDE_PANEL_HEIGHT);
@@ -476,6 +491,7 @@ public class DeepNullFilterScreen extends AbstractContainerScreen<DeepNullMenu> 
         int mouseX = graphics.mouseX();
         int mouseY = graphics.mouseY();
         float partialTick = graphics.partialTicks();
+        slideForSidePanel();
         super.extractRenderState(graphics);
 
         if (isUnderPresetsPanel(mouseX, mouseY)) {
