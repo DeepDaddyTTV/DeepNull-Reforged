@@ -98,7 +98,7 @@ public final class PackRecipeGameTests implements ChunkLoadedGameTests {
                 corner.copy(), panel.copy(), corner.copy()));
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void workbench_recipes_load_from_json_and_survive_the_network(GameTestHelper helper) {
         Recipe<?> parsed = parse(helper, """
                 {"type": "deepnullreforged:null_workbench",
@@ -137,7 +137,7 @@ public final class PackRecipeGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void every_workbench_recipe_makes_its_own_result(GameTestHelper helper) {
         List<RecipeHolder<NullWorkbenchRecipe>> recipes = NullWorkbenchRecipes.all(helper.getLevel());
         helper.assertFalse(recipes.isEmpty(), "The recipes loaded");
@@ -163,7 +163,7 @@ public final class PackRecipeGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void workbench_returns_buckets_and_refuses_filled_nulls(GameTestHelper helper) {
         var holder = NullWorkbenchRecipes.all(helper.getLevel()).stream()
                 .filter(candidate -> candidate.value().ingredients().stream().anyMatch(ingredient -> ingredient.accepts(new ItemStack(Items.WATER_BUCKET))))
@@ -194,7 +194,7 @@ public final class PackRecipeGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void tier_upgrades_keep_everything_and_can_be_disabled(GameTestHelper helper) {
         var registries = helper.getLevel().registryAccess();
         ItemStack source = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
@@ -236,7 +236,7 @@ public final class PackRecipeGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void workbench_tier_recipe_keeps_contents(GameTestHelper helper) {
         // A pack may move the tier upgrades to the Workbench. The shared rules decide what is kept.
         ItemStack source = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
@@ -260,7 +260,7 @@ public final class PackRecipeGameTests implements ChunkLoadedGameTests {
     }
 
     /** The name of a Null moves over to an add-on's Null made from it, and its upgrades come back. */
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void workbench_add_on_nulls_keep_the_name(GameTestHelper helper) {
         ItemStack source = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
         source.set(DataComponents.CUSTOM_NAME, Component.literal("Ores"));
@@ -283,7 +283,7 @@ public final class PackRecipeGameTests implements ChunkLoadedGameTests {
     }
 
     /** A linked card can be the only way back to the items on its channel, so no recipe uses one up. */
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void linked_ender_cards_are_never_ingredients(GameTestHelper helper) {
         BlockPos dockPos = new BlockPos(3, 1, 1);
         ItemStack card = DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.ENDER);
@@ -316,7 +316,7 @@ public final class PackRecipeGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void disabled_items_stay_out_of_chests_and_the_creative_tab(GameTestHelper helper) {
         var level = helper.getLevel();
         var dungeon = level.getServer().reloadableRegistries().getLootTable(BuiltInLootTables.SIMPLE_DUNGEON);
@@ -350,7 +350,7 @@ public final class PackRecipeGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void disabled_items_cannot_be_made_or_used(GameTestHelper helper) {
         var registries = helper.getLevel().registryAccess();
         ItemStack stack = DeepNullGameTestSupport.dampNullStack(DeepNullTier.EMERALD);
@@ -383,7 +383,7 @@ public final class PackRecipeGameTests implements ChunkLoadedGameTests {
     }
 
     /** The server's list replaces the client's own, and leaving the server brings the client's own back. */
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void clients_go_by_the_servers_disabled_items(GameTestHelper helper) {
         RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
         var sent = new DeepNullPayloads.DisabledItemsPayload(Set.of(DeepNullReforged.id("balloon_upgrade"), DeepNullReforged.id("deep_null_5")));

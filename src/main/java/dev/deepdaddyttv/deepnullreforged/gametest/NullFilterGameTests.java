@@ -170,7 +170,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
 
     // ---- lists ----
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void lists_and_others_decide_what_goes_in(GameTestHelper helper) {
         DeepNullInventory inventory = open(helper, filtered(helper, false, filter -> {
             add(filter, FilterList.ALLOWED, Items.DIRT);
@@ -187,7 +187,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void a_named_item_beats_a_preset(GameTestHelper helper) {
         DeepNullInventory inventory = open(helper, filtered(helper, false, filter -> {
             add(filter, FilterList.DISCARDED, FilterEntry.of(FilterPreset.PLAIN_STONES));
@@ -200,7 +200,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void an_entry_is_on_allowed_or_blocked_and_may_also_be_on_discarded(GameTestHelper helper) {
         DeepNullInventory inventory = open(helper, filtered(helper, false, filter -> {
             add(filter, FilterList.ALLOWED, Items.DIRT);
@@ -215,7 +215,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void discarded_only_destroys_what_the_filter_lets_in(GameTestHelper helper) {
         DeepNullInventory inventory = open(helper, filtered(helper, false, filter -> {
             add(filter, FilterList.ALLOWED, Items.DIRT);
@@ -238,7 +238,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void an_entry_of_a_preset_that_no_longer_exists_is_dropped(GameTestHelper helper) {
         ItemStack stack = filtered(helper, false, filter -> {
             add(filter, FilterList.DISCARDED, FilterEntry.of(FilterPreset.PLAIN_STONES));
@@ -254,7 +254,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void lists_survive_saving_and_go_with_the_upgrade(GameTestHelper helper) {
         ItemStack stack = filtered(helper, false, filter -> {
             filter.setFilterEntry(FilterList.BLOCKED, 26, FilterEntry.of(new ItemStack(Items.SAND)));
@@ -274,7 +274,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void entries_survive_the_network(GameTestHelper helper) {
         for (FilterEntry entry : new FilterEntry[] {FilterEntry.EMPTY, FilterEntry.of(new ItemStack(Items.DIRT)), FilterEntry.of(FilterPreset.HUNTER), water(),
                 FilterEntry.of(chemical("oxygen", 5L))}) {
@@ -293,7 +293,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
 
     // ---- filters from before 5.0.0 ----
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void old_whitelists_blacklists_and_presets_keep_their_meaning(GameTestHelper helper) {
         DeepNullInventory whitelist = withOldFilter(helper, 0, Items.DIRT);
         helper.assertTrue(lets(whitelist, Items.DIRT), "Whitelisted goes in");
@@ -316,7 +316,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void a_null_saved_with_an_old_filter_loads_and_saves_in_the_new_form(GameTestHelper helper) {
         ItemStack stack = filtered(helper, false, filter -> filter.setStackInSlot(0, new ItemStack(Items.STICK, 7)));
         CompoundTag data = stack.get(DataComponents.CUSTOM_DATA).copyTag();
@@ -337,7 +337,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void copied_settings_never_carry_an_item_filter_to_a_dampnull(GameTestHelper helper) {
         CompoundTag items = open(helper, filtered(helper, false, filter -> filter.setFilterOthersAllowed(false))).exportConfiguration();
         DeepNullInventory damp = open(helper, filtered(helper, true, filter -> add(filter, FilterList.BLOCKED, water())));
@@ -350,7 +350,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
 
     // ---- pickup ----
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void discarded_pickups_are_destroyed_and_blocked_ones_are_left_to_the_player(GameTestHelper helper) {
         ItemStack stack = filtered(helper, false, filter -> {
             add(filter, FilterList.DISCARDED, Items.GRAVEL);
@@ -367,7 +367,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void locked_and_paused_nulls_discard_nothing(GameTestHelper helper) {
         for (Consumer<DeepNullInventory> pause : java.util.List.<Consumer<DeepNullInventory>>of(
                 inventory -> inventory.setTransferLocked(true), inventory -> inventory.setAutoPickupEnabled(false))) {
@@ -382,7 +382,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void a_null_that_stores_an_item_goes_before_one_that_discards_it(GameTestHelper helper) {
         ItemStack discards = filtered(helper, false, filter -> add(filter, FilterList.DISCARDED, Items.GRAVEL));
         ItemStack stores = DeepNullGameTestSupport.deepNullStack(TIER);
@@ -393,7 +393,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void a_null_is_never_discarded(GameTestHelper helper) {
         ItemStack stack = filtered(helper, false, filter -> {
             add(filter, FilterList.DISCARDED, FilterEntry.of(new ItemStack(Items.DIRT)));
@@ -403,7 +403,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void blocked_items_are_not_voided_by_a_full_or_fuzzy_slot(GameTestHelper helper) {
         ItemStack stack = filtered(helper, false, filter -> {
             filter.setStackInSlot(0, new ItemStack(Items.SAND, filter.getSlotLimit(0)));
@@ -423,7 +423,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
 
     // ---- automation ----
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void docked_deepnull_refuses_blocked_items_and_destroys_discarded_ones(GameTestHelper helper) {
         var dock = dock(helper, filtered(helper, false, filter -> {
             add(filter, FilterList.BLOCKED, Items.SAND);
@@ -452,7 +452,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 100)
     public void a_hopper_feeds_a_docked_deepnull_its_discarded_items(GameTestHelper helper) {
         dock(helper, filtered(helper, false, filter -> {
             add(filter, FilterList.BLOCKED, Items.SAND);
@@ -469,7 +469,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void pull_sides_and_controllers_destroy_discarded_items(GameTestHelper helper) {
         helper.setBlock(DOCK.north(), ModBlocks.NULL_CONTROLLER.get());
         BlockPos controllerPos = helper.absolutePos(DOCK.north());
@@ -502,7 +502,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void recovering_an_ender_card_leaves_discarded_items_on_it(GameTestHelper helper) {
         helper.setBlock(DOCK.north(), ModBlocks.NULL_CONTROLLER.get());
         var controller = (NullControllerBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(DOCK.north()));
@@ -527,7 +527,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void docked_dampnull_blocks_and_swallows_fluids(GameTestHelper helper) {
         var dock = dock(helper, filtered(helper, true, filter -> {
             add(filter, FilterList.BLOCKED, FilterEntry.of(new FluidStack(Fluids.LAVA, 1)));
@@ -548,7 +548,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 100)
     public void pull_sides_destroy_discarded_fluids(GameTestHelper helper) {
         var dock = dock(helper, filtered(helper, true, filter -> add(filter, FilterList.DISCARDED, water())));
         BlockPos cauldron = DOCK.west();
@@ -570,7 +570,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
     }
 
     /** Cauldrons change their block when drained. This is a block with a real tank behind it, as most mods have. */
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 100)
     public void docks_pull_from_a_tank_block(GameTestHelper helper) {
         var dock = dock(helper, DeepNullGameTestSupport.dampNullStack(TIER));
         var tank = TestTank.place(helper, DOCK.west(), Fluids.WATER, 5 * FluidConstants.BUCKET);
@@ -584,7 +584,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void a_controller_gives_fluid_to_the_dampnull_that_stores_it(GameTestHelper helper) {
         helper.setBlock(DOCK.west(), ModBlocks.NULL_CONTROLLER.get());
         BlockPos controllerPos = helper.absolutePos(DOCK.west());
@@ -617,7 +617,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 100)
     public void a_controller_destroys_an_item_only_when_no_null_stores_it(GameTestHelper helper) {
         helper.setBlock(DOCK.west(), ModBlocks.NULL_CONTROLLER.get());
         BlockPos controllerPos = helper.absolutePos(DOCK.west());
@@ -657,7 +657,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void held_dampnull_refuses_discarded_fluid(GameTestHelper helper) {
         ItemStack stack = filtered(helper, true, filter -> add(filter, FilterList.DISCARDED, water()));
         ServerPlayer player = player(helper, stack);
@@ -670,7 +670,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
     }
 
     /** Only the decision: chemicals can't be stored without Mekanism, which isn't in the test runtime. */
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void chemicals_follow_the_lists(GameTestHelper helper) {
         NullFilter filter = open(helper, filtered(helper, true, tanks -> add(tanks, FilterList.BLOCKED, FilterEntry.of(chemical("oxygen", 5L))))).getFilter();
         helper.assertFalse(filter.letsIn(chemical("oxygen", 100L)), "Oxygen is blocked in any amount");
@@ -680,7 +680,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
 
     // ---- picking fluids up ----
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void discarded_source_is_removed_and_blocked_source_is_left(GameTestHelper helper) {
         ItemStack stack = filtered(helper, true, filter -> {
             add(filter, FilterList.DISCARDED, water());
@@ -706,7 +706,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void blocked_source_is_left_even_when_its_tank_is_full(GameTestHelper helper) {
         ItemStack stack = filtered(helper, true, filter -> {
             filter.fillFluid(0, new FluidStack(Fluids.LAVA, filter.getFluidCapacity()), false);
@@ -731,7 +731,7 @@ public final class NullFilterGameTests implements ChunkLoadedGameTests {
 
     // ---- screen ----
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void menu_turns_a_bucket_into_its_fluid_and_leaves_shift_clicks_to_the_screen(GameTestHelper helper) {
         ItemStack damp = filtered(helper, true, unused -> { });
         ServerPlayer player = player(helper, damp, new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.DIRT, 9));
