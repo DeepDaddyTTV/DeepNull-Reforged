@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.block.entity;
 
+import dev.deepdaddyttv.deepnullreforged.api.DockableNull;
 import dev.deepdaddyttv.deepnullreforged.api.StyleableNull;
 import dev.deepdaddyttv.deepnullreforged.block.NullWorkbenchPart;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
@@ -800,8 +801,9 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
      * Works out what a recipe makes from the stacks in the grid, or null when it would lose something.
      *
      * <p>A Null that becomes a Null of the same kind and at least the same tier keeps everything in it. Any other Null
-     * a recipe takes must be empty: its name and upgrades move over to a Null result, and an upgrade the result can't
-     * hold comes out of the output slot after it. Empty buckets and other leftovers come out the same way.
+     * a recipe takes must be empty: its name and upgrades move over to a Null result (an add-on's Null only takes the
+     * name), and an upgrade the result can't hold comes out of the output slot after it. Empty buckets and other
+     * leftovers come out the same way.
      */
     private @Nullable WorkbenchCraft prepareCraft(NullWorkbenchRecipe recipe, NullWorkbenchRecipe.Input input, ServerLevel serverLevel) {
         int[] slots = recipe.assignSlots(input);
@@ -836,6 +838,8 @@ public class NullWorkbenchBlockEntity extends BlockEntity {
                 result.set(DataComponents.CUSTOM_NAME, stack.get(DataComponents.CUSTOM_NAME));
                 target = new DeepNullInventory(resultItem.tier(), result, serverLevel.registryAccess(), null).getUpgradeHandler();
                 resultTakesOver = false;
+            } else if (result.getItem() instanceof DockableNull && result.getCount() == 1 && !result.has(DataComponents.CUSTOM_NAME)) {
+                result.set(DataComponents.CUSTOM_NAME, stack.get(DataComponents.CUSTOM_NAME)); // an add-on's Null has upgrades of its own, so only the name moves over
             }
             moveUpgrades(source.getUpgradeHandler(), target, leftovers);
         }
