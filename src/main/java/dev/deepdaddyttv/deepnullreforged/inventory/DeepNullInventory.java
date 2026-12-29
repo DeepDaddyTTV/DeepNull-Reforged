@@ -246,10 +246,11 @@ public class DeepNullInventory extends ItemStackHandler {
         CompoundTag root = getRootTagView(stack);
         boolean hasFrameOverride = root != null && root.contains(FRAME_COLOR_TAG, Tag.TAG_ANY_NUMERIC);
         boolean hasGlassOverride = root != null && root.contains(GLASS_COLOR_TAG, Tag.TAG_ANY_NUMERIC);
+        int defaultFrame = stack.getItem() instanceof StyleableNull addOn ? addOnFrameColor(addOn, stack) : defaultFrameColor(tier, fluidOnly);
         return new StyleRenderData(
                 hasFrameOverride || hasGlassOverride,
                 root == null ? StyleGlassVariant.DEFAULT : StyleGlassVariant.byId(root.getString(STYLE_VARIANT_TAG)),
-                hasFrameOverride ? sanitizeStyleColor(root.getInt(FRAME_COLOR_TAG)) : defaultFrameColor(tier, fluidOnly),
+                hasFrameOverride ? sanitizeStyleColor(root.getInt(FRAME_COLOR_TAG)) : defaultFrame,
                 hasGlassOverride ? sanitizeStyleColor(root.getInt(GLASS_COLOR_TAG)) : defaultGlassColor(tier, fluidOnly),
                 root == null ? NullTrimPattern.NONE : NullTrimPattern.byId(root.getString(TRIM_PATTERN_TAG)),
                 root == null || !root.contains(TRIM_COLOR_TAG) ? NullTrimPattern.DEFAULT_COLOR : sanitizeStyleColor(root.getInt(TRIM_COLOR_TAG))
@@ -276,12 +277,13 @@ public class DeepNullInventory extends ItemStackHandler {
      */
     public static void writeAddOnStyle(ItemStack stack, int frameColor, int glassColor, NullTrimPattern trim, int trimColor) {
         DeepNullTier tier = styleTier(stack);
-        if (tier == null || stack.getItem() instanceof DeepNullItem) {
+        if (tier == null || !(stack.getItem() instanceof StyleableNull addOn) || stack.getItem() instanceof DeepNullItem) {
             return;
         }
+        int defaultFrame = addOnFrameColor(addOn, stack);
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
             CompoundTag root = tag.getCompound(ROOT_TAG);
-            putUnlessDefault(root, FRAME_COLOR_TAG, sanitizeStyleColor(frameColor), defaultFrameColor(tier, false));
+            putUnlessDefault(root, FRAME_COLOR_TAG, sanitizeStyleColor(frameColor), defaultFrame);
             putUnlessDefault(root, GLASS_COLOR_TAG, sanitizeStyleColor(glassColor), defaultGlassColor(tier, false));
             if (trim == NullTrimPattern.NONE) {
                 root.remove(TRIM_PATTERN_TAG);
@@ -300,8 +302,8 @@ public class DeepNullInventory extends ItemStackHandler {
 
     public static void resetAddOnStyle(ItemStack stack) {
         DeepNullTier tier = styleTier(stack);
-        if (tier != null) {
-            writeAddOnStyle(stack, defaultFrameColor(tier, false), defaultGlassColor(tier, false), NullTrimPattern.NONE, NullTrimPattern.DEFAULT_COLOR);
+        if (tier != null && stack.getItem() instanceof StyleableNull addOn) {
+            writeAddOnStyle(stack, addOnFrameColor(addOn, stack), defaultGlassColor(tier, false), NullTrimPattern.NONE, NullTrimPattern.DEFAULT_COLOR);
         }
     }
 
@@ -4412,11 +4414,15 @@ public class DeepNullInventory extends ItemStackHandler {
     // Tints that turn the greyscale frame textures into the unstyled frame.png colours (measured per pixel: DeepNull
     // frame = greyscale x 0.355, DampNull = greyscale x (0.18, 0.228, 0.613)). White would make a styled Null's frame
     // light grey instead of its normal dark grey.
-    private static final int DEFAULT_DEEPNULL_FRAME_COLOR = 0x5A5A5A;
+    public static final int DEFAULT_DEEPNULL_FRAME_COLOR = 0x5A5A5A;
     private static final int DEFAULT_DAMPNULL_FRAME_COLOR = 0x2E3A9C;
 
     private static int defaultFrameColor(DeepNullTier tier, boolean fluidOnly) {
         return fluidOnly ? DEFAULT_DAMPNULL_FRAME_COLOR : DEFAULT_DEEPNULL_FRAME_COLOR;
+    }
+
+    private static int addOnFrameColor(StyleableNull addOn, ItemStack stack) {
+        return sanitizeStyleColor(addOn.styleFrameColor(stack));
     }
 
     private static int defaultGlassColor(DeepNullTier tier, boolean fluidOnly) {

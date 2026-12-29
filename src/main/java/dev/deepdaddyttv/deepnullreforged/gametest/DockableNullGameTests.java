@@ -50,6 +50,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @PrefixGameTestTemplate(false)
 public final class DockableNullGameTests {
     private static final ResourceLocation ADD_ON = DeepNullReforged.id("test_add_on_null");
+    private static final int ADD_ON_FRAME = 0x8A1D32;
     private static final ResourceLocation STYLEABLE = DeepNullReforged.id("test_styleable_null");
     private static final Map<BlockPos, Integer> TICKS = new ConcurrentHashMap<>();
     private static final Map<BlockPos, BlockPos> OPENED = new ConcurrentHashMap<>();
@@ -74,6 +75,11 @@ public final class DockableNullGameTests {
         @Override
         public DeepNullTier styleTier(ItemStack stack) {
             return DeepNullTier.GOLD;
+        }
+
+        @Override
+        public int styleFrameColor(ItemStack stack) {
+            return ADD_ON_FRAME;
         }
     }
 
@@ -167,6 +173,28 @@ public final class DockableNullGameTests {
         helper.assertTrue(workbench.resetStyleColors(player), "Reset");
         helper.assertTrue(ItemStack.matches(workbench.getStackInSlot(slot), fresh), "Reset gives back the plain item");
         helper.assertValueEqual(player.getInventory().countItem(Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE), 1, "And the template");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void add_on_null_keeps_its_own_frame_colour(GameTestHelper helper) {
+        ItemStack fresh = styleable(1);
+        int grey = DeepNullInventory.readStyleRenderData(DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD)).frameColor();
+        StyleableNull undecided = stack -> DeepNullTier.GOLD;
+        helper.assertValueEqual(undecided.styleFrameColor(fresh), grey, "Without a colour of its own it has a DeepNull's");
+        helper.assertValueEqual(DeepNullInventory.readStyleRenderData(fresh).frameColor(), ADD_ON_FRAME, "It starts with the add-on's colour");
+
+        ItemStack glassOnly = fresh.copy();
+        DeepNullInventory.writeAddOnStyle(glassOnly, ADD_ON_FRAME, 0x445566, NullTrimPattern.NONE, NullTrimPattern.DEFAULT_COLOR);
+        var style = DeepNullInventory.readStyleRenderData(glassOnly);
+        helper.assertTrue(style.hasColorOverrides() && style.glassColor() == 0x445566 && style.frameColor() == ADD_ON_FRAME, "Colouring the glass leaves the frame alone");
+        helper.assertFalse(glassOnly.get(DataComponents.CUSTOM_DATA).copyTag().getCompound("DeepNull").contains("FrameColor"), "And isn't saved as a picked colour");
+
+        ItemStack greyFrame = fresh.copy();
+        DeepNullInventory.writeAddOnStyle(greyFrame, grey, 0x445566, NullTrimPattern.NONE, NullTrimPattern.DEFAULT_COLOR);
+        helper.assertValueEqual(DeepNullInventory.readStyleRenderData(greyFrame).frameColor(), grey, "A DeepNull's grey can be picked too");
+        DeepNullInventory.resetAddOnStyle(greyFrame);
+        helper.assertTrue(ItemStack.matches(greyFrame, fresh), "Reset gives back the add-on's colour");
         helper.succeed();
     }
 
