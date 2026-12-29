@@ -175,6 +175,25 @@ public final class DockableNullGameTests implements ChunkLoadedGameTests {
     }
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    public void opening_a_docked_null_does_not_use_the_held_item(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(2, 1, 2);
+        // Like the player on the client, a mock player isn't a ServerPlayer.
+        Player player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        BlockHitResult hit = new BlockHitResult(helper.absolutePos(pos).getCenter(), Direction.UP, helper.absolutePos(pos), false);
+        for (ItemStack docked : new ItemStack[]{DeepNullGameTestSupport.deepNullStack(DeepNullTier.DIAMOND), addOn()}) {
+            dock(helper, pos, docked);
+            for (Item item : new Item[]{Items.ENDER_PEARL, Items.BREAD, Items.COBBLESTONE, Items.WATER_BUCKET}) {
+                ItemStack held = new ItemStack(item);
+                player.setItemInHand(InteractionHand.MAIN_HAND, held);
+                InteractionResult result = helper.getBlockState(pos).useItemOn(held, helper.getLevel(), player, InteractionHand.MAIN_HAND, hit);
+                helper.assertTrue(result.consumesAction(), "The click ends at the dock with " + item + " and " + docked);
+            }
+            helper.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
     public void add_on_null_keeps_its_own_frame_colour(GameTestHelper helper) {
         ItemStack fresh = styleable(1);
         int grey = DeepNullInventory.readStyleRenderData(DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD)).frameColor();
