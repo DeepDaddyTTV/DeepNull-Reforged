@@ -2489,7 +2489,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTest {
         // Wait for the chunks to tick entities, mine, then poll for the drops: they can land in the next chunk.
         Object[] mined = new Object[2];
         helper.startSequence()
-                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper, 120L))
+                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper))
                 .thenExecute(() -> mineFilledDock(helper, mined))
                 .thenWaitUntil(() -> assertMinedDockDrops(helper, (ItemStack) mined[0], (DeepNullDockBlockEntity) mined[1]))
                 .thenSucceed();
@@ -2615,7 +2615,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTest {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         DeepNullMenu[] menu = new DeepNullMenu[1];
         helper.startSequence()
-                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper, 120L))
+                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper))
                 .thenExecute(() -> {
                     player.getInventory().setItem(0, DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
                     dropAtFeet(player);
@@ -2652,7 +2652,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTest {
         // At a chunk edge the drop can land in the next chunk. Entities there are hidden from lookups until that chunk
         // is entity-ticking, so wait for every chunk round the test first, then poll for the drops.
         helper.startSequence()
-                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper, 120L))
+                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper))
                 .thenExecute(() -> throwFromDockedNull(helper))
                 .thenWaitUntil(() -> assertClayDrop(helper, 64, 1, "Docked Ctrl+Q must drop one normal stack"))
                 .thenExecute(() -> throwFromLinkedNull(helper))

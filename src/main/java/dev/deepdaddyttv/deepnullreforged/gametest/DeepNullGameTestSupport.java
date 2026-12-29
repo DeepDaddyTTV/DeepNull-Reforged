@@ -31,8 +31,10 @@ import java.util.WeakHashMap;
 final class DeepNullGameTestSupport {
     static final String EMPTY_TEMPLATE_NAMESPACE = "fabric-gametest-api-v1";
     static final String EMPTY_TEMPLATE = FabricGameTest.EMPTY_STRUCTURE;
+    /** How long a test may wait for its chunks: 30 seconds, as each waiting tick is slowed to 25 ms. */
+    static final int CHUNK_WAIT_TICKS = 1200;
     /** Every test's limit: the longest wait for chunks, plus time for the test itself. */
-    static final int TIMEOUT_TICKS = 760;
+    static final int TIMEOUT_TICKS = 460 + CHUNK_WAIT_TICKS;
 
     private DeepNullGameTestSupport() {
     }
@@ -145,13 +147,11 @@ final class DeepNullGameTestSupport {
     }
 
     /**
-     * Fails (so a sequence keeps waiting) until every chunk that {@link #forceLoadAround} loaded ticks entities, or the
-     * test reaches {@code giveUpAtTick} (then a slow machine starts the test anyway; drop tests poll for their drops).
+     * Fails (so a sequence keeps waiting) until every chunk that {@link #forceLoadAround} loaded ticks entities and has
+     * them loaded. Until then its entities are hidden from lookups and its block entities don't tick.
      */
-    static void assertEntityTickingAround(GameTestHelper helper, long giveUpAtTick) {
-        if (giveUpAtTick >= 0 && helper.getTick() >= giveUpAtTick) {
-            return;
-        }
+    static void assertEntityTickingAround(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
         var bounds = helper.getBounds().inflate(16.0D);
         int minX = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.minX);
         int maxX = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.maxX);
@@ -159,10 +159,28 @@ final class DeepNullGameTestSupport {
         int maxZ = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.maxZ);
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
-                if (!helper.getLevel().isPositionEntityTicking(new BlockPos(x << 4, (int) bounds.minY, z << 4))) {
+                if (!level.isPositionEntityTicking(new BlockPos(x << 4, (int) bounds.minY, z << 4))
+                        || !level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(x, z))) {
+                    slowDown(level);
                     throw new net.minecraft.gametest.framework.GameTestAssertException("Waiting for chunk " + x + ", " + z + " to tick entities");
                 }
             }
+        }
+    }
+
+    private static int lastSlowedTick = -1;
+
+    /** The test server doesn't pause between ticks, so hundreds could pass in the time a chunk takes to load. */
+    private static void slowDown(ServerLevel level) {
+        int tick = level.getServer().getTickCount();
+        if (tick == lastSlowedTick) {
+            return;
+        }
+        lastSlowedTick = tick;
+        try {
+            Thread.sleep(25L);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
         }
     }
 

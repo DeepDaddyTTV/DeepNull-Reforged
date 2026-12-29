@@ -14,8 +14,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
  */
 interface ChunkLoadedGameTest extends FabricGameTest {
     int SETUP_DELAY_TICKS = 3;
-    /** The test starts by this tick even if a chunk round it isn't ticking entities yet. */
-    long CHUNK_WAIT_LIMIT_TICKS = 300L;
 
     @Override
     default void invokeTestMethod(GameTestHelper helper, Method method) {
@@ -30,9 +28,9 @@ interface ChunkLoadedGameTest extends FabricGameTest {
         // A sequence only catches assertion failures, so any other exception becomes one here instead of escaping the
         // server tick.
         helper.startSequence().thenIdle(SETUP_DELAY_TICKS)
-                // Then wait (at most CHUNK_WAIT_LIMIT_TICKS) until the chunks round the test tick entities: at a chunk
+                // Then wait (at most CHUNK_WAIT_TICKS) until the chunks round the test tick entities: at a chunk
                 // edge a test's drops or blocks can sit in the next chunk, which a slower machine hasn't readied yet.
-                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper, CHUNK_WAIT_LIMIT_TICKS))
+                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper))
                 .thenExecute(() -> {
             try {
                 FabricGameTest.super.invokeTestMethod(helper, method);
