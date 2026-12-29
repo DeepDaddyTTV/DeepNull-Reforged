@@ -11,9 +11,11 @@ import dev.deepdaddyttv.deepnullreforged.controller.NullControllerBlockEntity.Me
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import dev.deepdaddyttv.deepnullreforged.inventory.NullTrimPattern;
+import dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem;
 import dev.deepdaddyttv.deepnullreforged.menu.DeepNullMenuOpener;
 import dev.deepdaddyttv.deepnullreforged.menu.NullWorkbenchMenu;
 import dev.deepdaddyttv.deepnullreforged.registry.ModBlocks;
+import dev.deepdaddyttv.deepnullreforged.registry.ModItems;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
@@ -99,6 +101,10 @@ public final class DockableNullGameTests implements ChunkLoadedGameTests {
 
         @Override
         public InteractionResult useItemOnDocked(Player player, InteractionHand hand, ItemStack held, DeepNullDockBlockEntity dock) {
+            if (held.is(ModItems.ENDER_UPGRADE.get())) {
+                held.set(DataComponents.CUSTOM_NAME, Component.literal("Linked"));
+                return InteractionResult.SUCCESS_SERVER;
+            }
             if (!held.is(Items.STICK)) {
                 return InteractionResult.PASS;
             }
@@ -136,6 +142,23 @@ public final class DockableNullGameTests implements ChunkLoadedGameTests {
         own.putString("Contents", "kept");
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(own));
         return stack;
+    }
+
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    public void ender_upgrade_crouch_click_reaches_an_add_on_null(GameTestHelper helper) {
+        BlockPos addOnPos = new BlockPos(1, 1, 2);
+        BlockPos nullPos = new BlockPos(3, 1, 2);
+        dock(helper, addOnPos, addOn());
+        dock(helper, nullPos, new ItemStack(ModItems.IRON_DEEP_NULL.get()));
+        ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
+        player.getInventory().clearContent();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ENDER_UPGRADE.get()));
+        click(helper, player, addOnPos, true);
+        helper.assertTrue(player.getMainHandItem().has(DataComponents.CUSTOM_NAME) && !EnderUpgradeItem.isLinked(player.getMainHandItem()), "The add-on should get the click");
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ENDER_UPGRADE.get()));
+        click(helper, player, nullPos, true);
+        helper.assertTrue(EnderUpgradeItem.isLinked(player.getMainHandItem()), "A docked DeepNull should still be linked");
+        helper.succeed();
     }
 
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
