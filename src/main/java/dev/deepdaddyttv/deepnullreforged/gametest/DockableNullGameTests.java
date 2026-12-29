@@ -28,6 +28,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -173,6 +174,27 @@ public final class DockableNullGameTests {
         helper.assertTrue(workbench.resetStyleColors(player), "Reset");
         helper.assertTrue(ItemStack.matches(workbench.getStackInSlot(slot), fresh), "Reset gives back the plain item");
         helper.assertValueEqual(player.getInventory().countItem(Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE), 1, "And the template");
+        helper.succeed();
+    }
+
+    @GameTest(template = DeepNullGameTestSupport.EMPTY_TEMPLATE)
+    public static void opening_a_docked_null_does_not_use_the_held_item(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(2, 1, 2);
+        // Like the player on the client, a mock player isn't a ServerPlayer. Minecraft uses the item if the dock takes neither click.
+        Player player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        BlockHitResult hit = new BlockHitResult(helper.absolutePos(pos).getCenter(), Direction.UP, helper.absolutePos(pos), false);
+        for (ItemStack docked : new ItemStack[]{DeepNullGameTestSupport.deepNullStack(DeepNullTier.DIAMOND), addOn()}) {
+            dock(helper, pos, docked);
+            for (Item item : new Item[]{Items.ENDER_PEARL, Items.BREAD, Items.COBBLESTONE, Items.WATER_BUCKET}) {
+                ItemStack held = new ItemStack(item);
+                player.setItemInHand(InteractionHand.MAIN_HAND, held);
+                ItemInteractionResult withItem = helper.getBlockState(pos).useItemOn(held, helper.getLevel(), player, InteractionHand.MAIN_HAND, hit);
+                InteractionResult result = withItem == ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION
+                        ? helper.getBlockState(pos).useWithoutItem(helper.getLevel(), player, hit) : withItem.result();
+                helper.assertTrue(result.consumesAction(), "The click ends at the dock with " + item + " and " + docked);
+            }
+            helper.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR);
+        }
         helper.succeed();
     }
 
