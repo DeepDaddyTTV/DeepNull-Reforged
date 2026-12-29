@@ -1,5 +1,6 @@
 package dev.deepdaddyttv.deepnullreforged.api;
 
+import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullInventory;
 import dev.deepdaddyttv.deepnullreforged.inventory.DeepNullTier;
 import net.minecraft.world.item.ItemStack;
 
@@ -16,4 +17,12 @@ import net.minecraft.world.item.ItemStack;
 public interface StyleableNull {
     /** The tier whose glass colour this has until the player picks another. */
     DeepNullTier styleTier(ItemStack stack);
+
+    /**
+     * The frame colour this has until the player picks another, as the tint of the greyscale frame. It should match the
+     * frame of the normal model. A DeepNull's grey unless the add-on says otherwise.
+     */
+    default int styleFrameColor(ItemStack stack) {
+        return DeepNullInventory.DEFAULT_DEEPNULL_FRAME_COLOR;
+    }
 }
