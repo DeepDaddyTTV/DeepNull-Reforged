@@ -50,7 +50,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** An add-on's Null in a Docking Station. The add-on item exists only on the GameTest server. */
 public final class DockableNullGameTests implements ChunkLoadedGameTests {
-    private static final Identifier ADD_ON = DeepNullReforged.id("test_add_on_null");
+    static final Identifier ADD_ON = DeepNullReforged.id("test_add_on_null");
     private static final int ADD_ON_FRAME = 0x8A1D32;
     private static final Identifier STYLEABLE = DeepNullReforged.id("test_styleable_null");
     private static final Map<BlockPos, Integer> TICKS = new ConcurrentHashMap<>();

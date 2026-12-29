@@ -259,6 +259,29 @@ public final class PackRecipeGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
+    /** The name of a Null moves over to an add-on's Null made from it, and its upgrades come back. */
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    public void workbench_add_on_nulls_keep_the_name(GameTestHelper helper) {
+        ItemStack source = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
+        source.set(DataComponents.CUSTOM_NAME, Component.literal("Ores"));
+        new DeepNullInventory(DeepNullTier.IRON, source, helper.getLevel().registryAccess(), null).getUpgradeHandler()
+                .setStackInSlot(DeepNullUpgradeType.FILTER.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.FILTER));
+        String json = """
+                {"type": "deepnullreforged:null_workbench",
+                 "ingredients": [{"ingredient": "deepnullreforged:deep_null_2"}, {"ingredient": "minecraft:sponge"}],
+                 "result": {"id": "%s", "count": %d}}""";
+        NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, WORKBENCH_POS);
+        var input = grid(source, new ItemStack(Items.SPONGE));
+        ItemStack made = workbench.previewCraft((NullWorkbenchRecipe) parse(helper, json.formatted(DockableNullGameTests.ADD_ON, 1)), input);
+        helper.assertValueEqual(made.getHoverName().getString(), "Ores", "Name");
+        ItemStack unnamed = workbench.previewCraft((NullWorkbenchRecipe) parse(helper, json.formatted(DockableNullGameTests.ADD_ON, 1)),
+                grid(DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON), new ItemStack(Items.SPONGE)));
+        helper.assertFalse(unnamed.has(DataComponents.CUSTOM_NAME), "No name without one");
+        ItemStack diamond = workbench.previewCraft((NullWorkbenchRecipe) parse(helper, json.formatted("minecraft:diamond", 1)), input);
+        helper.assertTrue(diamond.is(Items.DIAMOND) && !diamond.has(DataComponents.CUSTOM_NAME), "Only a Null takes the name");
+        helper.succeed();
+    }
+
     /** A linked card can be the only way back to the items on its channel, so no recipe uses one up. */
     @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
     public void linked_ender_cards_are_never_ingredients(GameTestHelper helper) {
