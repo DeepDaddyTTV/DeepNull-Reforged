@@ -129,14 +129,11 @@ final class DeepNullGameTestSupport {
     }
 
     /**
-     * Fails (so a sequence keeps waiting) until every chunk that {@link #forceLoadAround} loaded ticks entities, or
-     * until the test reaches {@code giveUpAtTick}: a slow machine then starts the test anyway rather than failing it
-     * here. Until a chunk ticks entities, its entities are hidden from lookups.
+     * Fails (so a sequence keeps waiting) until every chunk that {@link #forceLoadAround} loaded ticks entities and has
+     * them loaded. Until then its entities are hidden from lookups and its block entities don't tick.
      */
-    static void assertEntityTickingAround(GameTestHelper helper, long giveUpAtTick) {
-        if (helper.getTick() >= giveUpAtTick) {
-            return;
-        }
+    static void assertEntityTickingAround(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
         var bounds = helper.getBounds().inflate(16.0D);
         int minX = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.minX);
         int maxX = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.maxX);
@@ -144,10 +141,28 @@ final class DeepNullGameTestSupport {
         int maxZ = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.maxZ);
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
-                if (!helper.getLevel().isPositionEntityTicking(new BlockPos(x << 4, (int) bounds.minY, z << 4))) {
+                if (!level.isPositionEntityTicking(new BlockPos(x << 4, (int) bounds.minY, z << 4))
+                        || !level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.pack(x, z))) {
+                    slowDown(level);
                     helper.fail("Waiting for chunk " + x + ", " + z + " to tick entities");
                 }
             }
+        }
+    }
+
+    private static int lastSlowedTick = -1;
+
+    /** The test server doesn't pause between ticks, so hundreds could pass in the time a chunk takes to load. */
+    private static void slowDown(ServerLevel level) {
+        int tick = level.getServer().getTickCount();
+        if (tick == lastSlowedTick) {
+            return;
+        }
+        lastSlowedTick = tick;
+        try {
+            Thread.sleep(25L);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
         }
     }
 
