@@ -39,12 +39,12 @@ public final class CommonEvents {
             event.setCancellationResult(InteractionResult.SUCCESS);
             return;
         }
-        // An Ender Upgrade keeps its own crouch-click on a dock: it links the docked Null to a channel.
-        if (!player.isSecondaryUseActive() || event.getItemStack().isEmpty()
-                || event.getItemStack().getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem) {
+        if (!player.isSecondaryUseActive() || event.getItemStack().isEmpty()) {
             return;
         }
-        if (event.getLevel().getBlockEntity(event.getPos()) instanceof DeepNullDockBlockEntity dock && dock.hasDockedNull()) {
+        // An Ender Upgrade keeps its own crouch-click on a docked DeepNull: it links it to a channel. An add-on's Null gets the click.
+        if (event.getLevel().getBlockEntity(event.getPos()) instanceof DeepNullDockBlockEntity dock && dock.hasDockedNull()
+                && !(dock.hasStoredDeepNull() && event.getItemStack().getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem)) {
             event.setUseBlock(TriState.TRUE);
         }
     }
