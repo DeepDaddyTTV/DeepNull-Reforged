@@ -141,21 +141,11 @@ final class DeepNullGameTestSupport {
     }
 
     /**
-     * Fails (so a sequence keeps waiting) until every chunk that {@link #forceLoadAround} loaded ticks entities. A
-     * force-loaded chunk takes a few ticks to get there, and until then its entities are hidden from lookups.
+     * Fails (so a sequence keeps waiting) until every chunk that {@link #forceLoadAround} loaded ticks entities and has
+     * them loaded. Until then its entities are hidden from lookups and its block entities don't tick.
      */
     static void assertEntityTickingAround(GameTestHelper helper) {
-        assertEntityTickingAround(helper, -1L);
-    }
-
-    /**
-     * As above, but gives up waiting once the test reaches {@code giveUpAtTick} (helper ticks), so a slow machine
-     * starts the test anyway instead of failing it here. Tests that look for drops poll for them, so they still pass.
-     */
-    static void assertEntityTickingAround(GameTestHelper helper, long giveUpAtTick) {
-        if (giveUpAtTick >= 0 && helper.getTick() >= giveUpAtTick) {
-            return;
-        }
+        ServerLevel level = helper.getLevel();
         var bounds = helper.getBounds().inflate(16.0D);
         int minX = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.minX);
         int maxX = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.maxX);
@@ -163,10 +153,28 @@ final class DeepNullGameTestSupport {
         int maxZ = net.minecraft.core.SectionPos.blockToSectionCoord(bounds.maxZ);
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
-                if (!helper.getLevel().isPositionEntityTicking(new BlockPos(x << 4, (int) bounds.minY, z << 4))) {
+                if (!level.isPositionEntityTicking(new BlockPos(x << 4, (int) bounds.minY, z << 4))
+                        || !level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(x, z))) {
+                    slowDown(level);
                     throw new net.minecraft.gametest.framework.GameTestAssertException("Waiting for chunk " + x + ", " + z + " to tick entities");
                 }
             }
+        }
+    }
+
+    private static int lastSlowedTick = -1;
+
+    /** The test server doesn't pause between ticks, so hundreds could pass in the time a chunk takes to load. */
+    private static void slowDown(ServerLevel level) {
+        int tick = level.getServer().getTickCount();
+        if (tick == lastSlowedTick) {
+            return;
+        }
+        lastSlowedTick = tick;
+        try {
+            Thread.sleep(25L);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
         }
     }
 
