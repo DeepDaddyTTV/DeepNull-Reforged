@@ -13,8 +13,11 @@ import java.lang.reflect.Method;
  * it is being walked and crash the server.
  */
 interface ChunkLoadedGameTests extends CustomTestMethodInvoker {
-    /** The test starts by this tick even if a chunk round it isn't ticking entities yet. */
-    long CHUNK_WAIT_LIMIT_TICKS = 300L;
+    /**
+     * How long a test may wait for its chunks: 30 seconds, as each waiting tick is slowed to 25 ms.
+     * Every test adds the ticks it needs itself to this in its maxTicks.
+     */
+    int CHUNK_WAIT_TICKS = 1200;
 
     @Override
     default void invokeTestMethod(GameTestHelper helper, Method method) {
@@ -23,10 +26,10 @@ interface ChunkLoadedGameTests extends CustomTestMethodInvoker {
         // server tick.
         helper.startSequence()
                 .thenIdle(3)
-                // Then wait until the chunks round the test tick entities (at most CHUNK_WAIT_LIMIT_TICKS): at a chunk
+                // Then wait until the chunks round the test tick entities (at most CHUNK_WAIT_TICKS): at a chunk
                 // edge a test's drops or blocks can sit in the next chunk, which a slower machine hasn't readied yet.
                 // Every test's maxTicks allows for this wait.
-                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper, CHUNK_WAIT_LIMIT_TICKS))
+                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper))
                 .thenExecute(() -> {
             try {
                 invoke(helper, method);

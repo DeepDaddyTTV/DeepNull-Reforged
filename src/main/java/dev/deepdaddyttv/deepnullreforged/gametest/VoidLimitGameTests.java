@@ -115,7 +115,7 @@ public final class VoidLimitGameTests implements ChunkLoadedGameTests {
 
     // ---- pickups ----
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void a_pickup_fills_to_the_limit_and_the_rest_is_destroyed(GameTestHelper helper) {
         ItemStack stack = limited(helper, 60);
         ServerPlayer player = player(helper, stack);
@@ -133,7 +133,7 @@ public final class VoidLimitGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void other_slots_keep_filling_past_the_limit(GameTestHelper helper) {
         ItemStack stack = limited(helper, 64, inventory -> inventory.setStackInSlot(1, new ItemStack(Items.DIRT, 64)));
         ServerPlayer player = player(helper, stack);
@@ -142,7 +142,7 @@ public final class VoidLimitGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void a_second_slot_of_the_same_item_without_a_limit_takes_the_rest(GameTestHelper helper) {
         ItemStack stack = limited(helper, 64, inventory -> inventory.setStackInSlot(3, new ItemStack(Items.COBBLESTONE, 1)));
         ServerPlayer player = player(helper, stack);
@@ -152,7 +152,7 @@ public final class VoidLimitGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void lowering_the_limit_destroys_nothing_stored(GameTestHelper helper) {
         ItemStack stack = limited(helper, 200);
         DeepNullInventory inventory = open(helper, stack);
@@ -163,7 +163,7 @@ public final class VoidLimitGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void locked_paused_and_blocking_nulls_destroy_nothing(GameTestHelper helper) {
         for (Consumer<DeepNullInventory> pause : java.util.List.<Consumer<DeepNullInventory>>of(
                 inventory -> inventory.setTransferLocked(true),
@@ -177,7 +177,7 @@ public final class VoidLimitGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void another_null_that_stores_the_item_goes_first(GameTestHelper helper) {
         ItemStack stores = DeepNullGameTestSupport.deepNullStack(TIER);
         open(helper, stores).setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 1));
@@ -187,7 +187,7 @@ public final class VoidLimitGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void compression_never_pushes_its_blocks_past_the_limit(GameTestHelper helper) {
         ItemStack stack = DeepNullGameTestSupport.deepNullStack(TIER);
         DeepNullInventory inventory = open(helper, stack);
@@ -205,7 +205,7 @@ public final class VoidLimitGameTests implements ChunkLoadedGameTests {
 
     // ---- by hand ----
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void items_put_in_by_hand_are_never_destroyed(GameTestHelper helper) {
         ServerPlayer player = player(helper, limited(helper, 60));
         player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 20));
@@ -228,7 +228,7 @@ public final class VoidLimitGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void the_dialog_sets_the_limit_on_the_slots_it_covers(GameTestHelper helper) {
         ItemStack stack = limited(helper, 10, inventory -> {
             inventory.setVoidLimit(0, 0);
@@ -250,7 +250,7 @@ public final class VoidLimitGameTests implements ChunkLoadedGameTests {
 
     // ---- saving ----
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void the_limit_is_saved_moves_with_its_slot_and_stays_when_it_empties(GameTestHelper helper) {
         ItemStack stack = limited(helper, 10);
         DeepNullInventory inventory = open(helper, stack);
@@ -272,7 +272,7 @@ public final class VoidLimitGameTests implements ChunkLoadedGameTests {
 
     // ---- automation ----
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void pipes_into_a_dock_fill_to_the_limit_and_destroy_the_rest(GameTestHelper helper) {
         var dock = dock(helper, limited(helper, 60));
         helper.assertValueEqual(push(helper, DOCK, -1, Items.COBBLESTONE, 20, false), 20, "All of it is taken");
@@ -286,7 +286,7 @@ public final class VoidLimitGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void a_large_push_into_an_empty_limited_slot_keeps_the_limit(GameTestHelper helper) {
         var dock = dock(helper, limited(helper, 1, inventory -> inventory.consumeStoredItem(0, 1)));
         helper.assertValueEqual(push(helper, DOCK, -1, Items.DIRT, 500, true), 500, "All of it is taken");
@@ -294,7 +294,7 @@ public final class VoidLimitGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 100)
     public void a_hopper_keeps_running_into_a_limited_slot(GameTestHelper helper) {
         var dock = dock(helper, limited(helper, 63));
         helper.setBlock(DOCK.above(), Blocks.HOPPER);
@@ -307,7 +307,7 @@ public final class VoidLimitGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void pull_sides_controllers_and_refills_stop_at_the_limit(GameTestHelper helper) {
         helper.setBlock(DOCK.north(), ModBlocks.NULL_CONTROLLER.get());
         var controller = (NullControllerBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(DOCK.north()));

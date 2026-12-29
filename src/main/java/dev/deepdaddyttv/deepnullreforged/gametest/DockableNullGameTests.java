@@ -144,7 +144,7 @@ public final class DockableNullGameTests implements ChunkLoadedGameTests {
         return stack;
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void ender_upgrade_crouch_click_reaches_an_add_on_null(GameTestHelper helper) {
         BlockPos addOnPos = new BlockPos(1, 1, 2);
         BlockPos nullPos = new BlockPos(3, 1, 2);
@@ -161,7 +161,7 @@ public final class DockableNullGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void style_tab_colours_trims_and_resets_an_add_on_null(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, pos);
@@ -198,7 +198,7 @@ public final class DockableNullGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void opening_a_docked_null_does_not_use_the_held_item(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         // Like the player on the client, a mock player isn't a ServerPlayer.
@@ -217,7 +217,7 @@ public final class DockableNullGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void add_on_null_keeps_its_own_frame_colour(GameTestHelper helper) {
         ItemStack fresh = styleable(1);
         int grey = DeepNullInventory.readStyleRenderData(DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD)).frameColor();
@@ -239,7 +239,7 @@ public final class DockableNullGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void workbench_takes_one_styleable_null_and_loses_nothing(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         NullWorkbenchBlockEntity workbench = DeepNullGameTestSupport.placeWorkbench(helper, pos);
@@ -276,7 +276,7 @@ public final class DockableNullGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void players_dock_open_and_take_back_an_add_on_null(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 1, 1);
         BlockPos absolute = helper.absolutePos(pos);
@@ -311,7 +311,7 @@ public final class DockableNullGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void docking_one_of_a_stack_keeps_the_rest_in_hand(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 1, 1);
         var dock = dock(helper, pos, ItemStack.EMPTY);
@@ -323,7 +323,7 @@ public final class DockableNullGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void automation_leaves_a_docked_add_on_null_alone(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 1, 1);
         var dock = dock(helper, pos, addOn());
@@ -344,7 +344,7 @@ public final class DockableNullGameTests implements ChunkLoadedGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void an_add_on_null_works_with_touching_and_linked_docks(GameTestHelper helper) {
         BlockPos controllerPos = new BlockPos(1, 1, 5);
         helper.setBlock(controllerPos, ModBlocks.NULL_CONTROLLER.get());

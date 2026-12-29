@@ -58,7 +58,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void fabric_fluid_bridge_preserves_unrepresentable_amounts(GameTestHelper helper) {
         var storage = new net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant>() {
             @Override protected net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant getBlankVariant() { return net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.blank(); }
@@ -78,7 +78,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void fabric_energy_lookup_commits_and_rolls_back(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.DIAMOND);
@@ -114,7 +114,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void throw_from_bulk_storage_is_bounded(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().setItem(0, DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
@@ -127,7 +127,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void bucket_pickups_use_source_fluid_identity(GameTestHelper helper) {
         for (var bucket : java.util.List.of(Items.WATER_BUCKET, Items.LAVA_BUCKET)) {
             FluidStack fluid = dev.deepdaddyttv.deepnullreforged.compat.fluids.FluidUtil.getFluidContained(new ItemStack(bucket)).orElseThrow();
@@ -141,7 +141,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void hopper_rollbacks_keep_the_docked_null_an_open_screen_uses(GameTestHelper helper) {
         BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
         helper.getLevel().setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get().defaultBlockState(), 3);
@@ -172,7 +172,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void rolled_back_dock_extraction_loses_no_items(GameTestHelper helper) {
         BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
         helper.getLevel().setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get().defaultBlockState(), 3);
@@ -199,7 +199,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 900)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 600)
     public void hopper_drains_a_docked_null_into_a_chest_without_loss(GameTestHelper helper) {
         BlockPos dockPos = new BlockPos(1, 3, 1);
         BlockPos hopperPos = dockPos.below();
@@ -223,7 +223,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void destroyed_dock_preserves_attached_null(GameTestHelper helper) {
         BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
         helper.getLevel().setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get().defaultBlockState(), 3);
@@ -240,7 +240,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void tier_support_matrix_and_defaults_stay_stable(GameTestHelper helper) {
         DeepNullInventory deepRedstone = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.REDSTONE);
         DeepNullInventory deepIron = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.IRON);
@@ -268,7 +268,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void extraction_zero_apply_all_and_empty_reset_stay_stable(GameTestHelper helper) {
         DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.REDSTONE);
         inventory.insertItem(0, new ItemStack(Items.COBBLESTONE, 8), false);
@@ -293,7 +293,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void style_defaults_variants_and_reset_round_trip(GameTestHelper helper) {
         DeepNullInventory deepInventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.EMERALD);
         int deepDefaultFrame = deepInventory.getFrameColor();
@@ -333,7 +333,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void pickup_overflow_void_logic_only_matches_existing_full_slots(GameTestHelper helper) {
         DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.REDSTONE);
 
@@ -351,7 +351,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void pickup_event_voids_only_matching_full_slots(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
@@ -380,7 +380,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void menu_open_before_held_item_sync_uses_announced_layout(GameTestHelper helper) {
         var player = DeepNullGameTestSupport.fakePlayer(helper);
         for (boolean openingFluid : new boolean[]{false, true}) {
@@ -406,7 +406,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void one_charging_tick_conserves_energy_between_two_finite_nulls(GameTestHelper helper) {
         var level = helper.getLevel();
         var player = DeepNullGameTestSupport.fakePlayer(helper);
@@ -428,7 +428,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void pickup_overflow_with_a_filter_and_void_off_goes_to_the_inventory(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().clearContent();
@@ -473,7 +473,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void pickup_overflow_with_a_filter_and_void_on_is_voided(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().clearContent();
@@ -511,7 +511,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void visible_item_capability_round_trip_preserves_large_stored_counts(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.IRON);
@@ -537,7 +537,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void construction_stick_accounts_for_survival_placements(GameTestHelper helper) {
         if (!dev.deepdaddyttv.deepnullreforged.compat.fml.ModList.get().isLoaded("constructionstick")) {
             helper.succeed();
@@ -575,7 +575,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void held_item_access_commits_and_aborts_offhand_extractions(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack stack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD);
@@ -604,7 +604,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dampnull_menu_stacked_bucket_click_conserves_contents(GameTestHelper helper) {
         verifyMenuBucketAccounting(helper, Items.WATER_BUCKET);
         if (dev.deepdaddyttv.deepnullreforged.compat.fml.ModList.get().isLoaded("allthemodium")) {
@@ -642,7 +642,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.assertValueEqual(menu.getDankInventory().getFluidInSlot(0).getAmount(), 1000, "Shift-click deposits one bucket");
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void linked_item_access_rolls_back_and_commits_authoritative_stock(GameTestHelper helper) {
         var pos = new BlockPos(1, 1, 1);
         helper.setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -673,7 +673,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 700)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 400)
     public void dampnull_tank_left_click_fills_the_held_container(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().setItem(0, DeepNullGameTestSupport.dampNullStack(DeepNullTier.GOLD));
@@ -718,7 +718,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.assertTrue(tanks.getFluidInSlot(1).getFluid() == Fluids.LAVA, "Right-click inserts lava");
         helper.succeed();
     }
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 700)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 400)
     public void dampnull_tank_left_click_fills_another_dampnull(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().setItem(0, DeepNullGameTestSupport.dampNullStack(DeepNullTier.GOLD));
@@ -735,7 +735,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.assertTrue(tanks.getFluidInSlot(0).isEmpty(), "The source tank is emptied");
         helper.succeed();
     }
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void storage_bus_probe_rollback_preserves_stock_and_slot_settings(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 1, 1);
         helper.setBlock(pos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -772,7 +772,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         return new ItemEntity(helper.getLevel(), pos.x, pos.y, pos.z, stack);
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void pickup_into_a_nearly_full_null_without_void_adds_only_the_rest_to_the_inventory(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
@@ -805,7 +805,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dropped_and_screen_thrown_items_get_the_same_pickup_delay(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
@@ -843,7 +843,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         dropped.getFirst().discard();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void player_tossed_items_get_a_five_second_pickup_delay(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
@@ -880,7 +880,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void player_tossed_unmatched_items_do_not_get_a_pickup_delay(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
@@ -903,7 +903,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void visible_item_handler_round_trip_preserves_large_stored_counts(GameTestHelper helper) {
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
         DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.REDSTONE, deepNullStack, helper.getLevel().registryAccess(), null);
@@ -921,7 +921,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dock_fluid_storage_side_queries_share_live_state(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
@@ -967,7 +967,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dock_item_storage_extracts_generator_buffer(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
@@ -998,7 +998,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dock_item_storage_reports_full_slot_capacity_and_large_counts(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
@@ -1027,7 +1027,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void global_auto_pickup_toggle_blocks_item_absorption_for_that_player(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
@@ -1050,7 +1050,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 700)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 400)
     public void an_empty_auto_smelt_whitelist_smelts_everything(GameTestHelper helper) {
         ItemStack stack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
         DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.GOLD, stack, helper.getLevel().registryAccess(), null);
@@ -1063,7 +1063,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.assertTrue(inventory.autoSmeltFilterAllows(new ItemStack(net.minecraft.world.item.Items.RAW_GOLD)), "It smelts what it lists");
         helper.succeed();
     }
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dampnull_right_click_picks_up_a_water_source(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
@@ -1084,7 +1084,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void full_dampnull_voids_a_fluid_it_already_holds(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
@@ -1113,7 +1113,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void full_tank_voids_its_fluid_instead_of_starting_a_second_tank(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
@@ -1140,7 +1140,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void nearly_full_dampnull_tops_up_and_voids_the_rest(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
@@ -1166,7 +1166,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void full_dampnull_refuses_a_fluid_it_does_not_hold(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
@@ -1188,7 +1188,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dampnull_places_fluid_next_to_a_replaceable_block_like_a_bucket(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
@@ -1226,7 +1226,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void a_source_the_dampnull_cannot_store_is_put_back(GameTestHelper helper) {
         ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
         DeepNullInventory tanks = new DeepNullInventory(DeepNullTier.REDSTONE, dampNull, helper.getLevel().registryAccess(), null);
@@ -1268,7 +1268,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dampnull_fluid_storage_round_trip(GameTestHelper helper) {
         DeepNullInventory inventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.IRON);
         helper.assertTrue(inventory.supportsFluidStorage(), "DampNull should support fluid storage");
@@ -1286,7 +1286,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void upgrade_peek_reads_saved_upgrades_for_energy_gating(GameTestHelper helper) {
         ItemStack deepNullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.DIAMOND);
         helper.assertFalse(
@@ -1314,7 +1314,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void empty_whitelist_rejects_items_while_empty_blacklist_allows_them(GameTestHelper helper) {
         DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.IRON);
         inventory.getUpgradeHandler().setStackInSlot(
@@ -1331,7 +1331,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void ender_linked_dampnull_render_preview_uses_mirrored_fluid(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
@@ -1371,7 +1371,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void ender_only_inventory_tick_refreshes_linked_mirror(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
@@ -1421,7 +1421,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void ender_linked_placement_decrements_the_docked_inventory(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
@@ -1469,7 +1469,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void linked_ender_install_merges_both_item_inventories(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
@@ -1504,7 +1504,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void malformed_render_storage_returns_an_empty_preview(GameTestHelper helper) {
         ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
         CustomData.update(DataComponents.CUSTOM_DATA, dampNull, tag -> {
@@ -1533,7 +1533,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dampnull_item_fluid_capability_fills_only_selected_tank(GameTestHelper helper) {
         ItemStack dampNull = DeepNullGameTestSupport.dampNullStack(DeepNullTier.REDSTONE);
         DeepNullInventory inventory = new DeepNullInventory(DeepNullTier.REDSTONE, dampNull, helper.getLevel().registryAccess(), null);
@@ -1549,7 +1549,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dampnull_gas_upgrade_rejects_normal_fluid_insertion(GameTestHelper helper) {
         DeepNullInventory inventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
         inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.GAS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.GAS));
@@ -1563,7 +1563,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void docked_dampnull_accepts_fluid_container_right_click_transfer(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
@@ -1605,7 +1605,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void docked_dampnull_stacked_containers_conserve_fluid_and_items(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
@@ -1649,7 +1649,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void stoneworks_respects_literal_item_target_count(GameTestHelper helper) {
         DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.REDSTONE);
         inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.STONEWORKS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.STONEWORKS));
@@ -1671,7 +1671,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 100)
     public void docked_stoneworks_makes_clay_next_to_a_docked_water_dampnull(GameTestHelper helper) {
         BlockPos deepPos = new BlockPos(1, 1, 1);
         BlockPos dampPos = new BlockPos(2, 2, 2);
@@ -1725,7 +1725,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 100)
     public void docked_stoneworks_ignores_a_nearby_players_dampnull(GameTestHelper helper) {
         BlockPos dockPos = new BlockPos(1, 1, 1);
         helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -1777,7 +1777,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void stoneworks_target_allows_full_integer_range(GameTestHelper helper) {
         DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.EMERALD);
         inventory.setStoneworksTargetStacks(Integer.MAX_VALUE);
@@ -1786,7 +1786,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void returned_crafting_items_prefer_matching_slots(GameTestHelper helper) {
         DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.REDSTONE);
         inventory.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 10));
@@ -1803,7 +1803,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void transfer_output_mode_and_direction_respect_matching_push_and_pull_rules(GameTestHelper helper) {
         DeepNullInventory pushInventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.REDSTONE);
         pushInventory.setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 70));
@@ -1842,7 +1842,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void stoneworks_dust_excludes_redstone_and_only_accepts_block_dust(GameTestHelper helper) {
         DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.IRON);
         inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.STONEWORKS.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.STONEWORKS));
@@ -1853,7 +1853,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dock_and_workbench_require_pickaxe_and_break_faster_with_it(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         BlockPos dockPos = helper.absolutePos(new BlockPos(1, 1, 1));
@@ -1868,12 +1868,12 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
     }
 
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dock_empty_hand_crouch_click_toggles_empty_dock(GameTestHelper helper) {
         assertDockEmptyHandToggle(helper, false);
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void extraction_edit_syncs_the_applied_setting_to_the_client_copy(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().clearContent();
@@ -1903,7 +1903,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void docked_null_contents_hold_still_when_dock_animation_is_off(GameTestHelper helper) {
         long millis = 5_000L;
         helper.assertValueEqual(dev.deepdaddyttv.deepnullreforged.client.render.ContainedSpin.degrees(
@@ -1920,7 +1920,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dock_screen_shift_click_and_hotbar_swap_leave_the_keep_amount(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 1, 1);
         helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -1947,7 +1947,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void number_key_swap_on_a_docked_null_keeps_the_keep_amount(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 1, 1);
         helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -1973,7 +1973,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void offhand_upgrade_installs_into_the_held_null(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().clearContent();
@@ -1998,7 +1998,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dock_crouch_click_with_an_upgrade_installs_it(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 1, 1);
         helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -2030,7 +2030,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dock_outline_follows_the_model(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 1, 1);
         helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -2070,7 +2070,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dock_goes_on_walls_and_ceilings_and_its_outline_turns_with_it(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().clearContent();
@@ -2141,7 +2141,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         return shape.toAabbs().stream().anyMatch(box -> box.contains(px, py, pz));
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dock_crouch_click_with_an_ender_upgrade_still_links_the_channel(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 1, 1);
         helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -2165,7 +2165,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void installed_linked_ender_card_keeps_its_channel(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 1, 1);
         helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -2209,7 +2209,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dock_crouch_click_with_item_in_hand_takes_the_docked_null(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 1, 1);
         helper.setBlock(relativePos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -2240,7 +2240,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dock_empty_hand_crouch_click_preserves_docked_null(GameTestHelper helper) {
         assertDockEmptyHandToggle(helper, true);
     }
@@ -2272,7 +2272,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dock_automation_extracts_default_keep_one_fully_but_respects_explicit_keep_amounts(GameTestHelper helper) {
         BlockPos relativeDockPos = new BlockPos(1, 1, 1);
         BlockPos absoluteDockPos = helper.absolutePos(relativeDockPos);
@@ -2312,7 +2312,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 460)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 160)
     public void hopper_pulls_from_a_dock_with_auto_export_off_and_respects_extraction_settings(GameTestHelper helper) {
         BlockPos dockPos = new BlockPos(1, 2, 1);
         BlockPos hopperPos = new BlockPos(1, 1, 1);
@@ -2339,7 +2339,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void compression_still_converts_when_output_fits(GameTestHelper helper) {
         DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.GOLD);
         inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.ADVANCED_COMPRESSION.slot(),
@@ -2354,7 +2354,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void full_compression_output_does_not_block_raw_item_reinsertion(GameTestHelper helper) {
         DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.GOLD);
         inventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.BASIC_COMPRESSION.slot(),
@@ -2376,7 +2376,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void mining_filled_dock_preserves_null_contents_and_generator_buffer(GameTestHelper helper) {
         // Wait for the force-loaded chunks so the drops are visible to the entity lookup even at a chunk edge.
         DeepNullGameTestSupport.forceLoadAround(helper);
@@ -2456,7 +2456,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         return inventory;
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void partly_blocked_compression_stores_the_leftover_raw_items(GameTestHelper helper) {
         java.util.Map<String, java.util.function.BiFunction<DeepNullInventory, Boolean, ItemStack>> inserts = java.util.Map.of(
                 "manual", (inventory, simulate) -> inventory.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 64), simulate),
@@ -2482,7 +2482,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void ingots_short_of_a_block_stay_in_the_null(GameTestHelper helper) {
         java.util.Map<String, java.util.function.BiFunction<DeepNullInventory, Boolean, ItemStack>> inserts = java.util.Map.of(
                 "manual", (inventory, simulate) -> inventory.insertIntoFirstAvailableSlot(new ItemStack(Items.IRON_INGOT, 64), simulate),
@@ -2534,7 +2534,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         return inventory;
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void a_recipe_making_several_items_only_stores_whole_crafts(GameTestHelper helper) {
         // 4 stone make 4 stone bricks. Sixteen stone want 16 bricks; only whole crafts that fit may be made.
         for (int room : new int[]{0, 3, 6, 11, 16}) {
@@ -2562,7 +2562,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void blocked_auto_smelting_stores_the_raw_items(GameTestHelper helper) {
         java.util.Map<String, java.util.function.BiFunction<DeepNullInventory, Boolean, ItemStack>> pickups = java.util.Map.of(
                 "pickup", (inventory, simulate) -> inventory.insertPickedUpIntoFirstAvailableSlot(new ItemStack(Items.RAW_IRON, 64), simulate),
@@ -2603,7 +2603,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
     }
 
     /** Empty slots free: what no longer fits the output's slot stays raw instead of starting a second output slot. */
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 700)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 400)
     public void converted_pickups_never_start_a_second_output_slot(GameTestHelper helper) {
         for (boolean compress : new boolean[]{false, true}) {
             var upgrade = compress ? DeepNullUpgradeType.ADVANCED_COMPRESSION : DeepNullUpgradeType.AUTO_SMELTING;
@@ -2701,7 +2701,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         }
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void simulated_compression_into_an_ender_linked_null_creates_nothing(GameTestHelper helper) {
         BlockPos dockPos = new BlockPos(1, 1, 1);
         helper.setBlock(dockPos, ModBlocks.DEEP_NULL_DOCK.get());
@@ -2746,7 +2746,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void upgrade_slot_mapping_matches_visible_placeholder_order(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         player.getInventory().setItem(0, DeepNullGameTestSupport.deepNullStack(DeepNullTier.EMERALD));
@@ -2760,7 +2760,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dampnull_sponge_toggle_persists(GameTestHelper helper) {
         DeepNullInventory dampInventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.EMERALD);
         dampInventory.getUpgradeHandler().setStackInSlot(DeepNullUpgradeType.SPONGE.slot(), DeepNullGameTestSupport.upgradeStack(DeepNullUpgradeType.SPONGE));
@@ -2777,7 +2777,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void synchronizer_configuration_round_trip(GameTestHelper helper) {
         DeepNullInventory source = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.GOLD);
         source.setAutoPickupEnabled(false);
@@ -2796,7 +2796,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void direct_cursor_storage_uses_tier_capacity_and_conserves_the_cursor(GameTestHelper helper) {
         ServerPlayer player = DeepNullGameTestSupport.fakePlayer(helper);
         ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.REDSTONE);
@@ -2823,7 +2823,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void combined_compression_upgrades_accept_inputs_and_reinsert_withdrawn_stacks(GameTestHelper helper) {
         DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.EMERALD);
         inventory.getUpgradeHandler().setStackInSlot(
@@ -2852,7 +2852,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 100)
     public void storage_throw_is_bounded_and_respects_extraction_modes(GameTestHelper helper) {
         // Wait for the force-loaded chunks so the drops are visible to the entity lookup even at a chunk edge.
         DeepNullGameTestSupport.forceLoadAround(helper);
@@ -2886,7 +2886,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 400)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 100)
     public void docked_and_ender_linked_storage_throw_is_bounded(GameTestHelper helper) {
         // Wait for the force-loaded chunks so the drops are visible to the entity lookup even at a chunk edge.
         DeepNullGameTestSupport.forceLoadAround(helper);
@@ -2937,7 +2937,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dampnull_fluid_transfers_preserve_rejected_and_partial_contents(GameTestHelper helper) {
         DeepNullInventory inventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
         inventory.fillFluid(0, new FluidStack(Fluids.WATER, 4_000), false);
@@ -2963,7 +2963,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void item_merge_sort_selection_metadata_and_extraction_undo_are_stable(GameTestHelper helper) {
         DeepNullInventory inventory = DeepNullGameTestSupport.deepNullInventory(helper, DeepNullTier.REDSTONE);
         int capacity = inventory.getSlotLimit(0);
@@ -3022,7 +3022,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 20)
     public void dampnull_swap_merge_clear_and_type_boundaries_persist(GameTestHelper helper) {
         DeepNullInventory fluidInventory = DeepNullGameTestSupport.dampNullInventory(helper, DeepNullTier.REDSTONE);
         fluidInventory.fillFluid(0, new FluidStack(Fluids.WATER, 4_000), false);
@@ -3199,7 +3199,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         }
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 700)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 400)
     public void items_from_a_removed_mod_stay_in_the_null(GameTestHelper helper) {
         var registries = helper.getLevel().registryAccess();
         ItemStack nullStack = DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD);
@@ -3285,7 +3285,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
     }
 
     /** Enchantments are registry entries: storing an enchanted item must save and load them (it crashed on pickup). */
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 700)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 400)
     public void enchanted_items_store_and_reload_in_a_null(GameTestHelper helper) {
         var registries = helper.getLevel().registryAccess();
         var sharpness = registries.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
@@ -3319,7 +3319,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 700)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 400)
     public void bastion_loot_at_high_multiplier_round_trips(GameTestHelper helper) {
         var level = helper.getLevel();
         var tables = level.getServer().reloadableRegistries();
@@ -3357,7 +3357,7 @@ public final class DeepNullRegressionGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 700)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = CHUNK_WAIT_TICKS + 400)
     public void structure_chests_can_hold_panels_and_empty_nulls(GameTestHelper helper) {
         var level = helper.getLevel();
         var tables = level.getServer().reloadableRegistries();
