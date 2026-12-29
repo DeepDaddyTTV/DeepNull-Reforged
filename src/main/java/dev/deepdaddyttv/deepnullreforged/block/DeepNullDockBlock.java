@@ -311,8 +311,11 @@ public class DeepNullDockBlock extends BaseEntityBlock {
             }
         }
 
-        if (dock.hasDockedNull() && player instanceof ServerPlayer serverPlayer) {
-            DeepNullMenuOpener.openDock(serverPlayer, dock);
+        if (dock.hasDockedNull()) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                DeepNullMenuOpener.openDock(serverPlayer, dock);
+            }
+            // The client has to take the click too, or it also uses the item: throws the pearl, empties the bucket.
             return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
         }
 
