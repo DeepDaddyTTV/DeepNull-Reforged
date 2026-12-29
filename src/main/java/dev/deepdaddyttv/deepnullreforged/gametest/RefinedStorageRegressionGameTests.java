@@ -36,7 +36,7 @@ public final class RefinedStorageRegressionGameTests implements ChunkLoadedGameT
     public RefinedStorageRegressionGameTests() {
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = DeepNullGameTestSupport.MAX_TICKS)
     public void refined_storage_item_transfer_pushes_and_refills_only_matching_types(GameTestHelper helper) throws ReflectiveOperationException {
         if (!classPresent(STORAGE)) {
             helper.succeed();
@@ -73,7 +73,7 @@ public final class RefinedStorageRegressionGameTests implements ChunkLoadedGameT
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = DeepNullGameTestSupport.MAX_TICKS)
     public void refined_storage_fluid_transfer_pushes_and_refills_only_matching_types(GameTestHelper helper) throws ReflectiveOperationException {
         if (!classPresent(STORAGE)) {
             helper.succeed();
@@ -114,7 +114,7 @@ public final class RefinedStorageRegressionGameTests implements ChunkLoadedGameT
     }
 
     /** What the filter blocks has to stay in the network: taking it out with nowhere to put it would destroy it. */
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = DeepNullGameTestSupport.MAX_TICKS)
     public void refill_leaves_what_the_filter_blocks_in_the_refined_storage_network(GameTestHelper helper) throws ReflectiveOperationException {
         if (!classPresent(STORAGE)) {
             helper.succeed();

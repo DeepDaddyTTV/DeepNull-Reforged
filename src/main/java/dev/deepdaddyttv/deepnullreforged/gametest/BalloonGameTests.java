@@ -102,7 +102,7 @@ public final class BalloonGameTests implements ChunkLoadedGameTests {
         land(helper, balloon(helper, player, fluid));
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = DeepNullGameTestSupport.MAX_TICKS)
     public void landing_places_one_bucket_and_drains_one(GameTestHelper helper) {
         ItemStack stack = dampNull(helper, true, Fluids.WATER, 5 * BUCKET);
         withPlayer(helper, stack, player -> {
@@ -114,7 +114,7 @@ public final class BalloonGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = DeepNullGameTestSupport.MAX_TICKS)
     public void balloons_in_flight_cannot_place_more_than_is_stored(GameTestHelper helper) {
         ItemStack stack = dampNull(helper, true, Fluids.WATER, BUCKET);
         withPlayer(helper, stack, player -> {
@@ -129,7 +129,7 @@ public final class BalloonGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = DeepNullGameTestSupport.MAX_TICKS)
     public void blocks_washed_away_drop_and_solid_waterloggables_fill(GameTestHelper helper) {
         ItemStack stack = dampNull(helper, true, Fluids.WATER, 5 * BUCKET);
         withPlayer(helper, stack, player -> {
@@ -153,7 +153,7 @@ public final class BalloonGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = DeepNullGameTestSupport.MAX_TICKS)
     public void adventure_mode_is_respected(GameTestHelper helper) {
         ItemStack stack = dampNull(helper, true, Fluids.WATER, 5 * BUCKET);
         withPlayer(helper, stack, player -> {
@@ -164,7 +164,7 @@ public final class BalloonGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = DeepNullGameTestSupport.MAX_TICKS)
     public void only_a_matching_dampnull_pays(GameTestHelper helper) {
         ItemStack thrower = dampNull(helper, true, Fluids.WATER, 5 * BUCKET);
         withPlayer(helper, thrower, player -> {
@@ -184,7 +184,7 @@ public final class BalloonGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = DeepNullGameTestSupport.MAX_TICKS)
     public void an_open_screen_does_not_give_the_bucket_back(GameTestHelper helper) {
         ItemStack stack = dampNull(helper, true, Fluids.WATER, BUCKET);
         buildPit(helper);
@@ -203,7 +203,7 @@ public final class BalloonGameTests implements ChunkLoadedGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = DeepNullGameTestSupport.MAX_TICKS)
     public void balloons_burst_on_another_fluid(GameTestHelper helper) {
         ItemStack stack = dampNull(helper, true, Fluids.WATER, 5 * BUCKET);
         withPlayer(helper, stack, player -> {
@@ -214,7 +214,7 @@ public final class BalloonGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = DeepNullGameTestSupport.MAX_TICKS)
     public void right_click_throws_only_past_reach(GameTestHelper helper) {
         ItemStack stack = dampNull(helper, true, Fluids.WATER, 5 * BUCKET);
         withPlayer(helper, stack, player -> {
@@ -235,7 +235,7 @@ public final class BalloonGameTests implements ChunkLoadedGameTests {
         });
     }
 
-    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = 320)
+    @GameTest(structure = DeepNullGameTestSupport.EMPTY_TEMPLATE, maxTicks = DeepNullGameTestSupport.MAX_TICKS)
     public void balloon_upgrade_is_for_dampnulls_and_has_a_recipe(GameTestHelper helper) {
         DeepNullInventory deepNull = new DeepNullInventory(DeepNullTier.GOLD, DeepNullGameTestSupport.deepNullStack(DeepNullTier.GOLD), helper.getLevel().registryAccess(), null);
         helper.assertFalse(deepNull.getUpgradeHandler().insertItem(DeepNullUpgradeType.BALLOON.slot(),
