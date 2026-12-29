@@ -99,13 +99,16 @@ public final class CommonEvents {
             return net.minecraft.world.InteractionResult.PASS;
         }
         ItemStack stack = player.getItemInHand(hand);
-        // An Ender Upgrade keeps its own crouch-click on a dock: it links the docked Null to a channel.
-        if (stack.isEmpty() || stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem) {
+        if (stack.isEmpty()) {
             return net.minecraft.world.InteractionResult.PASS;
         }
         net.minecraft.core.BlockPos pos = hit.getBlockPos();
         if (!(level.getBlockEntity(pos) instanceof dev.deepdaddyttv.deepnullreforged.block.entity.DeepNullDockBlockEntity dock)
                 || !dock.hasDockedNull()) {
+            return net.minecraft.world.InteractionResult.PASS;
+        }
+        // An Ender Upgrade keeps its own crouch-click on a docked DeepNull: it links it to a channel. An add-on's Null gets the click.
+        if (dock.hasStoredDeepNull() && stack.getItem() instanceof dev.deepdaddyttv.deepnullreforged.item.EnderUpgradeItem) {
             return net.minecraft.world.InteractionResult.PASS;
         }
         return level.getBlockState(pos).useItemOn(stack, level, player, hand, hit);
