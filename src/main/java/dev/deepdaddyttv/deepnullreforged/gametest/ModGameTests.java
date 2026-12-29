@@ -92,7 +92,7 @@ public final class ModGameTests {
                     environment,
                     net.minecraft.world.level.Level.OVERWORLD,
                     EMPTY_STRUCTURE,
-                    760,
+                    460 + CHUNK_WAIT_TICKS,
                     0,
                     true,
                     Rotation.NONE,
@@ -118,9 +118,9 @@ public final class ModGameTests {
         // server tick.
         helper.startSequence()
                 .thenIdle(SETUP_DELAY_TICKS)
-                // Then wait until the chunks round the test tick entities (at most CHUNK_WAIT_LIMIT_TICKS): at a chunk
+                // Then wait until the chunks round the test tick entities (at most CHUNK_WAIT_TICKS): at a chunk
                 // edge a test's drops or blocks can sit in the next chunk, which a slower machine hasn't readied yet.
-                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper, CHUNK_WAIT_LIMIT_TICKS))
+                .thenWaitUntil(() -> DeepNullGameTestSupport.assertEntityTickingAround(helper))
                 .thenExecute(() -> {
             try {
                 invoke(method, helper);
@@ -135,9 +135,8 @@ public final class ModGameTests {
 
     private static final int SETUP_DELAY_TICKS = 3;
 
-    /** The test starts by this tick even if a chunk round it isn't ticking entities yet. */
-
-    private static final long CHUNK_WAIT_LIMIT_TICKS = 300L;
+    /** How long a test may wait for its chunks: 30 seconds, as each waiting tick is slowed to 25 ms. */
+    private static final int CHUNK_WAIT_TICKS = 1200;
 
     private static void invoke(Method method, GameTestHelper helper) {
         try {
